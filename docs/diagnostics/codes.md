@@ -61,6 +61,7 @@ document, so parallel work never edits the same table
 | tapeout | TAPEOUT | `src/core/src/tapeout/codes.cpp` (fragments `tapeout/<sub>/codes.inc`; M13, `openspec/changes/m13-tapeout-shuttle/design.md` D3) | [codes/tapeout.md](codes/tapeout.md) |
 | digital | DIGITAL | `src/core/src/digital/codes.cpp` (M10, `openspec/changes/m10-digital-flow/design.md` D19) | [codes/digital.md](codes/digital.md) |
 | mcp | MCP | `src/core/src/mcp/codes.cpp` (fragment `mcp/codes.inc`; M11, `openspec/changes/m11-agent-mcp-server/design.md` D3, D18) | [codes/mcp.md](codes/mcp.md) |
+| plugin | PLUGIN | `src/core/src/plugin/codes.cpp` (fragments `plugin/<module>/codes.inc`; M13, `openspec/changes/m13-plugins/design.md` D3) | [codes/plugin.md](codes/plugin.md) |
 
 Regenerate the core table with:
 
@@ -114,6 +115,7 @@ between the markers below. Area codes follow the same steps in the area's
 | `CORE-NOTIMPL-011` | error | Not implemented yet: an M13 tapeout command or function declared before its workstream landed it (fill, seal ring, sign-off or shuttle export; retired at M13 exit). |
 | `CORE-NOTIMPL-012` | error | Not implemented yet: an M10 digital-flow command or function (block import, placement, flow runs, results, macro export) declared by the scaffold before its workstream landed it (retired at the change's exit). |
 | `CORE-NOTIMPL-013` | error | Not implemented yet: an M11 MCP server function declared before its workstream landed it (retired at M11 exit). |
+| `CORE-NOTIMPL-014` | error | Not implemented yet: an M13 plugin host function or command declared before its workstream landed it (retired at the m13-plugins exit). |
 | `PLATFORM-IO-001` | error | A file cannot be read. |
 | `PLATFORM-IO-002` | error | A file cannot be written. |
 | `PLATFORM-IO-003` | error | A directory cannot be created, listed or removed. |

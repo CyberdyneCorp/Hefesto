@@ -359,6 +359,34 @@ THREAD `post_queue`, `TaskBridge`; FAULT `Counter`, `Breadcrumb`, `last_breadcru
   | `foreign_build_id` | `org.example.foreign` (`foreign`) | Reports `HF_API_BUILD_ID ^ 0x99aabbccddeeff00` |
   | `foreign_dep` | `org.example.foreigndep` (`foreigndep`) | Links `libgeom`, built into `<fixture root>/planted/` with no run path |
 
+## As-landed scaffold contracts
+
+Each workstream fills only its own subsection.
+
+**Scaffold (round 1, SCAFFOLD).**
+- Area `plugin` in `HEFESTO_CORE_AREAS`; `src/core/src/plugin/sources.cmake` includes `<module>/sources.cmake` for every module of D3 that exists (round-1 modules `abi diag manifest registry loader perm bridge cmd io snapshot`; later rounds only add their directory). Each round-1 module has its own `sources.cmake`, `codes.inc` (assembled by `plugin/codes.cpp`, one `#include` line per module) and `install.cpp` defining `void hefesto::plugin::<module>::install_host_functions(abi::HostFunctionTable&)`, a no-op until the owner replaces it.
+- Diagnostic area row `plugin` / prefix `PLUGIN` / `docs/diagnostics/codes/plugin.md`; `CORE-NOTIMPL-014` (`diag::codes::kPluginNotImplemented`) and `hefesto::plugin::not_implemented(what)` in `hefesto/plugin/not_implemented.hpp`.
+- `hefesto::plugin_abi` (INTERFACE, `src/sdk/CMakeLists.txt`) over `src/sdk/include` and the generated `hefesto/plugin_build_id.h`; `hefesto_core` links it PUBLIC; root `add_subdirectory(src/sdk)` before `src/core`.
+- Namespace clash: modules `plugin/diag` and `plugin/cmd` open `hefesto::plugin::diag` and `hefesto::plugin::cmd`, which hide `hefesto::diag` and `hefesto::cmd` inside `hefesto::plugin`. `hefesto/plugin/namespaces.hpp` re-declares the common core names there (`Diagnostic`, `Severity`, `Outcome`, `Status`, `Done`, `make`, `Location`, ...; `Invocation`, `CommandResult`, `CommandContext`, `CommandRegistry`, `Origin`); every header that opens either namespace includes it first; any other core name is written `hefesto::diag::…` / `hefesto::cmd::…`.
+- Tests: `tests/unit/plugin/CMakeLists.txt` builds one `hefesto_plugin_tests` from `<module>/*_test.cpp` for the module directories of D3 plus `scaffold/` and `cli/`; includes resolve from `tests/unit/plugin/`; `fixtures/CMakeLists.txt` and `abi/CMakeLists.txt` are added when present. `abi/test_slot.hpp` gives every workstream a ready `PluginSlot` (viafix, host table built, diagnostics collected).
+- Fuzz: `tests/fuzz/CMakeLists.txt` registers `fuzz_plugin_<name>` for `manifest semver command_args abi_desc rect_csv state_store elf_deps macho_deps` once `tests/fuzz/fuzz_plugin_<name>.cpp` exists; seeds in `tests/fuzz/corpus/fuzz_plugin_<name>/` (required).
+
+### ABI
+
+### MANIFEST
+
+### LOADER
+
+### PERM
+
+### CMD
+
+### IO
+
+### SDK
+
+### SAMPLES
+
 ## Risks / Trade-offs
 
 - **In-process native plugins can crash Hefesto** (Q-PLUGIN-2). Mitigated by breadcrumbs, safe mode and the next-launch prompt; the out-of-process spike in R4 measures the cost of isolation for later.
