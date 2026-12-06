@@ -48,10 +48,10 @@ class ResultBudget {
 };
 
 /// The PLUGIN-CMD-004 refusal of a result past a cap.
-[[nodiscard]] diag::Diagnostic result_too_large(std::string_view command);
+[[nodiscard]] hefesto::diag::Diagnostic result_too_large(std::string_view command);
 
 /// The Tcl text of a result (Q-PLUGIN-13).
-[[nodiscard]] std::string format_result(const cmd::Value& value);
+[[nodiscard]] std::string format_result(const hefesto::cmd::Value& value);
 
 /// The Tcl text of one argument value as the log line writes it (before
 /// Tcl quoting): `coord` in internal units with the `i` suffix (so the line
@@ -62,8 +62,8 @@ class ResultBudget {
 /// The canonical invocation the command log records for a call
 /// (Q-PLUGIN-13): every given or defaulted argument in schema order.
 /// CommandLog writes it with Tcl's quoting (cmd::format_command_line).
-[[nodiscard]] cmd::Invocation canonical_invocation(const CommandDesc& desc, const ArgList& values,
-                                                   const cmd::Invocation& typed);
+[[nodiscard]] hefesto::cmd::Invocation canonical_invocation(const CommandDesc& desc, const ArgList& values,
+                                                   const hefesto::cmd::Invocation& typed);
 
 /// canonical_invocation() as the one logged line.
 [[nodiscard]] std::string canonical_log_line(const CommandDesc& desc, const ArgList& values);

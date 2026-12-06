@@ -24,9 +24,9 @@ namespace hefesto::plugin::bridge {
 
 namespace {
 
-cmd::CommandResult raised_with(diag::Diagnostic error, std::vector<diag::Diagnostic> plugin_diagnostics) {
-  cmd::CommandResult result;
-  result.status = cmd::Status::failed;
+hefesto::cmd::CommandResult raised_with(hefesto::diag::Diagnostic error, std::vector<hefesto::diag::Diagnostic> plugin_diagnostics) {
+  hefesto::cmd::CommandResult result;
+  result.status = hefesto::cmd::Status::failed;
   result.raises = true;  // the script caller receives an error in both strict modes
   result.diagnostics = std::move(plugin_diagnostics);
   result.diagnostics.push_back(std::move(error));
@@ -35,8 +35,8 @@ cmd::CommandResult raised_with(diag::Diagnostic error, std::vector<diag::Diagnos
 
 // The call itself, inside the command's undo group: rolled back unless the
 // plugin answered HF_OK with a result within its caps.
-cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInvoke& invoke, const ArgList& args,
-                               cmd::CommandContext& context, const cmd::Invocation& logged) {
+hefesto::cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInvoke& invoke, const ArgList& args,
+                               hefesto::cmd::CommandContext& context, const hefesto::cmd::Invocation& logged) {
   editor::EditorState* editor = context.editor();
   const bool compat = context.project().compat.magic_compat;
   std::optional<undo::StepMark> mark;
@@ -53,7 +53,7 @@ cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInvoke& invo
     }
   }
   if (!reply.ok) {
-    return raised_with(diag::make(codes::kCommandFailed, desc.full_name() + " failed with status " +
+    return raised_with(hefesto::diag::make(codes::kCommandFailed, desc.full_name() + " failed with status " +
                                                              std::to_string(reply.status) +
                                                              (desc.mutates ? "; its edits were undone" : "")),
                        std::move(reply.diagnostics));
@@ -61,7 +61,7 @@ cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInvoke& invo
   if (!reply.value.ok()) {
     return raised_with(reply.value.error(), std::move(reply.diagnostics));
   }
-  cmd::CommandResult result = cmd::CommandResult::success(std::move(reply.value).value());
+  hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::success(std::move(reply.value).value());
   result.diagnostics = std::move(reply.diagnostics);
   return result;
 }
@@ -77,51 +77,51 @@ void roll_back_since(editor::EditorState& editor, const undo::StepMark& mark, bo
   log.discard_redo();  // a failed command leaves nothing to redo
 }
 
-cmd::Handler make_command_handler(Session& session, CommandDesc desc, PluginInvoke invoke) {
-  return [&session, desc = std::move(desc), invoke = std::move(invoke)](cmd::CommandContext& context,
-                                                                        const cmd::Invocation& invocation) {
+hefesto::cmd::Handler make_command_handler(Session& session, CommandDesc desc, PluginInvoke invoke) {
+  return [&session, desc = std::move(desc), invoke = std::move(invoke)](hefesto::cmd::CommandContext& context,
+                                                                        const hefesto::cmd::Invocation& invocation) {
     const ParseContext parse{context.editor(), context.project().compat.magic_compat};
     auto args = parse_args(desc.schema, std::span<const std::string>{invocation.args}, parse);
     if (!args.ok()) {
-      diag::Diagnostic error = args.error();
+      hefesto::diag::Diagnostic error = args.error();
       error.text = desc.full_name() + ": " + error.text;
       return raised_with(std::move(error), {});
     }
-    cmd::Invocation logged = canonical_invocation(desc, args.value(), invocation);
+    hefesto::cmd::Invocation logged = canonical_invocation(desc, args.value(), invocation);
     const Session::Callback callback{session};
-    cmd::CommandResult result = call_plugin(desc, invoke, args.value(), context, logged);
+    hefesto::cmd::CommandResult result = call_plugin(desc, invoke, args.value(), context, logged);
     result.logged_as = std::move(logged);
     return result;
   };
 }
 
-std::optional<diag::Diagnostic> register_plugin_command(cmd::CommandRegistry& registry, Session& session,
+std::optional<hefesto::diag::Diagnostic> register_plugin_command(hefesto::cmd::CommandRegistry& registry, Session& session,
                                                         CommandDesc desc, PluginInvoke invoke) {
-  cmd::CommandSpec spec;
+  hefesto::cmd::CommandSpec spec;
   spec.name = desc.full_name();
   spec.synopsis = desc.synopsis.empty() ? spec.name : desc.synopsis;
   spec.help = desc.help;
   spec.handler = make_command_handler(session, std::move(desc), std::move(invoke));
-  return registry.add(std::move(spec), cmd::kScriptClient);
+  return registry.add(std::move(spec), hefesto::cmd::kScriptClient);
 }
 
 namespace {
 
 RunOutcome refuse(RunStatus status, std::string_view code, std::string text) {
-  return RunOutcome{status, cmd::CommandResult::failure(diag::make(code, std::move(text)))};
+  return RunOutcome{status, hefesto::cmd::CommandResult::failure(hefesto::diag::make(code, std::move(text)))};
 }
 
 // The one command of `line`, or why there is none.
-std::optional<cmd::Invocation> single_command(std::string_view line) {
+std::optional<hefesto::cmd::Invocation> single_command(std::string_view line) {
   ui::SplitLine split = ui::split_command_line(line);
   if (split.unmatched_quote || split.commands.size() != 1 || split.commands.front().empty()) {
     return std::nullopt;
   }
   std::vector<std::string>& words = split.commands.front();
-  cmd::Invocation invocation;
+  hefesto::cmd::Invocation invocation;
   invocation.name = std::move(words.front());
   invocation.args.assign(std::make_move_iterator(words.begin() + 1), std::make_move_iterator(words.end()));
-  invocation.origin = cmd::Origin::plugin;
+  invocation.origin = hefesto::cmd::Origin::plugin;
   return invocation;
 }
 
@@ -132,7 +132,7 @@ RunOutcome run_command(Session& session, std::string_view line, const ClassCheck
     return refuse(RunStatus::wrong_thread, codes::kWrongThread,
                   "run_command was called from a thread other than the command thread; nothing ran");
   }
-  cmd::Dispatcher* dispatcher = session.dispatcher();
+  hefesto::cmd::Dispatcher* dispatcher = session.dispatcher();
   if (dispatcher == nullptr) {
     return refuse(RunStatus::no_session, codes::kRunRefused, "run_command: no session is attached; nothing ran");
   }
@@ -140,19 +140,19 @@ RunOutcome run_command(Session& session, std::string_view line, const ClassCheck
     return refuse(RunStatus::recursion, codes::kRecursion,
                   "run_command nested deeper than 16 levels; nothing ran");
   }
-  std::optional<cmd::Invocation> invocation = single_command(line);
+  std::optional<hefesto::cmd::Invocation> invocation = single_command(line);
   if (!invocation) {
     return refuse(RunStatus::refused, codes::kRunRefused, "run_command takes exactly one command; nothing ran");
   }
-  const cmd::CommandLookup found = dispatcher->registry().resolve(invocation->name, dispatcher->client(), true,
-                                                                  cmd::NameLookup::exact);
-  if (found.status != cmd::LookupStatus::found) {
-    return RunOutcome{RunStatus::not_found, cmd::CommandResult::failure(diag::make(
-                                                 codes::kRunRefused, cmd::invalid_command_name(invocation->name)))};
+  const hefesto::cmd::CommandLookup found = dispatcher->registry().resolve(invocation->name, dispatcher->client(), true,
+                                                                  hefesto::cmd::NameLookup::exact);
+  if (found.status != hefesto::cmd::LookupStatus::found) {
+    return RunOutcome{RunStatus::not_found, hefesto::cmd::CommandResult::failure(hefesto::diag::make(
+                                                 codes::kRunRefused, hefesto::cmd::invalid_command_name(invocation->name)))};
   }
   if (check) {
-    if (std::optional<diag::Diagnostic> refused = check(*invocation)) {
-      return RunOutcome{RunStatus::refused, cmd::CommandResult::failure(std::move(*refused))};
+    if (std::optional<hefesto::diag::Diagnostic> refused = check(*invocation)) {
+      return RunOutcome{RunStatus::denied, hefesto::cmd::CommandResult::failure(std::move(*refused))};
     }
   }
   if (!session.take_command()) {

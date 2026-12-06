@@ -30,13 +30,13 @@ bool ResultBudget::take_bytes(std::size_t bytes) noexcept {
   return true;
 }
 
-diag::Diagnostic result_too_large(std::string_view command) {
-  return diag::make(codes::kResultTooLarge, std::string{command} +
+hefesto::diag::Diagnostic result_too_large(std::string_view command) {
+  return hefesto::diag::make(codes::kResultTooLarge, std::string{command} +
                                                 ": the result is larger than 1000000 list elements or 64 MiB of "
                                                 "text; the call failed");
 }
 
-std::string format_result(const cmd::Value& value) {
+std::string format_result(const hefesto::cmd::Value& value) {
   // cmd::Value's Tcl form is the Q-PLUGIN-13 form: shortest round-trip
   // doubles with ".0" on integral values, and Tcl list quoting.
   return value.to_string();
@@ -56,14 +56,14 @@ std::string format_arg(const ArgValue& value) {
         } else if constexpr (std::is_same_v<T, std::string>) {
           return v;
         } else {
-          return cmd::Value{v}.to_string();
+          return hefesto::cmd::Value{v}.to_string();
         }
       },
       value.data);
 }
 
-cmd::Invocation canonical_invocation(const CommandDesc& desc, const ArgList& values, const cmd::Invocation& typed) {
-  cmd::Invocation logged;
+hefesto::cmd::Invocation canonical_invocation(const CommandDesc& desc, const ArgList& values, const hefesto::cmd::Invocation& typed) {
+  hefesto::cmd::Invocation logged;
   logged.name = desc.full_name();
   logged.origin = typed.origin;
   logged.source = typed.source;
@@ -78,7 +78,7 @@ cmd::Invocation canonical_invocation(const CommandDesc& desc, const ArgList& val
 }
 
 std::string canonical_log_line(const CommandDesc& desc, const ArgList& values) {
-  return cmd::format_command_line(canonical_invocation(desc, values, cmd::Invocation{}));
+  return hefesto::cmd::format_command_line(canonical_invocation(desc, values, hefesto::cmd::Invocation{}));
 }
 
 }  // namespace hefesto::plugin::bridge

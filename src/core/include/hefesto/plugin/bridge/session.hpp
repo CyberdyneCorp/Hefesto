@@ -51,12 +51,12 @@ class Session {
   /// Attaches the session's dispatcher and records the calling thread as
   /// the command thread (Q-PLUGIN-11). Called on the thread that runs the
   /// dispatcher, when the session starts.
-  void attach(cmd::Dispatcher& dispatcher) noexcept;
+  void attach(hefesto::cmd::Dispatcher& dispatcher) noexcept;
   /// Forgets the dispatcher (session end); every command-thread function
   /// then answers HF_E_STATE.
   void detach() noexcept;
 
-  [[nodiscard]] cmd::Dispatcher* dispatcher() const noexcept { return dispatcher_; }
+  [[nodiscard]] hefesto::cmd::Dispatcher* dispatcher() const noexcept { return dispatcher_; }
   [[nodiscard]] editor::EditorState* editor() const noexcept;
   /// The calling thread is the command thread.
   [[nodiscard]] bool on_command_thread() const noexcept;
@@ -98,7 +98,7 @@ class Session {
   };
 
  private:
-  cmd::Dispatcher* dispatcher_ = nullptr;
+  hefesto::cmd::Dispatcher* dispatcher_ = nullptr;
   std::atomic<std::thread::id> command_thread_{};
   int depth_ = 0;
   std::vector<std::uint64_t> budgets_;

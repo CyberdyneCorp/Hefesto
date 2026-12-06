@@ -48,15 +48,15 @@ bool valid_extension(std::string_view ext) noexcept {
   return std::all_of(ext.begin() + 1, ext.end(), [](char c) { return lower_alnum(c) || c == '_' || c == '-'; });
 }
 
-diag::Diagnostic bad_format(std::string_view id, std::string text) {
-  return diag::make(codes::kBadFormat, "format \"" + std::string{id.substr(0, 64)} + "\": " + std::move(text));
+hefesto::diag::Diagnostic bad_format(std::string_view id, std::string text) {
+  return hefesto::diag::make(codes::kBadFormat, "format \"" + std::string{id.substr(0, 64)} + "\": " + std::move(text));
 }
 
-diag::Diagnostic limit(std::string text) {
-  return diag::make(codes::kRegistrationLimit, std::move(text));
+hefesto::diag::Diagnostic limit(std::string text) {
+  return hefesto::diag::make(codes::kRegistrationLimit, std::move(text));
 }
 
-diag::Status validate_strings(const FormatInfo& info) {
+hefesto::diag::Status validate_strings(const FormatInfo& info) {
   if (info.id.size() > kMaxDescriptorStringBytes || info.display_name.size() > kMaxDescriptorStringBytes) {
     return limit("a format descriptor string is longer than 4 KiB");
   }
@@ -67,7 +67,7 @@ diag::Status validate_strings(const FormatInfo& info) {
                   [](const std::string& e) { return e.size() > kMaxDescriptorStringBytes; })) {
     return limit("a format descriptor string is longer than 4 KiB");
   }
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 bool claims(std::string_view extensions, std::string_view ext) noexcept {
@@ -119,7 +119,7 @@ const BuiltinFormat* find_builtin_format(std::string_view id) noexcept {
   return it == kBuiltins.end() ? nullptr : it;
 }
 
-diag::Status FormatRegistry::validate(std::string_view prefix, const FormatInfo& info) {
+hefesto::diag::Status FormatRegistry::validate(std::string_view prefix, const FormatInfo& info) {
   if (auto strings = validate_strings(info); !strings.ok()) {
     return strings;
   }
@@ -136,14 +136,14 @@ diag::Status FormatRegistry::validate(std::string_view prefix, const FormatInfo&
       return bad_format(info.id, "extension \"" + ext.substr(0, 32) + "\" is not a dot and 1-16 of [a-z0-9_-]");
     }
   }
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 std::size_t FormatRegistry::count_of(std::string_view prefix, Direction direction) const {
   return direction == Direction::import ? count_prefix(importers_, prefix) : count_prefix(exporters_, prefix);
 }
 
-diag::Status FormatRegistry::add_importer(std::string_view prefix, FormatInfo info, ImportFn run) {
+hefesto::diag::Status FormatRegistry::add_importer(std::string_view prefix, FormatInfo info, ImportFn run) {
   if (count_of(prefix, Direction::import) >= kMaxImportersPerPlugin) {
     return limit("plugin \"" + std::string{prefix} + "\" already registered 64 importers");
   }
@@ -151,14 +151,14 @@ diag::Status FormatRegistry::add_importer(std::string_view prefix, FormatInfo in
     return valid;
   }
   if (importers_.contains(info.id)) {
-    return diag::make(codes::kDuplicateFormat, "importer \"" + info.id + "\" is already registered");
+    return hefesto::diag::make(codes::kDuplicateFormat, "importer \"" + info.id + "\" is already registered");
   }
   std::string id = info.id;
   importers_.emplace(std::move(id), Importer{std::string{prefix}, std::move(info), std::move(run)});
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
-diag::Status FormatRegistry::add_exporter(std::string_view prefix, FormatInfo info, ExportFn run) {
+hefesto::diag::Status FormatRegistry::add_exporter(std::string_view prefix, FormatInfo info, ExportFn run) {
   if (count_of(prefix, Direction::export_) >= kMaxExportersPerPlugin) {
     return limit("plugin \"" + std::string{prefix} + "\" already registered 64 exporters");
   }
@@ -166,11 +166,11 @@ diag::Status FormatRegistry::add_exporter(std::string_view prefix, FormatInfo in
     return valid;
   }
   if (exporters_.contains(info.id)) {
-    return diag::make(codes::kDuplicateFormat, "exporter \"" + info.id + "\" is already registered");
+    return hefesto::diag::make(codes::kDuplicateFormat, "exporter \"" + info.id + "\" is already registered");
   }
   std::string id = info.id;
   exporters_.emplace(std::move(id), Exporter{std::string{prefix}, std::move(info), std::move(run)});
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 void FormatRegistry::remove(std::string_view prefix) {

@@ -148,7 +148,7 @@ TEST_CASE("Namespaced property", "[cap:plugin-api][req:Layout access]") {
   const snapshot::Snapshot snap = snapshot::take(s.editor(), s.editor().cells.find("inv"));
   const auto* value = snap.cell(*snap.data().root)->properties.find("viafix:pitch");
   REQUIRE(value != nullptr);
-  CHECK(snapshot::property_text(*value) == "0.34");
+  CHECK(hefesto::db::property_text(*value) == "0.34");
   s.ok("save inv");
   const std::string mag = s.files().read("inv.mag").value();
   CHECK(mag.find("string viafix:pitch 0.34") != std::string::npos);

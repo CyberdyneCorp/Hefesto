@@ -38,11 +38,11 @@ struct ParseContext {
 };
 
 /// Parses `args` (the words after the command name) against `schema`.
-[[nodiscard]] diag::Outcome<ArgList> parse_args(const Schema& schema, std::span<const std::string> args,
+[[nodiscard]] hefesto::diag::Outcome<ArgList> parse_args(const Schema& schema, std::span<const std::string> args,
                                                 const ParseContext& context);
 
 /// Parses one value word as `spec`'s type (also used for defaults).
-[[nodiscard]] diag::Outcome<ArgValue> parse_value(const ArgSpec& spec, std::string_view text,
+[[nodiscard]] hefesto::diag::Outcome<ArgValue> parse_value(const ArgSpec& spec, std::string_view text,
                                                   const ParseContext& context);
 
 /// True when `text` is well-formed UTF-8 without a NUL byte.

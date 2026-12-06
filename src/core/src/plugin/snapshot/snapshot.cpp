@@ -97,31 +97,6 @@ class Copier {
   std::map<const db::CellDef*, std::uint32_t> index_;
 };
 
-struct PropertyText {
-  std::string operator()(const std::string& v) const { return v; }
-  std::string operator()(const db::IntegerList& v) const { return join(v.values); }
-  std::string operator()(const db::DimensionList& v) const { return join(v.values); }
-  std::string operator()(const db::DoubleList& v) const { return join(v.values); }
-  std::string operator()(const db::PlaneValue& v) const {
-    std::string out;
-    for (const db::Rect& r : db::plane_property_tiles(v)) {
-      for (const db::Coord c : {r.x0, r.y0, r.x1, r.y1}) {
-        out += (out.empty() ? "" : " ") + std::to_string(c);
-      }
-    }
-    return out;
-  }
-
-  template <typename T>
-  static std::string join(const std::vector<T>& values) {
-    std::string out;
-    for (const T v : values) {
-      out += (out.empty() ? "" : " ") + std::to_string(v);
-    }
-    return out;
-  }
-};
-
 }  // namespace
 
 std::optional<std::uint32_t> Snapshot::find_cell(std::string_view name) const {
@@ -172,10 +147,6 @@ Snapshot take(editor::EditorState& editor, const db::CellDef* root) {
   data->box_cell = box_root != nullptr ? box_root->name() : std::string{};
   data->edit_cell = editor.edit_cell != nullptr ? editor.edit_cell->name() : std::string{};
   return Snapshot{std::move(data)};
-}
-
-std::string property_text(const db::PropertyValue& value) {
-  return std::visit(PropertyText{}, value);
 }
 
 std::optional<PaintIter> begin(const Snapshot& snapshot, std::uint32_t cell, std::uint32_t layer,

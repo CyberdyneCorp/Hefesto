@@ -25,8 +25,8 @@ namespace hefesto::plugin::bridge {
 
 namespace {
 
-diag::Diagnostic bad(std::string_view name, std::string text) {
-  return diag::make(codes::kBadArgument, "argument -" + std::string{name} + ": " + std::move(text));
+hefesto::diag::Diagnostic bad(std::string_view name, std::string text) {
+  return hefesto::diag::make(codes::kBadArgument, "argument -" + std::string{name} + ": " + std::move(text));
 }
 
 std::string quoted(std::string_view text) {
@@ -74,7 +74,7 @@ bool valid_sequence(std::string_view text, std::size_t i, std::size_t length) no
   return !(lead == 0xF4U && second > 0x8FU);  // past U+10FFFF
 }
 
-diag::Outcome<ArgValue> parse_integer(const ArgSpec& spec, std::string_view text) {
+hefesto::diag::Outcome<ArgValue> parse_integer(const ArgSpec& spec, std::string_view text) {
   std::int64_t value = 0;
   const char* end = text.data() + text.size();
   const auto [ptr, ec] = std::from_chars(text.data(), end, value);
@@ -84,7 +84,7 @@ diag::Outcome<ArgValue> parse_integer(const ArgSpec& spec, std::string_view text
   return ArgValue{spec.type, value};
 }
 
-diag::Outcome<ArgValue> parse_real(const ArgSpec& spec, std::string_view text) {
+hefesto::diag::Outcome<ArgValue> parse_real(const ArgSpec& spec, std::string_view text) {
   // A decimal or exponent number only: no leading blanks, hex floats,
   // `inf` or `nan` (std::from_chars for doubles needs macOS 26).
   constexpr std::string_view kNumberChars = "0123456789+-.eE";
@@ -98,7 +98,7 @@ diag::Outcome<ArgValue> parse_real(const ArgSpec& spec, std::string_view text) {
   return ArgValue{spec.type, value};
 }
 
-diag::Outcome<ArgValue> parse_boolean(const ArgSpec& spec, std::string_view text) {
+hefesto::diag::Outcome<ArgValue> parse_boolean(const ArgSpec& spec, std::string_view text) {
   // Tcl's boolean words (Tcl_GetBoolean without the unique abbreviations).
   constexpr std::array<std::pair<std::string_view, bool>, 8> kWords = {
       {{"1", true}, {"0", false}, {"true", true}, {"false", false}, {"yes", true}, {"no", false}, {"on", true},
@@ -114,22 +114,22 @@ diag::Outcome<ArgValue> parse_boolean(const ArgSpec& spec, std::string_view text
   return bad(spec.name, quoted(text) + " is not a boolean (1 0 true false yes no on off)");
 }
 
-diag::Outcome<ArgValue> parse_coord(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
+hefesto::diag::Outcome<ArgValue> parse_coord(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
   if (context.editor == nullptr) {
     return parse_integer(ArgSpec{spec.name, ArgType::coord, spec.required, {}, {}}, text);
   }
   // The `box` command's coordinate syntax; its "assuming 0" warning for a
   // word that is not a coordinate is a refusal here.
-  diag::CollectingSink warnings;
-  const cmd::CoordinateUnits units = editor::coordinate_units(*context.editor, context.magic_compat);
-  const auto value = cmd::parse_distance(text, units, cmd::DistanceRequest{}, &warnings);
+  hefesto::diag::CollectingSink warnings;
+  const hefesto::cmd::CoordinateUnits units = editor::coordinate_units(*context.editor, context.magic_compat);
+  const auto value = hefesto::cmd::parse_distance(text, units, hefesto::cmd::DistanceRequest{}, &warnings);
   if (text.empty() || !value.ok() || !warnings.snapshot().empty()) {
     return bad(spec.name, quoted(text) + " is not a coordinate");
   }
   return ArgValue{spec.type, std::int64_t{value.value()}};
 }
 
-diag::Outcome<ArgValue> parse_layer(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
+hefesto::diag::Outcome<ArgValue> parse_layer(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
   if (context.editor == nullptr || context.editor->technology == nullptr) {
     return bad(spec.name, "no technology is loaded");
   }
@@ -141,7 +141,7 @@ diag::Outcome<ArgValue> parse_layer(const ArgSpec& spec, std::string_view text, 
   return ArgValue{spec.type, std::string{technology.type_name(*found.id)}};
 }
 
-diag::Outcome<ArgValue> parse_cell(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
+hefesto::diag::Outcome<ArgValue> parse_cell(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
   const db::CellDef* def = context.editor != nullptr ? context.editor->cells.find(text) : nullptr;
   if (def == nullptr || def->flags().internal) {
     return bad(spec.name, quoted(text) + " is not a loaded cell");
@@ -149,7 +149,7 @@ diag::Outcome<ArgValue> parse_cell(const ArgSpec& spec, std::string_view text, c
   return ArgValue{spec.type, std::string{text}};
 }
 
-diag::Outcome<ArgValue> parse_enumeration(const ArgSpec& spec, std::string_view text) {
+hefesto::diag::Outcome<ArgValue> parse_enumeration(const ArgSpec& spec, std::string_view text) {
   if (std::find(spec.enum_values.begin(), spec.enum_values.end(), text) == spec.enum_values.end()) {
     std::string choices;
     for (const auto& v : spec.enum_values) {
@@ -172,14 +172,14 @@ const ArgSpec* find_spec(const Schema& schema, std::string_view name, std::size_
 
 // The given words into `given` (one word per schema argument): the
 // unknown, repeated and value-less names are refused here.
-diag::Status collect_given(const Schema& schema, std::span<const std::string> args,
+hefesto::diag::Status collect_given(const Schema& schema, std::span<const std::string> args,
                            std::vector<std::optional<std::string_view>>& given) {
   for (std::size_t i = 0; i < args.size(); i += 2) {
     const std::string_view word = args[i];
     const std::string_view name = word.size() > 1 && word.front() == '-' ? word.substr(1) : std::string_view{};
     std::size_t index = 0;
     if (name.empty() || find_spec(schema, name, index) == nullptr) {
-      return diag::make(codes::kBadArgument, "unknown argument " + quoted(word) + " (arguments are -<name> <value>)");
+      return hefesto::diag::make(codes::kBadArgument, "unknown argument " + quoted(word) + " (arguments are -<name> <value>)");
     }
     if (given[index]) {
       return bad(name, "given twice");
@@ -189,7 +189,7 @@ diag::Status collect_given(const Schema& schema, std::span<const std::string> ar
     }
     given[index] = args[i + 1];
   }
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 }  // namespace
@@ -213,7 +213,7 @@ bool valid_utf8_without_nul(std::string_view text) noexcept {
   return true;
 }
 
-diag::Outcome<ArgValue> parse_value(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
+hefesto::diag::Outcome<ArgValue> parse_value(const ArgSpec& spec, std::string_view text, const ParseContext& context) {
   if (text.size() > kMaxStringArgBytes) {
     return bad(spec.name, "the value is longer than 1 MiB");
   }
@@ -241,7 +241,7 @@ diag::Outcome<ArgValue> parse_value(const ArgSpec& spec, std::string_view text, 
   return bad(spec.name, "unknown argument type");
 }
 
-diag::Outcome<ArgList> parse_args(const Schema& schema, std::span<const std::string> args,
+hefesto::diag::Outcome<ArgList> parse_args(const Schema& schema, std::span<const std::string> args,
                                   const ParseContext& context) {
   std::vector<std::optional<std::string_view>> given(schema.args.size());
   if (auto collected = collect_given(schema, args, given); !collected.ok()) {

@@ -92,7 +92,7 @@ TEST_CASE("run_command takes one known command", "[cap:plugin-api][req:Threading
     }
     return std::nullopt;
   };
-  CHECK(bridge::run_command(s.session(), "quit", refusal).status == RunStatus::refused);
+  CHECK(bridge::run_command(s.session(), "quit", refusal).status == RunStatus::denied);
   hefesto::plugin::bridge::Session detached;
   CHECK(bridge::run_command(detached, "box").status == RunStatus::wrong_thread);
 }

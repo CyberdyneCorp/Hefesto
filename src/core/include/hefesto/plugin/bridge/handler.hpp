@@ -52,24 +52,24 @@ struct PluginReply {
   std::int32_t status = 0;   // the hf_status the plugin returned
   /// The converted result, or the PLUGIN-CMD-004 refusal of a result past
   /// its caps (the call then fails and is rolled back).
-  diag::Outcome<cmd::Value> value = cmd::Value{};
+  hefesto::diag::Outcome<hefesto::cmd::Value> value = hefesto::cmd::Value{};
   /// Diagnostics the plugin emitted during the call (already rewritten by
   /// the ABI emitter), attached to the command result.
-  std::vector<diag::Diagnostic> diagnostics;
+  std::vector<hefesto::diag::Diagnostic> diagnostics;
 };
 
 /// Calls the plugin's handler with the parsed arguments (the ABI glue
 /// builds the hf_value array; tests pass a fake).
-using PluginInvoke = std::function<PluginReply(const ArgList& args, cmd::CommandContext& context)>;
+using PluginInvoke = std::function<PluginReply(const ArgList& args, hefesto::cmd::CommandContext& context)>;
 
 /// The cmd::Handler of `desc` (design D10).
-[[nodiscard]] cmd::Handler make_command_handler(Session& session, CommandDesc desc, PluginInvoke invoke);
+[[nodiscard]] hefesto::cmd::Handler make_command_handler(Session& session, CommandDesc desc, PluginInvoke invoke);
 
 /// Registers `desc` in `registry` with make_command_handler(). Plugin
 /// commands go into the exact-name table (cmd::kScriptClient), so an
 /// abbreviated lookup never matches them ("Plugin commands in the command
 /// API"; `viafix::st` does not resolve).
-[[nodiscard]] std::optional<diag::Diagnostic> register_plugin_command(cmd::CommandRegistry& registry,
+[[nodiscard]] std::optional<hefesto::diag::Diagnostic> register_plugin_command(hefesto::cmd::CommandRegistry& registry,
                                                                       Session& session, CommandDesc desc,
                                                                       PluginInvoke invoke);
 
@@ -85,18 +85,19 @@ enum class RunStatus : std::uint8_t {
   wrong_thread,  // not on the command thread (HF_E_WRONG_THREAD); nothing ran
   recursion,     // the 17th nesting level (HF_E_RECURSION); nothing ran
   limit,         // past the per-callback command budget (HF_E_LIMIT); nothing ran
-  refused,       // not one command, or its class is refused for plugins; nothing ran
+  refused,       // not exactly one command; nothing ran
+  denied,        // the command's class is refused for this plugin (HF_E_PERMISSION); nothing ran
   no_session,    // no dispatcher attached (HF_E_STATE); nothing ran
 };
 
 struct RunOutcome {
   RunStatus status = RunStatus::ok;
-  cmd::CommandResult result;
+  hefesto::cmd::CommandResult result;
 };
 
 /// Decides whether a plugin may run `invocation` (the command class check
 /// of PERM, Q-PLUGIN-18); nullopt: allowed.
-using ClassCheck = std::function<std::optional<diag::Diagnostic>(const cmd::Invocation& invocation)>;
+using ClassCheck = std::function<std::optional<hefesto::diag::Diagnostic>(const hefesto::cmd::Invocation& invocation)>;
 
 /// `host->run_command(line)` (design D9): checked against the command
 /// thread, the nesting depth, the callback's command budget and `check`,

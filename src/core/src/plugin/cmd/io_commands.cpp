@@ -44,8 +44,8 @@ std::map<const editor::EditorState*, IoServices*>& attachments() {
 constexpr std::string_view kImportSynopsis = "import -format <id> <file> | -list";
 constexpr std::string_view kExportSynopsis = "export -format <id> [-cell <name>] <file> | -list";
 
-cmd::CommandResult usage(std::string_view synopsis) {
-  return cmd::CommandResult::failure(diag::make(codes::kUsage, "usage: " + std::string{synopsis}));
+hefesto::cmd::CommandResult usage(std::string_view synopsis) {
+  return hefesto::cmd::CommandResult::failure(hefesto::diag::make(codes::kUsage, "usage: " + std::string{synopsis}));
 }
 
 struct Request {
@@ -91,17 +91,17 @@ std::string list_text(const io::FormatRegistry* formats, io::Direction direction
   return out;
 }
 
-cmd::CommandResult unknown_format(std::string_view command, std::string_view id, io::Direction direction) {
+hefesto::cmd::CommandResult unknown_format(std::string_view command, std::string_view id, io::Direction direction) {
   std::string text = std::string{command} + ": no plugin format has id \"" + std::string{id} + "\"";
   if (const io::BuiltinFormat* builtin = io::find_builtin_format(id)) {
     const std::string_view use = direction == io::Direction::import ? builtin->read_command : builtin->write_command;
     text += "; \"" + std::string{id} + "\" is a built-in format: use `" + std::string{use} + "`";
   }
-  return cmd::CommandResult::failure(diag::make(codes::kUnknownFormat, std::move(text)));
+  return hefesto::cmd::CommandResult::failure(hefesto::diag::make(codes::kUnknownFormat, std::move(text)));
 }
 
-cmd::CommandResult plugin_failed(std::string text, bridge::PluginReply reply) {
-  cmd::CommandResult result = cmd::CommandResult::failure(diag::make(codes::kPluginFailed, std::move(text)));
+hefesto::cmd::CommandResult plugin_failed(std::string text, bridge::PluginReply reply) {
+  hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::failure(hefesto::diag::make(codes::kPluginFailed, std::move(text)));
   result.diagnostics.insert(result.diagnostics.begin(), std::make_move_iterator(reply.diagnostics.begin()),
                             std::make_move_iterator(reply.diagnostics.end()));
   return result;
@@ -109,7 +109,7 @@ cmd::CommandResult plugin_failed(std::string text, bridge::PluginReply reply) {
 
 // --- import ---------------------------------------------------------------
 
-cmd::CommandResult run_import(cmd::CommandContext& context, const Request& request, IoServices& services) {
+hefesto::cmd::CommandResult run_import(hefesto::cmd::CommandContext& context, const Request& request, IoServices& services) {
   const io::FormatRegistry::Importer* importer = services.formats->find_importer(request.format);
   if (importer == nullptr) {
     return unknown_format("import", request.format, io::Direction::import);
@@ -119,7 +119,7 @@ cmd::CommandResult run_import(cmd::CommandContext& context, const Request& reque
       io::byte_cap(editor != nullptr ? &editor->settings : nullptr, io::kImportMaxBytesSetting, io::kDefaultImportMaxBytes);
   auto source = io::FileSource::open(context.services().files, request.file, cap);
   if (!source.ok()) {
-    return cmd::CommandResult::failure(source.error());
+    return hefesto::cmd::CommandResult::failure(source.error());
   }
   io::HostIStream input{*source.value()};
   std::optional<undo::StepMark> mark;
@@ -145,16 +145,16 @@ cmd::CommandResult run_import(cmd::CommandContext& context, const Request& reque
                              std::to_string(reply.status) + "; its edits were undone",
                          std::move(reply));
   }
-  cmd::CommandResult result = cmd::CommandResult::success();
+  hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::success();
   result.diagnostics = std::move(reply.diagnostics);
   return result;
 }
 
-cmd::CommandResult import_command(cmd::CommandContext& context, const cmd::Invocation& invocation) {
+hefesto::cmd::CommandResult import_command(hefesto::cmd::CommandContext& context, const hefesto::cmd::Invocation& invocation) {
   IoServices* services = attached(context.editor());
   io::FormatRegistry* formats = services != nullptr ? services->formats : nullptr;
   if (invocation.args.size() == 1 && invocation.args.front() == "-list") {
-    return cmd::CommandResult::success(list_text(formats, io::Direction::import));
+    return hefesto::cmd::CommandResult::success(list_text(formats, io::Direction::import));
   }
   const std::optional<Request> request = parse_request(invocation.args, false);
   if (!request) {
@@ -168,40 +168,40 @@ cmd::CommandResult import_command(cmd::CommandContext& context, const cmd::Invoc
 
 // --- export ---------------------------------------------------------------
 
-diag::Outcome<const db::CellDef*> export_cell(const cmd::CommandContext& context, const Request& request) {
+hefesto::diag::Outcome<const db::CellDef*> export_cell(const hefesto::cmd::CommandContext& context, const Request& request) {
   const editor::EditorState* editor = context.editor();
   const db::CellDef* def = nullptr;
   if (editor != nullptr) {
     def = request.cell.empty() ? editor->edit_cell : editor->cells.find(request.cell);
   }
   if (def == nullptr || def->flags().internal) {
-    return diag::make(codes::kNoCell, request.cell.empty() ? "export: there is no edit cell; use -cell <name>"
+    return hefesto::diag::make(codes::kNoCell, request.cell.empty() ? "export: there is no edit cell; use -cell <name>"
                                                            : "export: \"" + request.cell + "\" is not a loaded cell");
   }
   return def;
 }
 
-cmd::CommandResult run_export(cmd::CommandContext& context, const Request& request, IoServices& services) {
+hefesto::cmd::CommandResult run_export(hefesto::cmd::CommandContext& context, const Request& request, IoServices& services) {
   const io::FormatRegistry::Exporter* exporter = services.formats->find_exporter(request.format);
   if (exporter == nullptr) {
     return unknown_format("export", request.format, io::Direction::export_);
   }
   const auto def = export_cell(context, request);
   if (!def.ok()) {
-    return cmd::CommandResult::failure(def.error());
+    return hefesto::cmd::CommandResult::failure(def.error());
   }
   editor::EditorState& editor = *context.editor();
   const snapshot::Snapshot snap = snapshot::take(editor, def.value());
   auto output = io::AtomicOutput::create(context.services().files, request.file);
   if (!output.ok()) {
-    return cmd::CommandResult::failure(output.error());
+    return hefesto::cmd::CommandResult::failure(output.error());
   }
   io::HostOStream stream{*output.value(), io::byte_cap(&editor.settings, io::kExportMaxBytesSetting,
                                                        io::kDefaultExportMaxBytes)};
   bridge::PluginReply reply = exporter->run(snap, *snap.data().root, stream);
   if (stream.failure()) {
     output.value()->abort();
-    cmd::CommandResult result = cmd::CommandResult::failure(*stream.failure());
+    hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::failure(*stream.failure());
     result.diagnostics.insert(result.diagnostics.begin(), reply.diagnostics.begin(), reply.diagnostics.end());
     return result;
   }
@@ -212,18 +212,18 @@ cmd::CommandResult run_export(cmd::CommandContext& context, const Request& reque
                          std::move(reply));
   }
   if (auto committed = output.value()->commit(); !committed.ok()) {
-    return cmd::CommandResult::failure(committed.error());
+    return hefesto::cmd::CommandResult::failure(committed.error());
   }
-  cmd::CommandResult result = cmd::CommandResult::success();
+  hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::success();
   result.diagnostics = std::move(reply.diagnostics);
   return result;
 }
 
-cmd::CommandResult export_command(cmd::CommandContext& context, const cmd::Invocation& invocation) {
+hefesto::cmd::CommandResult export_command(hefesto::cmd::CommandContext& context, const hefesto::cmd::Invocation& invocation) {
   IoServices* services = attached(context.editor());
   io::FormatRegistry* formats = services != nullptr ? services->formats : nullptr;
   if (invocation.args.size() == 1 && invocation.args.front() == "-list") {
-    return cmd::CommandResult::success(list_text(formats, io::Direction::export_));
+    return hefesto::cmd::CommandResult::success(list_text(formats, io::Direction::export_));
   }
   const std::optional<Request> request = parse_request(invocation.args, true);
   if (!request) {
@@ -255,9 +255,9 @@ IoServices* attached(const editor::EditorState* editor) {
   return it == attachments().end() ? nullptr : it->second;
 }
 
-bool register_import_command(cmd::CommandRegistry& registry) {
+bool register_import_command(hefesto::cmd::CommandRegistry& registry) {
   return !registry
-              .add(cmd::CommandSpec{"import", std::string{kImportSynopsis},
+              .add(hefesto::cmd::CommandSpec{"import", std::string{kImportSynopsis},
                                     "Reads a file with a plugin importer (plugin formats only; built-in formats "
                                     "keep their own commands). -list prints the plugin import formats: id, name, "
                                     "extensions, data kind.",
@@ -265,9 +265,9 @@ bool register_import_command(cmd::CommandRegistry& registry) {
               .has_value();
 }
 
-bool register_export_command(cmd::CommandRegistry& registry) {
+bool register_export_command(hefesto::cmd::CommandRegistry& registry) {
   return !registry
-              .add(cmd::CommandSpec{"export", std::string{kExportSynopsis},
+              .add(hefesto::cmd::CommandSpec{"export", std::string{kExportSynopsis},
                                     "Writes a cell (default: the edit cell) and its hierarchy with a plugin "
                                     "exporter, atomically. -list prints the plugin export formats: id, name, "
                                     "extensions, data kind.",

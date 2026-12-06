@@ -109,11 +109,6 @@ class Snapshot {
 /// it is admitted at once (re-entrant).
 [[nodiscard]] Snapshot take(editor::EditorState& editor, const db::CellDef* root);
 
-/// The property's value as plugin text: a string as is, a list of numbers
-/// space-separated (DoubleList entries as stored), a plane value as its
-/// rectangles' coordinates.
-[[nodiscard]] std::string property_text(const db::PropertyValue& value);
-
 /// A pull iterator over one layer's tiles of one snapshot cell, clipped to
 /// an optional area ("Snapshot paint enumeration"). It holds the snapshot's
 /// data, so it is valid as long as it lives.

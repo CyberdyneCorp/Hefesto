@@ -36,25 +36,25 @@ std::uint64_t byte_cap(const app::SettingsStack* settings, std::string_view key,
 
 // --- FileSource ---------------------------------------------------------
 
-diag::Outcome<std::unique_ptr<FileSource>> FileSource::open(platform::FileSystem& files, const platform::Path& path,
+hefesto::diag::Outcome<std::unique_ptr<FileSource>> FileSource::open(platform::FileSystem& files, const platform::Path& path,
                                                             std::uint64_t max_bytes) {
   const auto size = files.size(path);
   if (!size.ok()) {
-    return diag::make(codes::kFileError, "cannot open \"" + path.generic_string() + "\": " + size.error().text);
+    return hefesto::diag::make(codes::kFileError, "cannot open \"" + path.generic_string() + "\": " + size.error().text);
   }
   if (size.value() > max_bytes) {
-    return diag::make(codes::kInputTooLarge, "\"" + path.generic_string() + "\" is " + std::to_string(size.value()) +
+    return hefesto::diag::make(codes::kInputTooLarge, "\"" + path.generic_string() + "\" is " + std::to_string(size.value()) +
                                                  " bytes, more than " + std::string{kImportMaxBytesSetting} + " (" +
                                                  std::to_string(max_bytes) + "); the importer was not called");
   }
   return std::unique_ptr<FileSource>(new FileSource(files, path, size.value()));
 }
 
-diag::Outcome<std::size_t> FileSource::read_at(std::uint64_t offset, std::span<std::byte> out) {
+hefesto::diag::Outcome<std::size_t> FileSource::read_at(std::uint64_t offset, std::span<std::byte> out) {
   if (!bytes_) {
     auto read = files_.read_at_most(path_, static_cast<std::size_t>(size_));
     if (!read.ok()) {
-      return diag::make(codes::kFileError, "cannot read \"" + path_.generic_string() + "\": " + read.error().text);
+      return hefesto::diag::make(codes::kFileError, "cannot read \"" + path_.generic_string() + "\": " + read.error().text);
     }
     bytes_ = std::move(read).value();
   }
@@ -68,7 +68,7 @@ diag::Outcome<std::size_t> FileSource::read_at(std::uint64_t offset, std::span<s
 
 // --- HostIStream --------------------------------------------------------
 
-diag::Outcome<std::size_t> HostIStream::read(std::span<std::byte> out) {
+hefesto::diag::Outcome<std::size_t> HostIStream::read(std::span<std::byte> out) {
   auto count = source_.read_at(position_, out);
   if (count.ok()) {
     position_ += count.value();
@@ -86,12 +86,12 @@ bool HostIStream::seek(std::uint64_t offset) noexcept {
 
 // --- HostOStream --------------------------------------------------------
 
-diag::Status HostOStream::write(std::span<const std::byte> data) {
+hefesto::diag::Status HostOStream::write(std::span<const std::byte> data) {
   if (failure_) {
     return *failure_;
   }
   if (data.size() > max_bytes_ - written_) {
-    failure_ = diag::make(codes::kOutputTooLarge, "the export output passed " + std::string{kExportMaxBytesSetting} +
+    failure_ = hefesto::diag::make(codes::kOutputTooLarge, "the export output passed " + std::string{kExportMaxBytesSetting} +
                                                       " (" + std::to_string(max_bytes_) + " bytes); the export failed");
     return *failure_;
   }
@@ -100,7 +100,7 @@ diag::Status HostOStream::write(std::span<const std::byte> data) {
     return status;
   }
   written_ += data.size();
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 // --- AtomicOutput -------------------------------------------------------
@@ -111,13 +111,13 @@ platform::Path AtomicOutput::temporary_path(const platform::Path& path) {
   return temporary;
 }
 
-diag::Outcome<std::unique_ptr<AtomicOutput>> AtomicOutput::create(platform::FileSystem& files,
+hefesto::diag::Outcome<std::unique_ptr<AtomicOutput>> AtomicOutput::create(platform::FileSystem& files,
                                                                   const platform::Path& path) {
   std::unique_ptr<AtomicOutput> output(new AtomicOutput(files, path));
   // A stale temporary file from an interrupted export is replaced.
   if (auto status = files.write_atomic(output->temporary_, {}); !status.ok()) {
     output->done_ = true;  // nothing to remove
-    return diag::make(codes::kFileError,
+    return hefesto::diag::make(codes::kFileError,
                       "cannot write \"" + output->temporary_.generic_string() + "\": " + status.error().text);
   }
   return output;
@@ -127,39 +127,39 @@ AtomicOutput::~AtomicOutput() {
   abort();
 }
 
-diag::Status AtomicOutput::write(std::span<const std::byte> data) {
+hefesto::diag::Status AtomicOutput::write(std::span<const std::byte> data) {
   const auto* bytes = reinterpret_cast<const char*>(data.data());  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
   buffer_.append(bytes, data.size());
   if (buffer_.size() >= kChunkBytes) {
     return flush();
   }
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
-diag::Status AtomicOutput::flush() {
+hefesto::diag::Status AtomicOutput::flush() {
   if (buffer_.empty()) {
-    return diag::Done{};
+    return hefesto::diag::Done{};
   }
   auto status = files_.append(temporary_, buffer_);
   buffer_.clear();
   if (!status.ok()) {
-    return diag::make(codes::kFileError,
+    return hefesto::diag::make(codes::kFileError,
                       "cannot write \"" + temporary_.generic_string() + "\": " + status.error().text);
   }
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
-diag::Status AtomicOutput::commit() {
+hefesto::diag::Status AtomicOutput::commit() {
   if (auto status = flush(); !status.ok()) {
     abort();
     return status;
   }
   if (auto status = files_.rename(temporary_, path_); !status.ok()) {
     abort();
-    return diag::make(codes::kFileError, "cannot replace \"" + path_.generic_string() + "\": " + status.error().text);
+    return hefesto::diag::make(codes::kFileError, "cannot replace \"" + path_.generic_string() + "\": " + status.error().text);
   }
   done_ = true;
-  return diag::Done{};
+  return hefesto::diag::Done{};
 }
 
 void AtomicOutput::abort() noexcept {

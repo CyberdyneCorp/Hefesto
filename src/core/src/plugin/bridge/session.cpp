@@ -10,7 +10,7 @@
 
 namespace hefesto::plugin::bridge {
 
-void Session::attach(cmd::Dispatcher& dispatcher) noexcept {
+void Session::attach(hefesto::cmd::Dispatcher& dispatcher) noexcept {
   dispatcher_ = &dispatcher;
   command_thread_.store(std::this_thread::get_id(), std::memory_order_release);
 }

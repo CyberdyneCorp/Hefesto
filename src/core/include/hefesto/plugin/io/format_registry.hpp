@@ -61,7 +61,7 @@ struct FormatInfo {
 
 /// Runs an importer: its input stream; it creates data only by running
 /// commands (the bridge's run_command).
-using ImportFn = std::function<bridge::PluginReply(HostIStream& input, cmd::CommandContext& context)>;
+using ImportFn = std::function<bridge::PluginReply(HostIStream& input, hefesto::cmd::CommandContext& context)>;
 /// Runs an exporter: the snapshot of the exported cell and the output.
 using ExportFn = std::function<bridge::PluginReply(const snapshot::Snapshot& snapshot, std::uint32_t cell,
                                                    HostOStream& output)>;
@@ -92,8 +92,8 @@ class FormatRegistry {
   /// Registers an importer of plugin `prefix` (its manifest prefix).
   /// Refusals: PLUGIN-IO-050 (bad descriptor), PLUGIN-IO-051 (duplicate
   /// id), PLUGIN-REG-004 (cap; the status is HF_E_LIMIT).
-  [[nodiscard]] diag::Status add_importer(std::string_view prefix, FormatInfo info, ImportFn run);
-  [[nodiscard]] diag::Status add_exporter(std::string_view prefix, FormatInfo info, ExportFn run);
+  [[nodiscard]] hefesto::diag::Status add_importer(std::string_view prefix, FormatInfo info, ImportFn run);
+  [[nodiscard]] hefesto::diag::Status add_exporter(std::string_view prefix, FormatInfo info, ExportFn run);
   /// Removes every format of plugin `prefix` (disable).
   void remove(std::string_view prefix);
 
@@ -117,7 +117,7 @@ class FormatRegistry {
   [[nodiscard]] std::vector<FormatChoice> for_extension(std::string_view extension, Direction direction) const;
 
   /// Checks a descriptor of plugin `prefix` (id, strings, extensions).
-  [[nodiscard]] static diag::Status validate(std::string_view prefix, const FormatInfo& info);
+  [[nodiscard]] static hefesto::diag::Status validate(std::string_view prefix, const FormatInfo& info);
 
  private:
   [[nodiscard]] std::size_t count_of(std::string_view prefix, Direction direction) const;
