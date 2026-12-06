@@ -1,0 +1,1 @@
+{"plugins":{"org.example.hello":{"enabled":false},"org.example.viafix":{"enabled":true,"grant":{"date":"2026-12-06","keyId":"K1","kind":"native","permissions":["layout.read","layout.write"]},"pinnedVersion":"1.2.0"}},"schema":1}

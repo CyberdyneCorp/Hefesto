@@ -373,11 +373,26 @@ Each workstream fills only its own subsection.
 
 ### ABI
 
+- `hefesto/plugin.h`: 22 host functions in `HF_FN_*` order (D5's list plus `snapshot_open`); snapshot queries return `HF_VALUE_LIST` trees whose memory the host owns until `release(ctx, owner)`; `hf_value.owner_token` hands plugin-owned results back through `hf_plugin_api.release`; arrays of structs use the first element's `struct_size` as the stride; `hf_str` is the two-field view of rule 4 without `struct_size`.
+- `struct hf_ctx_s { abi::PluginSlot* slot; }`; `abi::PluginSlot` (non-movable, owned by the registry): `id`, `version`, `prefix`, `api_major`, `api_minor_min`, `declared` (`declares(ExtensionKind)`), `state` (`SlotState`), `granted` (`perm::PermissionSet`), `compat`, `plugin_api`, `host_api`, `functions` (`HostFunctionTable`), `allocations` (`HostAllocations::adopt(handle, deleter)`), `emitter` (`diag::Emitter`), `in_init`, `registrations` (`RegistrationCounts[kind]`), `runtime` (`registry::Runtime*`, LOADER), `ctx()`, `origin()`; `slot_of(hf_ctx)`, `release_plugin_buffer(slot, ptr)`.
+- `abi::HostFunctionTable::set<HF_FN_X>(fn)` / `get<HF_FN_X>()` / `implemented(i)`; an implementation has the slot's exact C signature and is only called with a valid ctx, in a loaded state, after the permission check; a throw becomes `HF_E_INTERNAL` with `CMD-INTERNAL-001`. `void hefesto::plugin::<module>::install_host_functions(abi::HostFunctionTable&)` per module, called by `abi::install_all_host_functions` in the order abi, diag, manifest, registry, loader, perm, bridge, cmd, io, snapshot; `const hf_host_api& abi::make_host_table(PluginSlot&, const HostVersion& = HostVersion::current())`. ABI sets `release`, `has_fn`, `host_version`; diag sets `emit_diagnostic`.
+- `abi::read_struct<T>(const void*) -> std::optional<T>`, `read_struct_array<T>(first, count, what) -> Outcome<std::vector<T>>`, `check_str(hf_str, cap, what) -> Outcome<std::string_view>` (`kMaxDescriptorString` 4 KiB, `kMaxHelpText` 64 KiB, `kMaxStringArgument` 1 MiB), `status_of(diagnostic)`.
+- `abi::HostVersion` (`supported` (major, minor) pairs, `provisional`, `build_id`), `ManifestApi{major, minor_min}`, `check_manifest_api`, `check_plugin_api(entry_status, plugin_api, host)`, `negotiate(...)`, all `diag::Status`; codes PLUGIN-LOAD-001 (versions or build ids), -002 (entry status), -003 (short table).
+- `plugin::diag::Emitter`: `bind(id, version, prefix)`, `set_sink(Sink)`, `emit(const hf_diagnostic*)`, `emit_host(Diagnostic)`, `begin_callback()`/`end_callback() -> std::vector<PluginDiagnostic>`; `PluginDiagnostic{diagnostic, origin}`; `CallbackScope` RAII. The bridge wraps every plugin callback in begin/end and attaches the returned records to the command result.
+- `abi::DeprecationRecorder`, `session_deprecations()`, `note_deprecated_call(slot, function, replacement)`.
+- Codes: PLUGIN-REG-001 undeclared, -002 bad name, -003 outside init, -004 limit, -005 malformed (constants in `hefesto/plugin/abi/codes.hpp`); the registration functions themselves belong to CMD (commands) and IO (importers, exporters).
+
 ### MANIFEST
 
 ### LOADER
 
 ### PERM
+
+- `perm::Kind`, `Permission{kind, host, optional}` (`parse`, `text`), `PermissionSet` (`parse(span<const string>)`, `all_fixed()`, `add`, `covers(Kind)`, `covers_host(host)`, `covers(Permission)`, `for_platform(platform)`, `sorted_texts()`), `valid_network_host`; PLUGIN-SEC-006.
+- `diag::Status perm::require(const abi::PluginSlot&, Kind | const Permission&, std::string_view function)` and `hf_status require_or_report(abi::PluginSlot&, ..., function)` (emits PLUGIN-SEC-001 through the slot's emitter); `permission_refused(slot, function, permission)`.
+- `perm::StateStore(platform::FileSystem&, platform::Path app_data)`: `path()`, `load() -> Outcome<State>`, `save(const State&) -> Status`, `kSynced = false`; `State{plugins: id -> PluginState{enabled, pinned_version, grant}}`, `Grant{permissions, key_id, kind, date}::covers(requested, key_id, kind)`, `consent_needed(grant, requested, key_id, kind) -> ConsentReason`, `make_grant`, `parse_state`, `serialize_state`; PLUGIN-SEC-002.
+- `perm::CommandClass {read, mutate, file_write, denied}`, `class_permission(cls)`, `CommandClassTable::builtin()` (`classify(const cmd::Invocation&) -> Classification{cls, entry}`, `listed(name)`, `entries()`), `perm::classify(invocation)`, `admit(slot, invocation, project_root, function = "run_command", table) -> Status` (PLUGIN-SEC-001, -003), `inside_project(target, root)`, `security_setting(key)`; `ReadGuard(const undo::UndoLog&)::violated(log)` and `misclassified(command)` (PLUGIN-SEC-005). The bridge: `admit` before running; for `read`, a `ReadGuard` around the command and, on a violation, `abort_open_step`, `misclassified` and PLUGIN-SEC-001. `invocation.name` must be the name the registry resolved. The rows live in `perm/command_class_table.inc`; a new command needs a row (the enumeration test fails otherwise). `import` is `mutate`; `export` is `file-write` without a static target (refused) until IO asks for a target index.
+- PLUGIN-SEC-004 (development root without `--yes-permissions`) is declared here for LOADER to emit.
 
 ### CMD
 
