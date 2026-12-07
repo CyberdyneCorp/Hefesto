@@ -1,0 +1,21 @@
+{
+  "comment": "The D20 targets of openspec/changes/m11-agent-mcp-server/design.md, checked by bench/mcp/mcp_gate.py against a bench/mcp/mcp_bench.py result. `checks`: [field, op, value]; `machines`: where the row gates (other machines record it as information; D20: the start-up row is the M3 Pro's). `pending`: rows not measured by mcp_bench.py yet, with the reason; they are reported, never passed.",
+  "workloads": {
+    "start-initialize": {"target": "<= 1 s and <= 1.5 x plain hefesto-cli startup", "checks": [["seconds", "<=", 1.0], ["ratio", "<=", 1.5]], "machines": ["m3pro"]},
+    "tools-list": {"target": "<= 5 ms", "checks": [["seconds", "<=", 0.005]]},
+    "set-box-overhead": {"target": "<= 0.2 ms median, <= 1 ms p99 over box values", "checks": [["median_s", "<=", 0.0002], ["p99_s", "<=", 0.001]]},
+    "paint-calls": {"target": ">= 2,000 calls/s (bursts within the Q-AGENT-23 limits, Q-AGENT-64)", "checks": [["calls_per_s", ">=", 2000]]},
+    "paint-10k-rects": {"target": "<= 1.2 x the equivalent script", "checks": [["ratio", "<=", 1.2]]},
+    "query-region-1m": {"target": "<= 100 ms", "checks": [["seconds", "<=", 0.1]]},
+    "cancel-drc": {"target": "<= 100 ms", "checks": [["max_s", "<=", 0.1]]},
+    "cancel-extract": {"target": "<= 100 ms", "checks": [["max_s", "<=", 0.1]]},
+    "view-image-inv": {"target": "view_image 1,024 px of sky130_fd_sc_hd__inv_1 <= 50 ms", "checks": [["seconds", "<=", 0.05]]},
+    "view-image-1m": {"target": "view_image 1,024 px of the 1,000,000-tile cell <= 500 ms", "checks": [["seconds", "<=", 0.5]]},
+    "peak-rss": {"target": "<= 32 MiB above the session without MCP", "checks": [["bytes", "<=", 33554432]]}
+  },
+  "pending": {
+    "drc-check-callgrind": "drc_check on the all-cells block under callgrind against the drc check; drc catchup script + 1 %: needs the drc-bench block and valgrind; not in mcp_bench.py yet",
+    "desktop-frame-time": "p99 frame time while a client sends 100 read calls per second (<= 16.7 ms): needs the desktop endpoint (round 2 ENDPOINT, SHELL)",
+    "desktop-approval-latency": "approval card shown <= 1 frame after the request: needs the desktop endpoint and the approval card (round 2 ENDPOINT, SHELL)"
+  }
+}

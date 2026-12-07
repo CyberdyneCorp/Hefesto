@@ -1,0 +1,17 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-05", "title": "Fifth connection refused: four clients keep working", "capability": "agent-mcp-server", "requirements": ["Desktop endpoint"], "decisions": ["Q-AGENT-10"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read"]}}
+{"stub": {"connect": {"name": "client-a", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"connect": {"name": "client-b", "initialize": true}}, "client": "b", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"connect": {"name": "client-c", "initialize": true}}, "client": "c", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"connect": {"name": "client-d", "initialize": true}}, "client": "d", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"state": {"$subset": {"clients": 4}}}, "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-10"}
+{"stub": {"connect": {"token": "right"}}, "client": "e", "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"expect_closed": true}, "client": "e", "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"event": {"$subset": {"kind": "refused", "code": "MCP-ENDPOINT-004"}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"send": {"jsonrpc": "2.0", "id": 9, "method": "ping"}, "client": "a"}
+{"expect": {"jsonrpc": "2.0", "id": 9, "result": {}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"send": {"jsonrpc": "2.0", "id": 9, "method": "ping"}, "client": "d"}
+{"expect": {"jsonrpc": "2.0", "id": 9, "result": {}}, "client": "d", "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"close": true, "client": "b"}
+{"stub": {"state": {"$subset": {"clients": 3}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"connect": {"name": "client-f", "initialize": true}}, "client": "f", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"state": {"$subset": {"clients": 4}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}

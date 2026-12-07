@@ -11,6 +11,7 @@
 //                   [--approve-without-asking] [--acknowledge-confidential] [--yes]
 //   hefesto-cli mcp disable --project <dir>
 //   hefesto-cli mcp status --project <dir>
+//   hefesto-cli mcp --attach [--project <dir>]     (mcp_attach.hpp)
 //
 // The server writes only MCP messages to standard output. Exit status 0 at
 // the end of input or on SIGTERM/SIGINT, 2 when it refuses to start (one
@@ -49,7 +50,7 @@ struct McpOptions {
   bool approve_without_asking = false;           // --approve-without-asking (enable)
   bool acknowledge_confidential = false;         // --acknowledge-confidential (enable)
   bool yes = false;                              // --yes (enable)
-  bool attach = false;                           // --attach (round 2: refused)
+  bool attach = false;                           // --attach (the desktop bridge)
   bool show_help = false;                        // --help
 };
 
@@ -83,6 +84,8 @@ struct McpIo {
   bool handle_signals = true;
   /// Session log directory; nullopt: no session log.
   std::optional<std::filesystem::path> log_dir;
+  /// --attach: the per-user socket directory; nullopt: the default one.
+  std::optional<std::filesystem::path> socket_dir;
 };
 
 /// Runs `hefesto-cli mcp <args>`; returns the exit status.

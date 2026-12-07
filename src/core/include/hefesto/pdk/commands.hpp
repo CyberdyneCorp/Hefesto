@@ -3,7 +3,7 @@
 //
 // Commands of the PDK area, registered by cmd::register_all_commands():
 //   pdk root|list|remote|updates|install|enable|uninstall|remove-library|pin|
-//       info|export|import ...
+//       info|export|import|trust|untrust|confidential ...
 // (capability hefesto-pdk-manager "Headless and scripted operation"). The
 // same commands back the desktop PDK manager panel and hefesto-cli.
 //

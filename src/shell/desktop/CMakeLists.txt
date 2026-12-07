@@ -254,6 +254,25 @@ target_sources(hefesto_shell_desktop PRIVATE
 # core adapters of the configuration and results services.
 target_sources(hefesto_shell_desktop PRIVATE
   src/digital_flow_core_service.cpp)
+# ENDPOINT (m11-agent-mcp-server task 11.2): McpEndpoint (src/mcp_endpoint.cpp),
+# built as hefesto::mcp_endpoint by src/platform_posix/CMakeLists.txt so the
+# headless tests link it without the desktop.
+target_link_libraries(hefesto_shell_desktop PUBLIC hefesto::mcp_endpoint)
+
+# M11 MCP server (openspec/changes/m11-agent-mcp-server tasks 17.2-17.4, SHELL): the
+# Agent menu and its window commands, the status chip, the MCP Server sheet, the
+# approval card and the desktop approver, the MCP Activity panel, the scratch review,
+# the touched-region highlight and the ports they use (mcp_ports.hpp).
+target_sources(hefesto_shell_desktop PRIVATE
+  src/mcp_activity_model.cpp
+  src/mcp_agent_menu.cpp
+  src/mcp_approval_model.cpp
+  src/mcp_desktop_approver.cpp
+  src/mcp_highlight.cpp
+  src/mcp_ports.cpp
+  src/mcp_scratch_model.cpp
+  src/mcp_sheet_model.cpp)
+
 # M13 (openspec/changes/m13-plugins design D7, task 6.5, LOADER): the POSIX
 # native-plugin loader shared with hefesto-cli.
 target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp)

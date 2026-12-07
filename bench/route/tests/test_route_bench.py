@@ -97,8 +97,18 @@ class Cases(unittest.TestCase):
         self.assertEqual(op, CASE_SCRIPT)
         self.assertNotIn("iroute route", base)
         self.assertEqual(base.count("quit -noprompt"), 1)
-        self.assertEqual(len(op.splitlines()) - len(base.splitlines()), 2)
+        run, pad = base.split("quit -noprompt\n")
+        self.assertEqual(len(op.splitlines()) - len(run.splitlines()), 3)  # the two routes and the quit
         self.assertEqual(workload.directory, "LEG-MZ-xx")
+
+    def test_the_base_script_is_padded_after_its_quit_to_the_op_scripts_size(self):
+        # The scripts are read whole into the heap: equal sizes keep the set-up's allocations at the same
+        # addresses in both runs, so op minus base does not move with memcmp's address-dependent cost.
+        workload = bench.case_workload("LEG-MZ-xx", CASE_SCRIPT)
+        base, op = workload.texts()
+        self.assertEqual(len(base.encode()), len(op.encode()))
+        pad = base.split("quit -noprompt\n")[1]
+        self.assertTrue(pad.startswith("#") and pad.endswith("\n") and pad.count("\n") == 1)
 
     def test_the_gate_covers_the_cases_and_mazeroute_but_not_the_agent_route(self):
         self.assertEqual(bench.CALLGRIND_WORKLOADS, (*bench.ROUTED_CASES, "mazeroute"))

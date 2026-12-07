@@ -10,6 +10,7 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -17,6 +18,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "hefesto/mcp/json/json.hpp"
@@ -24,6 +26,7 @@
 #include "hefesto/mcp/rpc/message.hpp"
 #include "hefesto/mcp/server/call_control.hpp"
 #include "hefesto/mcp/server/server.hpp"
+#include "hefesto/mcp/server/subscriptions.hpp"
 
 namespace hefesto::mcp {
 
@@ -63,6 +66,14 @@ class Server::Impl {
   [[nodiscard]] Json resource_read(const rpc::Message& message);
   [[nodiscard]] Json resource_list(const rpc::Message& message);
   [[nodiscard]] Json templates_list(const rpc::Message& message);
+  [[nodiscard]] Json resource_subscribe(const rpc::Message& message);
+  [[nodiscard]] Json resource_unsubscribe(const rpc::Message& message);
+
+  // --- subscriptions (server.cpp) ---
+  void start_notifications();
+  void stop_notifications();
+  void poll_notifications();
+  void run_refresh();
   [[nodiscard]] bool rate_limited();
   void queue_call(const rpc::Message& message, std::function<void(const std::shared_ptr<CancelSignal>&)> body,
                   bool tool_call);
@@ -91,6 +102,16 @@ class Server::Impl {
   std::set<std::string> in_flight_;          // id keys of queued or running calls
   std::deque<Clock::time_point> call_times_;  // the rate window
   std::vector<diag::Diagnostic> pending_logs_;  // at most kMaxPendingLogs
+
+  // Resource notifications: created by run() (on the host's clock), alive
+  // until the server is destroyed; the ticker thread polls the window.
+  std::unique_ptr<Subscriptions> subscriptions_;
+  std::atomic<bool> refresh_queued_{false};
+  bool listening_ = false;  // run()'s thread only
+  std::mutex ticker_mutex_;
+  std::condition_variable ticker_wake_;
+  bool ticker_stop_ = false;
+  std::thread ticker_;
 };
 
 }  // namespace hefesto::mcp

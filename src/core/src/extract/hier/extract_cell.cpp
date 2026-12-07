@@ -30,8 +30,13 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -71,6 +76,21 @@ bool cancelled(const ExtractContext& ctx) {
     ctx.progress->tick();
   }
   return ctx.progress->cancelled();
+}
+
+// The poll of the tile loops inside a pass (NodePassOptions::stop,
+// CapInputs::stop): the flag at every tile, the host's tick at every
+// 1,024th (it is rate-limited but not free).
+std::function<bool()> tile_poll(const ExtractContext& ctx) {
+  if (ctx.progress == nullptr) {
+    return {};
+  }
+  return [progress = ctx.progress, count = std::uint32_t{0}]() mutable {
+    if ((++count & 1023U) == 0 && progress->tick) {
+      progress->tick();
+    }
+    return progress->cancelled();
+  };
 }
 
 void report(const ExtractContext& ctx, const diag::Diagnostic& d) {
@@ -228,6 +248,7 @@ diag::Status find_nodes(ExtractContext& ctx, const db::CellDef& cell, Basic& b, 
   b.finder.keep_clients = true;
   NodePassOptions options = node_pass_options(ctx, cell);
   options.record_tiles = true;  // substrate_caps sums each node in visit order
+  options.stop = tile_poll(ctx);
   auto found = b.finder.find_nodes(cell, *ctx.style, options);
   if (!found.ok()) {
     return found.error();
@@ -259,6 +280,7 @@ CapInputs cap_inputs(const ExtractContext& ctx, const db::CellDef& cell, const B
   in.options = &ctx.options;
   in.node_of = region_node_lookup(b.finder, cell, b.nodes.size());
   in.node_tiles = b.finder.node_tiles();
+  in.stop = tile_poll(ctx);
   return in;
 }
 
@@ -273,6 +295,9 @@ diag::Status find_caps(const ExtractContext& ctx, const db::CellDef& cell, Basic
   }
   if (diag::Status s = find_coupling(b.nodes, in, b.coupling); !s.ok()) {
     return s;
+  }
+  if (cancelled(ctx)) {
+    return diag::Done{};  // the caller drops the pass; no relocation over a partial table
   }
   if (ctx.style->substrate.plane) {
     relocate_substrate_coupling(b.nodes, b.substrate, b.coupling);
@@ -480,9 +505,9 @@ diag::Status write_subtree(ExtractContext& ctx, ExtWriter& writer, db::CellDef& 
   return diag::Done{};
 }
 
-// extBasic: false when the pass was cancelled.
-diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWriter& writer, CellResult& result) {
-  Basic b;
+// The passes of extBasic on `b`: false when cancelled.
+diag::Outcome<bool> basic_passes(ExtractContext& ctx, db::CellDef& cell, ExtWriter& writer, CellResult& result,
+                                 Basic& b) {
   b.regions = find_device_regions(cell, *ctx.technology, *ctx.style);
   disable_subcell_devices(cell, b.regions, *ctx.technology, *ctx.style);
   if (cancelled(ctx)) {
@@ -501,10 +526,36 @@ diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWri
     return false;
   }
   write_basic(ctx, writer, cell, b, result);
+  if (cancelled(ctx)) {
+    return false;
+  }
   if (diag::Status s = write_subtree(ctx, writer, cell, b, result); !s.ok()) {
     return s.error();
   }
   return true;
+}
+
+// Frees a cancelled pass's data off the call's path. On a large flat cell
+// it is millions of small blocks (each node's class list and tile list),
+// whose free alone takes longer than the cancel budget (m11-agent-mcp-server
+// D20, cancel latency <= 100 ms); the data is plain values with no link to
+// the cell or the session. Freed inline when no thread can be started.
+void release_later(std::unique_ptr<Basic> b) {
+  try {
+    std::thread([gone = std::move(b)]() mutable { gone.reset(); }).detach();
+  } catch (const std::system_error&) {
+    // The closure that held the data is gone: it was freed here.
+  }
+}
+
+// extBasic: false when the pass was cancelled.
+diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWriter& writer, CellResult& result) {
+  auto b = std::make_unique<Basic>();
+  diag::Outcome<bool> done = basic_passes(ctx, cell, writer, result, *b);
+  if (done.ok() && !done.value()) {
+    release_later(std::move(b));
+  }
+  return done;
 }
 
 }  // namespace

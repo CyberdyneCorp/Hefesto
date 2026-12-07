@@ -220,11 +220,16 @@ TEST_CASE("mcp usage errors and --attach exit 2", HEADLESS_TAGS) {
   CHECK(r.status == 2);
   CHECK(r.err.find("CLI-USAGE-001") != std::string::npos);
   CHECK(r.out.empty());
-  // The desktop endpoint is round 2: --attach answers CORE-NOTIMPL-013.
+  // --attach with no desktop session (HOME is the fixture's: no descriptor).
   r = f.run(Args{"--attach"});
   CHECK(r.status == 2);
-  CHECK(r.err.find("CORE-NOTIMPL-013") != std::string::npos);
+  CHECK(r.err.find("MCP-ENDPOINT-005") != std::string::npos);
+  CHECK(r.err.find("CORE-NOTIMPL-013") == std::string::npos);
   CHECK(r.out.empty());
+  // --attach takes only --project.
+  r = f.run(Args{"--attach", "--scratch"});
+  CHECK(r.status == 2);
+  CHECK(r.err.find("--attach takes only --project") != std::string::npos);
   r = f.run(Args{"--help"});
   CHECK(r.status == 0);
   CHECK(r.out.find("hefesto-cli mcp enable --project <dir>") != std::string::npos);
@@ -322,6 +327,57 @@ TEST_CASE("Confidential without acknowledgment (CLI)",
   r = f.run(Args{"status", "--project", project});
   CHECK(r.out.find("confidential: yes (acknowledged: yes)") != std::string::npos);
   CHECK(r.out.find("server start: allowed") != std::string::npos);
+}
+
+namespace {
+
+// A project pinned to sky130A (the PDK need not be installed: the mark is
+// decided before any session starts) and the user's pdk-confidential setting.
+void pin_sky130a(const McpFixture& f, const std::string& marks) {
+  write_text(f.project() / "hefesto.project",
+             R"({"format":"hefesto.project","version":1,"pdk":{"family":"sky130","variant":"sky130A",)"
+             R"("version":"0123456789abcdef0123456789abcdef01234567","libraries":[]}})");
+  nlohmann::json prefs = nlohmann::json::parse(read_text(f.preferences()));
+  prefs["pdk-confidential"] = marks;
+  write_text(f.preferences(), prefs.dump());
+}
+
+}  // namespace
+
+TEST_CASE("Confidential projects: a PDK marked by the user (CLI)", "[cap:agent-mcp-server][req:Confidential projects]") {
+  McpFixture f;
+  const std::string project = f.project().string();
+  REQUIRE(f.enable().status == 0);
+  pin_sky130a(f, R"({"sky130A":true})");
+  auto r = f.run(Args{"--project", project});
+  CHECK(r.status == 2);
+  CHECK(r.out.empty());
+  CHECK(r.err.find("MCP-SAFETY-002") != std::string::npos);
+  REQUIRE(f.enable("--acknowledge-confidential").status == 0);
+  r = f.run(Args{"status", "--project", project});
+  CHECK(r.out.find("confidential: yes (acknowledged: yes)") != std::string::npos);
+  CHECK(r.out.find("server start: allowed") != std::string::npos);
+  // The user clears the mark: the project is no longer confidential.
+  pin_sky130a(f, R"({"sky130A":false})");
+  r = f.run(Args{"status", "--project", project});
+  CHECK(r.out.find("confidential: no") != std::string::npos);
+}
+
+TEST_CASE("Confidential projects: a malformed pdk-confidential setting marks nothing (CLI)",
+          "[cap:agent-mcp-server][req:Confidential projects]") {
+  McpFixture f;
+  const std::string project = f.project().string();
+  REQUIRE(f.enable().status == 0);
+  pin_sky130a(f, "{not json");
+  const auto r = f.run(Args{"status", "--project", project});
+  CHECK(r.status == 0);
+  CHECK(r.out.find("confidential: no") != std::string::npos);
+  auto loaded = cli::load_mcp_project(f.project(), f.preferences());
+  REQUIRE(loaded.ok());
+  CHECK_FALSE(loaded.value().confidential);
+  CHECK(loaded.value().pdk_names == std::vector<std::string>{"sky130A", "sky130"});
+  REQUIRE(loaded.value().pdk_mark_warning);
+  CHECK(loaded.value().pdk_mark_warning->code == "APP-SETTINGS-001");
 }
 
 TEST_CASE("project settings that disable the server refuse it", OPTIN_TAGS) {

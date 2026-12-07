@@ -15,22 +15,36 @@
 //   templates:
 //   hefesto://cell/{name}         cell information
 //   hefesto://drc/{cell}          the cell's DRC error tiles as last checked
-//   hefesto://lvs/{cell}          the last LVS result (none until round 3)
+//   hefesto://lvs/{cell}          the last LVS result the `lvs` tool recorded
+//                                 (ResultStore; `result` null before)
 //   hefesto://diagnostics/{code}  the code's summary (text/plain)
 //
 // Reads use the read tools' functions (no second implementation). An
-// unknown URI or cell is MCP-RES-001 (-32002 with data.uri). Subscriptions
-// are round 2.
+// unknown URI or cell is MCP-RES-001 (-32002 with data.uri).
+//
+// Subscriptions (task 8.4, design D11): the catalogue's ChangeTracker
+// reports the cells each command changed and cell creations and deletions
+// to the connections' listeners; refresh() compares the content
+// fingerprints of a connection's subscribed URIs (FNV-1a of the text
+// resources/read returns) and the cell names (renames, Q-AGENT-59) under
+// the database's shared lock. Every resource above and every template
+// instance of an existing cell can be subscribed, except
+// hefesto://diagnostics/{code} (fixed text) and a URI with query
+// parameters (a page of hefesto://cells): MCP-RES-002. Build and destroy
+// the catalogue on the session's command thread, or while no command runs.
 //
 // Owner: TOOLS round 1, RES (openspec/changes/m11-agent-mcp-server design D3).
 
 #pragma once
 
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "hefesto/mcp/resources/results.hpp"
 #include "hefesto/mcp/server/resource_provider.hpp"
 #include "hefesto/mcp/tools/grant.hpp"
 
@@ -39,6 +53,8 @@ struct EditorState;
 }
 
 namespace hefesto::mcp::resources {
+
+class ChangeTracker;
 
 /// What hefesto://session reports beyond the editor state.
 struct SessionInfo {
@@ -59,11 +75,23 @@ struct ParsedUri {
 
 class Catalogue final : public ResourceProvider {
  public:
-  Catalogue(editor::EditorState& editor, SessionInfo info) : editor_(editor), info_(std::move(info)) {}
+  Catalogue(editor::EditorState& editor, SessionInfo info);
+  ~Catalogue() override;
+  Catalogue(const Catalogue&) = delete;
+  Catalogue& operator=(const Catalogue&) = delete;
 
   [[nodiscard]] diag::Outcome<ResourcePage> list(const std::optional<std::string>& after, std::size_t limit) override;
   [[nodiscard]] diag::Outcome<std::vector<ResourceContents>> read(std::string_view uri) override;
   [[nodiscard]] std::vector<ResourceTemplate> templates() override;
+
+  [[nodiscard]] diag::Outcome<std::string> subscribe(std::string_view uri, RefreshState& state) override;
+  [[nodiscard]] std::string canonical_uri(std::string_view uri) override;
+  void add_listener(ResourceListener& listener) override;
+  void remove_listener(ResourceListener& listener) override;
+  [[nodiscard]] RefreshResult refresh(RefreshState& state, ResourceListener* self) override;
+
+  /// The session's run results (hefesto://lvs/{cell}).
+  [[nodiscard]] ResultStore& results() noexcept { return results_; }
 
   /// Updates the granted classes reported by hefesto://session.
   void set_grant(tools::Grant grant) { info_.grant = std::move(grant); }
@@ -74,8 +102,14 @@ class Catalogue final : public ResourceProvider {
   [[nodiscard]] diag::Outcome<std::vector<ResourceContents>> read_template(std::string_view uri,
                                                                            const std::string& path);
 
+  /// FNV-1a of the text resources/read gives for `uri`; nullopt when it
+  /// cannot be read (a deleted cell).
+  [[nodiscard]] std::optional<std::uint64_t> fingerprint(std::string_view uri);
+
   editor::EditorState& editor_;
   SessionInfo info_;
+  ResultStore results_;
+  std::unique_ptr<ChangeTracker> tracker_;
 };
 
 

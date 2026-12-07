@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "hefesto/mask/gen/progress.hpp"
+#include "hefesto/ui/diag_codes.hpp"
+#include "hefesto/ui/state.hpp"
 #include "run_fixture.hpp"
 
 using extcmd_test::mag;
@@ -90,4 +92,57 @@ TEST_CASE("an Interrupt taken at a tick inside the cell's passes keeps the previ
   CHECK(ticks >= 2);
   CHECK(s.read("leaf.ext") == "timestamp 1\nprevious\n");
   CHECK_FALSE(s.exists(".leaf.ext.hefesto-tmp"));
+}
+
+TEST_CASE("without a host, the session's interrupt stops extract all and keeps the previous .ext",
+          "[cap:extract-commands][req:Incremental extraction]") {
+  // Regression (m11-agent-mcp-server D20 cancel-extract): the inline run had
+  // no Progress, so neither Ctrl-C nor an MCP cancel (both raise
+  // interrupt_pending) stopped it; it ran to the end and wrote the .ext.
+  Session s;
+  s.load("leaf", kLeaf);
+  s.file("leaf.ext", "timestamp 1\nprevious\n");
+  hefesto::ui::state(s.editor).interrupt_pending = true;
+  const auto interrupted = s.run("extract all");
+  CHECK_FALSE(hefesto::ui::state(s.editor).interrupt_pending);  // the dispatcher took it
+  bool reported = false;
+  for (const auto& d : interrupted.diagnostics) {
+    reported = reported || d.code == hefesto::ui::codes::kInterrupted;
+  }
+  CHECK(reported);
+  CHECK(s.read("leaf.ext") == "timestamp 1\nprevious\n");
+  CHECK_FALSE(s.exists(".leaf.ext.hefesto-tmp"));
+  REQUIRE(s.run("extract all").ok());
+  CHECK(s.read("leaf.ext").rfind("timestamp 100", 0) == 0);
+}
+
+TEST_CASE("a run cancelled at any tick leaves nothing behind for the next run",
+          "[cap:extract-commands][req:Progress and summary messages]") {
+  // Regression (m11-agent-mcp-server D20 cancel-extract): the cancelled
+  // pass's data is freed off the call's path (a detached thread) instead
+  // of before the command returns; the next run must still see clear client
+  // slots and write the same .ext as a run that was never cancelled.
+  const std::string grid = mag("<< metal1 >>\nrect 0 0 4 4\nrect 8 0 12 4\nrect 0 8 4 12\nrect 8 8 12 12\n");
+  Session clean;
+  clean.load("leaf", grid);
+  REQUIRE(clean.run("extract all").ok());
+  const std::string expected = clean.read("leaf.ext");
+  for (int at = 2; at <= 8; ++at) {
+    INFO("cancelled at tick " << at);
+    Session s;
+    s.load("leaf", grid);
+    RecordingHost host;
+    host.install(s);
+    int ticks = 0;
+    host.progress.tick = [&] {
+      if (++ticks == at) {
+        host.cancel = true;
+      }
+    };
+    REQUIRE(s.run("extract all").ok());
+    host.cancel = false;
+    host.progress.tick = {};
+    REQUIRE(s.run("extract all").ok());
+    CHECK(s.read("leaf.ext") == expected);
+  }
 }
