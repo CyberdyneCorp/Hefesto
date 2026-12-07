@@ -7,6 +7,7 @@
 #include "hefesto/mcp/tools/read/region.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -40,12 +41,15 @@ void paint_items(const db::CellDef& def, const tech::Technology& technology, con
     if (mask.empty()) {
       continue;
     }
+    if (out.size() >= q.max_items) {
+      return;
+    }
     (void)def.plane(p).enumerate(q.region, mask, [&](const db::TileView& t) {
       const db::Rect r = clip(t.area, q.region);
       if (!r.is_null()) {
         out.push_back({"paint", std::string{technology.type_name(t.type)}, r});
       }
-      return true;
+      return out.size() < q.max_items;
     });
   }
 }
@@ -87,6 +91,10 @@ diag::Outcome<RegionArgs> region_args(tools::CallContext& ctx, const Json& args)
   return out;
 }
 
+std::size_t saturating_add(std::size_t a, std::size_t b) {
+  return a > std::numeric_limits<std::size_t>::max() - b ? std::numeric_limits<std::size_t>::max() : a + b;
+}
+
 std::string item_line(const RegionItem& item, const cmd::CoordinateUnits& units) {
   return item.kind + '\t' + item.name + '\t' + support::um(item.rect.x0, units) + '\t' +
          support::um(item.rect.y0, units) + '\t' + support::um(item.rect.x1, units) + '\t' +
@@ -102,6 +110,9 @@ std::vector<RegionItem> query(const db::CellDef& def, const tech::Technology& te
   }
   if (q.labels) {
     for (const db::Label& l : def.labels()) {
+      if (out.size() >= q.max_items) {
+        return out;
+      }
       if (touches(l.rect, q.region) && (q.types.test(l.type) || l.type == tech::kSpace)) {
         out.push_back({"label", l.text, l.rect});
       }
@@ -109,6 +120,9 @@ std::vector<RegionItem> query(const db::CellDef& def, const tech::Technology& te
   }
   if (q.instances) {
     for (const auto& use : def.uses()) {
+      if (out.size() >= q.max_items) {
+        return out;
+      }
       if (touches(use->bbox, q.region)) {
         out.push_back({"instance", use->id, use->bbox});
       }
@@ -134,6 +148,8 @@ tools::ToolResult query_region(tools::CallContext& ctx, const Json& args) {
   if (!page) {
     return support::error(page.error());
   }
+  // Only the page and one item past it: enough for nextCursor (D20).
+  q.max_items = saturating_add(saturating_add(page.value().offset, page.value().limit), 1);
   const std::vector<RegionItem> items = query(*decoded.value().def, *ctx.editor->technology, q);
   const cmd::CoordinateUnits units = support::units(ctx);
   const std::size_t begin = std::min(page.value().offset, items.size());

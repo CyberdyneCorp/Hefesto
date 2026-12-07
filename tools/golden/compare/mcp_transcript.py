@@ -15,7 +15,10 @@ Rules (the order the MCP 2025-06-18 and JSON-RPC 2.0 texts fix, and the masks of
   line, nothing else on standard output). An empty last line is the final newline.
 * Masks, applied to both sides before matching: ``result.serverInfo.version`` and every member
   named in ``MASKED_KEYS`` (durations and times) at any depth become ``"<masked>"``.
-* ``notifications/message`` (logging) is ignored unless the header's ``ignore`` list omits it.
+* ``notifications/message`` (logging) and the resource notifications
+  ``notifications/resources/updated`` and ``notifications/resources/list_changed`` (sent 500 ms
+  after a change, so their place among the responses depends on timing) are ignored unless the
+  header's ``ignore`` list omits them; a case about subscriptions names its own ``ignore`` list.
 * ``notifications/progress`` messages are checked by the ``expect_progress`` steps: for each
   token, the number of notifications is within ``[min, max]``, ``progress`` strictly increases,
   and every one comes before the response whose id is ``for``; none may follow that response.
@@ -40,6 +43,12 @@ length and order, numbers by value), except for these placeholder forms:
 ``{"$contains": [p, ...], "$excludes": [p, ...]}``
                                  an array with an element matching each ``$contains`` pattern and
                                  none matching an ``$excludes`` pattern (either key may be omitted)
+``{"$png": {"width": W, "height": H}}``
+                                 a base64 string holding a PNG image of that size (either key may
+                                 be omitted); the image results of task 13.5
+``{"$png_of_ppm": B}``           a base64 PNG whose pixels equal those of the binary PPM in the base64
+                                 string ``B`` (usually ``{"$parity": NAME}``: the PPM `plot pnm`
+                                 wrote in the equivalent script); ``plot_image``'s lossless conversion
 ``{"$parity": NAME}``            the result of the equivalent script; ``mcp_client`` replaces it
                                  with the text the script printed before comparing. An unresolved
                                  ``$parity`` is a difference.
@@ -49,16 +58,20 @@ form ``replay`` saves and the cross-platform determinism check compares (design 
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
+import struct
 import sys
+import zlib
 from dataclasses import dataclass, field
 
 NAME = "mcp-transcript"
 FORMAT = "hefesto.mcp-transcript/1"
 MASK = "<masked>"
 MASKED_KEYS = ("duration_ms", "durationMs", "elapsed_ms", "time", "timestamp", "started")
-DEFAULT_IGNORE = ("notifications/message",)
+DEFAULT_IGNORE = ("notifications/message", "notifications/resources/updated", "notifications/resources/list_changed")
 SEND_KEYS = ("send", "send_text", "send_b64", "send_repeat")
 STEP_KEYS = (*SEND_KEYS, "expect", "expect_progress", "expect_none", "await", "clock", "stub", "close", "exit")
 _TYPES = {
@@ -176,7 +189,113 @@ def _match_array_forms(pattern: dict, value, path: str) -> str | None:
     return None
 
 
+# ---- images (task 13.5) ----------------------------------------------------------------------
+
+def _paeth(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+    return a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+
+
+def _unfilter(kind: int, line: bytearray, prior: bytes, bpp: int) -> None:
+    for i, raw in enumerate(line):
+        left = line[i - bpp] if i >= bpp else 0
+        up = prior[i]
+        corner = prior[i - bpp] if i >= bpp else 0
+        add = {0: 0, 1: left, 2: up, 3: (left + up) // 2, 4: _paeth(left, up, corner)}[kind]
+        line[i] = (raw + add) & 0xFF
+
+
+def decode_png(data: bytes) -> tuple[int, int, bytes] | None:
+    """(width, height, RGB bytes) of an 8-bit RGB or RGBA PNG (alpha dropped), else None."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return None
+    at, idat, header = 8, b"", None
+    while at + 8 <= len(data):
+        length, kind = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + length]
+        if kind == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        at += 12 + length
+    if header is None or header[2] != 8 or header[3] not in (2, 6) or header[6] != 0:
+        return None
+    width, height, bpp = header[0], header[1], 3 if header[3] == 2 else 4
+    try:
+        raw = zlib.decompress(idat)
+    except zlib.error:
+        return None
+    stride, rows, prior = width * bpp, [], bytes(width * bpp)
+    for y in range(height):
+        start = y * (stride + 1)
+        line = bytearray(raw[start + 1:start + 1 + stride])
+        if len(line) != stride or raw[start] > 4:
+            return None
+        _unfilter(raw[start], line, prior, bpp)
+        prior = bytes(line)
+        rows.append(line if bpp == 3 else bytes(b for i, b in enumerate(line) if i % 4 != 3))
+    return width, height, b"".join(bytes(r) for r in rows)
+
+
+def decode_ppm(data: bytes) -> tuple[int, int, bytes] | None:
+    """(width, height, RGB bytes) of a binary PPM (P6, maxval 255), else None."""
+    tokens, at = [], 2
+    if not data.startswith(b"P6"):
+        return None
+    while len(tokens) < 3 and at < len(data):
+        if data[at:at + 1] == b"#":
+            at = data.find(b"\n", at) + 1 or len(data)
+        elif data[at:at + 1].isspace():
+            at += 1
+        else:
+            end = at
+            while end < len(data) and data[end:end + 1].isdigit():
+                end += 1
+            if end == at:
+                return None
+            tokens.append(int(data[at:end]))
+            at = end
+    if len(tokens) != 3 or tokens[2] != 255:
+        return None
+    width, height = tokens[0], tokens[1]
+    pixels = data[at + 1:at + 1 + width * height * 3]
+    return (width, height, pixels) if len(pixels) == width * height * 3 else None
+
+
+def _b64(value) -> bytes | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+
+
+def _match_png(pattern: dict, value, path: str) -> str | None:
+    if "$png" in pattern:
+        image = decode_png(_b64(value) or b"")
+        if image is None:
+            return f"{path}: not a base64 PNG"
+        want = pattern["$png"]
+        for key, got in (("width", image[0]), ("height", image[1])):
+            if key in want and want[key] != got:
+                return f"{path}: PNG {key} {got}, expected {want[key]}"
+        return None
+    source = pattern["$png_of_ppm"]
+    if isinstance(source, dict):
+        return f"{path}: unresolved $png_of_ppm source {canonical(source)[:80]} (run through mcp_client)"
+    image, ppm = decode_png(_b64(value) or b""), decode_ppm(_b64(source) or b"")
+    if image is None or ppm is None:
+        return f"{path}: {'not a base64 PNG' if image is None else 'the reference is not a base64 PPM'}"
+    if image == ppm:
+        return None
+    return f"{path}: the PNG pixels ({image[0]}x{image[1]}) differ from the PPM ({ppm[0]}x{ppm[1]})"
+
+
 def _match_form(pattern: dict, value, path: str) -> str | None:
+    if "$png" in pattern or "$png_of_ppm" in pattern:
+        return _match_png(pattern, value, path)
     if "$type" in pattern:
         check = _TYPES.get(pattern["$type"])
         if check is None:
@@ -195,7 +314,7 @@ def _match_form(pattern: dict, value, path: str) -> str | None:
     return _match_array_forms(pattern, value, path)
 
 
-_FORMS = ("$type", "$subset", "$in", "$regex", "$parity", "$prefix", "$contains", "$excludes")
+_FORMS = ("$type", "$subset", "$in", "$regex", "$parity", "$prefix", "$contains", "$excludes", "$png", "$png_of_ppm")
 
 
 def match(pattern, value, path: str = "$") -> str | None:
@@ -354,6 +473,32 @@ def _progress(token, value):
 _CALL = {"jsonrpc": "2.0", "id": 7, "result": {"content": [{"type": "text", "text": "3"}], "isError": False}}
 _PROGRESS_STEPS = [{"expect_progress": {"token": "p", "for": 7, "min": 1}}, {"expect": {"$subset": {"id": 7}}}]
 _LOG = {"jsonrpc": "2.0", "method": "notifications/message", "params": {"level": "warning", "data": "x"}}
+_UPDATED = {"jsonrpc": "2.0", "method": "notifications/resources/updated", "params": {"uri": "hefesto://cell/t"}}
+
+
+def _png_b64(width: int, height: int, rgb: bytes) -> str:
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    raw = b"".join(b"\x00" + rgb[y * width * 3:(y + 1) * width * 3] for y in range(height))
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + \
+        chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    return base64.b64encode(png).decode("ascii")
+
+
+_RGB = bytes(range(12))
+_PNG = _png_b64(2, 2, _RGB)
+_PPM = base64.b64encode(b"P6\n# x\n2 2\n255\n" + _RGB).decode("ascii")
+_PPM_OTHER = base64.b64encode(b"P6\n2 2\n255\n" + bytes(12)).decode("ascii")
+
+
+def _image_result(data: str) -> dict:
+    block = {"type": "image", "data": data, "mimeType": "image/png"}
+    return {"jsonrpc": "2.0", "id": 8, "result": {"content": [block]}}
+
+
+def _image_steps(pattern) -> list[dict]:
+    content = {"$prefix": [{"$subset": {"data": pattern}}]}
+    return [{"expect": {"$subset": {"result": {"$subset": {"content": content}}}}}]
 
 # (label, transcript steps, actual stdout, should match)
 SELF_TEST_PAIRS = (
@@ -377,14 +522,21 @@ SELF_TEST_PAIRS = (
     ("content prefix and optional isError", [{"expect": {"$subset": {"result": {"$subset": {
         "content": {"$prefix": [{"type": "text", "text": "3"}]}, "isError": {"$optional": False}}}}}}],
      _lines(_CALL), True),
+    ("resource notifications ignored by default", [{"expect": _PONG}], _lines(_UPDATED, _PONG), True),
+    ("resource notifications checked when not ignored", [{"expect": _PONG}],
+     _lines(_UPDATED, _PONG), False, {"ignore": ["notifications/message"]}),
+    ("PNG size", _image_steps({"$png": {"width": 2, "height": 2}}), _lines(_image_result(_PNG)), True),
+    ("PNG of the wrong size", _image_steps({"$png": {"width": 3}}), _lines(_image_result(_PNG)), False),
+    ("PNG equal to the PPM", _image_steps({"$png_of_ppm": _PPM}), _lines(_image_result(_PNG)), True),
+    ("PNG different from the PPM", _image_steps({"$png_of_ppm": _PPM_OTHER}), _lines(_image_result(_PNG)), False),
 )
 
 
 def self_test(stream=sys.stdout) -> int:
     """Run SELF_TEST_PAIRS; 0 when every verdict is the expected one, else 1."""
     failures = 0
-    for label, steps, actual, should_match in SELF_TEST_PAIRS:
-        expected = _lines(_HEADER, *steps)
+    for label, steps, actual, should_match, *header in SELF_TEST_PAIRS:
+        expected = _lines({**_HEADER, **(header[0] if header else {})}, *steps)
         difference = compare(expected, actual)
         ok = (difference is None) == should_match
         failures += not ok

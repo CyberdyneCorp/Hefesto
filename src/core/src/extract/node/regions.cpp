@@ -588,13 +588,20 @@ class NodePassRun {
     const bool by_side = !options_.magic_compat;
     for (std::size_t p = tech::kFirstUserPlane; p < cell_.plane_count(); ++p) {
       const auto plane = static_cast<tech::PlaneId>(p);
+      bool go_on = true;
       (void)cell_.plane(plane).enumerate(db::whole_plane(), style_.active, [&](const db::TileView& v) {
         const Item it{plane, v, v.split && v.right_side};
         if (unvisited_seed(pass_, cell_, it, by_side)) {
-          flood_region({it});
+          go_on = !(options_.stop && options_.stop());
+          if (go_on) {
+            flood_region({it});
+          }
         }
-        return true;
+        return go_on;
       });
+      if (!go_on) {
+        return;
+      }
     }
   }
 

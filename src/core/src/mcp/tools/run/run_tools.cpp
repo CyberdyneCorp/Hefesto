@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// drc_check and extract (see run_tools.hpp).
-// Owner: TOOLS round 1 (openspec/changes/m11-agent-mcp-server design D3).
+// drc_check and extract (see run_tools.hpp); the registration of every run
+// tool, and what the round-3 tools share with these (run_internal.hpp).
+// Owner: TOOLS round 1; RUN-RES round 2 (openspec/changes/m11-agent-mcp-server design D3).
 
 #include "hefesto/mcp/tools/run/run_tools.hpp"
 
@@ -19,18 +20,60 @@
 #include "hefesto/mcp/tools/catalogue/catalogue.hpp"
 #include "hefesto/mcp/tools/catalogue/support.hpp"
 #include "hefesto/mcp/tools/tcl_result_text.hpp"
+#include "mcp/tools/run/run_internal.hpp"
 
 namespace hefesto::mcp::run {
 
+namespace detail {
+
+void progress(tools::CallContext& ctx, double step, double total, const char* message) {
+  if (ctx.progress != nullptr) {
+    ctx.progress->report(step, total, message);
+  }
+}
+
+bool attach_file_text(tools::CallContext& ctx, tools::ToolResult& r, const std::string& path, std::size_t max,
+                      const char* what) {
+  if (ctx.files == nullptr) {
+    r = support::error(codes::kCommandFailed, "No project file system.");
+    return false;
+  }
+  auto read = ctx.files->read(path);
+  if (!read) {
+    r = support::error(codes::kCommandFailed, std::string{"The command wrote no "} + path, {read.error()});
+    return false;
+  }
+  std::string text = std::move(read.value());
+  const std::size_t bytes = text.size();
+  const bool cut = bytes > max;
+  r.structured["bytes"] = bytes;
+  r.structured["truncated"] = cut;
+  if (cut) {
+    text.resize(tools::utf8_prefix(text, max));
+    diag::Diagnostic cut_note = diag::make(codes::kResultCut, std::string{"The "} + what + " is " +
+                                                                  std::to_string(bytes) + " bytes; the first " +
+                                                                  std::to_string(max) + " are inline, the rest is in " +
+                                                                  path);
+    cut_note.severity = diag::Severity::warning;
+    support::add_diagnostic(r, std::move(cut_note));
+  }
+  support::set_text(r, std::move(text));
+  if (cut && ctx.file_uri) {
+    support::add_resource_link(r, ctx.file_uri(path), path, "text/plain");
+  }
+  return true;
+}
+
+}  // namespace detail
+
 namespace {
 
+using detail::progress;
 using tools::CallContext;
 using tools::ToolResult;
 
 void progress(CallContext& ctx, double step, const char* message) {
-  if (ctx.progress != nullptr) {
-    ctx.progress->report(step, 4.0, message);
-  }
+  progress(ctx, step, 4.0, message);
 }
 
 ToolResult drc_check(CallContext& ctx, const Json& args) {
@@ -121,35 +164,15 @@ ToolResult extract(CallContext& ctx, const Json& args) {
   }
   progress(ctx, 3, "ext2spice");
   const std::string path = root.value()->name() + ".spice";
-  if (ctx.files == nullptr) {
-    return support::error(codes::kCommandFailed, "No project file system.");
-  }
-  auto netlist = ctx.files->read(path);
-  if (!netlist) {
-    return support::error(codes::kCommandFailed, "ext2spice wrote no " + path, {netlist.error()});
-  }
-  std::string text = std::move(netlist.value());
-  const std::size_t bytes = text.size();
-  const bool cut = bytes > catalogue::kMaxInlineNetlist;
-  ToolResult r = run.finish({}, Json{{"netlist_path", path}, {"bytes", bytes}, {"truncated", cut}});
-  if (cut) {
-    text.resize(tools::utf8_prefix(text, catalogue::kMaxInlineNetlist));
-    diag::Diagnostic cut_note = diag::make(codes::kResultCut, "The netlist is " + std::to_string(bytes) +
-                                                                  " bytes; the first 1 MiB is inline, the rest is in " +
-                                                                  path);
-    cut_note.severity = diag::Severity::warning;
-    support::add_diagnostic(r, std::move(cut_note));
-  }
-  support::set_text(r, std::move(text));
-  if (cut && ctx.file_uri) {
-    support::add_resource_link(r, ctx.file_uri(path), path, "text/plain");
-  }
+  ToolResult r = run.finish({}, Json{{"netlist_path", path}});
+  (void)detail::attach_file_text(ctx, r, path, catalogue::kMaxInlineNetlist, "netlist");
   return r;
 }
 
 const std::map<std::string, tools::ToolFn, std::less<>>& functions() {
-  static const std::map<std::string, tools::ToolFn, std::less<>> kFunctions = {{"drc_check", drc_check},
-                                                                                {"extract", extract}};
+  static const std::map<std::string, tools::ToolFn, std::less<>> kFunctions = {
+      {"drc_check", drc_check},     {"extract", extract},         {"lvs", detail::lvs},
+      {"simulate", detail::simulate}, {"route", detail::route}, {"place_block", detail::place_block}};
   return kFunctions;
 }
 

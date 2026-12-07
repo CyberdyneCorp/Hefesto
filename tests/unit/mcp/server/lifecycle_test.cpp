@@ -95,8 +95,10 @@ TEST_CASE("Unknown methods and notifications", PROTO_TAGS) {
   CHECK(out[1]["error"]["code"] == -32601);
   CHECK(out[1]["error"]["data"]["code"] == "MCP-PROTO-003");
   CHECK(out[2]["id"] == "y");
-  CHECK(out[2]["error"]["code"] == -32601);
-  CHECK(out[2]["error"]["data"]["code"] == "CORE-NOTIMPL-013");
+  // Subscriptions are implemented (task 8.4); a provider with no resources
+  // subscribes nothing.
+  CHECK(out[2]["error"]["code"] == -32602);
+  CHECK(out[2]["error"]["data"]["code"] == "MCP-RES-002");
 }
 
 TEST_CASE("Parse errors keep the server running", "[cap:agent-mcp-server][req:Errors and diagnostic codes]") {

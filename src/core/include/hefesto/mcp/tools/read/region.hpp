@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -39,11 +41,15 @@ struct RegionQuery {
   bool paint = true;
   bool labels = true;
   bool instances = true;
+  /// Stop after this many items: a page needs offset + limit + 1 (the extra
+  /// one tells whether a next page exists), not the whole cell (D20).
+  std::size_t max_items = std::numeric_limits<std::size_t>::max();
 };
 
 /// The items of `def` intersecting `q.region`: paint per plane in plane
 /// order and Magic's tile order (each type on its home plane only), then
-/// labels, then instances.
+/// labels, then instances; at most `q.max_items` of them (the first ones in
+/// that order).
 [[nodiscard]] std::vector<RegionItem> query(const db::CellDef& def, const tech::Technology& technology,
                                             const RegionQuery& q);
 

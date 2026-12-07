@@ -1,0 +1,6 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-04", "title": "peer user: a process of the same user is accepted (another user's is refused with MCP-ENDPOINT-003, unit test of the listener's peer check)", "capability": "agent-mcp-server", "requirements": ["Desktop endpoint"], "decisions": ["Q-AGENT-9"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read"]}}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"event": {"$subset": {"kind": "connected"}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"state": {"$subset": {"clients": 1}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"send": {"jsonrpc": "2.0", "id": 5, "method": "ping"}}
+{"expect": {"jsonrpc": "2.0", "id": 5, "result": {}}, "ref": "MCP 2025-06-18 basic/utilities/ping"}

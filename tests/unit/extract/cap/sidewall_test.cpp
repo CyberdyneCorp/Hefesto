@@ -130,3 +130,29 @@ TEST_CASE("a clip area limits the edges searched for sidewall coupling",
   // Only the lower wire's top edge, clipped to x 0..5, is searched.
   CHECK(table.value(l.node_at("metal1", 5, 1), l.node_at("metal1", 5, 5)) == 50.0);
 }
+
+// Regression (m11-agent-mcp-server D20 cancel-extract): the coupling and
+// substrate passes ran over every tile with no interrupt poll, so an MCP
+// cancel waited for the whole cell. CapInputs::stop ends them early.
+TEST_CASE("a raised stop ends the coupling pass before its first tile",
+          "[cap:extract-capacitance][req:Sidewall coupling value]") {
+  Layout l(style(" sidewall metal1 space space metal1 40\n sidehalo 4\n"));
+  l.paint("metal1", {0, 0, 10, 2});
+  l.paint("metal1", {0, 4, 10, 6});
+  l.options().fringehalo = false;
+  auto nodes = l.find_nodes();
+  extract::CapInputs in = l.inputs();
+  int polls = 0;
+  in.stop = [&polls] {
+    ++polls;
+    return true;
+  };
+  extract::CouplingTable table;
+  REQUIRE(extract::find_coupling(nodes, in, table).ok());
+  CHECK(polls >= 1);
+  CHECK(table.value(l.node_at("metal1", 5, 1), l.node_at("metal1", 5, 5)) == 0.0);
+  // Never raised: the same pass couples the wires.
+  in.stop = [] { return false; };
+  REQUIRE(extract::find_coupling(nodes, in, table).ok());
+  CHECK(table.value(l.node_at("metal1", 5, 1), l.node_at("metal1", 5, 5)) == 200.0);
+}

@@ -1,0 +1,8 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-02", "title": "the right token: the connection carries the stdio framing", "capability": "agent-mcp-server", "requirements": ["Desktop endpoint"], "decisions": ["Q-AGENT-9"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read"]}}
+{"stub": {"connect": {"token": "right"}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "claude-code", "version": "1"}}}}
+{"expect": {"$subset": {"id": 1, "result": {"$subset": {"protocolVersion": "2025-06-18"}}}}, "ref": "MCP 2025-06-18 basic/lifecycle, Initialization"}
+{"send": {"jsonrpc": "2.0", "method": "notifications/initialized"}}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 2, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"state": {"$subset": {"clients": 1, "client_names": ["claude-code"]}}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}

@@ -57,10 +57,25 @@ class Workload:
     tools: tuple[str, ...] = TOOLS          # the tools that run it (agent-route: Hefesto only)
     hefesto_args: tuple[str, ...] = ()      # extra hefesto-cli arguments
     op_script: str = ""      # the op script's whole text when it is not setup + operation (a golden case's script)
+    # Pad the base script after its quit to the op script's size. The script is read whole into the heap
+    # before it runs, so scripts of different sizes shift every later allocation; for a workload of a few
+    # 10^5 instructions (the maze-route cases) the address-dependent cost of glibc's memcmp in the shared
+    # set-up then moves op minus base by several per cent with no change in the work done.
+    pad_base: bool = False
 
     def texts(self) -> tuple[str, str]:
         """The base and op scripts."""
-        return self.setup + QUIT, (self.op_script or self.setup + self.operation) + QUIT
+        base, op = self.setup + QUIT, (self.op_script or self.setup + self.operation) + QUIT
+        if self.pad_base:
+            base += padding(len(op.encode()) - len(base.encode()))
+        return base, op
+
+
+def padding(size: int) -> str:
+    """A comment line of exactly `size` bytes ("" when size < 1), never run (it follows the quit)."""
+    if size < 1:
+        return ""
+    return "\n" if size == 1 else "#" + " " * (size - 2) + "\n"
 
 
 @dataclass

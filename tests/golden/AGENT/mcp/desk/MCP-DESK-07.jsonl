@@ -1,0 +1,8 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-07", "title": "User denies a paint", "capability": "agent-mcp-server", "requirements": ["Desktop approval and activity"], "decisions": ["Q-AGENT-19"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read", "edit"]}}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "paint", "arguments": {"layer": "metal1", "rects": [[0, 0, 1, 1]]}}}}
+{"stub": {"await_card": {"count": 1, "card": {"$subset": {"client": "claude-code", "tool": "paint", "class": "edit"}}}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"answer": "deny"}}
+{"expect": {"$subset": {"id": 2, "result": {"$subset": {"isError": true, "structuredContent": {"$subset": {"diagnostics": {"$has": {"$subset": {"code": "MCP-TOOL-005"}}}}}}}}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"layout": "cell top\n"}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"undo": {"added": 0}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}

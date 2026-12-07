@@ -13,7 +13,8 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/progress.cpp
   ${CMAKE_CURRENT_LIST_DIR}/resource_provider.cpp
   ${CMAKE_CURRENT_LIST_DIR}/server.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/server_methods.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/server_methods.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/subscriptions.cpp)
 
 # The initialize result's `instructions` (design D6) is compiled in from
 # instructions.txt as a raw string literal.
