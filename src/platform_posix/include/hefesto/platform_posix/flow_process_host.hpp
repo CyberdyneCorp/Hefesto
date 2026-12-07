@@ -46,6 +46,8 @@ class PosixFlowProcessHost final : public digital::run::FlowProcessHost {
   void set_elevated_for_test(bool elevated) noexcept { force_elevated_ = elevated; }
 
  private:
+  [[nodiscard]] bool reaped(long pid);
+
   std::mutex mutex_;
   std::map<long, int> exited_;  // reaped children: pid -> exit status
   bool force_elevated_ = false;

@@ -160,6 +160,30 @@ TEST_CASE("POSIX host: re-attach by PID and start time, PID-reuse guard", "[cap:
   CHECK_FALSE(restarted.signal(run::ProcessHandle{run::ProcessRecord{1, 1, "x", ""}, false}, run::Signal::kill).ok());
 }
 
+TEST_CASE("POSIX host: a re-attached record naming another group is not signalled",
+          "[cap:digital-flow-run][req:Cancellation][posix]") {
+  Scratch s;
+  PosixFlowProcessHost host;
+  auto named = host.start(sh(s.dir, "sleep 30"));
+  auto victim = host.start(sh(s.dir, "sleep 30"));
+  REQUIRE(named.ok());
+  REQUIRE(victim.ok());
+  // A crafted process.json: a live PID with its real start time, paired with
+  // the process group of another process of the same user.
+  run::ProcessRecord crafted = named.value().record;
+  crafted.pgid = victim.value().record.pgid;
+  PosixFlowProcessHost restarted;
+  CHECK_FALSE(restarted.reattach(crafted).has_value());
+  CHECK(restarted.signal(run::ProcessHandle{crafted, false}, run::Signal::kill).ok());  // nothing sent
+  std::this_thread::sleep_for(std::chrono::milliseconds{100});
+  CHECK(host.poll(victim.value()).running);
+  CHECK(host.poll(named.value()).running);
+  REQUIRE(host.signal(named.value(), run::Signal::kill).ok());
+  REQUIRE(host.signal(victim.value(), run::Signal::kill).ok());
+  CHECK(wait_end(host, victim.value()).exit_status == 128 + SIGKILL);
+  CHECK(wait_end(host, named.value()).exit_status == 128 + SIGKILL);
+}
+
 TEST_CASE("POSIX host: refuses to start as root", "[cap:digital-flow-run][req:Consent and isolation][posix]") {
   Scratch s;
   PosixFlowProcessHost host;

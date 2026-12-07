@@ -179,6 +179,13 @@ bool process_exists(long pid) noexcept {
   return pid > 1 && (::kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM);
 }
 
+/// The recorded group belongs to the recorded process: Hefesto starts the
+/// flow as the leader of its own group, so a re-attached record must name a
+/// live group leader (process.json is crafted input, Q-DIGITAL-70).
+bool leads_recorded_group(const run::ProcessRecord& record) noexcept {
+  return record.pgid == record.pid && ::getpgid(static_cast<pid_t>(record.pid)) == static_cast<pid_t>(record.pgid);
+}
+
 #if !defined(__APPLE__)
 /// Field 22 (starttime) of /proc/<pid>/stat: fields after the command name,
 /// which is in parentheses and may hold spaces, start at field 3.
@@ -309,13 +316,24 @@ run::ProcessState PosixFlowProcessHost::poll(const run::ProcessHandle& handle) {
   return run::ProcessState{false, exited_[pid]};
 }
 
+bool PosixFlowProcessHost::reaped(long pid) {
+  std::lock_guard lock{mutex_};
+  return exited_.contains(pid);
+}
+
 diag::Status PosixFlowProcessHost::signal(const run::ProcessHandle& handle, run::Signal signal) {
   const long pgid = handle.record.pgid;
   if (pgid <= 1 || handle.record.pid <= 1) {
     return diag::make(digital::codes::kRunLimit, "process.json names no process group; nothing was signalled.");
   }
-  if (!handle.child && start_time_of(handle.record.pid) != handle.record.start_time) {
-    return diag::Done{};  // the recorded process is gone; its PID may belong to another process now
+  if (!handle.child && (start_time_of(handle.record.pid) != handle.record.start_time ||
+                        !leads_recorded_group(handle.record))) {
+    return diag::Done{};  // gone, PID reused, or the record names a group the process does not lead
+  }
+  if (handle.child && reaped(handle.record.pid) && process_exists(handle.record.pid)) {
+    // A group id stays reserved while any member lives; a live process with
+    // the reaped child's PID means the old group is empty and the id reused.
+    return diag::Done{};
   }
   if (::kill(static_cast<pid_t>(-pgid), to_signal(signal)) != 0 && errno != ESRCH) {
     return diag::make(digital::codes::kInstallUnusable,
@@ -331,6 +349,9 @@ std::optional<run::ProcessHandle> PosixFlowProcessHost::reattach(const run::Proc
   const auto now = start_time_of(record.pid);
   if (!now || *now != record.start_time) {
     return std::nullopt;  // ended, or the PID was reused (Q-DIGITAL-23)
+  }
+  if (!leads_recorded_group(record)) {
+    return std::nullopt;  // the record pairs the PID with another group (Q-DIGITAL-70)
   }
   return run::ProcessHandle{record, false};
 }
