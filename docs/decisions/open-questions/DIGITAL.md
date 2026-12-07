@@ -757,7 +757,17 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
   3. List it as failed.
 - Recommendation: (1). The list stays fast and never claims a result it has not read.
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the m10-digital-flow round 2 integration)
-- Resolution: option (1). `src/shell/desktop/src/digital_flow_core_service.cpp` `row_state`; test 'Core results service: status words'.
+- Resolution: option (1). `src/shell/desktop/src/digital_flow_core_service.cpp` `row_state` (lost in the list); `digital/results/summary.cpp` `status_from_folder` decides the status of a run without `hefesto-run.json` when its summary is read (round 2 review fix). Tests: 'Status of a run started outside Hefesto', 'Core results service: runs, summary with the sign-off gates, metrics'; scenarios 'Status of a run started outside Hefesto' (digital-flow-run) and 'Status of a summarized outside run' (digital-flow-results).
+
+### Q-DIGITAL-74: Largest age `flow cleanup` takes
+- Kind: security
+- Finding: `flow cleanup <design dir> <days>` multiplies the days into the file clock's nanoseconds; above about 106,751 days that overflows a signed 64-bit count (undefined behaviour; a wrapped negative age proposes every run), and `5abc` was read as 5.
+- Options:
+  1. The age is a whole word holding a number from 0 to 36,500 days; a larger one fails with `DIGITAL-RUN-018` naming the limit and deletes nothing; `cleanup_candidates` clamps to that range too. Both magic-compat modes.
+  2. Clamp silently.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's pre-approval of new crafted-input limits with the recommended value; raised by the m10-digital-flow round 2 review fix pass)
+- Resolution: option (1); `digital/run/runs.hpp` `kMaxCleanupDays`, `digital/cmd/flow_run_cmds.cpp` `cleanup_cmd`; tests 'Runs listed newest first; delete and cleanup', 'flow run, status, runs, label, keep, delete and cleanup'; scenario 'Cleanup age out of range'.
 
 ### Q-DIGITAL-77: LibreLane version of a run without `hefesto-run.json`
 - Kind: ambiguity
@@ -786,7 +796,7 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
   2. A delta list over the defaults.
 - Recommendation: (1).
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
-- Resolution: option (1); `digital/results/metrics.cpp`; scenario 'Per-design gate'.
+- Resolution: option (1); `digital/results/metrics.cpp`; scenario 'Per-design gate'. Round 2 review fix: entries of every JSON kind are walked, so a non-object entry (`"gates": [1]`) is skipped with the warning instead of silently; test 'Per-design gate entries that are not objects'.
 
 ### Q-DIGITAL-80: Python's NaN, Infinity and -Infinity in `metrics.json` and `state_out.json`
 - Kind: gap
@@ -796,7 +806,7 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
   2. Treat the file as malformed.
 - Recommendation: (1).
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
-- Resolution: option (1); `digital/results/json_scan.cpp`; scenario 'Non-finite metric value'.
+- Resolution: option (1); `digital/results/json_scan.cpp`; scenario 'Non-finite metric value'. Round 2 review fix: the live run watcher (`digital/run/progress.cpp`) reads `state_out.json` through the same scanner (nlohmann refused these values and cleared the live metrics); test 'Watcher: live metrics with Python's Infinity and NaN'; scenario 'Live metric with Infinity'.
 
 ### Q-DIGITAL-81: Step status and run duration without `hefesto-run.json`
 - Kind: gap
@@ -826,7 +836,17 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
   2. Overwrite.
 - Recommendation: (1).
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
-- Resolution: option (1); `digital/export/export.cpp`; scenario 'Export folder already exists'.
+- Resolution: option (1); `digital/export/export.cpp`; scenario 'Export folder already exists'. Round 2 review fix: the temporary folder must be new (a leftover fails with `DIGITAL-EXPORT-005`), and the file-by-file fallback claims `<cell>/` with `create_directory_new` and never merges into an existing folder; tests 'Export folder made during the export', 'Export with a temporary folder left by an earlier export'.
+
+### Q-DIGITAL-85: Number of per-design gates read from `digital.json`
+- Kind: security
+- Finding: `digital.json` may be 64 MiB, about 1.5 million `gates` entries; each gate is evaluated against up to 1,000,000 metrics.
+- Options:
+  1. Read at most 10,000 entries; past that keep the first 10,000 with a `DIGITAL-RESULT-018` warning (gate evaluation and run comparison look metrics up through an index). Both magic-compat modes.
+  2. No limit.
+- Recommendation: (1).
+- Status: approved 2026-12-05 (user's pre-approval of new crafted-input limits with the recommended value; raised by the m10-digital-flow round 2 review fix pass)
+- Resolution: option (1); `digital/results/limits.hpp` `gates`, `digital/results/metrics.cpp` `parse_design_gates`, `MetricIndex`; test 'Per-design gate count limit'; Results input limits table amended.
 
 ### Q-DIGITAL-84: Sign-off evidence with some metrics missing
 - Kind: gap

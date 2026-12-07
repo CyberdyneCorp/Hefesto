@@ -29,7 +29,7 @@ Hefesto SHALL let the user register one or more LibreLane installations. Each in
 
 When an installation is registered, and again before each run, Hefesto SHALL query its version by running it with `--bare-version` and SHALL record the trimmed standard output as the installation's version. A query that fails, times out after 60 s, or prints an empty string SHALL mark the installation unusable with a diagnostic that includes the command's standard error.
 
-Hefesto SHALL declare a set of tested LibreLane versions: an exact list of version strings compiled into Hefesto, initially `3.0.17`, compared byte for byte with the recorded version. A version SHALL be added to the list only when the live CI case DF-RUN-15 passes with it (Q-DIGITAL-19). Running with a version outside that set SHALL require the user to confirm a warning once per installation and version.
+Hefesto SHALL declare a set of tested LibreLane versions: an exact list of version strings compiled into Hefesto, initially `3.0.17`, compared byte for byte with the recorded version. A version SHALL be added to the list only when the live CI case DF-RUN-15 passes with it (Q-DIGITAL-19). Running with a version outside that set SHALL require the user to confirm a warning once per installation and version. When the first run of an installation needs both, the warning SHALL come first, then the consent of Requirement "Consent and isolation", then the start (Q-DIGITAL-90).
 
 Each installation MAY carry environment overrides (name and value pairs added to the launch environment) and the path of its `pdk_hashes.yaml`. Registered installations SHALL be stored in the user's application settings, not in a project or design directory (Q-DIGITAL-22).
 
@@ -48,6 +48,11 @@ Compatibility: native
 - **GIVEN** the tested set is {3.0.17} and an installation reports `3.1.0`
 - **WHEN** the user starts the first run with it
 - **THEN** Hefesto SHALL ask for confirmation, naming both versions, and SHALL NOT ask again for that installation and version once confirmed
+
+#### Scenario: Untested version on the first run
+- **GIVEN** an installation reporting `3.1.0` for which the user has given neither consent nor the confirmation
+- **WHEN** the user starts its first run in the desktop
+- **THEN** the untested-version warning SHALL be shown first, the consent dialog only after it is confirmed, and the run SHALL start only after both (Q-DIGITAL-90)
 
 #### Scenario: Version query that never answers
 - **GIVEN** an installation whose `--bare-version` does not exit
@@ -89,7 +94,7 @@ Hefesto SHALL NOT evaluate preprocessor expressions itself; their effective valu
 
 The editor SHALL accept JSON and a YAML subset: block mappings and block sequences, one-line plain, single-quoted and double-quoted scalars, one-line flow sequences and flow mappings of scalars, and comments. A YAML file with any other construct (anchors, aliases, tags, multi-line scalars, several documents) SHALL open read-only with `DIGITAL-CONFIG-028` naming the line and the construct, and SHALL remain launchable (Q-DIGITAL-28).
 
-YAML scalars SHALL resolve as PyYAML (YAML 1.1) resolves them, and a repeated key SHALL be read and edited at its last occurrence (Q-DIGITAL-62). A new YAML key SHALL go right after the last line of its mapping's last entry, and collections SHALL be written in block style so the file stays inside the subset (Q-DIGITAL-63).
+YAML scalars SHALL resolve as PyYAML (YAML 1.1) resolves them, and a repeated key SHALL be read and edited at its last occurrence (Q-DIGITAL-62); a number SHALL be written to YAML in the form PyYAML reads as a number (`1e-3` is written `1.0e-3`). In the desktop editor, edits SHALL be staged and checked against the type, and SHALL be written on Save in edit order, all or nothing: nothing is written when any staged value does not fit its type or the document refuses it (Q-DIGITAL-92). A new YAML key SHALL go right after the last line of its mapping's last entry, and collections SHALL be written in block style so the file stays inside the subset (Q-DIGITAL-63).
 
 Compatibility: native
 
@@ -110,6 +115,15 @@ Compatibility: native
 - **GIVEN** a `config.yaml` with `PDN_SKIPTRIM: yes`
 - **WHEN** it is opened
 - **THEN** `PDN_SKIPTRIM` SHALL be the boolean true, and setting a string `yes` elsewhere SHALL write `"yes"`
+
+#### Scenario: Number with an exponent in YAML
+- **WHEN** the user sets the number `FP_CORE_UTIL` to `1e-3` in a `config.yaml`
+- **THEN** the file SHALL hold `FP_CORE_UTIL: 1.0e-3`, which reads back as a number (Q-DIGITAL-62)
+
+#### Scenario: Staged edits with one wrong value
+- **GIVEN** two staged edits in the desktop editor, the second of which does not fit its type
+- **WHEN** the user saves
+- **THEN** the file SHALL NOT be written and the editor SHALL report the expected type (Q-DIGITAL-92)
 
 ### Requirement: Macros in the configuration
 Hefesto SHALL let the user add an imported block (capability `digital-flow-block-import`) to the configuration's `MACROS` dictionary. The entry SHALL be keyed by the block name and SHALL list the block's views in the fields `gds`, `lef`, `vh`, `nl`, `pnl`, `spice`, `lib`, `spef`, `sdf` and `json_h`, omitting fields with no files. Each path SHALL be written relative to the design directory with the `dir::` prefix when the file lies inside the design directory, and as an absolute path otherwise. Instance placements MAY be added under `instances` as `{"<instance>": {"location": [x, y], "orientation": "<N|S|E|W|FN|FS|FE|FW>"}}`, with `x` and `y` in microns.
@@ -231,7 +245,7 @@ While a run is active, Hefesto SHALL show:
 - the current step's ordinal, id and elapsed time, and the total step count of the flow when it is known. The total SHALL come from Hefesto's bundled step list for the installation's version and the flow, restricted by `--from`, `--to`, `--skip` and `--only`; for an untested version or a flow without a bundled list the total is unknown and progress SHALL be shown as indeterminate (Q-DIGITAL-21);
 - a progress fraction equal to (number of step directories containing `state_out.json`) ÷ (total step count); steps the user skipped count as finished;
 - the live tail of `flow.log`, and counts of lines in `warning.log` and `error.log`;
-- metrics as they appear, read from the newest `state_out.json`.
+- metrics as they appear, read from the newest `state_out.json`; Python's `NaN`, `Infinity` and `-Infinity` SHALL be shown as written, as numbers without a value (Q-DIGITAL-80).
 
 Progress SHALL be derived by watching the run directory and reading the process's standard output and error; Hefesto SHALL NOT require any LibreLane plug-in. Progress updates SHALL NOT block the user interface (capability `hefesto-architecture`, Requirement "Concurrency model"). The run SHALL be started in a new process group with standard output and error redirected to `hefesto-stdout.log` in Hefesto's per-run data (Requirement "Hefesto data of a design"), not to pipes and not in the run directory, and Hefesto SHALL read that file, so an attached and a detached run report progress the same way (Q-DIGITAL-23).
 
@@ -250,6 +264,11 @@ Compatibility: native
 - **GIVEN** an 80-step flow whose `resolved.json` sets `RUN_EQY` and three other gating flags to false, so that LibreLane creates 76 step directories
 - **WHEN** all 76 contain `state_out.json`
 - **THEN** the 4 steps gated off by a false flag SHALL count as skipped and the fraction SHALL be 1.0 (Q-DIGITAL-66)
+
+#### Scenario: Live metric with Infinity
+- **GIVEN** an active run whose newest `state_out.json` holds `"timing__setup_r2r__ws__corner:nom_tt_025C_1v80": Infinity`
+- **WHEN** progress is updated
+- **THEN** that metric SHALL be shown as `Infinity`, the other metrics SHALL be shown, and no diagnostic SHALL be added (Q-DIGITAL-80)
 
 ### Requirement: Run status
 When the process ends, Hefesto SHALL classify the run as exactly one of:
@@ -282,7 +301,7 @@ The user SHALL be able to cancel an active run. Cancellation SHALL:
 2. if the process has not exited after 10 s, send a termination request;
 3. if it has not exited 10 s after that, kill the process group.
 
-After cancellation the run directory SHALL be kept, the run SHALL be marked cancelled, and it MAY be resumed. Closing the app with an active run SHALL ask whether to cancel the run or keep it running detached; a detached run SHALL be re-attached for progress reporting the next time its design is opened, if its process is still alive. At launch Hefesto SHALL record the process id, process-group id and process start time in `process.json` (Requirement "Hefesto data of a design"), and SHALL treat the process as alive only when a process with that id and start time exists (Q-DIGITAL-23).
+After cancellation the run directory SHALL be kept, the run SHALL be marked cancelled, and it MAY be resumed. Closing the app with an active run SHALL ask whether to keep it running detached, cancel the run (the window closes once the run has ended), or not close (Q-DIGITAL-91); a detached run SHALL be re-attached for progress reporting the next time its design is opened, if its process is still alive. At launch Hefesto SHALL record the process id, process-group id and process start time in `process.json` (Requirement "Hefesto data of a design"), and SHALL treat the process as alive only when a process with that id and start time exists (Q-DIGITAL-23). Because `process.json` is crafted input (Q-DIGITAL-70), a re-attached run SHALL be signalled only when that process still leads the recorded process group; otherwise nothing SHALL be signalled.
 
 Compatibility: native
 
@@ -295,12 +314,24 @@ Compatibility: native
 - **WHEN** the user cancels it
 - **THEN** a termination request SHALL be sent 10 s after the interrupt, the process group SHALL be killed 10 s later if still alive, and the run SHALL be marked cancelled with its directory kept
 
+#### Scenario: Close with an active run
+- **GIVEN** an active run in the desktop
+- **WHEN** the user closes the window
+- **THEN** Hefesto SHALL offer Keep running, Cancel run and Don't close; Don't close SHALL leave the window and the run as they were (Q-DIGITAL-91)
+
+#### Scenario: Crafted process group in process.json
+- **GIVEN** a `process.json` naming a live process with its real start time and the process group of another process of the user
+- **WHEN** the user cancels the run
+- **THEN** no signal SHALL be sent to either process
+
 ### Requirement: Run directory management
 Hefesto SHALL list the runs of a design by reading `<design dir>/runs/*/`, newest first by directory modification time, showing tag, status, start time, duration, LibreLane version, PDK and disk usage. The user SHALL be able to:
 - rename a run's display label (the directory is not renamed; labels and kept marks are stored in `.hefesto/digital.json`, Requirement "Hefesto data of a design");
 - mark a run as kept, which excludes it from cleanup;
 - delete a run, after a confirmation that names the directory and its size;
-- clean up, which proposes deleting all runs that are not kept and are older than a user-chosen number of days, and deletes only after confirmation.
+- clean up, which proposes deleting all runs that are not kept and are older than a user-chosen number of days (a whole number from 0 to 36,500; a larger one fails with `DIGITAL-RUN-018` and deletes nothing, Q-DIGITAL-74), and deletes only after confirmation.
+
+A run started outside Hefesto has no recorded status: the list SHALL show it as lost until its summary is read, and then the status decided from its folder by the rule of scenario "Run that ended while detached" (Q-DIGITAL-73, -67).
 
 Hefesto SHALL NOT delete any run directory without explicit confirmation, and SHALL NOT start more than one run on the same design directory at a time. The default limit on simultaneous runs across all designs SHALL be 1, configurable in settings.
 
@@ -312,6 +343,15 @@ Compatibility: native
 - **GIVEN** an active run on `/w/spm`
 - **WHEN** the user starts another run on `/w/spm`
 - **THEN** Hefesto SHALL refuse with a diagnostic naming the active run
+
+#### Scenario: Status of a run started outside Hefesto
+- **GIVEN** a run directory without `hefesto-run.json`, with `final/metrics.json` and an empty `error.log`
+- **WHEN** the design's run list is shown and the run's summary is then read
+- **THEN** the run SHALL be listed as lost, and as succeeded once its summary is read (Q-DIGITAL-73)
+
+#### Scenario: Cleanup age out of range
+- **WHEN** `flow cleanup spm 999999 -yes` runs
+- **THEN** it SHALL fail with `DIGITAL-RUN-018` naming the 36,500-day limit, and no run SHALL be deleted (Q-DIGITAL-74)
 
 ### Requirement: Reproducibility record
 Before launching, Hefesto SHALL write `hefesto-run.json` into the run directory, as UTF-8 JSON with two-space indentation and sorted keys, holding:

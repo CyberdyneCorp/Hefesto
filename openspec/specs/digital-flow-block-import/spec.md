@@ -305,6 +305,8 @@ Compatibility: native
 ### Requirement: Block discovery and loading
 When a project opens, Hefesto SHALL index every `blocks/*/block.json` by reading only the manifests, and SHALL load a block's views the first time a cell lookup asks for the block's name. Block names SHALL be looked up before the cell search path, so a `use` of a block in a `.mag` file SHALL resolve to the block on every machine. A project cell file with a block's name SHALL be ignored with warning `DIGITAL-BLOCK-012` naming both files. A manifest that fails to read SHALL leave that block unavailable with a diagnostic, and the rest of the project SHALL open (Q-DIGITAL-12).
 
+In the desktop, the folder indexed at startup SHALL be the startup's project folder (the working directory), indexed on the first frame and followed by the attachment hash check on the job host (Q-DIGITAL-89). The Blocks panel SHALL list an unavailable block with a warning count of 1 and show its manifest diagnostic in the inspector (Q-DIGITAL-94). Import Block SHALL commit the import plan made off the UI thread and echo the equivalent `block import` line in the console; that echo SHALL NOT be replayed from the command log (Q-DIGITAL-93).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-17)
@@ -318,6 +320,11 @@ Compatibility: native
 - **GIVEN** a project with block `spm` and a file `spm.mag` in the project folder
 - **WHEN** a cell uses `spm`
 - **THEN** the block SHALL be used, and warning `DIGITAL-BLOCK-012` SHALL name `spm.mag` and `blocks/spm/block.json`
+
+#### Scenario: Unavailable block in the Blocks panel
+- **GIVEN** a project whose `blocks/sram/block.json` cannot be read
+- **WHEN** the desktop opens it
+- **THEN** the Blocks panel SHALL list `sram` with a warning count of 1, and its inspector SHALL show the manifest diagnostic (Q-DIGITAL-94)
 
 ### Requirement: Block cell names and shared subcells
 Subcells of different blocks with the same name SHALL be shared when the SHA-256 of their GDS structure records is equal. When they differ, Hefesto SHALL refuse to load the full representation of the block read second, SHALL keep that block in its abstract representation, and SHALL report `DIGITAL-BLOCK-016` naming the block, each clashing cell and both GDS files. A block subcell whose name equals an ordinary project cell SHALL be handled the same way. Import SHALL warn when the new block's subcells clash with blocks or cells already in the project (Q-DIGITAL-16).

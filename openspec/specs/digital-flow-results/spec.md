@@ -14,7 +14,7 @@ For each run, Hefesto SHALL show a summary with:
 - a sign-off table of the gating metrics of Requirement "Metric evaluation", each marked pass, fail or not available;
 - the number of lines in `warning.log` and `error.log`, each opening the log viewer filtered to that file.
 
-A run directory without `hefesto-run.json` (for example a run started outside Hefesto) SHALL still be summarized from the files that exist, with missing fields shown as unknown. Its LibreLane version SHALL be read from `meta.librelane_version` of `resolved.json` when that member is a string, and shown as unknown otherwise (Q-DIGITAL-77).
+A run directory without `hefesto-run.json` (for example a run started outside Hefesto) SHALL still be summarized from the files that exist, with missing fields shown as unknown. Its LibreLane version SHALL be read from `meta.librelane_version` of `resolved.json` when that member is a string, and shown as unknown otherwise (Q-DIGITAL-77). Its status SHALL be decided from its folder: succeeded with `final/metrics.json` and an empty `error.log`, completed with errors with `final/metrics.json` and a non-empty `error.log`, failed without `final/metrics.json` (Q-DIGITAL-73, -67).
 
 A step directory (`<ordinal>-<slug>`) SHALL be shown as finished when it holds `state_out.json`, started when it holds `state_in.json` or `config.json` without `state_out.json`, and skipped otherwise; its runtime is `runtime.txt` (`h:mm:ss.fff`). When the start and end times are unknown, the duration SHALL be the sum of the step runtimes found (Q-DIGITAL-81).
 
@@ -28,6 +28,11 @@ Compatibility: native
 - **GIVEN** a run directory created by running `librelane config.yaml` outside Hefesto, with `resolved.json`, step directories and `final/metrics.json`
 - **WHEN** the user opens the design's run list
 - **THEN** the run SHALL be listed and summarized, and when `resolved.json` has no `meta.librelane_version` its LibreLane version SHALL be shown as unknown
+
+#### Scenario: Status of a summarized outside run
+- **GIVEN** a run directory without `hefesto-run.json` whose `final/metrics.json` exists and whose `error.log` holds one line
+- **WHEN** its summary is read
+- **THEN** its status SHALL be "completed with errors" (Q-DIGITAL-73)
 
 #### Scenario: LibreLane version from resolved.json
 - **GIVEN** the captured `spm` run of LibreLane 3.0.17, without `hefesto-run.json`, whose `resolved.json` has `"meta": {..., "librelane_version": "3.0.17"}`
@@ -82,7 +87,7 @@ Hefesto SHALL evaluate these gating metrics, using the aggregate value without d
 | `timing__setup__ws` | < 0 |
 | `timing__hold__ws` | < 0 |
 
-A metric absent from the file SHALL be "not available", not pass. The user MAY add, remove or change gates per design; the gate set SHALL be stored with the design in `<design dir>/.hefesto/digital.json` (capability `digital-flow-run`, Requirement "Hefesto data of a design"), not in the run directory. It is the member `gates`, an array of `{"metric": <name>, "fails_when": ">" | "<", "threshold": <number>}` that replaces the default table; without `gates` the default table applies. An entry that does not have this form SHALL be skipped with a `DIGITAL-RESULT-001` warning, and a `gates` member that is not an array SHALL give the default table with that warning (Q-DIGITAL-79).
+A metric absent from the file SHALL be "not available", not pass. The user MAY add, remove or change gates per design; the gate set SHALL be stored with the design in `<design dir>/.hefesto/digital.json` (capability `digital-flow-run`, Requirement "Hefesto data of a design"), not in the run directory. It is the member `gates`, an array of `{"metric": <name>, "fails_when": ">" | "<", "threshold": <number>}` that replaces the default table; without `gates` the default table applies. An entry that does not have this form, whatever its JSON kind, SHALL be skipped with a `DIGITAL-RESULT-001` warning, and a `gates` member that is not an array SHALL give the default table with that warning (Q-DIGITAL-79). At most 10,000 entries are read; past that, the first 10,000 SHALL be used with a `DIGITAL-RESULT-018` warning (Q-DIGITAL-85).
 
 For comparisons, Hefesto SHALL know the preferred direction of these metrics: lower is better for every count above and for `design__instance__area`, `design__instance__count`, `design__die__area`, `route__wirelength__max`, `ir__drop__worst` and `ir__drop__avg`; higher is better for `timing__setup__ws` and `timing__hold__ws`. Other metrics have no direction.
 
@@ -297,6 +302,7 @@ Reading run results SHALL enforce these limits in both `magic-compat` modes (Q-D
 | `resolved.json`, `state_out.json`, `hefesto-run.json`, `digital.json` | 64 MiB each and nesting depth 64 (Q-DIGITAL-78) |
 | `lvs.netgen.json` of a run | 256 MiB and nesting depth 64 (Q-DIGITAL-78) |
 | `warning.log` and `error.log`, when counting their lines | 64 MiB each (Q-DIGITAL-78) |
+| entries of the `gates` array of `digital.json` | 10,000 (Q-DIGITAL-85) |
 | step directories per run | 10,000 |
 
 Compatibility: native
