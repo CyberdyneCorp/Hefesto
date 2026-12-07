@@ -135,7 +135,9 @@ diag::Status delete_run(platform::FileSystem& fs, const platform::Path& design_d
 std::vector<std::string> cleanup_candidates(const std::vector<RunSummary>& runs, int days,
                                             std::filesystem::file_time_type now) {
   std::vector<std::string> out;
-  const auto age = std::chrono::duration_cast<std::filesystem::file_time_type::duration>(std::chrono::hours{24} * days);
+  const int clamped = std::clamp(days, 0, kMaxCleanupDays);
+  const auto age =
+      std::chrono::duration_cast<std::filesystem::file_time_type::duration>(std::chrono::hours{24} * clamped);
   for (const RunSummary& run : runs) {
     if (run.kept || run.status == "running" || !run.modified) {
       continue;

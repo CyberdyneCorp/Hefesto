@@ -55,8 +55,12 @@ struct RunSummary {
 [[nodiscard]] diag::Status delete_run(platform::FileSystem& fs, const platform::Path& design_dir, std::string_view tag,
                                       const RunLimits& limits = {});
 
+/// The largest age `flow cleanup` takes, in days (Q-DIGITAL-74: a crafted
+/// value must not overflow the file clock).
+inline constexpr int kMaxCleanupDays = 36'500;
+
 /// The runs a cleanup proposes: not kept, not active, and modified more than
-/// `days` days before `now`.
+/// `days` days before `now`. `days` is clamped to 0..kMaxCleanupDays.
 [[nodiscard]] std::vector<std::string> cleanup_candidates(const std::vector<RunSummary>& runs, int days,
                                                           std::filesystem::file_time_type now);
 

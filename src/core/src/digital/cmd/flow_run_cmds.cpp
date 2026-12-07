@@ -25,6 +25,7 @@
 #include <charconv>
 #include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "digital/cmd/subcommands.hpp"
@@ -317,14 +318,22 @@ CommandResult delete_cmd(CommandContext& ctx, const Invocation& inv) {
   return CommandResult::success();
 }
 
+/// The age word of `flow cleanup`: a whole non-negative number, else -1.
+int cleanup_days(const std::string& word) {
+  int days = -1;
+  const auto [end, ec] = std::from_chars(word.data(), word.data() + word.size(), days);
+  return ec == std::errc{} && end == word.data() + word.size() ? days : -1;
+}
+
 CommandResult cleanup_cmd(CommandContext& ctx, const Invocation& inv) {
   const bool yes = inv.args.size() == 4 && inv.args[3] == "-yes";
-  int days = -1;
-  if (inv.args.size() >= 3) {
-    std::from_chars(inv.args[2].data(), inv.args[2].data() + inv.args[2].size(), days);
-  }
+  const int days = inv.args.size() >= 3 ? cleanup_days(inv.args[2]) : -1;
   if ((inv.args.size() != 3 && !yes) || days < 0) {
     return usage("Usage: flow cleanup <design dir> <days> [-yes]");
+  }
+  if (days > run::kMaxCleanupDays) {
+    return fail(diag::make(codes::kRunLimit, "flow cleanup takes at most " + std::to_string(run::kMaxCleanupDays) +
+                                                 " days; nothing was deleted."));
   }
   run::FlowRuntime& runtime = run::flow_runtime();
   platform::FileSystem& fs = ctx.services().files;

@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <limits>
 #include <string>
 
 #include "hefesto/digital/run/records.hpp"
@@ -212,6 +213,9 @@ TEST_CASE("Runs listed newest first; delete and cleanup", "[cap:digital-flow-run
   CHECK(listed.value()[2].kept);
   CHECK(listed.value()[0].status == "unknown");  // started outside Hefesto
   CHECK(run::cleanup_candidates(listed.value(), 3, now) == std::vector<std::string>{"RUN_b"});  // kept is excluded
+  // Q-DIGITAL-74: a huge age is clamped, never overflows the file clock into "everything is old".
+  CHECK(run::cleanup_candidates(listed.value(), std::numeric_limits<int>::max(), now).empty());
+  CHECK(run::cleanup_candidates(listed.value(), run::kMaxCleanupDays, now).empty());
   const auto usage = run::run_disk_usage(w.fs, runs / "RUN_b");
   INFO((usage.ok() ? std::string{} : usage.error().text));
   CHECK(usage.value() == 1);
