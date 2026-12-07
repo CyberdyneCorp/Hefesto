@@ -59,7 +59,8 @@ std::span<const std::byte> virtual_bytes(std::uint64_t n) {
 }  // namespace
 
 TEST_CASE("Import input is capped by plugins.import.maxBytes", "[cap:plugin-api][req:Import and export commands]") {
-  (void)GENERATE(true, false);  // identical in both magic-compat modes
+  // This layer reads no magic-compat setting, so one run covers both modes; the session-level
+  // tests run the same caps in each mode.
   SizedFileSystem files;
   files.fake_size = io::kDefaultImportMaxBytes;  // at the cap: accepted, nothing read
   const auto at = io::FileSource::open(files, "big.csv", io::kDefaultImportMaxBytes);
@@ -72,7 +73,8 @@ TEST_CASE("Import input is capped by plugins.import.maxBytes", "[cap:plugin-api]
 }
 
 TEST_CASE("Export output is capped by plugins.export.maxBytes", "[cap:plugin-api][req:Import and export commands]") {
-  (void)GENERATE(true, false);
+  // This layer reads no magic-compat setting, so one run covers both modes; the session-level
+  // tests run the same caps in each mode.
   CountingSink sink;
   io::HostOStream out{sink, io::kDefaultExportMaxBytes};
   REQUIRE(out.write(virtual_bytes(io::kDefaultExportMaxBytes - 1)).ok());

@@ -25,9 +25,9 @@
 
 namespace hefesto::plugin::bridge {
 
-/// Nesting of list results (not in the Q-PLUGIN-16 table; proposed with the
-/// round-1 report under the input-limit rule): a deeper list fails the call
-/// with PLUGIN-CMD-004 like the other result caps.
+/// Nesting of list results (Q-PLUGIN-36): at most 32 lists inside each
+/// other, the result itself counted; the 33rd fails the call with
+/// PLUGIN-CMD-004 like the other result caps.
 inline constexpr std::size_t kMaxResultDepth = 32;
 
 /// The hf_value array of one call (schema order; NONE for an argument that

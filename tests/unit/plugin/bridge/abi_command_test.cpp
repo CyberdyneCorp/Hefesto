@@ -250,7 +250,8 @@ TEST_CASE("Descriptor string caps", "[cap:plugin-api][req:Plugin input limits]")
 }
 
 TEST_CASE("Result list and text caps", "[cap:plugin-api][req:Plugin input limits]") {
-  (void)GENERATE(true, false);  // identical in both magic-compat modes
+  // This layer reads no magic-compat setting, so one run covers both modes; the session-level
+  // tests run the same caps in each mode.
   std::vector<hf_value> items(bridge::kMaxResultElements, bridge::make_value(HF_VALUE_NONE));
   hf_value list = bridge::make_value(HF_VALUE_LIST);
   list.items = items.data();
@@ -287,4 +288,88 @@ TEST_CASE("run_command applies the command classes", "[cap:plugin-security-and-p
   const std::string before = s.session.paint("inv");
   CHECK(s.host().run_command(s.ctx(), str("paint metal1"), nullptr, nullptr) == HF_E_PERMISSION);
   CHECK(s.session.paint("inv") == before);
+}
+
+namespace {
+
+/// A result of `levels` lists nested inside each other, the innermost
+/// holding one NONE.
+struct Deep {
+  std::vector<hf_value> nodes;
+  explicit Deep(std::size_t levels) : nodes(levels + 1, bridge::make_value(HF_VALUE_LIST)) {
+    for (std::size_t i = 0; i < levels; ++i) {
+      nodes[i].items = &nodes[i + 1];
+      nodes[i].count = 1;
+    }
+    nodes[levels] = bridge::make_value(HF_VALUE_NONE);
+  }
+};
+
+hf_status deep_result(hf_ctx, void* user, const hf_command_call*, hf_value* result) {
+  *result = static_cast<Deep*>(user)->nodes.front();
+  return HF_OK;
+}
+
+hf_status emit_one(hf_ctx ctx, void* user, const hf_command_call*, hf_value*) {
+  const auto* host = static_cast<const hf_host_api*>(user);
+  hf_diagnostic d{};
+  d.struct_size = sizeof d;
+  d.severity = HF_SEVERITY_WARNING;
+  d.code = str("DRC-RULE-001");  // imitates a host code
+  d.text = str("pitch below minimum");
+  return host->emit_diagnostic(ctx, &d) == HF_OK ? HF_OK : HF_E_INTERNAL;
+}
+
+}  // namespace
+
+TEST_CASE("List results nest at most 32 deep", "[cap:plugin-api][req:Plugin input limits]") {
+  // Q-PLUGIN-36: 32 nested lists pass, the 33rd fails with PLUGIN-CMD-004.
+  const bool compat = GENERATE(true, false);
+  AbiSession s{compat};
+  Deep at{bridge::kMaxResultDepth};
+  Deep past{bridge::kMaxResultDepth + 1};
+  const hf_command_desc at_desc = command("at", &deep_result, &at);
+  const hf_command_desc past_desc = command("past", &deep_result, &past);
+  REQUIRE(s.in_init([&] { return s.host().register_command(s.ctx(), &at_desc); }) == HF_OK);
+  REQUIRE(s.in_init([&] { return s.host().register_command(s.ctx(), &past_desc); }) == HF_OK);
+  const auto ok = s.session.run("viafix::at");
+  CHECK(ok.ok());
+  const auto refused = s.session.run("viafix::past");
+  CHECK_FALSE(refused.ok());
+  CHECK(has_code(refused, bridge::codes::kResultTooLarge));
+}
+
+TEST_CASE("A run_command line is capped at 1 MiB with PLUGIN-CMD-002", "[cap:plugin-api][req:Plugin input limits]") {
+  // Regression: the over-long line was refused with the registration code
+  // PLUGIN-REG-004.
+  const bool compat = GENERATE(true, false);
+  AbiSession s{compat};
+  s.session.edit_new("inv");
+  std::string at = "box";
+  at.resize(hefesto::plugin::abi::kMaxStringArgument, ' ');
+  CHECK(s.host().run_command(s.ctx(), str(at), nullptr, nullptr) != HF_E_LIMIT);  // the command itself ran
+  CHECK(s.slot.count(bridge::codes::kBadArgument) == 0);
+  const std::string past = at + " ";
+  CHECK(s.host().run_command(s.ctx(), str(past), nullptr, nullptr) == HF_E_LIMIT);
+  CHECK(s.slot.count(bridge::codes::kBadArgument) == 1);
+  CHECK(s.slot.count(abi_codes::kRegLimit) == 0);
+}
+
+TEST_CASE("A plugin diagnostic names its plugin", "[cap:plugin-api][req:Diagnostics from plugins]") {
+  // Regression: the origin `plugin:<id>@<version>` was dropped when the
+  // record left the plugin area.
+  const bool compat = GENERATE(true, false);
+  AbiSession s{compat};
+  const hf_command_desc desc = command("warn", &emit_one, const_cast<hf_host_api*>(&s.host()));  // NOLINT
+  REQUIRE(s.in_init([&] { return s.host().register_command(s.ctx(), &desc); }) == HF_OK);
+  const auto r = s.session.run("viafix::warn");
+  REQUIRE(r.ok());
+  REQUIRE(has_code(r, "PLUGIN-DIAG-001"));
+  for (const auto& d : r.diagnostics) {
+    if (d.code == "PLUGIN-DIAG-001") {
+      CHECK(d.severity == hefesto::diag::Severity::warning);
+      CHECK(d.text.starts_with("plugin:org.example.viafix@1.2.0: "));
+      CHECK(d.text.find("DRC-RULE-001") != std::string::npos);
+    }
+  }
 }

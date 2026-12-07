@@ -39,7 +39,7 @@ hefesto::diag::Outcome<std::string> text_of(hf_str s, std::string_view what) {
 
 hefesto::diag::Outcome<std::vector<std::string>> extensions_of(const hf_format_desc& desc) {
   if (desc.extension_count > kMaxExtensionsPerFormat) {
-    return hefesto::diag::make(abi_codes::kRegLimit, "a format declares more than 32 extensions");
+    return hefesto::diag::make(codes::kBadFormat, "a format declares more than 32 extensions");  // Q-PLUGIN-36
   }
   if (desc.extension_count > 0 && desc.extensions == nullptr) {
     return hefesto::diag::make(abi_codes::kRegMalformed, "format extensions: null pointer with a non-zero count");
@@ -59,7 +59,7 @@ std::vector<hefesto::diag::Diagnostic> records_of(std::vector<plugin::diag::Plug
   std::vector<hefesto::diag::Diagnostic> out;
   out.reserve(records.size());
   for (auto& r : records) {
-    out.push_back(std::move(r.diagnostic));
+    out.push_back(plugin::diag::with_origin(std::move(r)));
   }
   return out;
 }

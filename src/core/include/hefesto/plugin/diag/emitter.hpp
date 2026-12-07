@@ -15,7 +15,9 @@
 // The limits are the same with magic-compat ON and OFF.
 //
 // The core's diag::Diagnostic has no origin field yet, so the origin travels
-// beside it in PluginDiagnostic (open item for hefesto-diagnostics).
+// beside it in PluginDiagnostic (open item for hefesto-diagnostics) and is
+// written at the head of the text when a record leaves the plugin area
+// (with_origin).
 //
 // Thread safety: emit() and emit_host() may be called from any thread.
 //
@@ -46,6 +48,12 @@ struct PluginDiagnostic {
 };
 
 using Sink = std::function<void(const PluginDiagnostic&)>;
+
+/// The record as a core diagnostic that still names its plugin: the text
+/// starts with `plugin:<id>@<version>: ` (Requirement "Diagnostics from
+/// plugins"). Every place a PluginDiagnostic leaves the plugin area goes
+/// through this until diag::Diagnostic has an origin field.
+[[nodiscard]] Diagnostic with_origin(PluginDiagnostic record);
 
 /// Whether `code` matches `<PREFIX>-<WORD>-<nnn>` for `prefix` (the manifest
 /// prefix, compared upper-cased).

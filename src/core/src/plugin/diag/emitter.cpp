@@ -89,6 +89,14 @@ Diagnostic normalize(std::int32_t severity, std::string_view code, std::string_v
   return out;
 }
 
+Diagnostic with_origin(PluginDiagnostic record) {
+  Diagnostic out = std::move(record.diagnostic);
+  if (!record.origin.empty()) {
+    out.text = record.origin + ": " + out.text;
+  }
+  return out;
+}
+
 void Emitter::bind(std::string_view id, std::string_view version, std::string_view prefix) {
   const std::lock_guard lock{mutex_};
   id_ = std::string{id};

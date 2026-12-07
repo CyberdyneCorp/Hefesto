@@ -193,3 +193,30 @@ TEST_CASE("Native format descriptors are checked", "[cap:plugin-api][req:Importe
   CHECK(s.host().register_importer(s.ctx(), &d) == HF_E_STATE);  // outside init
   CHECK(s.in_init([&] { return s.host().register_importer(s.ctx(), &d); }) == HF_OK);
 }
+
+TEST_CASE("Native formats declare at most 32 extensions", "[cap:plugin-api][req:Plugin input limits]") {
+  // Q-PLUGIN-36: more than 32 extensions is PLUGIN-IO-050 (it was answered
+  // with the registration-limit code PLUGIN-REG-004).
+  const bool compat = GENERATE(true, false);
+  AbiSession s{compat};
+  Csv csv{&s.host(), {}, HF_OK, HF_OK};
+  std::vector<std::string> names;
+  for (std::size_t i = 0; i <= io::kMaxExtensionsPerFormat; ++i) {
+    names.push_back(".e" + std::to_string(i));
+  }
+  std::vector<hf_str> extensions;
+  for (const auto& n : names) {
+    extensions.push_back(str(n));
+  }
+  const std::vector<hf_str> at(extensions.begin(), extensions.begin() + io::kMaxExtensionsPerFormat);
+  hf_importer_desc d{};
+  d.struct_size = sizeof d;
+  d.run = &import_lines;
+  d.user = &csv;
+  d.format = hefesto::plugin::test::format("viafix.at", at);
+  CHECK(s.in_init([&] { return s.host().register_importer(s.ctx(), &d); }) == HF_OK);
+  d.format = hefesto::plugin::test::format("viafix.past", extensions);  // 33
+  CHECK(s.in_init([&] { return s.host().register_importer(s.ctx(), &d); }) == HF_E_INVALID_ARG);
+  CHECK(s.slot.count(std::string{io::codes::kBadFormat}) == 1);
+  CHECK(s.slot.count(abi_codes::kRegLimit) == 0);
+}

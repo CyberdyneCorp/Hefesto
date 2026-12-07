@@ -154,3 +154,29 @@ TEST_CASE("Snapshot queries through the ABI", "[cap:plugin-api][req:Layout acces
   s.slot->granted = {};
   CHECK(s.host().snapshot_open(s.ctx(), &snap) == HF_E_PERMISSION);
 }
+
+TEST_CASE("snapshot_open is command-thread", "[cap:plugin-api][req:Threading rules]") {
+  // Regression: snapshot_open was any-thread, read the edit cell before
+  // taking the database lock, and could wait forever for a command that
+  // joins the worker calling it (the dispatcher holds the lock exclusively).
+  const bool compat = GENERATE(true, false);
+  AbiSession s{compat};
+  s.session.edit_new("inv");
+  s.session.ok("box values 0i 0i 10i 10i; paint metal1");
+  hf_snapshot from_worker = nullptr;
+  hf_status worker_status = HF_OK;
+  std::thread worker{[&] { worker_status = s.host().snapshot_open(s.ctx(), &from_worker); }};
+  worker.join();
+  CHECK(worker_status == HF_E_WRONG_THREAD);
+  CHECK(from_worker == nullptr);
+  // Opened on the command thread, the snapshot is read from any thread.
+  hf_snapshot snap = nullptr;
+  REQUIRE(s.host().snapshot_open(s.ctx(), &snap) == HF_OK);
+  hf_cell cell = nullptr;
+  hf_status find_status = HF_E_INTERNAL;
+  std::thread reader{[&] { find_status = s.host().snapshot_cell_find(s.ctx(), snap, str("inv"), &cell); }};
+  reader.join();
+  CHECK(find_status == HF_OK);
+  CHECK(pull(s, snap, cell, "metal1", 8) == "0 0 10 10;");
+  CHECK(s.host().release(s.ctx(), snap) == HF_OK);
+}

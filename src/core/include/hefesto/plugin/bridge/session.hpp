@@ -61,8 +61,8 @@ class Session {
   /// The calling thread is the command thread.
   [[nodiscard]] bool on_command_thread() const noexcept;
 
-  /// One plugin callback (a command handler or an importer) on the command
-  /// thread: its command budget, from 0. Callbacks nest when a handler runs
+  /// One plugin callback (a command handler, an importer or an exporter)
+  /// on the command thread: its command budget, from 0. Callbacks nest when a handler runs
   /// another plugin command; each has its own budget.
   class Callback {
    public:
@@ -81,6 +81,26 @@ class Session {
   [[nodiscard]] bool take_command() noexcept;
   /// Commands run so far by the innermost callback.
   [[nodiscard]] std::uint64_t commands_taken() const noexcept;
+  /// A plugin callback is open (a command handler, an importer or an
+  /// exporter): `run_command` then refuses `undo` and `redo`, which would
+  /// move the history the callback's undo group is built on.
+  [[nodiscard]] bool in_callback() const noexcept { return !budgets_.empty(); }
+
+  /// An exporter is running: `run_command` admits only `read`-class
+  /// commands (an exporter receives a read-only snapshot).
+  [[nodiscard]] bool read_only() const noexcept { return read_only_ > 0; }
+
+  /// Read-only scope of an exporter callback, for its duration.
+  class ReadOnly {
+   public:
+    explicit ReadOnly(Session& session) : session_(session) { ++session_.read_only_; }
+    ~ReadOnly() { --session_.read_only_; }
+    ReadOnly(const ReadOnly&) = delete;
+    ReadOnly& operator=(const ReadOnly&) = delete;
+
+   private:
+    Session& session_;
+  };
 
   /// The `run_command` calls running now (nesting depth).
   [[nodiscard]] int depth() const noexcept { return depth_; }
@@ -101,6 +121,7 @@ class Session {
   hefesto::cmd::Dispatcher* dispatcher_ = nullptr;
   std::atomic<std::thread::id> command_thread_{};
   int depth_ = 0;
+  int read_only_ = 0;
   std::vector<std::uint64_t> budgets_;
 };
 

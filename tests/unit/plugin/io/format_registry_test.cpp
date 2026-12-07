@@ -71,7 +71,8 @@ TEST_CASE("Format descriptors are validated", "[cap:plugin-api][req:Importers an
 }
 
 TEST_CASE("Importers and exporters are capped at 64 per plugin", "[cap:plugin-api][req:Plugin input limits]") {
-  (void)GENERATE(true, false);  // identical in both magic-compat modes
+  // This layer reads no magic-compat setting, so one run covers both modes; the session-level
+  // tests run the same caps in each mode.
   io::FormatRegistry formats;
   for (std::size_t i = 0; i < io::kMaxImportersPerPlugin; ++i) {
     REQUIRE(formats.add_importer("example", format("example.f" + std::to_string(i)), no_import()).ok());
@@ -87,7 +88,8 @@ TEST_CASE("Importers and exporters are capped at 64 per plugin", "[cap:plugin-ap
 }
 
 TEST_CASE("Format descriptor strings are capped at 4 KiB", "[cap:plugin-api][req:Plugin input limits]") {
-  (void)GENERATE(true, false);
+  // This layer reads no magic-compat setting, so one run covers both modes; the session-level
+  // tests run the same caps in each mode.
   io::FormatRegistry formats;
   io::FormatInfo info = format("example.csv");
   info.display_name = std::string(io::kMaxDescriptorStringBytes, 'n');
@@ -101,5 +103,5 @@ TEST_CASE("Format descriptor strings are capped at 4 KiB", "[cap:plugin-api][req
   CHECK(formats.add_importer("example", many, no_import()).ok());
   many.id = "example.more";
   many.extensions.emplace_back(".y");
-  CHECK(formats.add_importer("example", many, no_import()).error().code == io::codes::kRegistrationLimit);
+  CHECK(formats.add_importer("example", many, no_import()).error().code == io::codes::kBadFormat);  // Q-PLUGIN-36
 }

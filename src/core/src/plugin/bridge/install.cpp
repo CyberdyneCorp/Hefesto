@@ -17,6 +17,7 @@
 #include "hefesto/plugin/abi/host_installers.hpp"
 #include "hefesto/plugin/abi/strings.hpp"
 #include "hefesto/plugin/abi/struct_reader.hpp"
+#include "hefesto/plugin/bridge/codes.hpp"
 #include "hefesto/plugin/bridge/descriptor.hpp"
 #include "hefesto/plugin/bridge/registration.hpp"
 #include "hefesto/plugin/bridge/result.hpp"
@@ -62,7 +63,7 @@ std::vector<hefesto::diag::Diagnostic> records_of(std::vector<plugin::diag::Plug
   std::vector<hefesto::diag::Diagnostic> out;
   out.reserve(records.size());
   for (auto& r : records) {
-    out.push_back(std::move(r.diagnostic));
+    out.push_back(plugin::diag::with_origin(std::move(r)));
   }
   return out;
 }
@@ -180,7 +181,16 @@ hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* o
   }
   const auto text = abi::check_str(line, abi::kMaxStringArgument, "run_command line");
   if (!text.ok()) {
-    return services->session->on_command_thread() ? refuse(slot, text.error()) : HF_E_WRONG_THREAD;
+    if (!services->session->on_command_thread()) {
+      return HF_E_WRONG_THREAD;
+    }
+    // A bad command line is a bad argument (PLUGIN-CMD-002), not a
+    // registration failure; the status (HF_E_LIMIT past 1 MiB) is kept.
+    const hf_status status = abi::status_of(text.error());
+    hefesto::diag::Diagnostic failure = text.error();
+    failure.code = std::string{codes::kBadArgument};
+    slot.emitter.emit_host(std::move(failure));
+    return status;
   }
   RunOutcome outcome =
       run_command(*services->session, text.value(), class_check(slot, *services), slot.compat.magic_compat);

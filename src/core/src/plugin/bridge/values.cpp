@@ -24,7 +24,7 @@ class Reader {
 
   hefesto::diag::Outcome<hefesto::cmd::Value> read(const hf_value* raw, std::size_t depth) {
     const auto value = abi::read_struct<hf_value>(raw);
-    if (!value || depth > kMaxResultDepth) {
+    if (!value) {
       return result_too_large(command_);
     }
     switch (value->kind) {
@@ -66,7 +66,12 @@ class Reader {
     return hefesto::cmd::Value{std::string{text}};
   }
 
+  // `depth`: the lists around this one (0 for the result itself); the
+  // 33rd nested list fails the call (Q-PLUGIN-36).
   hefesto::diag::Outcome<hefesto::cmd::Value> list(const hf_value& value, std::size_t depth) {
+    if (depth >= kMaxResultDepth) {
+      return result_too_large(command_);
+    }
     if (value.count > kMaxResultElements - budget_.elements() || (value.count > 0 && value.items == nullptr)) {
       return result_too_large(command_);
     }

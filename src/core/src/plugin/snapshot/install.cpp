@@ -4,7 +4,8 @@
 // plugin/snapshot: the host functions this module implements, installed
 // into each plugin's table by abi::install_all_host_functions
 // (hefesto/plugin/abi/host_installers.hpp): the snapshot queries and the
-// batched paint query (design D16; Q-PLUGIN-28). All are any-thread: they
+// batched paint query (design D16; Q-PLUGIN-28). snapshot_open is
+// command-thread (it reads the editor); the queries are any-thread: they
 // read only the snapshot's immutable copy. LIST layouts:
 //   snapshot_tech        [[name plane type contact] ...]
 //   snapshot_cell_info   [name x0 y0 x1 y1 is_edit_cell]
@@ -86,6 +87,12 @@ hf_status open_impl(hf_ctx ctx, hf_snapshot* out) {
   }
   if (editor == nullptr) {
     return HF_E_STATE;
+  }
+  // command-thread: the edit cell and the database lock belong to the
+  // dispatcher, which holds the lock exclusively for a whole command; a
+  // worker would race on edit_cell or wait for the command that joins it.
+  if (!services->session->on_command_thread()) {
+    return HF_E_WRONG_THREAD;
   }
   auto handle = std::make_unique<hf_snapshot_s>();
   handle->snapshot = take(*editor, editor->edit_cell);

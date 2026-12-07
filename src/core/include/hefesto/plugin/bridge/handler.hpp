@@ -74,8 +74,10 @@ using PluginInvoke = std::function<PluginReply(const ArgList& args, hefesto::cmd
                                                                       PluginInvoke invoke);
 
 /// Rolls back the steps recorded since `mark` (merged, undone, dropped;
-/// no redo entry is left).
-void roll_back_since(editor::EditorState& editor, const undo::StepMark& mark, bool magic_compat);
+/// no redo entry is left). False when that is impossible because the undo
+/// history was cleared since `mark` (a command such as `load` ran): the
+/// caller's diagnostic then says the edits stay.
+[[nodiscard]] bool roll_back_since(editor::EditorState& editor, const undo::StepMark& mark, bool magic_compat);
 
 /// How a `run_command` call from a plugin ended.
 enum class RunStatus : std::uint8_t {

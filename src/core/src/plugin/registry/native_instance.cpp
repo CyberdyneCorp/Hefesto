@@ -125,7 +125,7 @@ std::unique_ptr<abi::PluginSlot> make_slot(const LoadRequest& request, Runtime* 
   }
   slot->emitter.bind(slot->id, slot->version, slot->prefix);
   hefesto::diag::DiagnosticSink* sink = &request.sink;
-  slot->emitter.set_sink([sink](const diag::PluginDiagnostic& d) { sink->emit(d.diagnostic); });
+  slot->emitter.set_sink([sink](const diag::PluginDiagnostic& d) { sink->emit(diag::with_origin(d)); });
   (void)abi::make_host_table(*slot);
   return slot;
 }

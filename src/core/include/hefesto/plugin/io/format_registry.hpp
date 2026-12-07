@@ -43,8 +43,7 @@ class HostOStream;
 inline constexpr std::size_t kMaxImportersPerPlugin = 64;
 inline constexpr std::size_t kMaxExportersPerPlugin = 64;
 inline constexpr std::size_t kMaxDescriptorStringBytes = 4096;
-/// Extensions per format (not in the Q-PLUGIN-16 table; proposed with the
-/// round-1 report under the input-limit rule).
+/// Extensions per format (Q-PLUGIN-36): more is PLUGIN-IO-050.
 inline constexpr std::size_t kMaxExtensionsPerFormat = 32;
 
 enum class DataKind : std::uint8_t { layout, schematic, netlist, other };

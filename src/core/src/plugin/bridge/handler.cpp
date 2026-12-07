@@ -11,12 +11,14 @@
 #include <string>
 #include <utility>
 
+#include "hefesto/cmd/command_log.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/plugin/bridge/args.hpp"
 #include "hefesto/plugin/bridge/codes.hpp"
 #include "hefesto/plugin/bridge/result.hpp"
+#include "hefesto/plugin/perm/codes.hpp"
 #include "hefesto/plugin/perm/command_class.hpp"
 #include "hefesto/ui/line.hpp"
 #include "hefesto/undo/undo_log.hpp"
@@ -34,6 +36,14 @@ hefesto::cmd::CommandResult raised_with(hefesto::diag::Diagnostic error, std::ve
   return result;
 }
 
+// What a failure did to the command's edits, for its diagnostic.
+std::string edits_note(bool mutates, bool rolled_back) {
+  if (!rolled_back) {
+    return "; its edits could not be undone because a command it ran cleared the undo history";
+  }
+  return mutates ? "; its edits were undone" : "";
+}
+
 // The call itself, inside the command's undo group: rolled back unless the
 // plugin answered HF_OK with a result within its caps.
 hefesto::cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInvoke& invoke, const ArgList& args,
@@ -46,21 +56,24 @@ hefesto::cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInv
   }
   PluginReply reply = invoke(args, context);
   const bool succeeded = reply.ok && reply.value.ok();
+  bool rolled_back = true;
   if (editor != nullptr && mark) {
     if (succeeded) {
       (void)editor->undo.merge_since(*mark, undo::command_label(logged.name, logged.args));
     } else {
-      roll_back_since(*editor, *mark, compat);
+      rolled_back = roll_back_since(*editor, *mark, compat);
     }
   }
   if (!reply.ok) {
     return raised_with(hefesto::diag::make(codes::kCommandFailed, desc.full_name() + " failed with status " +
                                                              std::to_string(reply.status) +
-                                                             (desc.mutates ? "; its edits were undone" : "")),
+                                                             edits_note(desc.mutates, rolled_back)),
                        std::move(reply.diagnostics));
   }
   if (!reply.value.ok()) {
-    return raised_with(reply.value.error(), std::move(reply.diagnostics));
+    hefesto::diag::Diagnostic error = reply.value.error();
+    error.text += edits_note(false, rolled_back);
+    return raised_with(std::move(error), std::move(reply.diagnostics));
   }
   hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::success(std::move(reply.value).value());
   result.diagnostics = std::move(reply.diagnostics);
@@ -69,13 +82,17 @@ hefesto::cmd::CommandResult call_plugin(const CommandDesc& desc, const PluginInv
 
 }  // namespace
 
-void roll_back_since(editor::EditorState& editor, const undo::StepMark& mark, bool magic_compat) {
+bool roll_back_since(editor::EditorState& editor, const undo::StepMark& mark, bool magic_compat) {
   undo::UndoLog& log = editor.undo;
+  if (log.mark().generation != mark.generation) {
+    return false;  // the history the mark points into is gone
+  }
   if (log.merge_since(mark, "plugin rollback") == 0) {
-    return;
+    return true;
   }
   (void)log.undo(editor, 1, magic_compat);
   log.discard_redo();  // a failed command leaves nothing to redo
+  return true;
 }
 
 hefesto::cmd::Handler make_command_handler(Session& session, CommandDesc desc, PluginInvoke invoke) {
@@ -126,6 +143,27 @@ std::optional<hefesto::cmd::Invocation> single_command(std::string_view line) {
   return invocation;
 }
 
+// Commands a plugin may not run where it runs now (PLUGIN-SEC-001):
+//  - `undo` and `redo` inside a callback or a nested run_command: they move
+//    the history the callback's undo group (and its rollback) is built on,
+//    so one plugin command could undo a user step or escape its rollback;
+//  - anything but a `read`-class command inside an exporter, which only
+//    reads the design.
+std::optional<hefesto::diag::Diagnostic> scope_refusal(const Session& session, const hefesto::cmd::Invocation& invocation,
+                                                       const ClassVerdict& verdict) {
+  const bool history = invocation.name == "undo" || invocation.name == "redo";
+  if (history && (session.in_callback() || session.depth() > 0)) {
+    return hefesto::diag::make(hefesto::plugin::codes::kSecPermission,
+                               invocation.name + " is refused inside a plugin callback: it would move the undo "
+                                                 "history the callback's own undo group is built on");
+  }
+  if (session.read_only() && !verdict.read) {
+    return hefesto::diag::make(hefesto::plugin::codes::kSecPermission,
+                               invocation.name + " is refused inside an exporter: an exporter only reads the design");
+  }
+  return std::nullopt;
+}
+
 // Runs `invocation`; a read-class command runs under perm::ReadGuard and is
 // rolled back (denied) when it changed the design.
 RunOutcome execute(Session& session, const hefesto::cmd::Invocation& invocation, bool read, bool magic_compat) {
@@ -138,11 +176,12 @@ RunOutcome execute(Session& session, const hefesto::cmd::Invocation& invocation,
     mark = editor->undo.mark();
   }
   const Session::Level level{session};
+  const hefesto::cmd::ReplayedByOuterCommand not_logged;  // the plugin command's canonical line replays it
   RunOutcome outcome;
   outcome.result = dispatcher.execute(invocation);
   outcome.status = outcome.result.ok() ? RunStatus::ok : RunStatus::failed;
   if (guard && guard->violated(editor->undo)) {
-    roll_back_since(*editor, *mark, magic_compat);
+    (void)roll_back_since(*editor, *mark, magic_compat);
     return RunOutcome{RunStatus::denied, hefesto::cmd::CommandResult::failure(perm::misclassified(invocation.name))};
   }
   return outcome;
@@ -173,7 +212,10 @@ RunOutcome run_command(Session& session, std::string_view line, const ClassCheck
     return RunOutcome{RunStatus::not_found, hefesto::cmd::CommandResult::failure(hefesto::diag::make(
                                                  codes::kRunRefused, hefesto::cmd::invalid_command_name(invocation->name)))};
   }
-  const ClassVerdict verdict = check ? check(*invocation) : ClassVerdict{};
+  ClassVerdict verdict = check ? check(*invocation) : ClassVerdict{};
+  if (!verdict.refusal) {
+    verdict.refusal = scope_refusal(session, *invocation, verdict);
+  }
   if (verdict.refusal) {
     return RunOutcome{RunStatus::denied, hefesto::cmd::CommandResult::failure(*verdict.refusal)};
   }

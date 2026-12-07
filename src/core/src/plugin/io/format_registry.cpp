@@ -61,7 +61,8 @@ hefesto::diag::Status validate_strings(const FormatInfo& info) {
     return limit("a format descriptor string is longer than 4 KiB");
   }
   if (info.extensions.size() > kMaxExtensionsPerFormat) {
-    return limit("format \"" + info.id.substr(0, 64) + "\" declares more than 32 extensions");
+    return hefesto::diag::make(codes::kBadFormat, "format \"" + info.id.substr(0, 64) +
+                                                      "\" declares more than 32 extensions");  // Q-PLUGIN-36
   }
   if (std::any_of(info.extensions.begin(), info.extensions.end(),
                   [](const std::string& e) { return e.size() > kMaxDescriptorStringBytes; })) {

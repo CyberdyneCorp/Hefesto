@@ -133,16 +133,20 @@ hefesto::cmd::CommandResult run_import(hefesto::cmd::CommandContext& context, co
   bridge::PluginReply reply = importer->run(input, context);
   callback.reset();
   const bool succeeded = reply.ok && reply.value.ok();
+  bool rolled_back = true;
   if (editor != nullptr && mark) {
     if (succeeded) {
       (void)editor->undo.merge_since(*mark, undo::command_label("import", {"-format", request.format, request.file}));
     } else {
-      bridge::roll_back_since(*editor, *mark, context.project().compat.magic_compat);
+      rolled_back = bridge::roll_back_since(*editor, *mark, context.project().compat.magic_compat);
     }
   }
   if (!succeeded) {
     return plugin_failed("import: importer \"" + request.format + "\" failed with status " +
-                             std::to_string(reply.status) + "; its edits were undone",
+                             std::to_string(reply.status) +
+                             (rolled_back ? "; its edits were undone"
+                                          : "; its edits could not be undone because a command it ran cleared "
+                                            "the undo history"),
                          std::move(reply));
   }
   hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::success();
@@ -181,6 +185,18 @@ hefesto::diag::Outcome<const db::CellDef*> export_cell(const hefesto::cmd::Comma
   return def;
 }
 
+// The exporter call: its own command budget (Q-PLUGIN-16) and read-only
+// scope, so `run_command` from it admits only `read`-class commands.
+bridge::PluginReply run_exporter(const io::FormatRegistry::Exporter& exporter, const snapshot::Snapshot& snap,
+                                 io::HostOStream& stream, bridge::Session* session) {
+  if (session == nullptr) {
+    return exporter.run(snap, *snap.data().root, stream);
+  }
+  const bridge::Session::Callback callback{*session};
+  const bridge::Session::ReadOnly read_only{*session};
+  return exporter.run(snap, *snap.data().root, stream);
+}
+
 hefesto::cmd::CommandResult run_export(hefesto::cmd::CommandContext& context, const Request& request, IoServices& services) {
   const io::FormatRegistry::Exporter* exporter = services.formats->find_exporter(request.format);
   if (exporter == nullptr) {
@@ -198,7 +214,7 @@ hefesto::cmd::CommandResult run_export(hefesto::cmd::CommandContext& context, co
   }
   io::HostOStream stream{*output.value(), io::byte_cap(&editor.settings, io::kExportMaxBytesSetting,
                                                        io::kDefaultExportMaxBytes)};
-  bridge::PluginReply reply = exporter->run(snap, *snap.data().root, stream);
+  bridge::PluginReply reply = run_exporter(*exporter, snap, stream, services.session);
   if (stream.failure()) {
     output.value()->abort();
     hefesto::cmd::CommandResult result = hefesto::cmd::CommandResult::failure(*stream.failure());

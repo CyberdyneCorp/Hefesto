@@ -132,7 +132,8 @@ TEST_CASE("Unknown, value-less and missing arguments", "[cap:plugin-api][req:Plu
 }
 
 TEST_CASE("One string argument is capped at 1 MiB", "[cap:plugin-api][req:Plugin input limits]") {
-  (void)GENERATE(true, false);  // identical in both magic-compat modes
+  // This layer reads no magic-compat setting, so one run covers both modes; the session-level
+  // tests run the same caps in each mode.
   const Schema schema = one(ArgType::string);
   const std::string at(hefesto::plugin::bridge::kMaxStringArgBytes, 'x');
   CHECK(std::get<std::string>(value_of(schema, {"-v", at}).data).size() == at.size());

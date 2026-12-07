@@ -370,8 +370,9 @@ typedef struct hf_host_api {
 
   /* -- snapshots (read-only views; released with release) -- */
 
-  /* Takes a snapshot of the session's design data.
-   * any-thread; layout.read; since 1.0. */
+  /* Takes a snapshot of the session's design data (the edit cell and its
+   * hierarchy); the snapshot is then readable from any thread.
+   * command-thread (HF_E_WRONG_THREAD elsewhere); layout.read; since 1.0. */
   hf_status (*snapshot_open)(hf_ctx ctx, hf_snapshot* out);
   /* The technology as a LIST value (layers, planes, scale), borrowed until
    * release(ctx, *owner). any-thread; layout.read; since 1.0. */

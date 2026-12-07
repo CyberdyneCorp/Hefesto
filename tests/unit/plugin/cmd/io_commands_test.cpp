@@ -13,6 +13,7 @@
 #include "bridge/plugin_session.hpp"
 #include "hefesto/plugin/io/codes.hpp"
 #include "hefesto/plugin/io/streams.hpp"
+#include "hefesto/plugin/perm/command_class.hpp"
 #include "hefesto/plugin/snapshot/snapshot.hpp"
 
 namespace {
@@ -183,4 +184,70 @@ TEST_CASE("Export output past the cap fails and keeps the old file", "[cap:plugi
   CHECK(has_code(r, io::codes::kOutputTooLarge));
   CHECK(s.files().read("/work/top.csv").value() == "old");
   CHECK_FALSE(s.files().exists("/work/top.csv.hf-tmp"));
+}
+
+namespace {
+
+/// PERM's class verdict without permissions (every class but denied admitted).
+bridge::ClassVerdict by_class(const hefesto::cmd::Invocation& invocation) {
+  bridge::ClassVerdict verdict;
+  verdict.read = hefesto::plugin::perm::classify(invocation) == hefesto::plugin::perm::CommandClass::read;
+  return verdict;
+}
+
+}  // namespace
+
+TEST_CASE("An exporter cannot change the design", "[cap:plugin-api][req:Importers and exporters]") {
+  // Regression: the exporter ran with no callback scope, so it could run
+  // mutate-class commands mid-export with no undo group or rollback.
+  const bool compat = GENERATE(true, false);
+  PluginSession s{compat};
+  s.edit_new("top");
+  s.ok("box values 0i 0i 10i 10i; paint metal1");
+  const std::string before = s.paint("top");
+  bridge::RunStatus read_status = bridge::RunStatus::failed;
+  bridge::RunStatus box_status = bridge::RunStatus::ok;
+  bridge::RunStatus paint_status = bridge::RunStatus::ok;
+  bool refused_code = false;
+  const auto exporter = [&](const snapshot::Snapshot&, std::uint32_t, io::HostOStream&) {
+    read_status = bridge::run_command(s.session(), "what", by_class).status;
+    box_status = bridge::run_command(s.session(), "box values 0i 0i 20i 20i", by_class).status;
+    const bridge::RunOutcome paint = bridge::run_command(s.session(), "paint metal2", by_class);
+    paint_status = paint.status;
+    refused_code = has_code(paint.result, "PLUGIN-SEC-001");
+    return reply_ok();
+  };
+  REQUIRE(s.formats().add_exporter("example", rect_csv(), exporter).ok());
+  s.ok("export -format example.rect-csv /work/top.csv");
+  CHECK(read_status != bridge::RunStatus::denied);
+  CHECK(box_status == bridge::RunStatus::denied);
+  CHECK(paint_status == bridge::RunStatus::denied);
+  CHECK(refused_code);
+  CHECK(s.paint("top") == before);
+  CHECK(s.paint("top", "metal2").empty());
+  // The read-only scope ends with the exporter.
+  CHECK(bridge::run_command(s.session(), "box values 0i 0i 20i 20i", by_class).status == bridge::RunStatus::ok);
+}
+
+TEST_CASE("Commands run by an exporter are capped", "[cap:plugin-api][req:Plugin input limits]") {
+  // Regression: `export` opened no callback, so take_command() counted
+  // nothing and an exporter could run commands without limit.
+  const bool compat = GENERATE(true, false);
+  PluginSession s{compat};
+  s.edit_new("top");
+  bridge::RunStatus at_cap = bridge::RunStatus::limit;
+  bridge::RunStatus past_cap = bridge::RunStatus::ok;
+  const auto exporter = [&](const snapshot::Snapshot&, std::uint32_t, io::HostOStream&) {
+    for (std::uint64_t i = 1; i < bridge::kMaxCommandsPerCallback; ++i) {
+      REQUIRE(s.session().take_command());
+    }
+    at_cap = bridge::run_command(s.session(), "what", by_class).status;
+    past_cap = bridge::run_command(s.session(), "what", by_class).status;
+    return reply_ok();
+  };
+  REQUIRE(s.formats().add_exporter("example", rect_csv(), exporter).ok());
+  s.ok("export -format example.rect-csv /work/top.csv");
+  CHECK(at_cap != bridge::RunStatus::limit);
+  CHECK(past_cap == bridge::RunStatus::limit);
+  CHECK(s.session().commands_taken() == 0);
 }
