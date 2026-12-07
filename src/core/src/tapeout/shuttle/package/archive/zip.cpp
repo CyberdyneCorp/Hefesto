@@ -13,6 +13,8 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <set>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -122,9 +124,13 @@ diag::Status check_entries(std::span<const ZipEntry> entries, const ZipLimits& l
     return diag::make(codes::kZipEntries, "the .zip would hold " + std::to_string(entries.size()) +
                                               " entries, more than " + std::to_string(limits.max_entries));
   }
+  std::set<std::string_view> paths;
   for (const ZipEntry& e : entries) {
     if (e.bytes.size() >= limits.max_bytes || e.path.size() > 0xFFFFU) {
       return size_error(limits);
+    }
+    if (!paths.insert(e.path).second) {
+      return diag::make(codes::kZipFailed, "the .zip would hold \"" + e.path + "\" twice");
     }
   }
   return diag::Done{};

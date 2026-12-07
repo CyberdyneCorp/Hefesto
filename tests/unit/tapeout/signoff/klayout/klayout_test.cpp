@@ -303,6 +303,20 @@ TEST_CASE("sidecars round-trip and malformed sidecars are refused",
   CHECK(so::parse_sidecar("[").error().code == "TAPEOUT-SIGNOFF-309");
 }
 
+TEST_CASE("a sidecar whose schema is not the integer 1 is refused, not converted",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // Fuzz regressions (fuzz_signoff_lyrdb): an array schema threw out of the
+  // reader and 1e96 was converted to int (undefined behaviour).
+  for (const char* schema : {"[1]", "1e96", "-1", "1.0", "true", "\"1\"", "18446744073709551617"}) {
+    INFO(schema);
+    const std::string doc = std::string{"{\"schema\":"} + schema + ",\"input_sha256\":\"a\",\"input_size\":1}";
+    auto parsed = so::parse_sidecar(doc);
+    REQUIRE_FALSE(parsed.ok());
+    CHECK(parsed.error().code == "TAPEOUT-SIGNOFF-309");
+  }
+  CHECK(so::parse_sidecar("{\"schema\": 1e96}").error().code == "TAPEOUT-SIGNOFF-309");
+}
+
 TEST_CASE("Foreign report with a different top cell", "[cap:tapeout-signoff-checklist][req:KLayout deck invocation and report import]") {
   const so::RunResult input = attach_input("chip_top", 2048, "aa");
   so::ReportDb report;

@@ -150,7 +150,7 @@ diag::Outcome<Sidecar> parse_sidecar(std::string_view json) {
     return diag::make(klayout_codes::kSidecar, "report sidecar is larger than 1 MiB or nested too deeply");
   }
   const auto doc = nlohmann::json::parse(json, nullptr, false);
-  if (doc.is_discarded() || !doc.is_object() || doc.value("schema", 0) != 1 || !doc.contains("input_sha256") ||
+  if (doc.is_discarded() || !doc.is_object() || !detail::has_schema(doc, 1) || !doc.contains("input_sha256") ||
       !doc["input_sha256"].is_string() || !doc.contains("input_size") || !doc["input_size"].is_number_unsigned()) {
     return diag::make(klayout_codes::kSidecar,
                       "report sidecar is not JSON with schema 1, input_sha256 (text) and input_size (unsigned)");

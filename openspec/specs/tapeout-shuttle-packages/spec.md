@@ -422,9 +422,9 @@ Hefesto SHALL bound every file and value that shuttle export reads, in both `mag
 - a profile: at most 1 MiB, nesting depth 32, 4 096 items in an array and 4 096 bytes in a string
 - `info.yaml`: at most 256 KiB, 4 096 lines of at most 4 096 bytes each, and nesting depth 16. Anchors, aliases, tags and more than one document SHALL be rejected.
 - `doc/info.json`: at most 256 KiB and nesting depth 32
-- a `MANIFEST.sha256` read back: at most 1 MiB and 16 384 lines
+- a `MANIFEST.sha256` read back: at most 1 MiB and 16 384 lines, each path listed once
 - a package path: relative, `/`-separated, with no `..`, `.` or empty segment, no NUL, backslash or colon, at most 255 bytes per segment and 1 024 bytes in all. A profile lists at most 256 package entries.
-- a `.zip` archive: at most 65 535 entries and less than 4 GiB
+- a `.zip` archive: at most 65 535 entries, each path once, and less than 4 GiB
 - a package GDS read back by validation: a plain file of at most 4 GiB, read from disk record by record; a `.gz` file of at most 1 GiB compressed, inflated as it is read to at most 4 GiB; a structure table (structure names, the distinct names each structure references, layer/datatype pairs) of at most 256 MiB. References to one name are counted, not stored once per reference (Q-TAPEOUT-241).
 
 Export SHALL NOT write through a symbolic link, and SHALL refuse a target whose path to a listed file passes through one. A limit that is exceeded SHALL stop the read or the export with a `TAPEOUT-SHUTTLE` diagnostic that names the limit, and nothing SHALL be written.
@@ -462,6 +462,11 @@ Compatibility: native
 - **GIVEN** a project folder `shuttle/profiles/` holding 65 profile files
 - **WHEN** the profiles are listed
 - **THEN** the first 64 files in file-name order SHALL be read and the rest SHALL be ignored with one warning naming the limit (design D12 of `m13-tapeout-shuttle`)
+
+#### Scenario: Manifest that lists a path twice
+- **GIVEN** a `MANIFEST.sha256` that lists `docs/info.md` on two lines with different digests
+- **WHEN** it is read back, with `magic-compat` ON or OFF
+- **THEN** the read SHALL be refused with TAPEOUT-SHUTTLE-306 naming the second line, and a `.zip` built from entries that hold one path twice SHALL be refused with TAPEOUT-SHUTTLE-309
 
 #### Scenario: Placeholder value with a slash
 - **GIVEN** an export whose top name is `a/b`

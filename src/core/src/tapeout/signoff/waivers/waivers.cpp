@@ -215,7 +215,7 @@ diag::Outcome<WaiverStore> WaiverStore::parse(std::string_view json, const Waive
     return malformed("nested deeper than 64 levels");
   }
   const auto doc = nlohmann::json::parse(json, nullptr, false);
-  if (doc.is_discarded() || !doc.is_object() || doc.value("schema", 0) != 1 || !doc.contains("waivers") ||
+  if (doc.is_discarded() || !doc.is_object() || !detail::has_schema(doc, 1) || !doc.contains("waivers") ||
       !doc["waivers"].is_array()) {
     return malformed("not JSON with schema 1 and a waivers array");
   }

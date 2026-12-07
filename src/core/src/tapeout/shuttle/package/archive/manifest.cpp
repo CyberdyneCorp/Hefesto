@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <set>
 #include <utility>
 
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
@@ -117,10 +118,14 @@ diag::Outcome<Manifest> read_manifest(std::string_view text, const ManifestLimit
     return header.error();
   }
   Manifest manifest{std::move(header).value(), {}};
+  std::set<std::string_view> paths;
   for (std::size_t i = 1; i < lines.size(); ++i) {
     auto file = parse_line(lines[i], i + 1);
     if (!file) {
       return file.error();
+    }
+    if (!paths.insert(lines[i].substr(66)).second) {
+      return manifest_error(i + 1, "the path is listed twice");
     }
     manifest.files.push_back(std::move(file).value());
   }

@@ -178,6 +178,17 @@ TEST_CASE("a manifest read back over its limits is not a previous export", "[cap
         "TAPEOUT-SHUTTLE-306");
 }
 
+TEST_CASE("a manifest that lists a path twice is refused", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
+  // Fuzz regression (fuzz_shuttle_manifest): two digests for one path made
+  // the reorder-invariant .zip of the read-back files differ by input order.
+  const std::string twice = "# hefesto shuttle manifest p@1\n" + std::string(64, 'a') + "  docs/info.md\n" +
+                            std::string(64, 'b') + "  gds/x.gds\n" + std::string(64, 'c') + "  docs/info.md\n";
+  auto read = shuttle::read_manifest(twice);
+  REQUIRE_FALSE(read.ok());
+  CHECK(read.error().code == "TAPEOUT-SHUTTLE-306");
+  CHECK(read.error().text.find("line 4") != std::string::npos);
+}
+
 TEST_CASE("inspect_target refuses a symbolic-link target", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   const Scratch s;
   fs::create_directories(s / "real");
@@ -313,5 +324,15 @@ TEST_CASE("the .zip limits stop the archive before it is written", "[cap:tapeout
           "TAPEOUT-SHUTTLE-307");
     CHECK_FALSE(fs::exists(s / "x.zip"));
     CHECK_FALSE(fs::exists(s / "x.zip.hefesto-tmp"));
+  }
+}
+
+TEST_CASE("a .zip with one path twice is refused, whatever the entry order", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
+  const std::vector<shuttle::ZipEntry> forward{{"a", "1"}, {"b", "2"}, {"a", "3"}};
+  const std::vector<shuttle::ZipEntry> backward(forward.rbegin(), forward.rend());
+  for (const auto* entries : {&forward, &backward}) {
+    auto zip = shuttle::build_zip(*entries);
+    REQUIRE_FALSE(zip.ok());
+    CHECK(zip.error().code == "TAPEOUT-SHUTTLE-309");
   }
 }

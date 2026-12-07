@@ -127,6 +127,20 @@ TEST_CASE("waiver caps are checked at and past each limit", "[cap:tapeout-signof
             .code == "TAPEOUT-SIGNOFF-504");
 }
 
+TEST_CASE("a waiver store whose schema is not the integer 1 is refused, not converted",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  // Fuzz regression (fuzz_signoff_waivers): an array schema threw a JSON
+  // type_error out of WaiverStore::parse.
+  for (const char* schema : {R"([{"id":"x"}])", "1e96", "-1", "1.0", "true", R"("1")"}) {
+    INFO(schema);
+    const std::string doc = std::string{R"({"schema":)"} + schema + R"(,"waivers":[]})";
+    auto store = so::WaiverStore::parse(doc);
+    REQUIRE_FALSE(store.ok());
+    CHECK(store.error().code == "TAPEOUT-SIGNOFF-504");
+  }
+  CHECK(so::WaiverStore::parse(R"({"schema":1,"waivers":[]})").ok());
+}
+
 TEST_CASE("Marker moved by one grid unit", "[cap:tapeout-signoff-checklist][req:Waiver store]") {
   so::WaiverStore store;
   REQUIRE(store.add(marker_waiver(box(0, 0, 100, 140))).ok());

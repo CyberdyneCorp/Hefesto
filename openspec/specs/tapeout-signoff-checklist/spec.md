@@ -661,7 +661,7 @@ Every file and argument the checklist reads SHALL be checked against these limit
 - KLayout logs: the last 1 MiB of stdout and of stderr
 - pin inputs (`-lef`, the pin template DEF): at most 256 MiB each as read, lexed as they are parsed, and at most 1 048 576 pins and pin shapes (Q-TAPEOUT-244)
 
-A file or input over a limit SHALL fail the item or be refused, with a diagnostic code that names the limit. It SHALL NOT crash, hang or truncate silently.
+A file or input over a limit SHALL fail the item or be refused, with a diagnostic code that names the limit. It SHALL NOT crash, hang or truncate silently. A JSON file whose `schema` member is not the unsigned integer the reader expects (an array, a string, a boolean, a fraction or a number out of range) SHALL be refused as malformed, without converting the value.
 
 Compatibility: native
 
@@ -671,6 +671,11 @@ Compatibility: native
 - **GIVEN** a pin template DEF with more than 1 048 576 pins, or a `-lef` file larger than 256 MiB
 - **WHEN** the pin item runs, with `magic-compat` ON or OFF
 - **THEN** the item SHALL fail with TAPEOUT-SIGNOFF-460 naming the limit, without holding the file's tokens in memory (Q-TAPEOUT-244)
+
+#### Scenario: JSON schema member of the wrong type
+- **GIVEN** a `waivers.json` or a report sidecar whose `schema` is `[1]`, `1e96`, `true` or `"1"`
+- **WHEN** it is read, with `magic-compat` ON or OFF
+- **THEN** it SHALL be refused with TAPEOUT-SIGNOFF-504 (waivers) or TAPEOUT-SIGNOFF-309 (sidecar), without throwing or converting the value
 
 #### Scenario: Entity expansion in a report
 - **GIVEN** a `.lyrdb` file with a DTD that defines nested entities
