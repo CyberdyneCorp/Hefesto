@@ -584,6 +584,17 @@ jobs:
         shell: bash
         run: python3 tools/golden/authoring/mcp_cases.py --ci-capture cases.txt --image hefesto-golden:ci
 
+      # The PLUGIN cases (openspec/changes/m13-plugins design D22, task 11.2; gate G1): Magic 8.3.694 runs the
+      # built-in command sequence a plugin issues through run_command (PLUGIN-CMD-01/-02, -IO-01, -DB-02, -CLI-01,
+      # -ARG-01: box/paint in internal units, undo, property, save). No plugin is built in the image: the
+      # reference needs none, and hefesto-cli's replay stages the fixtures (plugin_cases.py --stage). The selected
+      # PLUGIN cases without expected/ are captured, their expected/ copied into golden-expected/ and the sha256
+      # of every captured file written to the step summary, so the three runs of G1 can be compared.
+      - name: Capture the PLUGIN cases (m13-plugins)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/plugin_cases.py --ci-capture cases.txt --image hefesto-golden:ci
+
       - name: Capture cases without expected/
         if: env.MODE == 'both' || env.MODE == 'capture'
         shell: bash

@@ -110,6 +110,7 @@ foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui 
                       netlist extresist antenna lvs sim plot route tapeout digital mcp ops)
   add_subdirectory(${_area})
 endforeach()
+add_subdirectory(plugin)  # m13-plugins (design D3): one executable from plugin/<module>/*_test.cpp
 
 if(TARGET hefesto-cli)
   add_subdirectory(cli)

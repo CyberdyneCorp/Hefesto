@@ -5,6 +5,24 @@
 
 namespace hefesto::cmd {
 
+namespace {
+
+thread_local int replayed_by_outer = 0;
+
+}  // namespace
+
+ReplayedByOuterCommand::ReplayedByOuterCommand() noexcept {
+  ++replayed_by_outer;
+}
+
+ReplayedByOuterCommand::~ReplayedByOuterCommand() {
+  --replayed_by_outer;
+}
+
+bool ReplayedByOuterCommand::active() noexcept {
+  return replayed_by_outer > 0;
+}
+
 void CommandLog::on_command(const Invocation& invocation, const CommandResult& result) {
   std::string line = format_command_line(invocation);
   if (logger_ != nullptr) {
@@ -13,6 +31,9 @@ void CommandLog::on_command(const Invocation& invocation, const CommandResult& r
   }
   if (invocation.origin == Origin::internal) {
     return;  // not issued by the user: not replayed
+  }
+  if (ReplayedByOuterCommand::active()) {
+    return;  // the outer command's own logged line replays it (m13-plugins Q-PLUGIN-13)
   }
   const std::scoped_lock lock{mutex_};
   lines_.push_back(std::move(line));

@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-PLAT-04",
+  "reference": "CI toolchain facts (nm, compiler warnings; design D22)",
+  "steps": [],
+  "expected": [
+    "both registered through the static table",
+    "entry symbols hf_plugin_entry_hello and hf_plugin_entry_hellocpp do not clash"
+  ],
+  "replayed_by": "CTest plugin_builtin_test_host (task 6.8)",
+  "requirements": [
+    "No runtime code loading on iPadOS",
+    "Built-in plugin table"
+  ]
+}

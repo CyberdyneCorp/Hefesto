@@ -89,7 +89,7 @@ class ArgParser {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
     } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
-               !parse_ops_option(arg)) {
+               !parse_ops_option(arg) && !parse_plugin_flag(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -362,6 +362,17 @@ class ArgParser {
   int ops_groups_ = 0;
   bool new_project_given_ = false;
   ops::cmd::CliNewProjectOptions new_project_;
+  // m13-plugins task 6.6: the plugin flags (plugin_mode.hpp).
+  bool parse_plugin_flag(std::string_view arg) {
+    std::optional<std::string> error;
+    const bool taken = parse_plugin_option(
+        arg, [this, arg](std::string_view name) { return value_of(arg, name); }, result_.options.plugins, error);
+    if (error) {
+      fail(*error);
+    }
+    return taken;
+  }
+
   bool block_import_given_ = false;
   digital::CliBlockImportOptions block_import_;
   std::span<const std::string_view> args_;
@@ -395,7 +406,7 @@ ParsedArgs parse_args(std::span<const std::string_view> args) {
 }
 
 std::string usage_text() {
-  return "usage: hefesto-cli [options] [script | layout-file ...]\n"
+  return std::string{"usage: hefesto-cli [options] [script | layout-file ...]\n"
          "       hefesto-cli [options] --magic [magic options] [file ...]\n"
          "       hefesto-cli [options] --netlist <file.sch> [-o <out>] [--lvs] [--pdk <name>]\n"
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
@@ -461,7 +472,10 @@ std::string usage_text() {
          "                            app, undo, select, connect, ui, wiring, drc, script,\n"
          "                            pcell, tools, gui or hints\n"
          "  --version                 print the version and exit\n"
-         "  -h, --help                print this help and exit\n"
+         "  -h, --help                print this help and exit\n"} +
+         plugin_usage_text() +
+         "  plugin list [--json] | info <id> | enable <id> | disable <id>\n"
+         "                            as the first word: manage installed plugins, no session\n"
          "\n"
          "exit status: 0 success, 1 a command or script failed, 2 usage error,\n"
          "             10 the --netlist run reported a netlist failure\n";

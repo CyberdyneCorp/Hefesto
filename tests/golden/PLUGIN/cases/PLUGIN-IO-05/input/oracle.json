@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-IO-05",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "fails with PLUGIN-IO-001 naming the unknown format `gds`",
+    "the text points to `gds read`"
+  ],
+  "replayed_by": "tests/unit/plugin import command test (task 9.3)",
+  "requirements": [
+    "Import and export commands"
+  ]
+}

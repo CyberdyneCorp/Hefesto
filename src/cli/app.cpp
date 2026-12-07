@@ -53,6 +53,7 @@
 #include "hefesto/view3d/client/face_log.hpp"
 #include "interactive.hpp"
 #include "mcp_command.hpp"
+#include "plugin_mode.hpp"
 #include "options.hpp"
 #include "tcl_lines.hpp"
 #include "hefesto/ops/cmd/cli.hpp"
@@ -345,6 +346,7 @@ class Session {
       const auto display = app::resolve_display(startup.display_type, false);
       wrapper_display_ = display.ok() && !display.value().headless;
     }
+    start_plugins();  // m13-plugins design D4: plugins are initialized before the first document
     run_startup(startup);
     // m13-operations Q-TAPEOUT-126: operations settings outside the user layer are ignored.
     for (const auto& ignored : ops::consent::ignored_layer_values(editor_.settings)) {
@@ -462,6 +464,14 @@ class Session {
   // the opened project's block manifests are indexed when it opens, so
   // `block` commands and cell lookups use <project>/blocks, not the working
   // directory's.
+  // m13-plugins design D4: the plugin runtime runs plugin commands through
+  // this session's dispatcher; plugin file writes stay in the project folder.
+  void start_plugins() {
+    std::error_code ec;
+    const std::filesystem::path folder = options_.project ? *options_.project : std::filesystem::current_path(ec);
+    plugins_.start(*dispatcher_, folder);
+  }
+
   void open_blocks(diag::DiagnosticSink& sink) {
     std::error_code ec;
     const std::filesystem::path folder = options_.project ? *options_.project : std::filesystem::current_path(ec);
@@ -849,6 +859,9 @@ class Session {
   std::unique_ptr<platform::FilePicker> file_picker_;  // wrapper mode: Tk's file dialogs
   std::unique_ptr<DispatcherSink> face_log_errors_;    // the face log's builds report through the dispatcher
   std::unique_ptr<view3d::FaceLogDisplay> face_log_;   // HEFESTO_GL_CAPTURE: the 3D window's face log
+  // m13-plugins task 6.6: the session's plugin set (after the dispatcher, so
+  // plugin commands leave the registry before it is destroyed).
+  PluginSession plugins_{options_.plugins, services_.files(), registry_, console_sink()};
 };
 
 int report_usage_error(const std::string& text, std::FILE* err) {
@@ -963,6 +976,9 @@ std::optional<int> run_ops_flags(const Options& options, std::FILE* out, std::FI
 int run(std::span<const std::string_view> args, std::FILE* out, std::FILE* err) {
   if (is_mcp_command(args)) {
     return run_mcp(args.subspan(1), err);  // agent-mcp-server hook H3: `hefesto-cli mcp ...`
+  }
+  if (is_plugin_argv(args)) {
+    return run_plugin_argv(args.subspan(1), out, err);  // m13-plugins task 6.7: `hefesto-cli plugin ...`
   }
   const ParsedArgs parsed = parse_args(args);
   if (parsed.error) {

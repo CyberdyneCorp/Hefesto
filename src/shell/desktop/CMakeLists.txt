@@ -249,3 +249,7 @@ target_sources(hefesto_shell_desktop PRIVATE
 # M13 operations (openspec/changes/m13-operations task 5.2, SHELL part): the
 # desktop installs the crash handler and the operations services in main().
 target_link_libraries(hefesto PRIVATE hefesto::platform_ops)
+
+# M13 (openspec/changes/m13-plugins design D7, task 6.5, LOADER): the POSIX
+# native-plugin loader shared with hefesto-cli.
+target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp)

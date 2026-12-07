@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-ABI-02",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the host reads only the first struct_size bytes",
+    "fields beyond take their documented default (0)"
+  ],
+  "replayed_by": "tests/unit/plugin ABI read_struct test (task 3.2; the R1 struct is hf_command_desc, hf_check_desc is R3)",
+  "requirements": [
+    "Stable C ABI"
+  ]
+}

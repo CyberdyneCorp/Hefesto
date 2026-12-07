@@ -103,6 +103,7 @@ include(Tcl)  # hefesto::tcl, the embedded Tcl 8.6 (M4 design D3)
 
 # --- Areas (each directory is owned by one workstream, see design.md D2) --
 
+add_subdirectory(src/sdk)  # plugin SDK: hefesto::plugin_abi (hefesto/plugin.h), m13-plugins D3
 add_subdirectory(src/core)
 
 if(NOT HEFESTO_IS_IOS)
@@ -155,6 +156,11 @@ if(HEFESTO_BUILD_SCHEM_BENCH AND NOT HEFESTO_IS_IOS)
   add_subdirectory(bench/schem)  # PERF, m8-schematic task 14.1
 endif()
 
+option(HEFESTO_BUILD_PLUGIN_BENCH "Build the plugin benchmarks bench/plugin (core only)" OFF)
+if(HEFESTO_BUILD_PLUGIN_BENCH AND NOT HEFESTO_IS_IOS)
+  add_subdirectory(bench/plugin)  # m13-plugins task 4.5 (paint enumeration)
+endif()
+
 # hefesto-simd, the simulation worker, and the hefesto-ngspice-adapter plugin
 # (SIMD, m9-lvs-simulation task 5.4; the plugin needs HEFESTO_BUILD_NGSPICE).
 # HEFESTO_DEVELOPER_BUILD alone builds the in-process developer engine host
@@ -162,6 +168,22 @@ endif()
 option(HEFESTO_DEVELOPER_BUILD "Developer build: also build the in-process engine host (never for release)" OFF)
 if(NOT HEFESTO_IS_IOS)
   add_subdirectory(src/simd)
+endif()
+
+# The plugin SDK samples and SDK tests (SDK, m13-plugins design D6, task 4.3): built through the build-tree
+# HefestoPluginSDK package; OFF by default for release builds (the SDK archive ships their sources).
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR HEFESTO_IS_IOS)
+  set(_hefesto_plugin_samples_default OFF)
+else()
+  set(_hefesto_plugin_samples_default ON)
+endif()
+option(HEFESTO_BUILD_PLUGIN_SAMPLES "Build the plugin SDK samples (plugins/samples) and the SDK tests"
+       ${_hefesto_plugin_samples_default})
+if(HEFESTO_BUILD_PLUGIN_SAMPLES AND TARGET hefesto_plugin_abi AND NOT HEFESTO_IS_IOS)
+  add_subdirectory(plugins/samples)
+  if(HEFESTO_BUILD_TESTS)
+    add_subdirectory(tests/sdk)
+  endif()
 endif()
 
 message(STATUS "Hefesto ${PROJECT_VERSION}: desktop=${HEFESTO_BUILD_DESKTOP} tests=${HEFESTO_BUILD_TESTS} "

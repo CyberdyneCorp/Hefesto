@@ -58,7 +58,7 @@ The contract between the host and native plugins SHALL be a C ABI declared in th
    ```
    The host resolves every other function through function-pointer tables, never by symbol lookup.
 2. **Types.** Only fixed-width integers (`int32_t`, `uint64_t` and so on), `double`, `bool` (C11 `_Bool`), opaque handle types (`typedef struct hf_cell_s* hf_cell;`), plain structs of these, and function pointers cross the boundary. No C++ types, no `long`, no `size_t` in structs (use `uint64_t`), no bit-fields, and no `enum` types in structs: enumerations are `int32_t` with `#define` or `enum` constants.
-3. **Struct versioning.** Every struct that crosses the boundary SHALL begin with `uint32_t struct_size`. The receiver SHALL read only fields that lie entirely within `struct_size`. Fields beyond it take their documented default (zero unless stated). New fields SHALL be added only at the end.
+3. **Struct versioning.** Every struct that crosses the boundary SHALL begin with `uint32_t struct_size`, except `hf_str` (rule 4), a two-field value type that is frozen and never extended (Q-PLUGIN-30). The receiver SHALL read only fields that lie entirely within `struct_size`. Fields beyond it, and a field that `struct_size` ends inside, take their documented default (zero unless stated). Every boundary struct is 8-byte aligned, so the host reads a `struct_size` that is not a multiple of 8 as if rounded down to one (Q-PLUGIN-44). New fields SHALL be added only at the end.
 4. **Strings.** Strings are UTF-8 `hf_str {const char* data; uint64_t len;}`. They are not required to be NUL-terminated. Embedded NUL bytes SHALL be rejected with `HF_E_INVALID_ARG`.
 5. **Ownership.** Memory is freed by the side that allocated it. Host-returned buffers are released with `host->release(handle)`. Plugin-returned buffers are released through the plugin's `release` callback. Borrowed pointers are valid only until the callback that received them returns, unless the API names a longer lifetime.
 6. **Errors.** Every function returns `hf_status` (`int32_t`). `HF_OK` is 0, and errors are negative. Details are attached as diagnostic records through `host->emit_diagnostic`. No C++ exception, `longjmp` or signal SHALL cross the boundary.
@@ -76,10 +76,25 @@ Compatibility: native
 - **WHEN** the plugin registers a check
 - **THEN** the host SHALL read only the first 48 bytes and SHALL use the default `max_markers` = 0 (no limit)
 
+#### Scenario: Struct size inside a field
+- **GIVEN** a plugin whose `hf_arg_desc` has `struct_size` = 52, which ends 4 bytes into the 8-byte `enum_values` pointer at offset 48
+- **WHEN** the plugin registers the command
+- **THEN** the host SHALL read `enum_count` (offset 44) and SHALL read `enum_values` as null, never as the pointer's low bytes (Q-PLUGIN-44)
+
 #### Scenario: Exception at the boundary
 - **GIVEN** a native plugin compiled with exceptions enabled, whose command handler throws `std::runtime_error` and does not catch it
 - **WHEN** the handler is built with the C++20 wrapper
 - **THEN** the wrapper SHALL catch it and return `HF_E_INTERNAL` with the exception's `what()` text as a diagnostic, and no exception SHALL reach host code
+
+#### Scenario: String value without struct_size
+- **GIVEN** the API 1.0 header
+- **WHEN** a C11 and a C++20 translation unit check `sizeof(hf_str)` and `offsetof(hf_str, len)` on an LP64 target
+- **THEN** both SHALL be 16 and 8, and `hf_str` SHALL have no `struct_size` field (Q-PLUGIN-30)
+
+#### Scenario: Exception that is not a std::exception
+- **GIVEN** a C++20-wrapper plugin with prefix `thrower` whose command handler throws an `int`, and another whose handler throws `std::runtime_error("boom")`
+- **WHEN** each handler runs
+- **THEN** each call SHALL return `HF_E_INTERNAL` with one `error` diagnostic of code `THROWER-EXCEPTION-001`, whose text is `unknown exception` for the `int` and exactly `boom` for the `std::runtime_error` (Q-PLUGIN-29)
 
 ### Requirement: Header-only C++20 wrapper
 The SDK SHALL provide `hefesto/plugin.hpp`, a header-only C++20 layer over the C ABI. It SHALL:
@@ -176,7 +191,7 @@ Every plugin command SHALL be a command of the single command API (capability `h
 - be recorded in the command log with its arguments
 - declare `mutates: true|false`
 
-The host SHALL validate arguments against the schema before calling the plugin. A type error SHALL fail the command with `PLUGIN-CMD-002` without calling the plugin. A command with `mutates: true` SHALL run on the command thread, inside one undo group that the host opens before the call and closes after it. If the command fails, the host SHALL roll back that undo group, so a failed plugin command leaves the layout unchanged.
+The host SHALL validate arguments against the schema before calling the plugin. A type error SHALL fail the command with `PLUGIN-CMD-002` without calling the plugin. A command with `mutates: true` SHALL run on the command thread, inside one undo group that the host opens before the call and closes after it. If the command fails, the host SHALL roll back that undo group, so a failed plugin command leaves the layout unchanged. Because the undo group and its rollback rest on the undo history, `host->run_command` SHALL refuse `undo` and `redo` with `HF_E_PERMISSION` and `PLUGIN-SEC-001` while a plugin callback is running or `run_command` is nested. If a command the plugin ran cleared the undo history (for example `load`), the rollback is impossible, and the failure diagnostic SHALL say that the edits stay.
 
 Prefixes SHALL be unique among installed plugins. A prefix SHALL NOT equal a built-in command name or a built-in Tcl namespace (`magic`, `hefesto`, `tcl`, `ns`, `oo`). Abbreviated (unique-prefix) matching of command names SHALL NOT apply to plugin commands.
 
@@ -197,6 +212,11 @@ Compatibility: native
 #### Scenario: Argument type checked by the host
 - **WHEN** a script runs `viafix::stitch -pitch abc`, where `pitch` is declared `double`
 - **THEN** the command SHALL fail with `PLUGIN-CMD-002` and the plugin handler SHALL NOT be called
+
+#### Scenario: Plugin command cannot undo a user step
+- **GIVEN** a user step that painted metal2, and a plugin command whose handler runs `undo`, then `paint metal1`, then returns `HF_E_INTERNAL`
+- **WHEN** the plugin command is run
+- **THEN** `undo` SHALL return `HF_E_PERMISSION` with `PLUGIN-SEC-001`, the metal2 paint SHALL remain, and the layout SHALL be identical to its state before the plugin command
 
 ### Requirement: Layout access
 A plugin SHALL read design data only through read-only snapshot handles, and SHALL change it only by invoking commands through `host->run_command`. A snapshot SHALL expose:
@@ -249,7 +269,7 @@ An importer or exporter SHALL declare:
 - the file extensions
 - the data it handles: `layout`, `schematic`, `netlist` or `other`
 
-An importer SHALL receive its input as a host byte stream, never as a file path. It SHALL create design data only by running commands. Its run is one undo group. An importer is a file reader under capability `hefesto-security`: it SHALL bound its allocations and reject malformed input with diagnostics. An exporter SHALL receive a read-only snapshot and a host output stream.
+An importer SHALL receive its input as a host byte stream, never as a file path. It SHALL create design data only by running commands. Its run is one undo group. An importer is a file reader under capability `hefesto-security`: it SHALL bound its allocations and reject malformed input with diagnostics. An exporter SHALL receive a read-only snapshot and a host output stream. While an exporter runs, `host->run_command` SHALL admit only `read`-class commands (capability `plugin-security-and-platforms`, Requirement "Built-in command classes for plugins") and refuse every other command with `HF_E_PERMISSION` and `PLUGIN-SEC-001`; the exporter's run has its own budget of commands per callback (Requirement "Plugin input limits").
 
 Importers and exporters SHALL appear in the open, import and export UI next to the built-in formats. They SHALL be reachable through the commands `import -format <id> <file>` and `export -format <id> <file>`. If a plugin format claims an extension that a built-in format also uses, the built-in format SHALL stay the default for that extension.
 
@@ -261,6 +281,11 @@ Compatibility: native
 - **GIVEN** a plugin exporter claiming extension `.gds`
 - **WHEN** the user saves `top.gds` without choosing a format
 - **THEN** the built-in GDS writer SHALL be used, and the plugin format SHALL be offered only when chosen explicitly
+
+#### Scenario: Exporter cannot change the design
+- **GIVEN** an exporter that runs `paint metal1` through `host->run_command`
+- **WHEN** `export -format example.rect-csv top.csv` is run
+- **THEN** the `paint` SHALL return `HF_E_PERMISSION` with `PLUGIN-SEC-001`, and the layout SHALL be unchanged
 
 ### Requirement: Checks
 A plugin check SHALL declare:
@@ -345,6 +370,10 @@ Compatibility: native
 #### Scenario: Mutation from a background check
 - **WHEN** a plugin check calls `host->run_command("paint m1")` from its worker
 - **THEN** the call SHALL return `HF_E_WRONG_THREAD`, and the layout SHALL be unchanged
+
+#### Scenario: Snapshot opened from a worker
+- **WHEN** a plugin calls `host->snapshot_open` from a thread it created
+- **THEN** the call SHALL return `HF_E_WRONG_THREAD` (`snapshot_open` is `command-thread`), while a snapshot opened on the command thread SHALL be readable from that thread (See Q-PLUGIN-47.)
 
 #### Scenario: Posted command
 - **WHEN** the same check calls `host->post_command("paint m1")`
@@ -460,6 +489,16 @@ Compatibility: native
 - **WHEN** a script runs `viafix::stitch -layer metal1 -layer metal2`
 - **THEN** the command SHALL fail with `PLUGIN-CMD-002` naming `layer`, and the plugin handler SHALL NOT be called
 
+#### Scenario: Commands a plugin runs are not logged twice
+- **GIVEN** `viafix::stitch`, whose handler runs `box` and `paint` through `run_command`
+- **WHEN** a script runs `viafix::stitch -layer metal1 -count 2`
+- **THEN** the command history SHALL gain exactly one line, `viafix::stitch -pitch 0.34 -layer metal1 -count 2`, so replaying the history runs the work once (Q-PLUGIN-13)
+
+#### Scenario: Logged coordinate replays exactly
+- **GIVEN** a plugin command `viafix::at` with a `coord` argument `x`, after `scalegrid 1 2` (1 lambda = 2 internal units)
+- **WHEN** a script runs `viafix::at -x 10`
+- **THEN** the command log SHALL contain `viafix::at -x 20i`, and replaying that line SHALL pass 20 internal units again (Q-PLUGIN-31)
+
 #### Scenario: Double result
 - **GIVEN** a plugin command that returns the double 2.0
 - **WHEN** it is run from Tcl
@@ -498,19 +537,25 @@ Manifests and every value a plugin passes to the host SHALL be treated as untrus
 | Registrations per plugin | 1024 commands, 64 importers, 64 exporters, 256 checks, 64 panels, 64 overlays, 256 PDK items | `HF_E_LIMIT`, `PLUGIN-REG-004` |
 | Command schema | 32 arguments; 256 `enum` values of at most 64 bytes | `HF_E_LIMIT`, `PLUGIN-REG-004` |
 | Descriptor strings | 4 KiB; help text 64 KiB | `HF_E_LIMIT`, `PLUGIN-REG-004` |
-| One string argument | 1 MiB | `PLUGIN-CMD-002` |
-| One result | 1 000 000 list elements, 64 MiB of text | the call fails, `PLUGIN-CMD-004` |
+| One string argument, one `run_command` line | 1 MiB | `PLUGIN-CMD-002` (`HF_E_LIMIT` for a `run_command` line) |
+| One result | 1 000 000 list elements, 64 MiB of text, 32 nested lists | the call fails, `PLUGIN-CMD-004` |
+| Extensions per format | 32 | `PLUGIN-IO-050` |
 | Diagnostics per callback | 10 000 | the rest dropped; one `PLUGIN-DIAG-002` with the count |
 | Commands run by one callback | 1 000 000 | `HF_E_LIMIT`, `PLUGIN-CMD-005` |
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-16.)
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-16, Q-PLUGIN-36.)
 
 #### Scenario: Too many commands
 - **GIVEN** a plugin whose `init` registers 1025 commands
 - **WHEN** it is initialized
 - **THEN** the first 1024 SHALL be registered, the 1025th registration SHALL return `HF_E_LIMIT` with `PLUGIN-REG-004`, and the plugin SHALL become active
+
+#### Scenario: Nested list result
+- **GIVEN** a plugin command whose result is 33 lists nested inside each other
+- **WHEN** it is run
+- **THEN** the command SHALL fail with `PLUGIN-CMD-004`, while the same result with 32 nested lists SHALL succeed
 
 #### Scenario: Duplicate manifest key
 - **WHEN** a manifest contains the key `prefix` twice
@@ -522,6 +567,8 @@ Every diagnostic a plugin emits SHALL carry the plugin id and version as its ori
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-17.)
+
+Until the core diagnostic record has an origin field, the origin SHALL be written at the head of the text as `plugin:<id>@<version>: `.
 
 #### Scenario: Plugin imitates a host code
 - **GIVEN** plugin `viafix` emitting a warning with code `DRC-RULE-001`

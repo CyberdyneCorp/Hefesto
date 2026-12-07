@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-LIM-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the first 1024 are registered",
+    "the 1025th returns HF_E_LIMIT with PLUGIN-REG-004",
+    "the plugin becomes active"
+  ],
+  "replayed_by": "tests/unit/plugin registration cap test (task 8.4/9.5)",
+  "requirements": [
+    "Plugin input limits"
+  ]
+}

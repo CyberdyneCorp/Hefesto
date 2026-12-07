@@ -25,6 +25,7 @@
 #include "hefesto/oasis/command/command.hpp"
 #include "hefesto/pcell/framework/gencell.hpp"
 #include "hefesto/pdk/commands.hpp"
+#include "hefesto/plugin/cmd/io_commands.hpp"
 #include "hefesto/plot/cmd/commands.hpp"
 #include "hefesto/route/diag/commands.hpp"
 #include "hefesto/route/iroute/commands.hpp"
@@ -47,6 +48,7 @@
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
 #include "hefesto/ops/cmd/commands.hpp"
 #include "hefesto/ops/cmd/project.hpp"
+#include "hefesto/plugin/registry/plugin_command.hpp"
 
 namespace hefesto::cmd {
 
@@ -120,6 +122,9 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = ops::cmd::register_telemetry_command(registry) && ok;
   ok = ops::cmd::register_update_command(registry) && ok;
   ok = ops::cmd::register_preferences_command(registry) && ok;
+  ok = plugin::register_plugin_command(registry) && ok;  // m13-plugins design D4: `plugin`
+  ok = plugin::io_cmd::register_import_command(registry) && ok;  // m13-plugins design D4: `import`
+  ok = plugin::io_cmd::register_export_command(registry) && ok;  // m13-plugins design D4: `export`
   return ok;
 }
 

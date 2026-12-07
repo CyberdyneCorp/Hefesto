@@ -13,7 +13,7 @@ Requirements are read from openspec/specs/<capability>/spec.md: a
 as `Compatibility: exact (content); behavioral (order)` counts as both classes.
 
 Tests are found in two places:
-- Catch2 sources under tests/ (by default tests/unit and tests/fuzz): the tag
+- Catch2 sources under tests/ (by default tests/unit, tests/fuzz and tests/sdk): the tag
   string of TEST_CASE, SCENARIO and the other test macros, for example
   `"[cap:hefesto-output-determinism][req:Magic string hash table]"`. Each
   `[req:...]` tag belongs to the nearest `[cap:...]` tag before it in the same
@@ -441,7 +441,8 @@ def main(argv: list[str]) -> int:
 
     requirements = load_requirements(specs_dir, capabilities, classes)
     all_known = {(r.capability, r.name) for r in load_requirements(specs_dir, None, set(ALL_CLASSES))}
-    refs = collect_tests(root, [root / "tests" / "unit", root / "tests" / "fuzz"], root / "tests" / "golden")
+    test_dirs = [root / "tests" / "unit", root / "tests" / "fuzz", root / "tests" / "sdk"]
+    refs = collect_tests(root, [d for d in test_dirs if d.is_dir()], root / "tests" / "golden")
     report = build_report(requirements, refs, all_known)
 
     scope = f"{', '.join(milestones) or 'all milestones'}; classes {', '.join(sorted(classes))}"

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "org.example.viafix",
+  "name": "Via Fixer",
+  "version": "1.2.0",
+  "prefix": "viafix",
+  "kind": "native",
+  "api": {
+    "major": 1,
+    "minorMin": 2
+  },
+  "hefesto": "^1.4.0",
+  "platforms": [
+    "linux-x86_64",
+    "macos-arm64"
+  ],
+  "entry": {
+    "linux-x86_64": "bin/linux-x86_64/libviafix.so",
+    "macos-arm64": "bin/macos-arm64/libviafix.dylib"
+  },
+  "provides": [
+    "command",
+    "check",
+    "panel"
+  ],
+  "permissions": [
+    "layout.read",
+    "layout.write",
+    "ui.panel"
+  ],
+  "dependencies": [
+    {
+      "id": "org.example.geomkit",
+      "version": "^2.0.0"
+    }
+  ],
+  "license": "Apache-2.0",
+  "authors": [
+    "Example Corp"
+  ],
+  "homepage": "https://example.org/viafix"
+}
