@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-ARG-03",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "viafix::double -value 2"
+  ],
+  "expected": [
+    "the Tcl result is `2.0`"
+  ],
+  "replayed_by": "tests/unit/plugin result formatting test (task 8.3)",
+  "requirements": [
+    "Plugin command arguments and results"
+  ]
+}

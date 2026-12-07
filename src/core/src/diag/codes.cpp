@@ -42,6 +42,7 @@ constexpr std::array kTable = {
     CodeInfo{"CORE-NOTIMPL-011", error, "Not implemented yet: an M13 tapeout command or function declared before its workstream landed it (fill, seal ring, sign-off or shuttle export; retired at M13 exit)."},
     CodeInfo{"CORE-NOTIMPL-012", error, "Not implemented yet: an M10 digital-flow command or function (block import, placement, flow runs, results, macro export) declared by the scaffold before its workstream landed it (retired at the change's exit)."},
     CodeInfo{"CORE-NOTIMPL-013", error, "Not implemented yet: an M11 MCP server function declared before its workstream landed it (retired at M11 exit)."},
+    CodeInfo{"CORE-NOTIMPL-014", error, "Not implemented yet: an M13 plugin host function or command declared before its workstream landed it (retired at the m13-plugins exit)."},
     CodeInfo{"PLATFORM-IO-001", error, "A file cannot be read."},
     CodeInfo{"PLATFORM-IO-002", error, "A file cannot be written."},
     CodeInfo{"PLATFORM-IO-003", error, "A directory cannot be created, listed or removed."},
@@ -70,8 +71,8 @@ constexpr bool is_word(std::string_view part) noexcept {
   return !part.empty() && std::all_of(part.begin(), part.end(), is_upper_alnum);
 }
 
-const std::array<CodeArea, 39>& areas() noexcept {
-  static const std::array<CodeArea, 39> table = {
+const std::array<CodeArea, 40>& areas() noexcept {
+  static const std::array<CodeArea, 40> table = {
       CodeArea{"core", "", "docs/diagnostics/codes.md", kTable},
       CodeArea{"tech", "TECH", "docs/diagnostics/codes/tech.md", area_codes::tech()},
       CodeArea{"db", "DB", "docs/diagnostics/codes/db.md", area_codes::db()},
@@ -123,6 +124,8 @@ const std::array<CodeArea, 39>& areas() noexcept {
       CodeArea{"digital", "DIGITAL", "docs/diagnostics/codes/digital.md", area_codes::digital()},
       // M11 MCP server area (openspec/changes/m11-agent-mcp-server/design.md D3).
       CodeArea{"mcp", "MCP", "docs/diagnostics/codes/mcp.md", area_codes::mcp()},
+      // M13 plugin area (openspec/changes/m13-plugins/design.md D3).
+      CodeArea{"plugin", "PLUGIN", "docs/diagnostics/codes/plugin.md", area_codes::plugin()},
   };
   return table;
 }

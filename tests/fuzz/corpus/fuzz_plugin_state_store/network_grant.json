@@ -1,0 +1,1 @@
+{"schema":1,"plugins":{"org.example.net":{"grant":{"permissions":["network:api.example.org","process.exec?","files.read:user-picked"],"kind":"script"}}}}

@@ -97,6 +97,16 @@ foreach(_mcp_fuzz IN ITEMS fuzz_mcp_arguments fuzz_mcp_uri)
   endif()
 endforeach()
 
+# The plugin area's readers (m13-plugins design D14): each target joins once
+# its source exists, seeds in corpus/fuzz_plugin_<name>/, so the round-1
+# workstreams (MANIFEST manifest/semver, CMD command_args/abi_desc, IO
+# rect_csv, PERM state_store, LOADER elf_deps/macho_deps) only add files.
+foreach(_plugin_fuzz IN ITEMS manifest semver command_args abi_desc rect_csv state_store elf_deps macho_deps)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz_plugin_${_plugin_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS fuzz_plugin_${_plugin_fuzz})
+  endif()
+endforeach()
+
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)
   set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")

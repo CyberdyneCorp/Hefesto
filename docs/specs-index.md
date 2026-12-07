@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2054 requirements, 4329 scenarios, 1402 open questions.
+**Totals:** 163 capabilities, 2054 requirements, 4339 scenarios, 1423 open questions.
 
 ## Hefesto product (native)
 
@@ -243,12 +243,12 @@ Open questions: [56](decisions/open-questions/DIGITAL.md) · Golden cases: [CASE
 
 ## Plugin API (PLUGIN)
 
-Open questions: [28](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES.md](../tests/golden/PLUGIN/CASES.md)
+Open questions: [49](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES.md](../tests/golden/PLUGIN/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`plugin-api`](../openspec/specs/plugin-api/spec.md) | 25 | 37 | Defines what Hefesto plugins can do and the binary contract they use (decision P-20). A plugin extends Hefesto through a fixed set of extension points: commands in the single comma… |
-| [`plugin-packaging-and-distribution`](../openspec/specs/plugin-packaging-and-distribution/spec.md) | 15 | 18 | Defines how Hefesto plugins are packaged, described, signed, found, installed, updated and removed (decision P-20). It covers: - the `.hfplugin` package and its `plugin.json` manif… |
+| [`plugin-api`](../openspec/specs/plugin-api/spec.md) | 25 | 46 | Defines what Hefesto plugins can do and the binary contract they use (decision P-20). A plugin extends Hefesto through a fixed set of extension points: commands in the single comma… |
+| [`plugin-packaging-and-distribution`](../openspec/specs/plugin-packaging-and-distribution/spec.md) | 15 | 19 | Defines how Hefesto plugins are packaged, described, signed, found, installed, updated and removed (decision P-20). It covers: - the `.hfplugin` package and its `plugin.json` manif… |
 | [`plugin-sdk`](../openspec/specs/plugin-sdk/spec.md) | 8 | 8 | Defines the Hefesto plugin SDK (decision P-20). The SDK contains: - the C ABI header and the C++20 wrapper - the build integration and the packaging and signing tool - the required… |
 | [`plugin-security-and-platforms`](../openspec/specs/plugin-security-and-platforms/spec.md) | 15 | 17 | Defines the security model for Hefesto plugins and their availability on each platform (decision P-20). It covers: - capability-based permissions - how permissions are enforced for… |
 

@@ -1,0 +1,16 @@
+{
+  "case": "PLUGIN-CMD-03",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "catch {viafix::stitch -pitch abc -layer metal1}",
+    "viafix::calls"
+  ],
+  "expected": [
+    "fails with PLUGIN-CMD-002 naming `pitch`",
+    "viafix::calls returns 0 (handler not called)"
+  ],
+  "replayed_by": "tests/unit/plugin argument parsing test (task 8.2)",
+  "requirements": [
+    "Plugin commands in the command API"
+  ]
+}

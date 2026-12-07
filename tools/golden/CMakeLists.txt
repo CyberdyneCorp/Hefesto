@@ -74,6 +74,27 @@ foreach(_manifest IN LISTS _golden_manifests)
     LABELS ${_golden_label} SKIP_RETURN_CODE 77 ENVIRONMENT "${_golden_env}")
 endforeach()
 
+# m13-plugins gate G1: the Magic-referenced PLUGIN cases load their plugins from input/plugins,
+# staged from the build's plugin roots (plugins/samples/CMakeLists.txt HEFESTO_PLUGIN_SAMPLES_ROOT,
+# tests/unit/plugin/fixtures/CMakeLists.txt HEFESTO_PLUGIN_FIXTURE_ROOT) before their replays. Without
+# HEFESTO_BUILD_PLUGIN_SAMPLES nothing is staged and the replays skip (requires_commands).
+file(GLOB _golden_plugin_manifests CONFIGURE_DEPENDS
+  ${PROJECT_SOURCE_DIR}/tests/golden/PLUGIN/cases/*/expected/provenance.json)
+if(_golden_plugin_manifests)
+  add_test(NAME golden-plugin.stage
+    COMMAND Python3::Interpreter authoring/plugin_cases.py --if-built
+            --stage ${CMAKE_BINARY_DIR}/plugins/samples ${CMAKE_BINARY_DIR}/plugins/fixtures/viafix
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(golden-plugin.stage PROPERTIES
+    LABELS golden FIXTURES_SETUP golden_plugins_staged ENVIRONMENT "${_golden_env}")
+  foreach(_manifest IN LISTS _golden_plugin_manifests)
+    get_filename_component(_case_dir "${_manifest}" DIRECTORY)
+    get_filename_component(_case_dir "${_case_dir}" DIRECTORY)
+    get_filename_component(_case_id "${_case_dir}" NAME)
+    set_tests_properties(golden.${_case_id} PROPERTIES FIXTURES_REQUIRED golden_plugins_staged)
+  endforeach()
+endif()
+
 # The hand-oracle DIGITAL cases (m10-digital-flow task 6.1, tools/golden/digital_replay.py):
 # the cli steps of tests/golden/DIGITAL/cases/*/expected/hand/oracle.json; 77 (Skipped) while
 # `block` is missing or answers CORE-NOTIMPL-012, or the oracles' sky130A pin is not in the PDK
