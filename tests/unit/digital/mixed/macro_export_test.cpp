@@ -11,10 +11,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
 #include <string>
 
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/digital/export/export.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "place/place_fixture.hpp"
 
 namespace digital = hefesto::digital;
@@ -173,6 +175,95 @@ TEST_CASE("Export an analog block", "[cap:digital-flow-mixed-signal][req:Export 
     REQUIRE_FALSE(again.ok());
     CHECK(again.error().code == digital::codes::kOutputExists);
   }
+}
+
+namespace {
+
+/// A file system that makes `<parent>/<cell>/` (holding keep.txt) when the
+/// export renames its temporary folder, as another writer would.
+class RacingFileSystem final : public hefesto::platform::FileSystem {
+ public:
+  explicit RacingFileSystem(hefesto::platform::Path final_dir) : final_dir_(std::move(final_dir)) {}
+  hefesto::diag::Outcome<std::string> read(const hefesto::platform::Path& p) override { return inner.read(p); }
+  hefesto::diag::Status write_atomic(const hefesto::platform::Path& p, std::string_view d) override {
+    return inner.write_atomic(p, d);
+  }
+  hefesto::diag::Status append(const hefesto::platform::Path& p, std::string_view d) override {
+    return inner.append(p, d);
+  }
+  bool exists(const hefesto::platform::Path& p) override { return inner.exists(p); }
+  hefesto::diag::Outcome<std::uint64_t> size(const hefesto::platform::Path& p) override { return inner.size(p); }
+  hefesto::diag::Outcome<std::vector<hefesto::platform::Path>> list(const hefesto::platform::Path& p) override {
+    return inner.list(p);
+  }
+  hefesto::diag::Status create_directories(const hefesto::platform::Path& p) override {
+    return inner.create_directories(p);
+  }
+  hefesto::diag::Status rename(const hefesto::platform::Path& from, const hefesto::platform::Path& to) override {
+    if (to == final_dir_ && !raced_) {
+      raced_ = true;
+      REQUIRE(inner.write_atomic(final_dir_ / "keep.txt", "theirs").ok());
+    }
+    return inner.rename(from, to);
+  }
+  hefesto::diag::Status remove(const hefesto::platform::Path& p) override { return inner.remove(p); }
+
+  hefesto::platform::MemoryFileSystem inner;
+
+ private:
+  hefesto::platform::Path final_dir_;
+  bool raced_ = false;
+};
+
+}  // namespace
+
+TEST_CASE("Export folder made during the export", "[cap:digital-flow-mixed-signal][req:Export for top-level digital flows]") {
+  // Regression (Q-DIGITAL-83): when the final rename failed, the files were
+  // moved one by one into <cell>/ even when that folder had appeared meanwhile.
+  PlaceSession s;
+  db::CellDef* cell = ldo(s);
+  macro::ExportOptions options;
+  options.hefesto_version = "1.0.0";
+  auto package = macro::plan_macro_export(s.editor, *cell, options);
+  REQUIRE(package.ok());
+  RacingFileSystem files{"/out/ldo"};
+  REQUIRE(files.create_directories("/out").ok());
+  const auto written = macro::write_macro_package(s.editor, files, package.value(), "/out");
+  REQUIRE_FALSE(written.ok());
+  CHECK(written.error().code == digital::codes::kOutputExists);
+  CHECK(files.inner.read("/out/ldo/keep.txt").value() == "theirs");
+  CHECK_FALSE(files.exists("/out/ldo/macro.json"));
+  CHECK_FALSE(files.exists("/out/ldo/gds/ldo.gds"));
+  CHECK_FALSE(files.exists("/out/.ldo.export-tmp/macro.json"));
+}
+
+TEST_CASE("Export with a temporary folder left by an earlier export",
+          "[cap:digital-flow-mixed-signal][req:Export for top-level digital flows]") {
+  // Regression (Q-DIGITAL-83): a leftover .<cell>.export-tmp was reused and
+  // its stale files were shipped in <cell>/.
+  PlaceSession s;
+  db::CellDef* cell = ldo(s);
+  macro::ExportOptions options;
+  options.hefesto_version = "1.0.0";
+  auto package = macro::plan_macro_export(s.editor, *cell, options);
+  REQUIRE(package.ok());
+  digital::test::Scratch scratch;
+  hefesto::platform::LocalFileSystem files;
+  std::filesystem::create_directories(scratch.dir / ".ldo.export-tmp" / "gds");
+  REQUIRE(files.write_atomic(scratch.dir / ".ldo.export-tmp" / "gds" / "stale.gds", "old").ok());
+  const auto written = macro::write_macro_package(s.editor, files, package.value(), scratch.dir);
+  REQUIRE_FALSE(written.ok());
+  CHECK(written.error().code == digital::codes::kOutputExists);
+  CHECK_FALSE(std::filesystem::exists(scratch.dir / "ldo"));
+  CHECK(files.read(scratch.dir / ".ldo.export-tmp" / "gds" / "stale.gds").value() == "old");
+  // Once the leftover is gone, the export writes <cell>/ by one rename.
+  std::filesystem::remove_all(scratch.dir / ".ldo.export-tmp");
+  const auto again = macro::write_macro_package(s.editor, files, package.value(), scratch.dir);
+  INFO((again.ok() ? std::string{} : again.error().text));
+  REQUIRE(again.ok());
+  CHECK(std::filesystem::exists(scratch.dir / "ldo" / "macro.json"));
+  CHECK_FALSE(std::filesystem::exists(scratch.dir / "ldo" / "gds" / "stale.gds"));
+  CHECK_FALSE(std::filesystem::exists(scratch.dir / ".ldo.export-tmp"));
 }
 
 TEST_CASE("macro.json with SPICE, block export, and the desktop-only and block-without-GDS refusals (DF-MS-07)",

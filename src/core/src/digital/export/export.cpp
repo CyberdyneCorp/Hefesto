@@ -332,71 +332,22 @@ diag::Outcome<MacroPackage> plan_macro_export(editor::EditorState& editor, const
   return package;
 }
 
-diag::Status write_macro_package(editor::EditorState& editor, platform::FileSystem& files, const MacroPackage& package,
-                                 const platform::Path& parent) {
-  const platform::Path final_dir = parent / package.cell;
-  if (files.exists(final_dir)) {
-    return diag::make(codes::kOutputExists, final_dir.generic_string() + " already exists; nothing was written.");
+namespace {
+
+// A file system that renames files only (the in-memory one): claim the final
+// folder, move each file into it, then drop the temporary folders. Never
+// merges into a folder that exists (Q-DIGITAL-83).
+template <typename Fail>
+diag::Status move_files(platform::FileSystem& files, const std::vector<platform::Path>& written,
+                        const platform::Path& temp, const platform::Path& final_dir, const Fail& fail) {
+  const auto claimed = files.create_directory_new(final_dir);
+  if (!claimed.ok()) {
+    return fail(claimed.error());
   }
-  db::CellDef* cell = editor.cells.find(package.cell);
-  if (cell == nullptr) {
-    return diag::make(codes::kPreExportError, "Cell " + package.cell + " is not loaded.");
+  if (!claimed.value()) {
+    return fail(diag::make(codes::kOutputExists, final_dir.generic_string() + " already exists; nothing was written."));
   }
-  const platform::Path temp = parent / ("." + package.cell + ".export-tmp");
-  std::vector<platform::Path> written;
-  const auto fail = [&](diag::Diagnostic d) -> diag::Status {
-    remove_written(files, written);
-    return d;
-  };
-  for (const char* sub : {"gds", "lef", "vh", "spice"}) {
-    if (std::string_view{sub} == "spice" && !package.options.spice) {
-      continue;
-    }
-    if (auto made = files.create_directories(temp / sub); !made.ok()) {
-      return fail(made.error());
-    }
-    written.insert(written.begin(), temp / sub);  // removed after its files
-  }
-  written.insert(written.begin(), temp);
-  gds::GdsWriteOptions gds_options;
-  gds_options.settings = editor.mask.gds;
-  gds_options.files = &files;
-  gds_options.time_zone = editor.mask.time_zone;
-  const platform::Path gds_path = temp / "gds" / (package.cell + ".gds");
-  written.push_back(gds_path);
-  if (auto ok = first_error(gds::write(editor, *cell, gds_path, gds_options), "gds write"); !ok.ok()) {
-    return fail(ok.error());
-  }
-  lef::LefWriteOptions lef_options;
-  lef_options.files = &files;
-  if (!package.options.full_lef) {
-    lef_options.hide = 0;
-  }
-  if (package.options.pin_only) {
-    lef_options.pin_only = 0;
-  }
-  const platform::Path lef_path = temp / "lef" / (package.cell + ".lef");
-  written.push_back(lef_path);
-  if (auto ok = first_error(lef::write(editor, *cell, lef_path, lef_options), "lef write"); !ok.ok()) {
-    return fail(ok.error());
-  }
-  std::vector<std::pair<platform::Path, const std::string*>> texts = {
-      {temp / "vh" / (package.cell + ".vh"), &package.vh}, {temp / "macro.json", &package.json}};
-  if (package.options.spice) {
-    texts.emplace_back(temp / "spice" / (package.cell + ".spice"), &*package.options.spice);
-  }
-  for (const auto& [path, text] : texts) {
-    written.push_back(path);
-    if (auto ok = files.write_atomic(path, *text); !ok.ok()) {
-      return fail(ok.error());
-    }
-  }
-  if (files.rename(temp, final_dir).ok()) {
-    return diag::Done{};
-  }
-  // A file system that renames files only (the in-memory one): move each
-  // file into the final folder, then drop the temporary folders.
-  std::vector<platform::Path> moved;
+  std::vector<platform::Path> moved{final_dir};
   for (const platform::Path& path : written) {
     if (files.list(path).ok()) {
       continue;  // a folder
@@ -413,6 +364,109 @@ diag::Status write_macro_package(editor::EditorState& editor, platform::FileSyst
   }
   remove_written(files, written);
   return diag::Done{};
+}
+
+}  // namespace
+
+namespace {
+
+diag::Diagnostic exists_error(const platform::Path& dir) {
+  return diag::make(codes::kOutputExists, dir.generic_string() + " already exists; nothing was written.");
+}
+
+// The package's folders under `temp`, each added to `written` before temp's
+// own entry is removed (files are pushed after them, so removed first).
+diag::Status make_folders(platform::FileSystem& files, const MacroPackage& package, const platform::Path& temp,
+                          std::vector<platform::Path>& written) {
+  for (const char* sub : {"gds", "lef", "vh", "spice"}) {
+    if (std::string_view{sub} == "spice" && !package.options.spice) {
+      continue;
+    }
+    if (auto made = files.create_directories(temp / sub); !made.ok()) {
+      return made.error();
+    }
+    written.insert(written.begin() + 1, temp / sub);
+  }
+  return diag::Done{};
+}
+
+// The GDS, LEF and text files of the package under `temp`.
+diag::Status write_files(editor::EditorState& editor, platform::FileSystem& files, db::CellDef& cell,
+                         const MacroPackage& package, const platform::Path& temp, std::vector<platform::Path>& written) {
+  gds::GdsWriteOptions gds_options;
+  gds_options.settings = editor.mask.gds;
+  gds_options.files = &files;
+  gds_options.time_zone = editor.mask.time_zone;
+  const platform::Path gds_path = temp / "gds" / (package.cell + ".gds");
+  written.push_back(gds_path);
+  if (auto ok = first_error(gds::write(editor, cell, gds_path, gds_options), "gds write"); !ok.ok()) {
+    return ok;
+  }
+  lef::LefWriteOptions lef_options;
+  lef_options.files = &files;
+  if (!package.options.full_lef) {
+    lef_options.hide = 0;
+  }
+  if (package.options.pin_only) {
+    lef_options.pin_only = 0;
+  }
+  const platform::Path lef_path = temp / "lef" / (package.cell + ".lef");
+  written.push_back(lef_path);
+  if (auto ok = first_error(lef::write(editor, cell, lef_path, lef_options), "lef write"); !ok.ok()) {
+    return ok;
+  }
+  std::vector<std::pair<platform::Path, const std::string*>> texts = {
+      {temp / "vh" / (package.cell + ".vh"), &package.vh}, {temp / "macro.json", &package.json}};
+  if (package.options.spice) {
+    texts.emplace_back(temp / "spice" / (package.cell + ".spice"), &*package.options.spice);
+  }
+  for (const auto& [path, text] : texts) {
+    written.push_back(path);
+    if (auto ok = files.write_atomic(path, *text); !ok.ok()) {
+      return ok;
+    }
+  }
+  return diag::Done{};
+}
+
+}  // namespace
+
+diag::Status write_macro_package(editor::EditorState& editor, platform::FileSystem& files, const MacroPackage& package,
+                                 const platform::Path& parent) {
+  const platform::Path final_dir = parent / package.cell;
+  if (files.exists(final_dir)) {
+    return exists_error(final_dir);
+  }
+  db::CellDef* cell = editor.cells.find(package.cell);
+  if (cell == nullptr) {
+    return diag::make(codes::kPreExportError, "Cell " + package.cell + " is not loaded.");
+  }
+  const platform::Path temp = parent / ("." + package.cell + ".export-tmp");
+  // The temporary folder must be new: a leftover of an earlier export would
+  // otherwise be shipped with this one (Q-DIGITAL-83).
+  if (files.exists(temp)) {
+    return diag::make(codes::kOutputExists, temp.generic_string() +
+                                                " is left from an earlier export; remove it and export again. "
+                                                "Nothing was written.");
+  }
+  std::vector<platform::Path> written{temp};
+  const auto fail = [&](diag::Diagnostic d) -> diag::Status {
+    remove_written(files, written);
+    return d;
+  };
+  if (auto ok = make_folders(files, package, temp, written); !ok.ok()) {
+    return fail(ok.error());
+  }
+  if (auto ok = write_files(editor, files, *cell, package, temp, written); !ok.ok()) {
+    return fail(ok.error());
+  }
+  if (files.exists(final_dir)) {  // made while this export was writing
+    return fail(exists_error(final_dir));
+  }
+  if (files.rename(temp, final_dir).ok()) {
+    return diag::Done{};
+  }
+  return move_files(files, written, temp, final_dir, fail);
 }
 
 }  // namespace hefesto::digital::macro
