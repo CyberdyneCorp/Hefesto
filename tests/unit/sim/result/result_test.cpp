@@ -233,6 +233,45 @@ TEST_CASE("A raw file rendered from borrowed vectors equals the Plot rendering",
   CHECK(stored.ends_with(text.substr(text.find("Variables:"))));  // the store's own Title and Date lines
 }
 
+// M9 R10 (sim-bench overhead): the binary block is filled in runs of points
+// per vector; more points than one run, real and complex, must still be
+// point-major with every value little-endian in its place.
+TEST_CASE("Binary raw data stays point-major across the writer's point blocks",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  constexpr std::size_t kPoints = 1000;  // several of the writer's runs, and a partial last one
+  for (const bool complex : {false, true}) {
+    std::vector<sim::Vector> vectors;
+    for (std::size_t k = 0; k < 3; ++k) {
+      sim::Vector v{k == 0 ? "time" : "n" + std::to_string(k), k == 0 ? "time" : "voltage", complex, {}, {}};
+      for (std::size_t p = 0; p < kPoints; ++p) {
+        v.real.push_back(static_cast<double>(p) + 0.25 * static_cast<double>(k));
+        if (complex) {
+          v.imag.push_back(-static_cast<double>(p * 10 + k));
+        }
+      }
+      vectors.push_back(std::move(v));
+    }
+    const std::string text = sim::render_raw("tran1", vectors, fixed(true)).value();
+    const std::size_t data = text.find("Binary:\n") + 8;
+    const std::size_t width = complex ? 16 : 8;
+    REQUIRE(text.size() == data + kPoints * 3 * width);
+    for (const std::size_t p : {std::size_t{0}, std::size_t{255}, std::size_t{256}, std::size_t{999}}) {
+      for (std::size_t k = 0; k < 3; ++k) {
+        double got = 0;
+        std::memcpy(&got, text.data() + data + (p * 3 + k) * width, 8);  // the hosts under test are little-endian
+        CHECK(got == vectors[k].real[p]);
+        if (complex) {
+          std::memcpy(&got, text.data() + data + (p * 3 + k) * width + 8, 8);
+          CHECK(got == vectors[k].imag[p]);
+        }
+      }
+    }
+    const auto plots = sim::parse_raw(text, "result.raw");
+    REQUIRE(plots.ok());
+    CHECK(plots.value()[0].vectors[2].real == vectors[2].real);
+  }
+}
+
 // Regression (M9 R2 review): the folder was `root / job` with an unchecked
 // job id, so `../x` or an absolute id escaped the result store.
 TEST_CASE("ResultStore refuses a job id that is not one path component",

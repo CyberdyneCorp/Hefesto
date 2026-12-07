@@ -11,7 +11,10 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <mutex>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "worker_fixture.hpp"
@@ -85,6 +88,39 @@ TEST_CASE("Engine adapter boundary: an RC transient runs in the worker and its v
   // tau = 1 us: at 1 us the output has charged to about 1 - 1/e.
   const auto at_1us = std::lower_bound(time->real.begin(), time->real.end(), 1e-6) - time->real.begin();
   CHECK(std::abs(out->real[static_cast<std::size_t>(at_1us)] - 0.632) < 0.02);
+}
+
+// M9 R10 (sim-bench overhead): the adapter no longer gathers points closer
+// than 2 ms; the live stream still delivers time-first points of the run.
+TEST_CASE("Live stream: a transient in the real adapter streams scale-first points",
+          "[cap:simulation-engine-embedding][req:Callback contract]") {
+  const TempDir job{"ng-stream"};
+  hefesto::cli::PosixWorkerHost host;
+  Recorder recorder;
+  const auto engine = start(host, real(job), recorder);
+  std::mutex mutex;
+  std::vector<std::pair<std::string, double>> points;
+  sim::EngineCallbacks callbacks = recorder.callbacks();
+  callbacks.on_data = [&](std::string_view name, double value) {
+    const std::lock_guard lock{mutex};
+    points.emplace_back(std::string{name}, value);
+  };
+  engine->set_callbacks(callbacks);
+  // 200 000 points: a run of tens of milliseconds, several stream intervals.
+  hefesto::test::run_job(*engine, recorder,
+                         {"* rc", "V1 in 0 PULSE(0 1 0 1n 1n 1u 2u)", "R1 in out 1k", "C1 out 0 1n",
+                          ".tran 0.1n 20u", ".end"});
+  const std::lock_guard lock{mutex};
+  REQUIRE_FALSE(points.empty());
+  CHECK(points.front().first == "time");
+  double last = -1.0;
+  for (const auto& [name, value] : points) {
+    if (name == "time") {
+      CHECK(value >= last);
+      CHECK(value <= 20e-6);
+      last = value;
+    }
+  }
 }
 
 TEST_CASE("Thread state: running, then out of running",

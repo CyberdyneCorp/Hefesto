@@ -196,6 +196,17 @@ class WorkerEngine final : public Engine {
     return results_;
   }
 
+  diag::Outcome<std::vector<Vector>> take_vectors() override {
+    std::lock_guard lock{mutex_};
+    if (fault_) {
+      return *fault_;
+    }
+    if (!results_ready_) {
+      return diag::make(kNoVectors, "no result vectors: no run has ended");
+    }
+    return std::exchange(results_, {});
+  }
+
  private:
   // --- requests (caller threads, one at a time) --------------------------------------
 

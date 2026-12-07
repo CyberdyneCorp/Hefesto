@@ -131,11 +131,23 @@ int ng_exit(int /*status*/, NG_BOOL /*immediate*/, NG_BOOL /*quit*/, int /*id*/,
 // review: the names were copied for every point, at the full simulation
 // rate, although hefesto-simd keeps one point per 10 ms; the buffer is now
 // reused per thread and nothing is copied here.
+// M9 R10 (sim-bench overhead): hefesto-simd forwards one point per 10 ms
+// (server.hpp kDataInterval), so points closer than kDataPointInterval are
+// not even gathered here; a 1 000-node `tran` called this 20 000 times with
+// 501 values each.
+constexpr auto kDataPointInterval = std::chrono::milliseconds{2};
+
 int ng_data(pvecvaluesall values, int /*count*/, int /*id*/, void* user) {
   hefesto_engine* engine = self(user);
   if (engine->callbacks.on_data == nullptr || values == nullptr || values->vecsa == nullptr || values->veccount <= 0) {
     return 0;
   }
+  thread_local std::chrono::steady_clock::time_point last_point{};
+  const auto now = std::chrono::steady_clock::now();
+  if (now - last_point < kDataPointInterval) {
+    return 0;
+  }
+  last_point = now;
   thread_local std::vector<hefesto_engine_value> point;
   point.clear();
   const auto count = static_cast<std::size_t>(values->veccount);

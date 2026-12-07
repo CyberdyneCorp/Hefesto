@@ -107,6 +107,22 @@ TEST_CASE("vec chunk doubles keep their little-endian bits in bulk",
   CHECK(round_trip(none) == frames::Message{none});
 }
 
+// M9 R10 (sim-bench overhead): hefesto-simd encodes vec frames from the
+// engine's arrays; the bytes must equal those of a VecChunk.
+TEST_CASE("a vec frame encoded from borrowed values equals the VecChunk encoding",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  const std::vector<double> real{1.0, -0.0, 3e-300};
+  const std::vector<double> imag{0.5, 2.0, -1.0};
+  const frames::VecChunk complex_chunk{"v(out)", "voltage", true, 10, 4, real, imag};
+  CHECK(frames::encode_vec_chunk("v(out)", "voltage", true, 10, 4, real, imag) == frames::encode(complex_chunk));
+  const frames::VecChunk real_chunk{"time", "time", false, 3, 0, real, {}};
+  CHECK(frames::encode_vec_chunk("time", "time", false, 3, 0, real, {}) == frames::encode(real_chunk));
+  // imag is ignored for a real vector, as VecChunk's encoding ignores it.
+  CHECK(frames::encode_vec_chunk("time", "time", false, 3, 0, real, imag) == frames::encode(real_chunk));
+  const frames::VecChunk empty{"v", "t", false, 0, 0, {}, {}};
+  CHECK(frames::encode_vec_chunk("v", "t", false, 0, 0, {}, {}) == frames::encode(empty));
+}
+
 TEST_CASE("a zero or oversize length is refused",
           "[cap:simulation-engine-embedding][req:Worker channel limits]") {
   const std::vector<std::byte> zero = bytes({0, 0, 0, 0});

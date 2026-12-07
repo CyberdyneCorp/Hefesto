@@ -621,7 +621,7 @@ struct JobManager::Impl {
   void finish(std::size_t s) {
     Slot& slot = slots[s];
     JobRecord& rec = records[*slot.job];
-    diag::Outcome<std::vector<Vector>> vectors = slot.engine->vectors();
+    diag::Outcome<std::vector<Vector>> vectors = slot.engine->take_vectors();  // M9 R10: no copy
     if (!vectors.ok()) {
       fault(s, vectors.error());
       return;

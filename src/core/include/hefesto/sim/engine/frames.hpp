@@ -188,7 +188,7 @@ class Writer {
   }
   // One bulk copy on little-endian hosts (sim-bench overhead: a 1 000-node
   // result is ~40 MB of doubles, byte-wise appends dominated its transfer).
-  void doubles(const std::vector<double>& values) {
+  void doubles(std::span<const double> values) {
     if constexpr (std::endian::native == std::endian::little) {
       const auto* p = reinterpret_cast<const std::byte*>(values.data());  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
       bytes_.insert(bytes_.end(), p, p + values.size() * sizeof(double));
@@ -214,6 +214,25 @@ class Writer {
 inline void encode_event_kind(Writer& w, EventKind kind) {
   w.u8(static_cast<std::uint8_t>(Kind::event));
   w.u8(static_cast<std::uint8_t>(kind));
+}
+
+/// A vec frame's body from borrowed values (hefesto-simd encodes straight
+/// from the engine's arrays, without a VecChunk copy first). `imag` is
+/// written only when `complex`, and must then have real.size() values.
+inline void encode_vec(Writer& w, std::string_view name, std::string_view type, bool complex, std::uint64_t length,
+                       std::uint64_t offset, std::span<const double> real, std::span<const double> imag) {
+  w.reserve(64 + name.size() + type.size() + (real.size() + (complex ? imag.size() : 0)) * sizeof(double));
+  w.u8(static_cast<std::uint8_t>(Kind::vec));
+  w.str(name);
+  w.str(type);
+  w.u8(complex ? 1 : 0);
+  w.u64(length);
+  w.u64(offset);
+  w.u32(static_cast<std::uint32_t>(real.size()));
+  w.doubles(real);
+  if (complex) {
+    w.doubles(imag);
+  }
 }
 
 struct EncodeVisitor {
@@ -259,18 +278,7 @@ struct EncodeVisitor {
     w.u32(m.count);
   }
   void operator()(const VecChunk& m) const {
-    w.reserve(64 + m.name.size() + m.type.size() + (m.real.size() + m.imag.size()) * sizeof(double));
-    w.u8(static_cast<std::uint8_t>(Kind::vec));
-    w.str(m.name);
-    w.str(m.type);
-    w.u8(m.complex ? 1 : 0);
-    w.u64(m.length);
-    w.u64(m.offset);
-    w.u32(static_cast<std::uint32_t>(m.real.size()));
-    w.doubles(m.real);
-    if (m.complex) {
-      w.doubles(m.imag);
-    }
+    encode_vec(w, m.name, m.type, m.complex, m.length, m.offset, m.real, m.imag);
   }
   void operator()(const Beat& m) const {
     w.u8(static_cast<std::uint8_t>(Kind::beat));
@@ -293,6 +301,17 @@ struct EncodeVisitor {
 [[nodiscard]] inline std::vector<std::byte> encode(const Message& message) {
   detail::Writer w;
   std::visit(detail::EncodeVisitor{w}, message);
+  return w.take();
+}
+
+/// The body of a vec frame from borrowed values; the same bytes as
+/// encode(VecChunk{...}) with copies of `real` and `imag`.
+[[nodiscard]] inline std::vector<std::byte> encode_vec_chunk(std::string_view name, std::string_view type, bool complex,
+                                                             std::uint64_t length, std::uint64_t offset,
+                                                             std::span<const double> real,
+                                                             std::span<const double> imag) {
+  detail::Writer w;
+  detail::encode_vec(w, name, type, complex, length, offset, real, imag);
   return w.take();
 }
 
