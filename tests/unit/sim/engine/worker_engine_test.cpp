@@ -424,6 +424,24 @@ TEST_CASE("job-log lines sent before set_callbacks reach the first on_output",
   CHECK(recorder.output.size() == 2);
 }
 
+// M9 R10 (Q-SIM-31): a pre-started engine gets state-only callbacks before
+// any job; the confinement notes must still reach the first job's log.
+TEST_CASE("job-log lines wait for the first on_output when earlier callbacks have none",
+          "[cap:simulation-engine-embedding][req:Worker confinement]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  std::vector<sim::EngineState> states;
+  sim::EngineCallbacks warm;
+  warm.on_state = [&states](sim::EngineState state) { states.push_back(state); };
+  engine->set_callbacks(warm);
+  host.channel_->emit(frames::Output{frames::Stream::output, "confinement: applied"});
+  Recorder recorder;
+  engine->set_callbacks(recorder.callbacks());
+  REQUIRE(recorder.output.size() == 1);
+  CHECK(recorder.output[0] == "confinement: applied");
+  CHECK(states.empty());
+}
+
 // Regression (M9 R1 integration): error-stream lines lost their stream on the
 // way to EngineCallbacks, so JobManager never saw an `Error` line of a worker.
 TEST_CASE("Error stream classification: error-stream frames reach on_error, also from the backlog",

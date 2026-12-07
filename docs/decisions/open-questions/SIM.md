@@ -344,6 +344,18 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Spec effect: `simulation-ui-and-crossprobe` "Data feed to 3D overlays", "Probing a layout net", "Probing device currents", "Operating-point annotation" (scenarios owned by SIMLAYOUT in round 7).
 - Resolution: other: (a): (a) a time outside the plot's scale is an error (`SIM-PROBE-006`), never clamped; (b) complex plots (`ac`, `noise`) give no overlay or annotation values (`SIM-PROBE-012`); (c) a node's vector is found as `<simName>` or `v(<simName>)`, ignoring case; (d) resistor edges are the `R` cards at the top level of the DUT subcircuit whose two nodes are map entries, naming nodes by rnode; (e) device-current vectors match `@<letter>.xdut.<path>[<param>]`, with a wrapper-subcircuit form and a raw-deck top-level form; (f) op labels have 3 significant digits with an SI prefix (ASCII `u` for micro) and are view-only records, never database labels. Both `magic-compat` modes. Approved by the user 2026-12-01 with the recommended option (R5-3).
 
+### Q-SIM-31: Worker start before the first job
+- Kind: platform
+- Status: approved 2026-12-07 (user's standing rule of 2026-12-02: follow the recommendation) (raised 2026-12-07 by the M9 round-10 integration after `sim-bench` run 47727977194 failed the Q-SIM-28 single-run overhead gate)
+- ngspice behavior: n/a (Hefesto's worker process; ngspice runs inside it unchanged).
+- Evidence: Q-SIM-28; `bench/sim/sim_bench.py`; per-phase timing of the `inv` deck on the M3 Pro (macos-release): the worker's start and confinement took 8–10 ms of a job whose analysis takes 27–30 ms; `openspec/changes/m9-lvs-simulation/tasks.md` 19.2.
+- Options:
+  - (1) start the session's workers in the background when a testbench is created or selected, confined exactly as a job's worker, replaced after a fault, shut down with the session;
+  - (2) write `result.raw` after the job's result is available instead of before `sim run -wait` returns.
+- Recommendation: (1). The user gains the worker start on the first job of a session. (2) moves the result write out of what `sim-bench` times without making the result any sooner usable, so it changes the measurement rather than the latency.
+- Spec effect: `simulation-engine-embedding` "Crash containment on desktop" (paragraph and scenarios "Worker started before the first job", "Pre-started worker killed while idle", "Pre-started workers end with their session").
+- Resolution: platform — option (1): `sim testbench new` and `sim testbench select` start, in the background, a worker for every pool slot without one (`JobManager::prestart`); it is started and confined exactly as a job's worker and keeps its confinement notes for the first job's log; a job submitted meanwhile waits for that start; an idle pre-started worker that faults, or the worker of a faulted job, is replaced by a new pre-started one, and after `kMaxWarmFailures` (3) failed starts in a row no more are started until the next testbench command; workers belong to their session's `JobManager` and end with it. Q-SIM-28's target and `sim-bench`'s job time (request to result) are unchanged. Both compat modes (the worker has no compat branch).
+
 ### R10-BETA-1: the reference netlist of the Beta `lvs` step
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and test in `docs/decisions/m9-decision-table.md` "Round 10".
 - Resolution: (A): `e2e.beta.<pdk>.lvs` compares the extracted `beta_inv` against the LVS-mode netlist of `beta_inv.sch` (`schematic netlist -lvs -topsubckt`), not the simulation netlist `beta_inv.spice` (whose sg13 devices carry `mm_ok=1`); both modes.

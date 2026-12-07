@@ -300,6 +300,7 @@ Two related audit decisions are already resolved and are used as they stand: D-1
 | Q-SIM-26 | When D-28 must be settled | **other** | (a) Desktop question in R0 and reviewed before Beta; iPad part before M14, as D-28 says (J-3) |
 | Q-SIM-27 | Desktop Beta sign-off | **other** | (a) Three PDK flows with Hefesto-drawn schematic and layout, Hefesto DRC, FO4 testbench; CI plus the user's sign-off (J-4) |
 | Q-SIM-28 | Simulation performance gate | **platform** | (a) Overhead ≤ 10 % against ngspice's `rusage` analysis time; Monte Carlo scaling ≥ 0.6 × `w` for `w` up to `min(4, cores − 1)` of the runner |
+| Q-SIM-31 | Worker start before the first job | **platform** | (1) Start the session's workers, confined as now, when a testbench is created or selected; replace a faulted one; end them with the session |
 | Q-SIMADV-13 | Worker pool size and result order | **platform** | (a) A memory-aware pool, results in point-index order |
 | Q-SCHEM-39 | SCHEM-LVS-01 needs the LVS engine | **other** | (a) Defer to M9, as SCHEM-SIM-01/02 were |
 
@@ -1453,6 +1454,13 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Resolution: (A): measured in Performance run 47605196291, the 1M-device `hier1m` takes netgen 9 s under callgrind (the whole job 28 min) while the 25 000-inverter chain `flat50k` takes netgen 1 766 s (360.5e9 instructions) and Hefesto over 3 h; `hier1m` runs on pull requests that touch LVS, `flat50k` only on the weekly schedule and `workflow_dispatch` (`perf.yml` job `lvs-bench`).
 - Options: (A) as above; (B) keep `hier1m` as the scheduled one (D21's wording, which assumed the 1M-device run is the long one) and let `flat50k` take up to 6 h on every LVS pull request.
 - Recommendation: (A). Hefesto's `flat50k` time against netgen's is a finding for the LVS workstream (below).
+
+#### Q-SIM-31: worker start before the first job
+- Status: approved 2026-12-07 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (1): when a testbench is created or selected, the session starts a confined worker in the background for every pool slot without one; a job submitted meanwhile waits for it; a pre-started worker that faults while idle is replaced (at most 3 failed starts in a row); workers end with their session and are never shared. Q-SIM-28's 10 % target and `sim-bench`'s job time are unchanged. Tests: `tests/unit/sim/engine/job_manager_test.cpp` "Worker start before the first job: every worker starts its engine before any job", "A pre-started worker that crashes or is killed while idle is replaced", "Pre-started workers belong to one session's manager and end with it" and the others of that block; `worker_engine_test.cpp` "job-log lines wait for the first on_output when earlier callbacks have none".
+- Question: `sim-bench` (Q-SIM-28) still fails its single-run overhead gate after the result-transfer fixes; on the `inv` deck most of what remains is the worker's start and confinement (8–10 ms against a 27–30 ms analysis). What does Hefesto do?
+- Options: (1) start the worker before the first job (when a testbench is created or selected), confined as now; (2) write `result.raw` after the job's result is available, outside the job's timed path.
+- Recommendation: (1): a latency the user gains on every session's first job. (2) changes what the bench measures, not when the result is usable.
 
 ### Rows of round 10 recorded at integration (lvs, simadv, waveforms)
 
