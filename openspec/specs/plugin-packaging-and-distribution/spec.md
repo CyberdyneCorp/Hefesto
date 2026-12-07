@@ -190,6 +190,11 @@ Compatibility: native
 - **WHEN** the project is opened
 - **THEN** that plugin SHALL NOT be discovered or loaded
 
+#### Scenario: hefesto-cli skips the system roots
+- **GIVEN** a plugin installed only in `/usr/share/hefesto/plugins`
+- **WHEN** `hefesto-cli plugin list` is run
+- **THEN** that plugin SHALL NOT be listed
+
 ### Requirement: Installation
 Installing from a `.hfplugin` file SHALL:
 1. Unpack into a staging directory inside the target root.

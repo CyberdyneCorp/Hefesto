@@ -250,4 +250,17 @@ std::string CommandRegistry::help_string(const CommandSpec& spec) {
   return synopsis.empty() ? spec.name : spec.name + " " + spec.synopsis;
 }
 
+bool CommandRegistry::remove(std::string_view name, std::string_view client) {
+  const auto table = tables_.find(client);
+  if (table == tables_.end()) {
+    return false;
+  }
+  const auto entry = table->second.find(name);
+  if (entry == table->second.end()) {
+    return false;
+  }
+  table->second.erase(entry);
+  return true;
+}
+
 }  // namespace hefesto::cmd

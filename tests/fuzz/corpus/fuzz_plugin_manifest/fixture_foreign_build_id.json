@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "org.example.foreign",
+  "name": "Foreign build id (test fixture)",
+  "version": "1.0.0",
+  "prefix": "foreign",
+  "kind": "native",
+  "api": {
+    "major": 1,
+    "minorMin": 0
+  },
+  "platforms": [
+    "linux-x86_64",
+    "linux-aarch64",
+    "macos-arm64"
+  ],
+  "entry": {
+    "linux-x86_64": "bin/linux-x86_64/libforeign.so",
+    "linux-aarch64": "bin/linux-aarch64/libforeign.so",
+    "macos-arm64": "bin/macos-arm64/libforeign.dylib"
+  },
+  "provides": [
+    "command"
+  ],
+  "permissions": [],
+  "license": "Apache-2.0",
+  "authors": [
+    "The Hefesto Authors"
+  ]
+}

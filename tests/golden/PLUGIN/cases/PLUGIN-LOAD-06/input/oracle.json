@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-LOAD-06",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "refused with PLUGIN-LOAD-006 naming libgeom.so",
+    "the planted library is not mapped"
+  ],
+  "replayed_by": "tests/unit/plugin dependency reader test (task 6.4; fixture plugin_fixture_foreign_dep)",
+  "requirements": [
+    "Native library dependency resolution"
+  ]
+}
