@@ -44,6 +44,8 @@ struct ResultLimits {
   std::uint64_t netgen_json_bytes = 256 * kMiB;  // lvs.netgen.json of a run
   std::size_t netgen_json_depth = 64;
   std::uint64_t log_set_bytes = 64 * kMiB;  // warning.log / error.log read as line sets
+  // Q-DIGITAL-85 (new crafted-input limit, recommended value).
+  std::size_t gates = 10'000;  // entries of the digital.json `gates` array
   // Log viewer (design D10): whole files up to 64 MiB, paged above.
   std::uint64_t log_paged_threshold = 64 * kMiB;
   std::size_t log_index_stride = 4'096;  // one 8-byte offset every 4,096 lines

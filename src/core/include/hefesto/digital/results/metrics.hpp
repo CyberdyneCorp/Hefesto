@@ -16,9 +16,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -57,6 +59,22 @@ struct Metrics {
   std::vector<diag::Diagnostic> diagnostics;  // DIGITAL-RESULT-001 / -018
 
   [[nodiscard]] const Metric* find(std::string_view name) const noexcept;
+};
+
+/// A name index over a Metrics, built once (gate evaluation and comparisons
+/// look up many names; Metrics::find is a linear scan). The Metrics must
+/// outlive the index and not change while it is used.
+class MetricIndex {
+ public:
+  explicit MetricIndex(const Metrics& metrics);
+  [[nodiscard]] const Metric* find(std::string_view name) const;
+
+ private:
+  struct Hash {
+    using is_transparent = void;
+    std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
+  };
+  std::unordered_map<std::string_view, const Metric*, Hash, std::equal_to<>> index_;
 };
 
 /// final/metrics.json (a JSON object of metrics).
@@ -118,8 +136,9 @@ struct GateSet {
 /// The `gates` member of digital.json (Q-DIGITAL-79): an array of
 /// {"metric", "fails_when" (">" or "<"), "threshold" (number)} replacing the
 /// default set. A malformed file or entry falls back (whole file) or is
-/// skipped (entry) with a DIGITAL-RESULT-001 warning; no `gates` member
-/// gives the default set.
+/// skipped (entry, of any JSON kind) with a DIGITAL-RESULT-001 warning; no
+/// `gates` member gives the default set. More than `limits.gates` entries
+/// keeps the first ones with a DIGITAL-RESULT-018 warning (Q-DIGITAL-85).
 [[nodiscard]] GateSet parse_design_gates(std::string_view digital_json, const ResultLimits& limits = {});
 /// Reads `<design dir>/.hefesto/digital.json`; a missing file gives the
 /// default set without a warning, an unreadable one with a warning.

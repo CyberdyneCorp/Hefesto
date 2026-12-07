@@ -65,11 +65,16 @@ std::vector<MetricComparison> compare_metrics(std::span<const RunResults* const>
       }
     }
   }
+  std::vector<MetricIndex> indexes;
+  indexes.reserve(runs.size());
+  for (const RunResults* run : runs) {
+    indexes.emplace_back(run->metrics);
+  }
   for (MetricComparison& row : out) {
-    const Metric* base = runs[baseline]->metrics.find(row.name);
+    const Metric* base = indexes[baseline].find(row.name);
     const int direction = metric_direction(row.name);
-    for (const RunResults* run : runs) {
-      const Metric* m = run->metrics.find(row.name);
+    for (const MetricIndex& run_index : indexes) {
+      const Metric* m = run_index.find(row.name);
       row.values.push_back(m != nullptr ? std::optional{m->text} : std::nullopt);
       row.deltas.push_back(delta_of(base, m, direction));
     }

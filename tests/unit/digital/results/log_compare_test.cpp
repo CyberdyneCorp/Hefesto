@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <iostream>
 #include <string>
@@ -206,4 +207,24 @@ TEST_CASE("Comparing more than two runs, a baseline choice, other designs and th
   CHECK(zero.metrics[0].deltas[1].relative == "n/a");
   CHECK(zero.metrics[0].deltas[1].verdict == results::Verdict::worse);
   CHECK(results::comparison_text(zero).find("design__die__area") != std::string::npos);
+}
+
+TEST_CASE("Comparing runs at a large metric count stays linear", "[cap:digital-flow-results][req:Comparing runs]") {
+  // Regression: each row looked every run's metric up with a linear scan, so
+  // two runs near the 1,000,000-metric limit took about 10^12 comparisons.
+  constexpr std::size_t kCount = 100'000;
+  results::RunResults a;
+  results::RunResults b;
+  for (std::size_t i = 0; i < kCount; ++i) {
+    const std::string name = "m__n" + std::to_string(i);
+    a.metrics.items.push_back(results::Metric{name, results::MetricKind::number, "1", 1.0});
+    b.metrics.items.push_back(results::Metric{name, results::MetricKind::number, "2", 2.0});
+  }
+  const auto start = std::chrono::steady_clock::now();
+  const auto cmp = results::compare_runs(a, b);
+  const auto elapsed = std::chrono::steady_clock::now() - start;
+  REQUIRE(cmp.metrics.size() == kCount);
+  CHECK(cmp.metrics.back().values[1] == "2");
+  CHECK(cmp.metrics.back().deltas[1].absolute == "1");
+  CHECK(elapsed < std::chrono::seconds{30});
 }

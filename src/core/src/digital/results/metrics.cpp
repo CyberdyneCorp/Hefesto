@@ -168,13 +168,30 @@ std::optional<Gate> gate_entry(std::string_view entry, std::size_t index, const 
   return gate;
 }
 
-// The elements of a JSON array text, as source views (objects only).
-std::vector<std::string_view> object_elements(std::string_view array) {
+// Depth change of one character outside strings.
+int depth_step(char c) noexcept {
+  if (c == '{' || c == '[') {
+    return 1;
+  }
+  return c == '}' || c == ']' ? -1 : 0;
+}
+
+// An element ends at a comma (always one, even empty) or at the closing
+// bracket (none when the array is empty).
+void push_element(std::vector<std::string_view>& out, std::string_view element, bool at_comma) {
+  if (!element.empty() || at_comma) {
+    out.push_back(element);
+  }
+}
+
+// The elements of a JSON array text, as trimmed source views (every kind),
+// at most `max + 1` of them so the caller can tell the limit was passed.
+std::vector<std::string_view> array_elements(std::string_view array, std::size_t max) {
   std::vector<std::string_view> out;
-  std::size_t depth = 0;
-  std::size_t start = 0;
+  int depth = 0;
+  std::size_t start = 1;
   bool in_string = false;
-  for (std::size_t i = 0; i < array.size(); ++i) {
+  for (std::size_t i = 0; i < array.size() && out.size() <= max; ++i) {
     const char c = array[i];
     if (in_string) {
       i += c == '\\' ? 1 : 0;
@@ -182,18 +199,30 @@ std::vector<std::string_view> object_elements(std::string_view array) {
       continue;
     }
     in_string = c == '"';
-    if (c == '{' && depth++ == 1) {
-      start = i;
-    } else if (c == '[') {
-      ++depth;
-    } else if ((c == '}' || c == ']') && depth > 0 && --depth == 1 && c == '}') {
-      out.push_back(array.substr(start, i - start + 1));
+    depth += depth_step(c);
+    const bool separates = (depth == 1 && c == ',') || (depth == 0 && c == ']');
+    if (separates) {
+      const std::string_view element = reports::detail::trim(array.substr(start, i - start));
+      push_element(out, element, c == ',');
+      start = i + 1;
     }
   }
   return out;
 }
 
 }  // namespace
+
+MetricIndex::MetricIndex(const Metrics& metrics) {
+  index_.reserve(metrics.items.size());
+  for (const Metric& m : metrics.items) {
+    index_.try_emplace(m.name, &m);  // the first occurrence, as Metrics::find
+  }
+}
+
+const Metric* MetricIndex::find(std::string_view name) const {
+  const auto it = index_.find(name);
+  return it == index_.end() ? nullptr : it->second;
+}
 
 MetricName parse_metric_name(std::string_view full) {
   MetricName out;
@@ -314,7 +343,11 @@ GateSet parse_design_gates(std::string_view digital_json, const ResultLimits& li
   }
   GateSet set;
   set.from_design = true;
-  const auto entries = object_elements(gates_text);
+  auto entries = array_elements(gates_text, limits.gates);
+  if (entries.size() > limits.gates) {
+    entries.resize(limits.gates);
+    set.warnings.push_back(reports::detail::limit_reached("digital.json", "gates", limits.gates));
+  }
   for (std::size_t i = 0; i < entries.size(); ++i) {
     if (auto gate = gate_entry(entries[i], i, limits, set.warnings)) {
       set.gates.push_back(std::move(*gate));
@@ -356,8 +389,9 @@ std::size_t GateTable::count(GateState state) const noexcept {
 
 GateTable evaluate_gates(const Metrics& metrics, const GateSet& gates) {
   GateTable table;
+  const MetricIndex index{metrics};
   for (const Gate& gate : gates.gates) {
-    const Metric* metric = metrics.find(gate.metric);
+    const Metric* metric = index.find(gate.metric);
     GateRow row{gate, state_of(metric, gate), {}};
     if (row.state != GateState::not_available) {
       row.value = metric->text;
