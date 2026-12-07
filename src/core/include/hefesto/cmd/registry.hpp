@@ -104,6 +104,10 @@ class CommandRegistry {
   /// takes over a command registered earlier by another (the ui area's
   /// `help`, which replaces the M0 built-in).
   void replace(CommandSpec spec, std::string_view client);
+  /// Removes `name` from `client`'s table; false when it was not there. Used
+  /// when a plugin is disabled (m13-plugins design D4: its commands become
+  /// unknown commands).
+  bool remove(std::string_view name, std::string_view client);
 
   /// Exact (case-sensitive) name in the `*window` table, then `layout`, then
   /// the other tables in name order; nullptr when absent.

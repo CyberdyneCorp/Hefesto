@@ -20,6 +20,7 @@
 #include "hefesto/digital/run/cli.hpp"
 #include "hefesto/digital/export/cli.hpp"
 #include "hefesto/digital/results/cli.hpp"
+#include "plugin_mode.hpp"
 
 namespace hefesto::cli {
 
@@ -107,6 +108,9 @@ struct Options {
   /// <dir>/<cell>/ and exit 0, or 1 when refused (digital-flow-mixed-signal
   /// "Export for top-level digital flows"; m10-digital-flow task 12.7).
   std::optional<digital::macro::CliMacroExportOptions> macro_export;
+  /// Plugin flags (--no-plugins, --plugin, --plugin-path, --developer-mode,
+  /// --safe-mode, --yes-permissions; m13-plugins task 6.6, plugin_mode.hpp).
+  PluginCliOptions plugins;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

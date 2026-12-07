@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-DISC-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the plugin is not discovered or loaded"
+  ],
+  "replayed_by": "tests/unit/plugin discovery test (task 6.1)",
+  "requirements": [
+    "Discovery locations"
+  ]
+}
