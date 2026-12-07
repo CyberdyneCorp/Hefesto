@@ -16,6 +16,7 @@
 #include "digital/run/json_detail.hpp"
 #include "digital/run/steps_data.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/results/metrics.hpp"
 
 namespace hefesto::digital::run {
 
@@ -332,18 +333,27 @@ void RunWatcher::read_metrics(WatchUpdate& update, const RunDirSnapshot& snapsho
   if (newest != snapshot.steps.rend() && newest->ordinal != metrics_ordinal_) {
     metrics_ordinal_ = newest->ordinal;
     metrics_.clear();
-    const auto state = detail::read_json_file(fs_, run_dir_ / newest->name / "state_out.json",
-                                              limits_.run_json_bytes, limits_.json_depth, codes::kRunLimit);
-    if (!state) {
-      update.notes.push_back(state.error());
-    } else if (const auto m = state.value().find("metrics"); m != state.value().end() && m->is_object()) {
-      for (const auto& item : m->items()) {
-        if (metrics_.size() >= limits_.metrics) {
-          update.notes.push_back(detail::limit_reached("live metrics", "metrics", limits_.metrics));
-          break;
-        }
-        metrics_.emplace_back(item.key(), detail::compact(item.value()));
-      }
+    const platform::Path path = run_dir_ / newest->name / "state_out.json";
+    const auto text = fs_.read_at_most(path, to_size(limits_.run_json_bytes) + 1);
+    if (!text) {
+      update.notes.push_back(text.error());
+      update.metrics = metrics_;
+      return;
+    }
+    // The results scanner reads Python's NaN and Infinity as numbers without
+    // a value (Q-DIGITAL-80); nlohmann refuses them.
+    results::ResultLimits read_limits;
+    read_limits.run_json_bytes = limits_.run_json_bytes;
+    read_limits.run_json_depth = limits_.json_depth;
+    read_limits.metrics = limits_.metrics;
+    results::Metrics read = results::read_state_metrics(text.value(), read_limits);
+    for (results::Metric& m : read.items) {
+      metrics_.emplace_back(std::move(m.name), m.kind == results::MetricKind::string
+                                                   ? detail::compact(detail::Json(m.text))
+                                                   : std::move(m.text));
+    }
+    for (diag::Diagnostic& d : read.diagnostics) {
+      update.notes.push_back(std::move(d));
     }
   }
   update.metrics = metrics_;

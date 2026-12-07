@@ -8,9 +8,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <string>
 
 #include "hefesto/digital/run/progress.hpp"
+#include "digital_fixture.hpp"
 #include "run/run_fixture.hpp"
 
 namespace digital = hefesto::digital;
@@ -165,4 +167,33 @@ TEST_CASE("Watcher: log tail, counts, live metrics and step time", "[cap:digital
   CHECK(u.log_tail.find("LintTimingConstructs") != std::string::npos);
   w.pacer->sleep_for(std::chrono::milliseconds{250});
   CHECK(watcher.poll().step_elapsed == std::chrono::milliseconds{250});
+}
+
+TEST_CASE("Watcher: live metrics with Python's Infinity and NaN", "[cap:digital-flow-run][req:Progress reporting]") {
+  // Q-DIGITAL-80: LibreLane writes Infinity in state_out.json from the first
+  // STA step; the live metrics keep it as text, with no note.
+  RunWorld w;
+  const auto dir = w.design / "runs" / "RUN_1";
+  write_file(dir / "flow.log", "");
+  run::RunWatcher watcher{w.fs, *w.pacer, dir, run::bundled_steps("3.0.17", "Classic")};
+  write_file(dir / "01-magic-drc" / "state_in.json", "{}");
+  write_file(dir / "01-magic-drc" / "state_out.json",
+             hefesto::digital::test::read_file(
+                 hefesto::digital::test::data("results/spm_run/runs/fixture/64-magic-drc/state_out.json")));
+  const run::WatchUpdate u = watcher.poll();
+  CHECK(u.notes.empty());
+  REQUIRE_FALSE(u.metrics.empty());
+  const auto it = std::find_if(u.metrics.begin(), u.metrics.end(), [](const auto& m) {
+    return m.first == "timing__setup_r2r__ws__corner:nom_tt_025C_1v80";
+  });
+  REQUIRE(it != u.metrics.end());
+  CHECK(it->second == "Infinity");
+  w.pacer->sleep_for(std::chrono::milliseconds{750});
+  step(dir, "02-misc-x", true, "{\"a\": NaN, \"b\": -Infinity, \"c\": \"text\"}");
+  const run::WatchUpdate v = watcher.poll();
+  CHECK(v.notes.empty());
+  REQUIRE(v.metrics.size() == 3);
+  CHECK(v.metrics[0].second == "NaN");
+  CHECK(v.metrics[1].second == "-Infinity");
+  CHECK(v.metrics[2].second == "\"text\"");
 }
