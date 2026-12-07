@@ -27,6 +27,7 @@
 #include "hefesto/drc/engine/engine.hpp"
 #include "hefesto/drc/rules/query.hpp"
 #include "hefesto/drc/rules/style.hpp"
+#include "hefesto/ui/state.hpp"
 
 namespace hefesto::drc::detail {
 
@@ -206,7 +207,9 @@ CommandResult drc_catchup(Request& q) {
   DrcSession& drc = q.editor.drc;
   const BackgroundMode saved = drc.background;
   const bool had_work = !drc.pending.empty();
-  const diag::Status status = catchup(q.editor, &q.ctx.sink());
+  // The session's interrupt (Ctrl-C, an MCP cancel) stops the run; the
+  // dispatcher reports UI-INTERRUPT-001 as it clears the flag.
+  const diag::Status status = catchup(q.editor, &q.ctx.sink(), &ui::state(q.editor).interrupt_pending);
   drc.background = saved;
   if (!status.ok()) {
     report_failure(q, status.error());

@@ -12,6 +12,7 @@
 #include <string>
 
 #include "hefesto/db/cell.hpp"
+#include "hefesto/db/lock.hpp"
 #include "hefesto/db/plane.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/editor/coordinate_units.hpp"
@@ -22,6 +23,7 @@
 #include "hefesto/mcp/tools/catalogue/catalogue.hpp"
 #include "hefesto/mcp/tools/catalogue/support.hpp"
 #include "hefesto/mcp/tools/read/read_tools.hpp"
+#include "mcp/resources/change_tracker.hpp"
 
 namespace hefesto::mcp::resources {
 
@@ -44,6 +46,19 @@ constexpr std::array<Static, 5> kStatic = {{
     {"tech/layers", "Layers", "The layers with their aliases, plane and whether each is a contact."},
     {"tech/rules", "Design rules", "The compiled rule table of the loaded DRC style, in exact microns."},
 }};
+
+std::uint64_t fnv1a(std::string_view text) {
+  std::uint64_t h = 1469598103934665603ULL;
+  for (const char c : text) {
+    h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+  }
+  return h;
+}
+
+diag::Diagnostic not_subscribable(std::string_view uri, std::string_view why) {
+  return diag::make(codes::kNotSubscribable,
+                    "The resource " + std::string{uri} + " cannot be subscribed to: " + std::string{why});
+}
 
 diag::Diagnostic unknown(std::string_view uri) {
   return diag::make(codes::kUnknownResource, "Unknown resource " + std::string{uri});
@@ -152,6 +167,80 @@ Json drc_json(const db::CellDef& def, const cmd::CoordinateUnits& units) {
 
 }  // namespace
 
+Catalogue::Catalogue(editor::EditorState& editor, SessionInfo info)
+    : editor_(editor), info_(std::move(info)), tracker_(std::make_unique<ChangeTracker>(editor)) {
+  ResultStore::attach(editor_, &results_);
+}
+
+Catalogue::~Catalogue() {
+  if (ResultStore::of(editor_) == &results_) {
+    ResultStore::attach(editor_, nullptr);
+  }
+}
+
+std::string Catalogue::canonical_uri(std::string_view uri) {
+  const auto parsed = parse_uri(uri);
+  return parsed ? std::string{kScheme} + parsed->path : std::string{uri};
+}
+
+std::optional<std::uint64_t> Catalogue::fingerprint(std::string_view uri) {
+  auto contents = read(uri);
+  if (!contents.ok()) {
+    return std::nullopt;
+  }
+  std::uint64_t h = fnv1a(uri);
+  for (const ResourceContents& c : contents.value()) {
+    h ^= fnv1a(c.text) + 0x9E3779B97F4A7C15ULL + (h << 6U) + (h >> 2U);
+  }
+  return h;
+}
+
+diag::Outcome<std::string> Catalogue::subscribe(std::string_view uri, RefreshState& state) {
+  const auto parsed = parse_uri(uri);
+  if (!parsed) {
+    return unknown(uri);
+  }
+  if (parsed->cursor || parsed->limit) {
+    return not_subscribable(uri, "subscribe hefesto://cells, not one page of it.");
+  }
+  if (parsed->path.starts_with("diagnostics/")) {
+    return not_subscribable(uri, "the text of a diagnostic code never changes.");
+  }
+  const std::string canonical = std::string{kScheme} + parsed->path;
+  const db::DatabaseLock::Shared lock{editor_.database_lock};
+  const std::optional<std::uint64_t> fp = fingerprint(canonical);
+  if (!fp) {
+    return unknown(uri);
+  }
+  state.fingerprints[canonical] = *fp;
+  return canonical;
+}
+
+void Catalogue::add_listener(ResourceListener& listener) {
+  tracker_->add_listener(listener);
+}
+
+void Catalogue::remove_listener(ResourceListener& listener) {
+  tracker_->remove_listener(listener);
+}
+
+RefreshResult Catalogue::refresh(RefreshState& state, ResourceListener* self) {
+  RefreshResult out;
+  const db::DatabaseLock::Shared lock{editor_.database_lock};
+  for (auto& [uri, last] : state.fingerprints) {
+    const std::uint64_t now = fingerprint(uri).value_or(0);  // a deleted cell reads as 0
+    if (now != last) {
+      out.changed.push_back(uri);
+      last = now;
+    }
+  }
+  out.list_changed = tracker_->names_changed();
+  if (out.list_changed) {
+    tracker_->broadcast_list_changed(self);
+  }
+  return out;
+}
+
 std::optional<ParsedUri> parse_uri(std::string_view uri) {
   if (!uri.starts_with(kScheme) || uri.size() > kScheme.size() + kMaxUriPath) {
     return std::nullopt;
@@ -198,7 +287,8 @@ std::vector<ResourceTemplate> Catalogue::templates() {
        "application/json"},
       {"hefesto://drc/{cell}", "drc", "DRC results",
        "The cell's DRC error tiles as last checked: count and the first 1,000 boxes.", "application/json"},
-      {"hefesto://lvs/{cell}", "lvs", "LVS result", "The last LVS result summary of the cell (none yet).",
+      {"hefesto://lvs/{cell}", "lvs", "LVS result",
+       "The last LVS result summary of the cell, as the `lvs` tool recorded it (`result` null before).",
        "application/json"},
       {"hefesto://diagnostics/{code}", "diagnostics", "Diagnostic code", "The summary of a Hefesto diagnostic code.",
        "text/plain"},
@@ -283,7 +373,8 @@ diag::Outcome<std::vector<ResourceContents>> Catalogue::read_template(std::strin
     return json_contents(uri, drc_json(*def, units));
   }
   if (kind == "lvs") {
-    return json_contents(uri, Json{{"cell", def->name()}, {"result", nullptr}});
+    const std::optional<Json> last = results_.lvs(def->name());
+    return json_contents(uri, Json{{"cell", def->name()}, {"result", last ? *last : Json(nullptr)}});
   }
   return unknown(uri);
 }

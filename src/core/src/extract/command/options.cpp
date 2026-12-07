@@ -36,7 +36,9 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/extract/command/commands.hpp"
 #include "hefesto/extract/command/run.hpp"
+#include "hefesto/mask/gen/progress.hpp"
 #include "hefesto/script/interp.hpp"
+#include "hefesto/ui/state.hpp"
 #include "hefesto/view/window.hpp"
 
 namespace hefesto::extract::detail {
@@ -412,6 +414,15 @@ RunRequest request_for(cmd::CommandContext& ctx, const cu::Session& s, RunMode m
   return r;
 }
 
+// An inline run (no job host) stops at the session's interrupt (Ctrl-C,
+// an MCP cancel: Magic's SigInterruptPending), polled between the cells,
+// the passes and the squares; the dispatcher reports UI-INTERRUPT-001.
+CommandResult run_inline(editor::EditorState& editor, const RunRequest& request) {
+  mask::Progress interrupt;
+  interrupt.cancel = &ui::state(editor).interrupt_pending;
+  return run(editor, request, &interrupt);
+}
+
 // EXTALL and bare `extract` (ExtAll, ExtIncremental). The desktop's host
 // (MaskSession::write_host, design D19) runs it with progress and
 // Interrupt; without one (CLI, tests) it runs inline.
@@ -419,7 +430,7 @@ CommandResult run_tree(cmd::CommandContext& ctx, const cu::Session& s, RunMode m
   const RunRequest request = request_for(ctx, s, mode, root_cell(s));
   const mask::ProgressHost& host = s.editor->mask.write_host;
   if (!host) {
-    return run(*s.editor, request, nullptr);
+    return run_inline(*s.editor, request);
   }
   return host(request.root + ".ext", [&](const mask::Progress* progress) { return run(*s.editor, request, progress); });
 }
@@ -438,7 +449,7 @@ CommandResult run_selected(cmd::CommandContext& ctx, const cu::Session& s, const
   if (mode == RunMode::cell) {
     r.output_name = a.args[1];
   }
-  return run(*s.editor, r, nullptr);
+  return run_inline(*s.editor, r);
 }
 
 // EXTUNIQUE.

@@ -38,6 +38,11 @@ conventions):
 perf.yml's route-bench job runs the LEG-MZ and mazeroute scripts of both tools
 under callgrind; bench/route/route_gate.py gates Hefesto's op minus base at or
 below Magic's count, then at its baseline (bench/route/baseline.json) + 2 %.
+The LEG-MZ and mazeroute base scripts are padded after their quit to the op
+script's size (Workload.pad_base): the script is read whole into the heap, so
+different sizes shift the set-up's allocations, and on these few-10^5-instruction
+deltas glibc memcmp's address-dependent cost in the shared tech load then moved
+op minus base by up to 9 % with the same work (the same call counts).
 Without --emit, the scripts are timed (information) and the agent route is
 gated: at most --agent-max-s (2 s, the M3 Pro gate; pass a larger value or
 --agent-time-information on other machines) and its memory under 256 MiB (the
@@ -115,7 +120,7 @@ def without_quit(text: str) -> str:
 def case_workload(case_id: str, text: str) -> harness.Workload:
     """The op script is the case's script; the base script drops its `iroute route` lines."""
     op = without_quit(text)
-    return harness.Workload(case_id, ROUTE_LINE.sub("", op), "", directory=case_id, op_script=op)
+    return harness.Workload(case_id, ROUTE_LINE.sub("", op), "", directory=case_id, op_script=op, pad_base=True)
 
 
 def stage_case(case_id: str, work: Path) -> harness.Workload:
@@ -173,7 +178,7 @@ def stage_mazeroute(work: Path) -> harness.Workload:
     (directory / "top.mag").write_text(mazeroute_layout())
     (directory / "nets.net").write_text(mazeroute_netlist())
     return harness.Workload("mazeroute", "tech load scmos -noprompt\nload top\n", "mazeroute nets.net\n",
-                            directory="mazeroute")
+                            directory="mazeroute", pad_base=True)
 
 
 def agent_terminals(height: int) -> tuple[tuple[int, int], tuple[int, int]]:

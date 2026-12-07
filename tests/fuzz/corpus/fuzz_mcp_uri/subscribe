@@ -1,0 +1,10 @@
+hefesto://cell/%62
+hefesto://cell/b?cursor=x
+hefesto://cells?limit=5
+hefesto://diagnostics/MCP-RES-002
+hefesto://drc/b
+hefesto://lvs/b
+hefesto://session
+hefesto://cell/
+hefesto://cell/nosuch
+hefesto://tech/rules

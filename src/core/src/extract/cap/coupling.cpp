@@ -28,7 +28,7 @@ using cap::Kinds;
 
 /// extFindCoupling: per plane in plane-number order, overlap then edges.
 diag::Status run(const Context& ctx, const Kinds& kinds) {
-  for (std::size_t p = tech::kFirstUserPlane; p < ctx.plane_end(); ++p) {
+  for (std::size_t p = tech::kFirstUserPlane; p < ctx.plane_end() && !ctx.stopped(); ++p) {
     const auto plane = static_cast<tech::PlaneId>(p);
     if (kinds.overlap) {
       cap::overlap_plane(ctx, plane);

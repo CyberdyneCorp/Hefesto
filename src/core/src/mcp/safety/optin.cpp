@@ -15,6 +15,7 @@
 
 #include "hefesto/app/settings_layers.hpp"
 #include "hefesto/mcp/codes.hpp"
+#include "hefesto/pdk/manager.hpp"
 #include "hefesto/settings/project_settings.hpp"
 
 namespace hefesto::mcp::safety {
@@ -279,6 +280,19 @@ diag::Status save_optin(platform::FileSystem& fs, const platform::Path& preferen
     return made;
   }
   return app::save_preferences(fs, preferences, stack);
+}
+
+PdkMark pdk_confidential_mark(const app::SettingsStack& stack, const std::vector<std::string>& pdk_names) {
+  PdkMark out;
+  if (pdk_names.empty()) {
+    return out;
+  }
+  // Never another layer: a project or PDK cannot clear the user's mark.
+  const auto text = stack.value_in(app::SettingLayer::user, pdk::kConfidentialMarks);
+  const pdk::ConfidentialMarks marks = pdk::parse_confidential_marks(text.value_or(""));
+  out.marked = pdk::marked_confidential(marks, pdk_names);
+  out.warning = marks.warning;
+  return out;
 }
 
 bool is_confidential(const app::SettingsStack& stack, std::optional<bool> pdk_mark) {

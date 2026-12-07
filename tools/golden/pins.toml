@@ -449,3 +449,21 @@ assets = [
   # The PDK's default pad library: LibreLane checks PAD_LEFS, PAD_GDS and PAD_CDLS paths when it loads sky130A.
   { name = "sky130_fd_io.tar.zst", sha256 = "74fb482cba90c464527fc1471651cff796bba37f483c25bdb854dabe6ebd5812" },
 ]
+
+# The reference MCP Python SDK (`mcp`, MIT), the CI-only client of the mcp-sdk job in golden-capture.yml
+# (openspec/changes/m11-agent-mcp-server task 14.5, gate G1-SDK; Q-AGENT-30, design D2). Never shipped, linked
+# or run by Hefesto, so no THIRD_PARTY_NOTICES row; never installed on a developer machine.
+# tools/golden/mcp_sdk/install.py downloads `url`, checks `sha256` and the job pip-installs the wheel (its
+# dependencies come from PyPI). The 1.x line is pinned: 1.30.0 lists 2025-06-18 in SUPPORTED_PROTOCOL_VERSIONS
+# (mcp/shared/version.py), so it accepts Hefesto's fixed protocol version; the 2.x line moved the types to a
+# separate package. Resolved 2026-12-05: PyPI JSON API (wheel URL, upload 2026-09-07, SHA-256 checked on the
+# downloaded file); upstream_commit from `git ls-remote ... refs/tags/v1.30.0`.
+[tools.mcp-python-sdk]
+repo = "https://github.com/modelcontextprotocol/python-sdk"
+version = "1.30.0"
+upstream_commit = "8c2fa6eabacde869d75568e33b9d466b58c2f512"
+source = "wheel"
+url = "https://files.pythonhosted.org/packages/f5/f4/e58bc33317c92a0203664daaf00bf6f41166cc0149e5d6870a03f7cd004a/mcp-1.30.0-py3-none-any.whl"
+sha256 = "666edb5009503e1047c9d60346a756f94b261f05cc2625f23d41c728ffc484d0"
+licence = "MIT"
+use = "ci-only"

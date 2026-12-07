@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "hefesto/app/settings_stack.hpp"
 #include "hefesto/diag/outcome.hpp"
@@ -35,11 +36,17 @@ struct McpProject {
   app::SettingsStack settings;
   mcp::safety::OptIn optin;
   std::optional<diag::Diagnostic> optin_warning;  // a malformed record
-  bool confidential = false;
+  /// The PDK the project's hefesto.project pins (variant, family; empty
+  /// without a pin), known before any session runs (Q-AGENT-63).
+  std::vector<std::string> pdk_names;
+  std::optional<diag::Diagnostic> pdk_mark_warning;  // a malformed pdk-confidential setting
+  bool confidential = false;  // the project setting or the PDK's mark (Q-AGENT-5)
 };
 
 /// Reads the project folder, the user preferences and the project file
-/// (when the folder has one). The diagnostic of a folder that does not
+/// (when the folder has one); the project is confidential when a settings
+/// layer says so or the user marked its pinned PDK (safety::is_confidential
+/// with safety::pdk_confidential_mark). The diagnostic of a folder that does not
 /// exist or a settings file that cannot be read.
 [[nodiscard]] diag::Outcome<McpProject> load_mcp_project(const std::filesystem::path& folder,
                                                          const std::filesystem::path& preferences);

@@ -1,0 +1,7 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-01", "title": "No listening network socket: a 0600 Unix socket in a 0700 directory", "capability": "agent-mcp-server", "requirements": ["Desktop endpoint", "No network access and no model calls"], "decisions": ["Q-AGENT-9", "Q-AGENT-8"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read"]}}
+{"stub": {"modes": {"socket": "0600", "dir": "0700", "descriptor": "0600"}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"no_network_listener": true}, "ref": "agent-mcp-server \"No network access and no model calls\"", "note": "lsof, else ss"}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"stub": {"no_network_listener": true}, "ref": "agent-mcp-server \"No network access and no model calls\""}
+{"stub": {"disable": true}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"state": {"$subset": {"enabled": false}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}

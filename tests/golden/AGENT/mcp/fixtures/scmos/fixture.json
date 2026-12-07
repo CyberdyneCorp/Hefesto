@@ -1,0 +1,10 @@
+{
+  "external": [
+    {
+      "source": "scmos",
+      "to": "tech/scmos.tech"
+    }
+  ],
+  "tech": "scmos",
+  "note": "Magic's scmos technology and the LEG-MZ-03/04 layouts (cells top and top4) of the routing cases."
+}

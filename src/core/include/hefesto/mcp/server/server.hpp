@@ -17,17 +17,27 @@
 // writes to standard error.
 //
 // Methods: initialize, ping, tools/list, tools/call, resources/list,
-// resources/read, resources/templates/list, logging/setLevel (and
-// resources/subscribe|unsubscribe, which answer -32601 with
-// CORE-NOTIMPL-013 until round 2 lands subscriptions); notifications
+// resources/read, resources/templates/list, resources/subscribe,
+// resources/unsubscribe, logging/setLevel; notifications
 // notifications/initialized and notifications/cancelled. Unknown methods
 // answer -32601 (MCP-PROTO-003); unknown notifications and incoming
 // responses are ignored.
+//
+// Resource notifications (task 8.4, design D11, Q-AGENT-25): while run()
+// reads, the connection listens to the ResourceProvider's change reports
+// (Subscriptions); a report opens a 500 ms window on the host's Clock, and
+// once it has run out a refresh job on the CallQueue sends at most one
+// `notifications/resources/updated` per subscribed URI that changed and
+// one `notifications/resources/list_changed` when a cell was created,
+// deleted or renamed. A ticker thread checks the window every
+// ServerConfig::notify_poll; with 0 nothing checks it but
+// poll_notifications() (fake-clock tests and transcripts).
 //
 // Owner: PROTO (m11-agent-mcp-server design D3).
 
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -85,6 +95,9 @@ struct ServerConfig {
   std::string client_name;               // set from clientInfo.name when empty
   std::string client_version;            // clientInfo.version, for the audit log
   std::string server_version;            // serverInfo.version; empty: Hefesto's version
+  /// How often the ticker checks the resource-notification window; 0: no
+  /// ticker (poll_notifications() only).
+  std::chrono::milliseconds notify_poll{25};
 };
 
 /// What the calls run against. Every member may be null (tests, fuzzing):
@@ -131,6 +144,12 @@ class Server {
 
   /// The connection's id in the call queue.
   [[nodiscard]] std::uint64_t connection() const noexcept;
+
+  /// Queues the refresh job that sends the resource notifications when the
+  /// connection's coalescing window has run out (what the ticker does every
+  /// ServerConfig::notify_poll). Nothing happens outside run(), before
+  /// `notifications/initialized`, or while a refresh job is queued.
+  void poll_notifications();
 
  private:
   class Impl;

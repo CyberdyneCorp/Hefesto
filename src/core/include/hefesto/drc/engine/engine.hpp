@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -104,8 +105,12 @@ void commit(editor::EditorState& editor, const SquareResult& result);
 /// synchronously until the pending list is empty, regardless of the
 /// background state, publishing busy/idle when there was work. After each
 /// checked square it runs drc::after_basic_check (drcCifCheck's style
-/// bookkeeping), whose message goes to `messages` when given.
-[[nodiscard]] diag::Status catchup(editor::EditorState& editor, diag::DiagnosticSink* messages = nullptr);
+/// bookkeeping), whose message goes to `messages` when given. A raised
+/// `interrupt` (the session's, Magic's SigInterruptPending in
+/// DRCContinuous) stops it between tiles: the square in progress is
+/// dropped and the rest stays pending for the next run.
+[[nodiscard]] diag::Status catchup(editor::EditorState& editor, diag::DiagnosticSink* messages = nullptr,
+                                   const std::atomic<bool>* interrupt = nullptr);
 
 /// Reads an unavailable cell (DBCellRead); false when it cannot be read.
 using CellReadFn = std::function<bool(db::CellDef&)>;

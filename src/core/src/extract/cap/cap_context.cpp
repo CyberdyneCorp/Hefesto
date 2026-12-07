@@ -20,6 +20,7 @@ Context::Context(const CapInputs& in, NodeRegionList* nodes, CouplingTable* tabl
       clip_(in.clip),
       search_(in.clip.value_or(db::whole_plane())),
       node_of_(in.node_of),
+      stop_(in.stop),
       nodes_(nodes),
       table_(table) {
   if (in.compat != nullptr) {
