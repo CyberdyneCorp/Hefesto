@@ -108,6 +108,34 @@ TEST_CASE("a clip area clips tile areas and side lengths",
   CHECK(nodes[0].substrate_cap == 600.0 + 14 * 20.0);
 }
 
+// Regression (m11-agent-mcp-server D20 cancel-extract): the per-node loops
+// of substrate_caps ran over every node before the first stop poll; on a
+// cell of 10^6 nodes that alone outlasted the cancel budget.
+TEST_CASE("a raised stop ends substrate_caps before it touches a node",
+          "[cap:extract-capacitance][req:Area capacitance to substrate]") {
+  Layout l(style(kEx002Rules));
+  l.paint("metal1", {0, 0, 10, 4});
+  l.paint("metal1", {20, 0, 30, 4});
+  auto nodes = l.find_nodes();
+  REQUIRE(nodes.size() == 2);
+  for (auto& n : nodes) {
+    n.substrate_cap = -1.0;
+  }
+  auto in = l.inputs();
+  int polls = 0;
+  in.stop = [&polls] {
+    ++polls;
+    return true;
+  };
+  REQUIRE(extract::substrate_caps(nodes, in).ok());
+  CHECK(polls == 1);
+  CHECK(nodes[0].substrate_cap == -1.0);
+  CHECK(nodes[1].substrate_cap == -1.0);
+  in.stop = [] { return false; };
+  REQUIRE(extract::substrate_caps(nodes, in).ok());
+  CHECK(nodes[0].substrate_cap > 0.0);
+}
+
 TEST_CASE("substrate_caps without a technology reports EXTRACT-CAP-002",
           "[cap:extract-capacitance][req:Area capacitance to substrate]") {
   Layout l(style(kEx002Rules));

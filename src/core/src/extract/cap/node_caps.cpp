@@ -294,7 +294,12 @@ diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
   if (!ctx.valid()) {
     return cap::missing_inputs("substrate capacitance");
   }
+  // The per-node loops poll the stop too: on a cell of 10^6 nodes each one
+  // alone outlasts the cancel budget (m11-agent-mcp-server D20).
   for (NodeRegion& n : nodes) {
+    if (ctx.stopped()) {
+      return diag::Done{};
+    }
     n.substrate_cap = 0.0;
     n.classes.assign(ctx.style().resist_classes.size(), ClassArea{});
   }
@@ -306,6 +311,9 @@ diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
   }
   if (!cap::class_values_stored(ctx.compat(), ctx.options().lumped)) {
     for (NodeRegion& n : nodes) {
+      if (ctx.stopped()) {
+        return diag::Done{};
+      }
       n.classes.assign(n.classes.size(), ClassArea{});
     }
   }

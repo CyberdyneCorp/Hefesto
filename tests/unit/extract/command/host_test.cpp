@@ -115,3 +115,34 @@ TEST_CASE("without a host, the session's interrupt stops extract all and keeps t
   REQUIRE(s.run("extract all").ok());
   CHECK(s.read("leaf.ext").rfind("timestamp 100", 0) == 0);
 }
+
+TEST_CASE("a run cancelled at any tick leaves nothing behind for the next run",
+          "[cap:extract-commands][req:Progress and summary messages]") {
+  // Regression (m11-agent-mcp-server D20 cancel-extract): the cancelled
+  // pass's data is freed off the call's path (a detached thread) instead
+  // of before the command returns; the next run must still see clear client
+  // slots and write the same .ext as a run that was never cancelled.
+  const std::string grid = mag("<< metal1 >>\nrect 0 0 4 4\nrect 8 0 12 4\nrect 0 8 4 12\nrect 8 8 12 12\n");
+  Session clean;
+  clean.load("leaf", grid);
+  REQUIRE(clean.run("extract all").ok());
+  const std::string expected = clean.read("leaf.ext");
+  for (int at = 2; at <= 8; ++at) {
+    INFO("cancelled at tick " << at);
+    Session s;
+    s.load("leaf", grid);
+    RecordingHost host;
+    host.install(s);
+    int ticks = 0;
+    host.progress.tick = [&] {
+      if (++ticks == at) {
+        host.cancel = true;
+      }
+    };
+    REQUIRE(s.run("extract all").ok());
+    host.cancel = false;
+    host.progress.tick = {};
+    REQUIRE(s.run("extract all").ok());
+    CHECK(s.read("leaf.ext") == expected);
+  }
+}

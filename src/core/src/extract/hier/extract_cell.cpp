@@ -32,8 +32,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -293,6 +296,9 @@ diag::Status find_caps(const ExtractContext& ctx, const db::CellDef& cell, Basic
   if (diag::Status s = find_coupling(b.nodes, in, b.coupling); !s.ok()) {
     return s;
   }
+  if (cancelled(ctx)) {
+    return diag::Done{};  // the caller drops the pass; no relocation over a partial table
+  }
   if (ctx.style->substrate.plane) {
     relocate_substrate_coupling(b.nodes, b.substrate, b.coupling);
   }
@@ -499,9 +505,9 @@ diag::Status write_subtree(ExtractContext& ctx, ExtWriter& writer, db::CellDef& 
   return diag::Done{};
 }
 
-// extBasic: false when the pass was cancelled.
-diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWriter& writer, CellResult& result) {
-  Basic b;
+// The passes of extBasic on `b`: false when cancelled.
+diag::Outcome<bool> basic_passes(ExtractContext& ctx, db::CellDef& cell, ExtWriter& writer, CellResult& result,
+                                 Basic& b) {
   b.regions = find_device_regions(cell, *ctx.technology, *ctx.style);
   disable_subcell_devices(cell, b.regions, *ctx.technology, *ctx.style);
   if (cancelled(ctx)) {
@@ -527,6 +533,29 @@ diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWri
     return s.error();
   }
   return true;
+}
+
+// Frees a cancelled pass's data off the call's path. On a large flat cell
+// it is millions of small blocks (each node's class list and tile list),
+// whose free alone takes longer than the cancel budget (m11-agent-mcp-server
+// D20, cancel latency <= 100 ms); the data is plain values with no link to
+// the cell or the session. Freed inline when no thread can be started.
+void release_later(std::unique_ptr<Basic> b) {
+  try {
+    std::thread([gone = std::move(b)]() mutable { gone.reset(); }).detach();
+  } catch (const std::system_error&) {
+    // The closure that held the data is gone: it was freed here.
+  }
+}
+
+// extBasic: false when the pass was cancelled.
+diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWriter& writer, CellResult& result) {
+  auto b = std::make_unique<Basic>();
+  diag::Outcome<bool> done = basic_passes(ctx, cell, writer, result, *b);
+  if (done.ok() && !done.value()) {
+    release_later(std::move(b));
+  }
+  return done;
 }
 
 }  // namespace
