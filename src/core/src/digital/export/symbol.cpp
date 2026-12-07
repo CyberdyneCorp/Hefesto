@@ -57,6 +57,26 @@ std::string_view pin_side_name(PinSide side) noexcept {
   return "left";
 }
 
+namespace {
+
+// "X@name @p1 @p2 ... <block>", in the call order when known, else port order.
+std::string netlist_template(const std::string& block, const std::vector<Port>& ports,
+                             const std::vector<std::string>& call_order) {
+  std::string out = "X@name";
+  if (call_order.empty()) {
+    for (const Port& p : ports) {
+      out += " @" + p.name;
+    }
+  } else {
+    for (const std::string& port : call_order) {
+      out += " @" + port;
+    }
+  }
+  return out + " " + block;
+}
+
+}  // namespace
+
 Symbol make_symbol(std::string_view block, const std::vector<Port>& ports, const std::vector<std::string>& call_order) {
   const auto buses = detail::signal_buses(ports);
   std::array<std::vector<SymbolPin>, kGroups> groups;
@@ -78,17 +98,7 @@ Symbol make_symbol(std::string_view block, const std::vector<Port>& ports, const
   for (auto& group : groups) {
     symbol.pins.insert(symbol.pins.end(), group.begin(), group.end());
   }
-  symbol.netlist_template = "X@name";
-  if (call_order.empty()) {
-    for (const Port& p : ports) {
-      symbol.netlist_template += " @" + p.name;
-    }
-  } else {
-    for (const std::string& port : call_order) {
-      symbol.netlist_template += " @" + port;
-    }
-  }
-  symbol.netlist_template += " " + symbol.block;
+  symbol.netlist_template = netlist_template(symbol.block, ports, call_order);
   return symbol;
 }
 

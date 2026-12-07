@@ -77,6 +77,14 @@ bool is_ident_char(char c) noexcept {
   return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '$';
 }
 
+// The end of the identifier or number starting at `i`.
+std::size_t ident_end(std::string_view text, std::size_t i) noexcept {
+  while (i < text.size() && is_ident_char(text[i])) {
+    ++i;
+  }
+  return i;
+}
+
 // Verilog tokens: identifiers (escaped ones unescaped), numbers and single punctuation.
 std::vector<std::string> verilog_tokens(std::string_view text) {
   std::vector<std::string> out;
@@ -91,9 +99,7 @@ std::vector<std::string> verilog_tokens(std::string_view text) {
       i = end == std::string_view::npos ? text.size() : end;
     } else if (is_ident_char(c)) {
       const std::size_t start = i;
-      while (i < text.size() && is_ident_char(text[i])) {
-        ++i;
-      }
+      i = ident_end(text, i);
       out.emplace_back(text.substr(start, i - start));
     } else {
       out.emplace_back(1, c);

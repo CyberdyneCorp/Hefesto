@@ -75,6 +75,42 @@ bool has_prefix_marker(std::string_view line, std::string_view bracket, std::str
   return t.find(bracket) != std::string_view::npos || t.starts_with(word);
 }
 
+// The state of LogIndex::page between chunks.
+struct PageCursor {
+  std::uint64_t first;
+  std::size_t count;
+  std::uint64_t& line;
+  std::string& pending;
+  std::vector<std::string>& out;
+};
+
+// The lines of one chunk: complete ones from line `first` on go to `out`
+// (up to `count`), the unfinished tail stays in `pending`.
+void take_lines(const std::string& bytes, PageCursor& c) {
+  std::size_t start = 0;
+  for (std::size_t nl = bytes.find('\n'); nl != std::string::npos && c.out.size() < c.count;
+       nl = bytes.find('\n', start)) {
+    if (c.line >= c.first) {
+      c.pending.append(bytes, start, nl - start);
+      c.out.push_back(std::move(c.pending));
+    }
+    c.pending.clear();
+    start = nl + 1;
+    ++c.line;
+  }
+  if (c.line >= c.first && c.out.size() < c.count) {
+    c.pending.append(bytes, start, std::string::npos);
+  }
+}
+
+void strip_cr(std::vector<std::string>& lines) {
+  for (std::string& text : lines) {
+    if (!text.empty() && text.back() == '\r') {
+      text.pop_back();
+    }
+  }
+}
+
 }  // namespace
 
 diag::Outcome<std::unique_ptr<RangeSource>> open_file_range(const platform::Path& path) {
@@ -149,28 +185,13 @@ diag::Outcome<std::vector<std::string>> LogIndex::page(RangeSource& source, std:
       break;
     }
     offset += bytes.size();
-    std::size_t start = 0;
-    for (std::size_t nl = bytes.find('\n'); nl != std::string::npos && out.size() < count; nl = bytes.find('\n', start)) {
-      if (line >= first) {
-        pending.append(bytes, start, nl - start);
-        out.push_back(std::move(pending));
-      }
-      pending.clear();
-      start = nl + 1;
-      ++line;
-    }
-    if (line >= first && out.size() < count) {
-      pending.append(bytes, start, std::string::npos);
-    }
+    PageCursor cursor{first, count, line, pending, out};
+    take_lines(bytes, cursor);
   }
   if (!pending.empty() && out.size() < count && offset >= scanned_) {
     out.push_back(std::move(pending));  // the last line has no LF
   }
-  for (std::string& text : out) {
-    if (!text.empty() && text.back() == '\r') {
-      text.pop_back();
-    }
-  }
+  strip_cr(out);
   return out;
 }
 

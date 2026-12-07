@@ -369,29 +369,9 @@ class Session {
       log(diag::Severity::info, "session end exit=" + std::to_string(block_status));
       return block_status;
     }
-    if (options_.flow_run) {
-      // digital-flow-run "Flow commands": 0 succeeded, 10 failed or completed with errors, 1 other errors.
-      DispatcherSink flow_sink{*dispatcher_};
-      const int flow_status = digital::run::run_cli_flow_run(*options_.flow_run, editor_, services_.files(),
-                                                             services_.clock(), flow_sink);
-      log(diag::Severity::info, "session end exit=" + std::to_string(flow_status));
-      return flow_status;
-    }
-    if (options_.flow_results) {
-      // digital-flow-results: 0 read, 1 not a readable run directory.
-      DispatcherSink results_sink{*dispatcher_};
-      std::ostringstream text;
-      const int results_status =
-          digital::run_cli_flow_results(*options_.flow_results, services_.files(), text, results_sink);
-      write_raw(out_, text.str());
-      log(diag::Severity::info, "session end exit=" + std::to_string(results_status));
-      return results_status;
-    }
-    if (options_.macro_export) {
-      // digital-flow-mixed-signal "Export for top-level digital flows": 0 written, 1 refused.
-      const int export_status = digital::run_cli_macro_export(*options_.macro_export, editor_, *dispatcher_);
-      log(diag::Severity::info, "session end exit=" + std::to_string(export_status));
-      return export_status;
+    if (const auto digital_status = run_digital_mode()) {
+      log(diag::Severity::info, "session end exit=" + std::to_string(*digital_status));
+      return *digital_status;
     }
     const bool ok = script_session_.quit_requested || run_sources();
     magic_console_.flush();
@@ -410,6 +390,29 @@ class Session {
   }
 
  private:
+  // The headless digital-flow modes; nullopt when none was asked for.
+  std::optional<int> run_digital_mode() {
+    if (options_.flow_run) {
+      // digital-flow-run "Flow commands": 0 succeeded, 10 failed or completed with errors, 1 other errors.
+      DispatcherSink flow_sink{*dispatcher_};
+      return digital::run::run_cli_flow_run(*options_.flow_run, editor_, services_.files(), services_.clock(),
+                                            flow_sink);
+    }
+    if (options_.flow_results) {
+      // digital-flow-results: 0 read, 1 not a readable run directory.
+      DispatcherSink results_sink{*dispatcher_};
+      std::ostringstream text;
+      const int status = digital::run_cli_flow_results(*options_.flow_results, services_.files(), text, results_sink);
+      write_raw(out_, text.str());
+      return status;
+    }
+    if (options_.macro_export) {
+      // digital-flow-mixed-signal "Export for top-level digital flows": 0 written, 1 refused.
+      return digital::run_cli_macro_export(*options_.macro_export, editor_, *dispatcher_);
+    }
+    return std::nullopt;
+  }
+
   // --netgen (M9 R9): the LVS console's banner (lvs::console_banner) in the
   // session's netgen-compat mode, with the session's start time as the
   // build date netgen prints.

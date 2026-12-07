@@ -158,6 +158,20 @@ Kind classify_path(platform::FileSystem& fs, const platform::Path& design_dir, c
 
 }  // namespace
 
+namespace {
+
+// The pattern element at `q` (`?`, a class or a character) against `c`; a
+// class advances `q` to its closing bracket.
+bool element_matches(std::string_view pattern, std::size_t& q, char c) noexcept {
+  const char e = pattern[q];
+  if (e == '?') {
+    return true;
+  }
+  return e == '[' ? class_match(pattern, q, c) : e == c;
+}
+
+}  // namespace
+
 bool glob_match(std::string_view pattern, std::string_view name) noexcept {
   if (!name.empty() && name.front() == '.' && (pattern.empty() || pattern.front() != '.')) {
     return false;
@@ -173,9 +187,7 @@ bool glob_match(std::string_view pattern, std::string_view name) noexcept {
       continue;
     }
     std::size_t q = p;
-    const bool ok = p < pattern.size() &&
-                    (pattern[p] == '?' || (pattern[p] == '[' ? class_match(pattern, q, name[n]) : pattern[p] == name[n]));
-    if (ok) {
+    if (p < pattern.size() && element_matches(pattern, q, name[n])) {
       p = q + 1;
       ++n;
     } else if (star != std::string_view::npos) {
