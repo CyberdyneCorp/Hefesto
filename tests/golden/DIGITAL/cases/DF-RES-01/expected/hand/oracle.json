@@ -21,7 +21,7 @@
         "exit": 0,
         "output": [
           "\"tag\": \"fixture\"",
-          "\"status\": \"unknown\"",
+          "\"status\": \"succeeded\"",
           "\"design\": \"spm\"",
           "\"librelane_version\": \"3.0.17\"",
           "\"version_source\": \"resolved.json\"",
@@ -42,7 +42,7 @@
     }
   ],
   "facts": {
-    "record": "the fixture has no hefesto-run.json (a `librelane config.yaml` run): status unknown",
+    "record": "the fixture has no hefesto-run.json (a `librelane config.yaml` run): status from its folder, final/metrics.json and an empty error.log give succeeded (Q-DIGITAL-73, -67)",
     "version": "resolved.json meta.librelane_version = 3.0.17 (Q-DIGITAL-77)",
     "design": "resolved.json DESIGN_NAME spm, PDK sky130A, STD_CELL_LIBRARY sky130_fd_sc_hd",
     "counts": "warning.log 32 lines, error.log empty; final/metrics.json 301 members; 76 step directories",

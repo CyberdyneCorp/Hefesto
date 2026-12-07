@@ -80,7 +80,7 @@ TEST_CASE("Run started from the command line", "[cap:digital-flow-results][req:R
   CHECK(run.summary.tag == "fixture");
   CHECK(run.summary.design == "spm");
   CHECK(run.summary.librelane_version == "unknown");
-  CHECK(run.summary.status == "unknown");
+  CHECK(run.summary.status == "succeeded");  // Q-DIGITAL-73: decided from the folder
   CHECK(run.summary.pdk == "sky130A");
   CHECK(run.summary.scl == "sky130_fd_sc_hd");
   CHECK(run.summary.has_final);
@@ -401,6 +401,62 @@ TEST_CASE("Per-design gate", "[cap:digital-flow-results][req:Metric evaluation]"
   CHECK_FALSE(bad.from_design);
   REQUIRE(bad.warnings.size() == 1);
   CHECK(bad.warnings[0].code == codes::kMalformedReport);
+}
+
+TEST_CASE("Per-design gate entries that are not objects", "[cap:digital-flow-results][req:Metric evaluation]") {
+  // Q-DIGITAL-79: every bad entry, of any JSON kind, is skipped with a warning.
+  const auto one = results::parse_design_gates(R"({"gates": [1]})");
+  CHECK(one.from_design);
+  CHECK(one.gates.empty());
+  REQUIRE(one.warnings.size() == 1);
+  CHECK(one.warnings[0].code == codes::kMalformedReport);
+  CHECK(one.warnings[0].text.find("gate 1 ") != std::string::npos);
+  const auto mixed = results::parse_design_gates(
+      R"({"gates": [5, {"metric": "a__b", "fails_when": ">", "threshold": 1}, "x", null, [{"metric": "c"}]]})");
+  REQUIRE(mixed.gates.size() == 1);
+  CHECK(mixed.gates[0].metric == "a__b");
+  REQUIRE(mixed.warnings.size() == 4);
+  CHECK(mixed.warnings[0].text.find("gate 1 ") != std::string::npos);
+  CHECK(mixed.warnings[1].text.find("gate 3 ") != std::string::npos);
+  CHECK(mixed.warnings[3].text.find("gate 5 ") != std::string::npos);
+  CHECK(results::parse_design_gates(R"({"gates": []})").warnings.empty());
+}
+
+TEST_CASE("Per-design gate count limit", "[cap:digital-flow-results][req:Results input limits]") {
+  // Q-DIGITAL-85: at most 10,000 gates; the first ones are kept with DIGITAL-RESULT-018.
+  CHECK(results::ResultLimits{}.gates == 10'000);
+  results::ResultLimits limits;
+  limits.gates = 2;
+  const auto set = results::parse_design_gates(R"({"gates": [
+    {"metric": "a__b", "fails_when": ">", "threshold": 0},
+    {"metric": "c__d", "fails_when": ">", "threshold": 0},
+    {"metric": "e__f", "fails_when": ">", "threshold": 0}]})",
+                                               limits);
+  REQUIRE(set.gates.size() == 2);
+  CHECK(set.gates[1].metric == "c__d");
+  REQUIRE(set.warnings.size() == 1);
+  CHECK(set.warnings[0].code == "DIGITAL-RESULT-018");
+  // Many gates against many metrics: one index lookup per gate.
+  results::Metrics many;
+  results::GateSet gates;
+  for (std::size_t i = 0; i < 100'000; ++i) {
+    many.items.push_back(results::Metric{"m__n" + std::to_string(i), results::MetricKind::number, "0", 0.0});
+    gates.gates.push_back(results::Gate{"m__n" + std::to_string(99'999 - i), results::GateOp::greater, 0.0, "0"});
+  }
+  CHECK(results::evaluate_gates(many, gates).count(GateState::pass) == 100'000);
+}
+
+TEST_CASE("Status of a run started outside Hefesto", "[cap:digital-flow-results][req:Run summary]") {
+  // Q-DIGITAL-73, -67: without hefesto-run.json the folder decides once the
+  // summary is read: final/metrics.json with an empty error.log is succeeded,
+  // with errors completed with errors, without final/metrics.json failed.
+  test::Scratch scratch;
+  const fs::path dir = copy_run(scratch);
+  CHECK(read(dir).summary.status == "succeeded");
+  test::write_file(dir / "error.log", "[ERROR] something\n");
+  CHECK(read(dir).summary.status == "completed with errors");
+  fs::remove(dir / "final" / "metrics.json");
+  CHECK(read(dir).summary.status == "failed");
 }
 
 TEST_CASE("LibreLane version from resolved.json", "[cap:digital-flow-results][req:Run summary]") {

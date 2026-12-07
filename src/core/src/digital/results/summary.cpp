@@ -20,6 +20,7 @@
 #include "digital/reports/text_util.hpp"
 #include "digital/results/json_scan.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/run/status.hpp"
 
 namespace hefesto::digital::results {
 
@@ -287,6 +288,30 @@ std::optional<std::size_t> line_count(platform::FileSystem& files, const platfor
   return lines + (!data.empty() && data.back() != '\n' ? 1 : 0);
 }
 
+// The "+hh:mm", "-hh:mm" or "Z" zone of an ISO time, in seconds east of UTC.
+std::optional<std::int64_t> zone_offset(std::string_view zone) {
+  if (zone == "Z") {
+    return 0;
+  }
+  if (zone.size() != 6 || (zone[0] != '+' && zone[0] != '-') || zone[3] != ':' || !all_digits(zone.substr(1, 2)) ||
+      !all_digits(zone.substr(4, 2))) {
+    return std::nullopt;
+  }
+  const std::int64_t offset =
+      (std::stoll(std::string{zone.substr(1, 2)}) * 60 + std::stoll(std::string{zone.substr(4, 2)})) * 60;
+  return zone[0] == '-' ? -offset : offset;
+}
+
+// Days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil).
+std::int64_t days_from_civil(std::int64_t year, std::int64_t month, std::int64_t day) noexcept {
+  const std::int64_t y = year - (month <= 2 ? 1 : 0);
+  const std::int64_t era = (y >= 0 ? y : y - 399) / 400;
+  const std::int64_t yoe = y - era * 400;
+  const std::int64_t doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+  const std::int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
 // "2026-11-06T14:03:09+01:00" (or "Z", optional fraction) in seconds since 1970.
 std::optional<std::int64_t> iso_seconds(std::string_view text) {
   if (text.size() < 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' || text[13] != ':' ||
@@ -306,23 +331,11 @@ std::optional<std::int64_t> iso_seconds(std::string_view text) {
   while (pos < text.size() && (text[pos] == '.' || (text[pos] >= '0' && text[pos] <= '9'))) {
     ++pos;
   }
-  std::int64_t offset = 0;
-  const std::string_view zone = text.substr(pos);
-  if (zone.size() == 6 && (zone[0] == '+' || zone[0] == '-') && zone[3] == ':' && all_digits(zone.substr(1, 2)) &&
-      all_digits(zone.substr(4, 2))) {
-    offset = (std::stoll(std::string{zone.substr(1, 2)}) * 60 + std::stoll(std::string{zone.substr(4, 2)})) * 60;
-    offset = zone[0] == '-' ? -offset : offset;
-  } else if (zone != "Z") {
+  const auto offset = zone_offset(text.substr(pos));
+  if (!offset) {
     return std::nullopt;
   }
-  // days_from_civil (Howard Hinnant's algorithm).
-  const std::int64_t y = v[0] - (v[1] <= 2 ? 1 : 0);
-  const std::int64_t era = (y >= 0 ? y : y - 399) / 400;
-  const std::int64_t yoe = y - era * 400;
-  const std::int64_t doy = (153 * (v[1] + (v[1] > 2 ? -3 : 9)) + 2) / 5 + v[2] - 1;
-  const std::int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  const std::int64_t days = era * 146097 + doe - 719468;
-  return days * 86400 + v[3] * 3600 + v[4] * 60 + v[5] - offset;
+  return days_from_civil(v[0], v[1], v[2]) * 86400 + v[3] * 3600 + v[4] * 60 + v[5] - *offset;
 }
 
 void set_duration(RunResults& run) {
@@ -419,6 +432,20 @@ std::string format_runtime(std::int64_t ms) {
   return std::string{buffer.data()};
 }
 
+namespace {
+
+// A run started outside Hefesto has no recorded status: its folder decides,
+// as for a re-attached run without an exit status (Q-DIGITAL-73, -67).
+std::string_view status_from_folder(platform::FileSystem& files, const platform::Path& run_dir) {
+  run::RunDirSnapshot snapshot;
+  snapshot.has_final_metrics = files.exists(run_dir / "final" / "metrics.json");
+  const auto errors = files.size(run_dir / "error.log");
+  snapshot.error_log_bytes = errors.ok() ? errors.value() : 0;
+  return run::status_name(run::classify(std::nullopt, snapshot, false));
+}
+
+}  // namespace
+
 diag::Outcome<RunResults> read_results(platform::FileSystem& files, const platform::Path& run_dir,
                                        const ResultLimits& limits, const GateSet* gates) {
   auto children = files.list(run_dir);
@@ -441,6 +468,9 @@ diag::Outcome<RunResults> read_results(platform::FileSystem& files, const platfo
   run.summary.error_lines = line_count(files, run_dir / "error.log", limits, run.diagnostics);
   read_label(files, limits, run);
   set_duration(run);
+  if (!run.summary.has_record) {
+    run.summary.status = std::string{status_from_folder(files, run_dir)};
+  }
   run.gates = evaluate_gates(run.metrics, gates != nullptr ? *gates : default_gates());
   return run;
 }

@@ -129,10 +129,12 @@ TEST_CASE("Core results service: runs, summary with the sign-off gates, metrics"
   const auto runs = service.runs(spm.string());
   REQUIRE(runs.size() == 1);
   CHECK(runs[0].tag == "fixture");
+  CHECK(runs[0].state == RunState::lost);  // started outside Hefesto, summary not read (Q-DIGITAL-73)
 
   const auto summary = service.summary(RunHandle{spm.string(), "fixture"});
   REQUIRE(summary.has_value());
   CHECK(summary->run.tag == "fixture");
+  CHECK(summary->run.state == RunState::succeeded);  // then decided from its folder (Q-DIGITAL-73, -67)
   CHECK(summary->run.librelane_version == "3.0.17");
   CHECK_FALSE(summary->final_dir.empty());
   REQUIRE_FALSE(summary->gates.empty());

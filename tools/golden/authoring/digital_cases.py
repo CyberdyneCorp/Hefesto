@@ -1279,14 +1279,15 @@ def r3_case(case_id: str, reference: str, comparators: list[str], replay: str, s
 
 
 def df_res_01() -> DigitalCase:
-    out = ['"tag": "fixture"', '"status": "unknown"', '"design": "spm"', '"librelane_version": "3.0.17"',
+    out = ['"tag": "fixture"', '"status": "succeeded"', '"design": "spm"', '"librelane_version": "3.0.17"',
            '"version_source": "resolved.json"', '"pdk": "sky130A"', '"scl": "sky130_fd_sc_hd"', '"has_record": false',
            '"has_final": true', '"warning_lines": 32', '"error_lines": 0', '"metrics_source": "final/metrics.json"',
            '"metrics": 301', '"steps": 76', '"path": "64-magic-drc/reports/drc.magic.rpt"',
            '"path": "70-netgen-lvs/reports/lvs.netgen.json"', '"diagnostics": []']
     steps = [cli_step("summary of a run started outside Hefesto", ["--flow-results", SPM_RUN, "--json"],
                       {"exit": 0, "output": out})]
-    facts = {"record": "the fixture has no hefesto-run.json (a `librelane config.yaml` run): status unknown",
+    facts = {"record": "the fixture has no hefesto-run.json (a `librelane config.yaml` run): status from its folder, "
+                       "final/metrics.json and an empty error.log give succeeded (Q-DIGITAL-73, -67)",
              "version": "resolved.json meta.librelane_version = 3.0.17 (Q-DIGITAL-77)",
              "design": "resolved.json DESIGN_NAME spm, PDK sky130A, STD_CELL_LIBRARY sky130_fd_sc_hd",
              "counts": "warning.log 32 lines, error.log empty; final/metrics.json 301 members; 76 step directories",
