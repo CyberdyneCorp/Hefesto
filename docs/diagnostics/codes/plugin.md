@@ -58,8 +58,7 @@ locations", "Grant and state store", "Native plugin hardening on desktop"):
   directory whose names differ from its `id` and `version`.
 - `PLUGIN-LOAD-012`: another active plugin already uses the prefix.
 - `PLUGIN-LOAD-014`: the request cannot be served in this state (a session
-  without a plugin runtime, or `hefesto-cli plugin enable|disable` before the
-  state store exists).
+  without a plugin runtime).
 - `PLUGIN-LOAD-016` (warning): a plugin was disabled because a plugin it
   depends on was disabled.
 - `PLUGIN-LOAD-017` (warning): desktop developer mode granted a
@@ -141,7 +140,10 @@ backtracking; nothing changes when it fails.
   needs a permission the plugin was not granted, or the command is in the
   `denied` class (`quit`, `exit`, `shell`, `source`, `plugin`, `crash`,
   `mcp`, ...): `plugin <id>: <function> needs permission <permission>`.
-  Permissions are never inherited through dependencies.
+  Permissions are never inherited through dependencies. Also `undo` or
+  `redo` run through `run_command` inside a plugin callback (they would move
+  the history the callback's undo group is built on), and any command that
+  is not `read`-class run by an exporter.
 - `PLUGIN-SEC-002`: `<app data>/plugins/state.json` cannot be read or
   written: over 4 MiB, not JSON, or a schema other than 1.
 - `PLUGIN-SEC-003`: a `file-write` command run by a plugin names a target
@@ -163,7 +165,8 @@ backtracking; nothing changes when it fails.
   name, a repeated name, a name without a value (also for `bool`), a
   missing required argument, a value longer than 1 MiB, not UTF-8 without
   NUL, or not of the argument's type (Q-PLUGIN-12). Decided before any
-  plugin code runs.
+  plugin code runs. Also a `run_command` line longer than 1 MiB
+  (`HF_E_LIMIT`) or not UTF-8 without NUL (`HF_E_INVALID_ARG`); nothing ran.
 - `PLUGIN-CMD-003`: `run_command` from a thread other than the command
   thread (the thread that owns the session's dispatcher, Q-PLUGIN-11);
   `HF_E_WRONG_THREAD`, nothing ran. Not emitted to the plugin (no side
@@ -201,12 +204,13 @@ Every cap is the same with `magic-compat` ON and OFF.
   is no edit cell).
 - `PLUGIN-IO-050`: an invalid format descriptor: the id is not
   `<prefix>.<name>` with the plugin's own prefix and `<name>` matching
-  `[a-z][a-z0-9_-]{0,47}`, the display name is empty or not UTF-8, or an
-  extension is not a dot and 1-16 of `[a-z0-9_-]`.
+  `[a-z][a-z0-9_-]{0,47}`, the display name is empty or not UTF-8, an
+  extension is not a dot and 1-16 of `[a-z0-9_-]`, or the format declares
+  more than 32 extensions (Q-PLUGIN-36; `HF_E_INVALID_ARG`).
 - `PLUGIN-IO-051`: a format id already registered for that direction.
 
-Registration caps (64 importers, 64 exporters, 4 KiB strings, 32 extensions
-per format) answer `HF_E_LIMIT` with the ABI group's `PLUGIN-REG-004`.
+Registration caps (64 importers, 64 exporters, 4 KiB strings) answer
+`HF_E_LIMIT` with the ABI group's `PLUGIN-REG-004`.
 
 ### SNAP: snapshots (IO)
 

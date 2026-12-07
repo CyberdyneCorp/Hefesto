@@ -106,6 +106,6 @@ Inside a session, `plugin list [-json]`, `plugin info <id>`, `plugin enable <id>
 |---|---|---|
 | `hello-c` | `hello` | The C ABI by hand: entry point, one command, result ownership, a diagnostic |
 | `hello-cpp` | `hellocpp` | The same with `plugin.hpp` |
-| `rect-csv-io` | `example` | Format `example.rect-csv`: an importer that paints through `run_command` and a bounded reader (1 000 000 rows, 4 KiB lines; codes `EXAMPLE-CSV-001`..`-007`), and an exporter over snapshot paint batches |
+| `rect-csv-io` | `example` | Format `example.rect-csv`: an importer that paints through `run_command` and a bounded reader (500 000 rows, 4 KiB lines; codes `EXAMPLE-CSV-001`..`-007`), and an exporter over snapshot paint batches |
 
 Use them with `import -format example.rect-csv <file>` and `export -format example.rect-csv [-cell <name>] <file>`. The export writes to `<file>.hf-tmp` and renames it into place only on success (Q-PLUGIN-14).

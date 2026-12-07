@@ -512,3 +512,63 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
   - (b) Refuse a `struct_size` that is not a multiple of 8 with PLUGIN-REG-005.
 - Recommendation: (a). It needs no new refusal, gives the same result as rule 3 for every size a compiler can produce, and keeps a malformed size from turning into a wild pointer.
 - Resolution: approved 2026-12-06 with (a): `abi::readable_bytes` / `abi::read_struct` in `plugin/abi/struct_reader.hpp`; regression test "A struct_size that cuts through a field leaves the field at its default" and the seed `tests/fuzz/corpus/fuzz_plugin_abi_desc/regression_cut_pointer`.
+
+### Q-PLUGIN-45: `undo` and `redo` run by a plugin inside its own command
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1 review)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Plugin commands in the command API": a failed plugin command leaves the layout unchanged; the command is one undo step); `undo`/`redo` are `mutate` in `perm/command_class_table.inc`; `UndoLog::merge_since` returns 0 once the position drops below the mark (review of PR #188)
+- Question: A plugin with `layout.write` can run `undo` through `run_command` inside its command: the position drops below the command's mark, so a later failure cannot be rolled back and the user's previous step is gone. What does the host do?
+- Options:
+  - (a) `run_command` refuses `undo` and `redo` with `HF_E_PERMISSION` and PLUGIN-SEC-001 while a plugin callback is open or `run_command` is nested; a failure whose nested commands cleared the history (for example `load`) says that its edits could not be undone.
+  - (b) Allow them and fail the plugin command with an internal error when the mark is no longer reachable.
+- Recommendation: (a). The user's history cannot be moved by a plugin command, and the rollback guarantee holds for every command that leaves the history in place.
+- Resolution: approved 2026-12-06 with (a): `bridge::run_command` (`scope_refusal`), `bridge::roll_back_since`; tests "A plugin command cannot undo a user step" and "A failure after a history clear says the edits stay" (both modes).
+
+### Q-PLUGIN-46: What an exporter may run through `run_command`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1 review)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Importers and exporters": an exporter receives a read-only snapshot; Requirement "Plugin input limits": 1 000 000 commands per callback); `io_cmd::run_export` opened no callback, so the budget was not counted and mutations were not rolled back (review of PR #188)
+- Question: An exporter can call `run_command`. Which commands may it run, and is its run a callback with its own command budget?
+- Options:
+  - (a) The exporter's run is a callback with its own budget of 1 000 000 commands and a read-only scope: only `read`-class commands are admitted (a misclassified read is rolled back with PLUGIN-SEC-005); every other command is refused with `HF_E_PERMISSION` and PLUGIN-SEC-001.
+  - (b) Let exporters run any command their permissions allow, inside an undo group rolled back after the export.
+- Recommendation: (a). It matches "read-only snapshot" and needs no rollback of an export.
+- Resolution: approved 2026-12-06 with (a): `io_cmd::run_export` (`bridge::Session::Callback`, `bridge::Session::ReadOnly`), `bridge::scope_refusal`; tests "An exporter cannot change the design" and "Commands run by an exporter are capped" (both modes).
+
+### Q-PLUGIN-47: Thread of `snapshot_open`
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1 review)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Threading rules": every host function is `any-thread` or `command-thread`); `snapshot_open` read `editor->edit_cell` before taking the database lock, and the dispatcher holds that lock exclusively for a whole command (review of PR #188)
+- Question: `snapshot_open` was documented `any-thread`. From a worker it races on the edit cell, and a command that joins such a worker deadlocks on the database lock. What is its thread class?
+- Options:
+  - (a) `command-thread`: from another thread it returns `HF_E_WRONG_THREAD` with no side effect; the snapshot it returns, and every snapshot query, stays `any-thread`.
+  - (b) `any-thread` with a try-lock: `HF_E_BUSY` while a command runs.
+- Recommendation: (a). Exporters and checks receive their snapshot from the host, so no R1-R4 callback needs to open one from a worker, and the rule is simple to state and test.
+- Resolution: approved 2026-12-06 with (a): `snapshot/install.cpp` (`open_impl`), `hefesto/plugin.h`; test "snapshot_open is command-thread" (both modes).
+
+### Q-PLUGIN-48: Origin of plugin diagnostics before the core record has an origin field
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1 review)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Diagnostics from plugins": every diagnostic carries `plugin:<id>@<version>`); `diag::Diagnostic` has no origin field (open item for hefesto-diagnostics); the sink dropped `PluginDiagnostic::origin` (review of PR #188)
+- Question: Until `diag::Diagnostic` gains an origin field, how does a plugin diagnostic name its plugin once it leaves the plugin area?
+- Options:
+  - (a) The text starts with `plugin:<id>@<version>: ` wherever a record leaves the plugin area (load-time sink, command and importer/exporter results), through one function `plugin::diag::with_origin`.
+  - (b) Keep the requirement partial until the field exists.
+- Recommendation: (a). The requirement holds now, and the later field replaces one function.
+- Resolution: approved 2026-12-06 with (a): `plugin::diag::with_origin` (`diag/emitter.cpp`), used by `registry/native_instance.cpp`, `bridge/install.cpp`, `io/install.cpp`; tests "A plugin diagnostic names its plugin" (both modes).
+
+### Q-PLUGIN-49: Row cap of the rect-csv-io sample
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; raised by `m13-plugins` round 1 review)
+- Magic behavior: none (native capability).
+- Evidence: plugins/samples/rect-csv-io (task 10.3): each row costs the importer two commands (`box`, `paint`), and the host runs at most 1 000 000 commands per callback (Q-PLUGIN-16); the reader accepted 1 000 000 rows (review of PR #188); user's standing rule on crafted-input limits
+- Question: With 1 000 000 rows allowed, any file over 500 000 rows failed with the host's PLUGIN-CMD-005 instead of importing or naming the sample's own cap. What is the cap?
+- Options:
+  - (a) 500 000 rows on import and export (EXAMPLE-CSV-002 past it), tested at and one past the cap.
+  - (b) Keep 1 000 000 and paint each row with one command.
+- Recommendation: (a). Pre-approved under the input-limit rule; it needs no new command form, and an exported file always imports again.
+- Resolution: approved 2026-12-06 with (a): `rectcsv::kMaxRows` in `plugins/samples/rect-csv-io/src/rect_csv.hpp`; tests "rect-csv-io: the row cap fits the host's per-callback command budget" and the reader and exporter bound tests in `tests/sdk/rect_csv_test.cpp`.
