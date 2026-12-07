@@ -51,6 +51,9 @@ std::string character_rule(std::string_view path) {
     if (c == '\0') {
       return "NUL character";
     }
+    if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F) {
+      return "control character";  // a CR or LF would also split a MANIFEST.sha256 line
+    }
     if (c == '\\') {
       return "backslash";
     }

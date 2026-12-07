@@ -178,6 +178,19 @@ TEST_CASE("a manifest read back over its limits is not a previous export", "[cap
         "TAPEOUT-SHUTTLE-306");
 }
 
+TEST_CASE("a manifest path with a control character is refused", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
+  // Fuzz regression (fuzz_shuttle_manifest): a CR inside a path was read but
+  // write_manifest refuses it, so the read-back could not be written again.
+  for (const char c : {'\r', '\t', '\x01', '\x7f'}) {
+    INFO(static_cast<int>(c));
+    const std::string text = "# hefesto shuttle manifest p@1\n" + std::string(64, 'a') + "  docs/a" + c + "b\n";
+    auto read = shuttle::read_manifest(text);
+    REQUIRE_FALSE(read.ok());
+    CHECK(read.error().code == "TAPEOUT-SHUTTLE-306");
+    CHECK(read.error().text.find("control character") != std::string::npos);
+  }
+}
+
 TEST_CASE("a manifest that lists a path twice is refused", "[cap:tapeout-shuttle-packages][req:Package input limits]") {
   // Fuzz regression (fuzz_shuttle_manifest): two digests for one path made
   // the reorder-invariant .zip of the read-back files differ by input order.

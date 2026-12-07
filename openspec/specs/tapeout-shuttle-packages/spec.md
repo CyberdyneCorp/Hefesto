@@ -423,7 +423,7 @@ Hefesto SHALL bound every file and value that shuttle export reads, in both `mag
 - `info.yaml`: at most 256 KiB, 4 096 lines of at most 4 096 bytes each, and nesting depth 16. Anchors, aliases, tags and more than one document SHALL be rejected.
 - `doc/info.json`: at most 256 KiB and nesting depth 32
 - a `MANIFEST.sha256` read back: at most 1 MiB and 16 384 lines, each path listed once
-- a package path: relative, `/`-separated, with no `..`, `.` or empty segment, no NUL, backslash or colon, at most 255 bytes per segment and 1 024 bytes in all. A profile lists at most 256 package entries.
+- a package path: relative, `/`-separated, with no `..`, `.` or empty segment, no NUL or other control character (0x01-0x1F, 0x7F), backslash or colon, at most 255 bytes per segment and 1 024 bytes in all. A profile lists at most 256 package entries.
 - a `.zip` archive: at most 65 535 entries, each path once, and less than 4 GiB
 - a package GDS read back by validation: a plain file of at most 4 GiB, read from disk record by record; a `.gz` file of at most 1 GiB compressed, inflated as it is read to at most 4 GiB; a structure table (structure names, the distinct names each structure references, layer/datatype pairs) of at most 256 MiB. References to one name are counted, not stored once per reference (Q-TAPEOUT-241).
 
@@ -467,6 +467,11 @@ Compatibility: native
 - **GIVEN** a `MANIFEST.sha256` that lists `docs/info.md` on two lines with different digests
 - **WHEN** it is read back, with `magic-compat` ON or OFF
 - **THEN** the read SHALL be refused with TAPEOUT-SHUTTLE-306 naming the second line, and a `.zip` built from entries that hold one path twice SHALL be refused with TAPEOUT-SHUTTLE-309
+
+#### Scenario: Manifest path with a carriage return
+- **GIVEN** a `MANIFEST.sha256` line whose path holds a carriage return (`docs/a\rb`)
+- **WHEN** it is read back, with `magic-compat` ON or OFF
+- **THEN** the read SHALL be refused with TAPEOUT-SHUTTLE-306 naming the control character, because the writer could not write that path again
 
 #### Scenario: Placeholder value with a slash
 - **GIVEN** an export whose top name is `a/b`
