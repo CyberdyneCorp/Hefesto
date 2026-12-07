@@ -1,0 +1,1 @@
+{"schema": 1, "id": "org.example.hello", "name": "Hello", "version": "1.0.0", "prefix": "hello", "kind": "script", "api": {"major": 1, "minorMin": 0}, "entry": "scripts/main.tcl", "provides": ["command"], "permissions": [], "license": "Apache-2.0", "description": "dddddddddddddddddddddddddddddddddddddddd"}

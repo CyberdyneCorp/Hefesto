@@ -19,6 +19,7 @@
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 #include "signoff_mode.hpp"
+#include "plugin_mode.hpp"
 
 namespace hefesto::cli {
 
@@ -104,6 +105,9 @@ struct Options {
   /// (tapeout-fill-and-density "Fill and density commands").
   std::optional<tapeout::fill::CliDensityOptions> density;
   std::optional<tapeout::fill::CliFillOptions> fill;
+  /// Plugin flags (--no-plugins, --plugin, --plugin-path, --developer-mode,
+  /// --safe-mode, --yes-permissions; m13-plugins task 6.6, plugin_mode.hpp).
+  PluginCliOptions plugins;
   diag::Format diagnostics = diag::Format::text;
   std::optional<std::filesystem::path> log_dir;
   bool no_log = false;

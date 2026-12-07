@@ -45,3 +45,12 @@ target_sources(hefesto_cli_lib PRIVATE worker_host_posix.cpp)
 target_sources(hefesto_cli_lib PRIVATE mcp_command.cpp mcp_stdio.cpp)
 
 target_sources(hefesto_cli_lib PRIVATE signoff_mode.cpp external_tool_runner_posix.cpp)
+
+# LOADER (m13-plugins tasks 6.5-6.8, design D7, D8): plugins in hefesto-cli
+# (the flags, the `plugin` argv mode, the POSIX native loader) and the
+# built-in plugin table generated from HEFESTO_BUILTIN_PLUGINS (empty by
+# default; Desktop 1.0 ships none, Q-PLUGIN-26).
+target_sources(hefesto_cli_lib PRIVATE plugin_loader_posix.cpp plugin_mode.cpp)
+target_link_libraries(hefesto_cli_lib PRIVATE ${CMAKE_DL_LIBS})
+include("${PROJECT_SOURCE_DIR}/src/core/src/plugin/loader/builtin_table.cmake")
+hefesto_builtin_plugin_table(hefesto_cli_lib PLUGINS ${HEFESTO_BUILTIN_PLUGINS})

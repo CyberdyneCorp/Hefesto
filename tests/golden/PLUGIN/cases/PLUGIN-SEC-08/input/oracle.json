@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-SEC-08",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "HF_E_PERMISSION",
+    "no file is written"
+  ],
+  "replayed_by": "tests/unit/plugin command class test (task 7.3)",
+  "requirements": [
+    "Built-in command classes for plugins"
+  ]
+}

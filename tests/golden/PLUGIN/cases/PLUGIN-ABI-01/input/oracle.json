@@ -1,0 +1,16 @@
+{
+  "case": "PLUGIN-ABI-01",
+  "reference": "CI toolchain facts (nm, compiler warnings; design D22)",
+  "steps": [
+    "hefesto-cli --developer-mode --plugin-path <staging> -c 'puts [hello::greet -name ada]'"
+  ],
+  "expected": [
+    "`nm -D --defined-only` (Linux) / `nm -gU` (macOS) lists exactly `hf_plugin_entry`",
+    "`hello::greet -name ada` returns `hi ada`"
+  ],
+  "replayed_by": "CTest hello-c_check_exports and plugin.sample.hello-c (plugins/samples/hello-c)",
+  "requirements": [
+    "Stable C ABI",
+    "Plugin commands in the command API"
+  ]
+}

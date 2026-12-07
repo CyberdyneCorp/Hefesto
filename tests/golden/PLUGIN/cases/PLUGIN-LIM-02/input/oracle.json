@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-LIM-02",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "refused with PLUGIN-MAN-002 naming `prefix`"
+  ],
+  "replayed_by": "tests/unit/plugin manifest caps test (task 5.3)",
+  "requirements": [
+    "Plugin input limits"
+  ]
+}

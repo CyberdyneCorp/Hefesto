@@ -234,3 +234,7 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/digital_menu.cpp
   src/digital_place_model.cpp
   src/digital_supply_model.cpp)
+
+# M13 (openspec/changes/m13-plugins design D7, task 6.5, LOADER): the POSIX
+# native-plugin loader shared with hefesto-cli.
+target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp)

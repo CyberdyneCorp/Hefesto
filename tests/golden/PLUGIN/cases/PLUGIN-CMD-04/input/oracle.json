@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-CMD-04",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "each refused with PLUGIN-MAN-002 naming `prefix` (built-in command or Tcl namespace)"
+  ],
+  "replayed_by": "tests/unit/plugin manifest test (task 5.1)",
+  "requirements": [
+    "Plugin commands in the command API"
+  ]
+}

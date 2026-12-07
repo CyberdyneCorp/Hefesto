@@ -17,6 +17,22 @@
 
 namespace hefesto::cmd {
 
+/// While one exists on a thread, the commands that thread runs are written
+/// to the logger only, never to the history: they run inside an outer
+/// command whose own logged line replays them (a plugin command's nested
+/// `run_command` calls, m13-plugins Q-PLUGIN-13). Commands run later from
+/// a queue (post_command) are outside any scope and are logged.
+class ReplayedByOuterCommand {
+ public:
+  ReplayedByOuterCommand() noexcept;
+  ~ReplayedByOuterCommand();
+  ReplayedByOuterCommand(const ReplayedByOuterCommand&) = delete;
+  ReplayedByOuterCommand& operator=(const ReplayedByOuterCommand&) = delete;
+
+  /// A scope is open on the calling thread.
+  [[nodiscard]] static bool active() noexcept;
+};
+
 class CommandLog final : public CommandObserver {
  public:
   /// `logger` may be null; when set, each command is also written to it as
