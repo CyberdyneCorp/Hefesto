@@ -62,6 +62,24 @@ void append_utf8(std::string& out, std::uint32_t cp) {
   }
 }
 
+// The value of one digit, or -1.
+int digit_value(char c, bool hex) noexcept {
+  if (c >= '0' && c <= '9') {
+    return c - '0';
+  }
+  if (!hex) {
+    return -1;
+  }
+  if (c >= 'a' && c <= 'f') {
+    return c - 'a' + 10;
+  }
+  return c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+bool valid_code_point(std::uint32_t cp) noexcept {
+  return cp != 0 && cp <= 0x10FFFF && (cp < 0xD800 || cp > 0xDFFF);
+}
+
 // A numeric reference body ("#65", "#x41"); false when invalid.
 bool numeric_reference(std::string_view body, std::string& out) {
   const bool hex = body.size() > 1 && (body[1] == 'x' || body[1] == 'X');
@@ -71,16 +89,13 @@ bool numeric_reference(std::string_view body, std::string& out) {
   }
   std::uint32_t cp = 0;
   for (const char c : digits) {
-    const int d = (c >= '0' && c <= '9')          ? c - '0'
-                  : hex && (c >= 'a' && c <= 'f') ? c - 'a' + 10
-                  : hex && (c >= 'A' && c <= 'F') ? c - 'A' + 10
-                                                  : -1;
+    const int d = digit_value(c, hex);
     if (d < 0) {
       return false;
     }
     cp = cp * (hex ? 16U : 10U) + static_cast<std::uint32_t>(d);
   }
-  if (cp == 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+  if (!valid_code_point(cp)) {
     return false;
   }
   append_utf8(out, cp);
@@ -125,6 +140,9 @@ class Xml {
       if (text_[pos_] != '<') {
         return text_event();
       }
+      if (text_.substr(pos_).starts_with(kCdataOpen)) {
+        return cdata_event();
+      }
       if (auto skipped = skip_markup()) {
         if (*skipped) {
           continue;
@@ -145,8 +163,21 @@ class Xml {
     return decode(raw, e.text) ? e : XmlEvent{Token::bad, {}, {}};
   }
 
-  // Comments, the declaration and CDATA: true when skipped (CDATA kept as
-  // pending text), false when malformed or refused, nullopt for a tag.
+  static constexpr std::string_view kCdataOpen = "<![CDATA[";
+
+  // A CDATA section: its content is text as written (no entity decoding).
+  XmlEvent cdata_event() {
+    const std::size_t begin = pos_ + kCdataOpen.size();
+    const std::size_t end = text_.find("]]>", begin);
+    if (end == std::string_view::npos) {
+      return XmlEvent{Token::bad, {}, {}};
+    }
+    pos_ = end + 3;
+    return XmlEvent{Token::text, {}, std::string{text_.substr(begin, end - begin)}};
+  }
+
+  // Comments and the declaration: true when skipped, false when malformed or
+  // refused, nullopt for a tag. CDATA is read before (cdata_event).
   std::optional<bool> skip_markup() {
     const std::string_view rest = text_.substr(pos_);
     if (rest.starts_with("<!--")) {

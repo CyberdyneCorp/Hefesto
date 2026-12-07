@@ -184,6 +184,21 @@ TEST_CASE("KLayout database with a DOCTYPE is refused, not expanded",
   CHECK(has_code(r, codes::kMalformedReport));
 }
 
+TEST_CASE("KLayout database with CDATA sections", "[cap:digital-flow-results][req:KLayout report databases]") {
+  // Regression: every "<!" after comments was refused, CDATA included.
+  const std::string text = R"(<report-database><items>
+<item><category><![CDATA['m1']]></category><cell>spm</cell><values><value><![CDATA[box: (1,2;3,4)]]></value><value>text: <![CDATA[a < b & c]]></value></values></item>
+</items></report-database>)";
+  const auto r = reports::read_klayout_report(text);
+  REQUIRE(r.diagnostics.empty());
+  REQUIRE(r.violations.size() == 1);
+  CHECK(r.violations[0].category == "m1");
+  CHECK(r.violations[0].shape == Shape::box);
+  CHECK(r.violations[0].description == "a < b & c");
+  CHECK(has_code(reports::read_klayout_report("<report-database><![CDATA[open</report-database>"),
+                 codes::kMalformedReport));
+}
+
 TEST_CASE("Antenna violations sorted", "[cap:digital-flow-results][req:Antenna report]") {
   const std::string text =
       "Net: n2\n  Pin: _5_/A\n  Layer: met1\n    Partial area ratio: 500.00\n    Required ratio: 400.00 VIOLATED\n"
