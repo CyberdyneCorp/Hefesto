@@ -653,6 +653,7 @@ StatusBarText status_bar_text(const StatusBarInput& in) {
   out.snap = "snap: " + in.snap + " · units: " + unit;
   out.drc = in.drc.label();
   out.problems = in.problems ? in.problems->label() : std::string();
+  out.mcp = in.mcp ? in.mcp->label() : std::string();
   const std::string_view first_line = std::string_view(in.message).substr(0, in.message.find('\n'));
   constexpr std::size_t kMaxMessage = 96;
   out.message = first_line.size() > kMaxMessage ? std::string(first_line.substr(0, kMaxMessage - 1)) + "…"
@@ -662,7 +663,7 @@ StatusBarText status_bar_text(const StatusBarInput& in) {
 
 std::string status_bar_accessible_name(const StatusBarText& text) {
   std::string out = "Status";
-  for (const std::string* part : {&text.message, &text.problems, &text.drc}) {
+  for (const std::string* part : {&text.message, &text.problems, &text.drc, &text.mcp}) {
     if (part->empty()) continue;
     out += out == "Status" ? ": " : ". ";
     out += *part;

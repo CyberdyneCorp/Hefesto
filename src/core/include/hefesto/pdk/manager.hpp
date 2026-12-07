@@ -23,8 +23,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -345,5 +347,32 @@ struct SessionPdk {
 /// (GITHUB_TOKEN from the environment), else the unsupported one.
 [[nodiscard]] SessionPdk make_session_pdk(platform::FileSystem& fs, platform::ProcessRunner& runner,
                                           const std::optional<platform::Path>& root = std::nullopt);
+
+// ---- the per-user `confidential` mark of each PDK ----
+// agent-mcp-server "Confidential projects" (Q-AGENT-5; implemented by task
+// 9.6 of openspec/changes/m11-agent-mcp-server, Q-AGENT-63). The mark lives
+// only in the user settings layer (the preferences file), never in a project
+// or a PDK: the value of kConfidentialMarks is a JSON object from a PDK name
+// (a family such as `sky130` or a variant such as `sky130A`) to true or
+// false. A value over kMaxConfidentialMarks bytes or that is not such an
+// object counts as no mark at all, with a warning.
+
+/// The user setting holding the marks.
+inline constexpr std::string_view kConfidentialMarks = "pdk-confidential";
+/// Q-AGENT-23 (as the MCP opt-in record): the largest marks text read.
+inline constexpr std::size_t kMaxConfidentialMarks = std::size_t{64} << 10U;
+
+struct ConfidentialMarks {
+  std::map<std::string, bool, std::less<>> marks;
+  std::optional<diag::Diagnostic> warning;  // the text was malformed or too large (APP-SETTINGS-001, warning)
+};
+
+/// Reads the setting's text (empty: no marks).
+[[nodiscard]] ConfidentialMarks parse_confidential_marks(std::string_view text);
+/// `text` with the mark of `pdk` set to `marked` (a malformed text is
+/// replaced by one holding only this mark). Keys in byte order, one line.
+[[nodiscard]] std::string with_confidential_mark(std::string_view text, std::string_view pdk, bool marked);
+/// True when one of `names` (the project's PDK variant and family) is marked.
+[[nodiscard]] bool marked_confidential(const ConfidentialMarks& marks, const std::vector<std::string>& names);
 
 }  // namespace hefesto::pdk

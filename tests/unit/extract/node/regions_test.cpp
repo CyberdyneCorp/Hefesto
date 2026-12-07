@@ -268,5 +268,30 @@ TEST_CASE("Q-EXTRACT-36 (a): a split tile past 46340 units adds its diagonal to 
   }
 }
 
+// Regression (m11-agent-mcp-server D20 cancel-extract): the node scan
+// flooded every region with no interrupt poll; NodePassOptions::stop ends
+// it before the next region.
+TEST_CASE("A raised stop ends the node scan before the next region",
+          "[cap:extract-nodes-and-labels][req:Node connectivity]") {
+  const auto t = case_tech("EX-019");
+  const extract::ExtStyle style = first_style(*t);
+  auto cell = new_cell(*t);
+  for (int i = 0; i < 4; ++i) {
+    paint(*cell, *t, "metal1", {i * 20, 0, i * 20 + 10, 10});
+  }
+  extract::RegionFinder finder(*t);
+  extract::NodePassOptions options;
+  int polls = 0;
+  options.stop = [&polls] { return ++polls > 2; };
+  auto found = finder.find_nodes(*cell, style, options);
+  REQUIRE(found.ok());
+  CHECK(found.value().size() == 2);
+  CHECK(extract::clients_clear(*cell));
+  options.stop = {};
+  found = finder.find_nodes(*cell, style, options);
+  REQUIRE(found.ok());
+  CHECK(found.value().size() == 4);
+}
+
 }  // namespace
 }  // namespace hefesto::test::extnode

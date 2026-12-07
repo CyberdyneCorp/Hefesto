@@ -549,7 +549,7 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
   2. Add a user setting listing confidential PDK names now and match it against the technology the startup loads, refusing after the session started.
 - Recommendation: (1). The match in (2) happens after project files were already read, and the PDK manager is the place the M11 providers work will add the mark.
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
-- Resolution: option (1). Spec "Confidential projects" amended in both copies (deferral sentence); tasks.md 9.2 corrected and 9.6 added. Personal check: the user should confirm that confidential PDK data is acceptable to protect with the project setting only until round 2.
+- Resolution: option (1). Spec "Confidential projects" amended in both copies (deferral sentence); tasks.md 9.2 corrected and 9.6 added. Personal check: the user should confirm that confidential PDK data is acceptable to protect with the project setting only until round 2. Superseded in round 2 by Q-AGENT-63, which fixes where the mark is stored and how the project's PDK is found (task 9.6).
 
 ### Q-AGENT-59: `save_cell` to another file name renames the cell
 - Kind: ambiguity
@@ -590,3 +590,95 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1). A committed result is consistent with the layout; rolling back after the commit would race with the response.
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-1 review fixes of `openspec/changes/m11-agent-mcp-server`)
 - Resolution: option (1). `CancelSignal::commit` (`call_control`), `CallContext::commit`, `run_with_undo_step`, `save_cell`; `CallQueue::run_job` lowers the flag; unit tests "Cancellation after the call committed", "A late cancel does not interrupt the next command", "Cancelled save_cell keeps the old file".
+
+### Q-AGENT-63: Where the per-PDK `confidential` mark lives and how a project's PDK is found
+- Kind: ambiguity
+- Finding: Q-AGENT-5 and the spec "Confidential projects" make a project confidential when its PDK carries the user's `confidential` mark; Q-AGENT-58 deferred the mark because the PDK manager keeps no per-user mark and a headless project names its PDK only once its startup scripts run. Task 9.6 (round 2) needs a store and a way to find the project's PDK before the session starts.
+- Options:
+  1. A per-user mark in the USER settings layer, key `pdk-confidential` (JSON map PDK name to boolean, 64 KiB cap; a malformed or oversized record is treated as unmarked, with a warning naming the key), set by `pdk confidential <name> [on|off]` (refused for origin `agent` by the existing `pdk` refusal list); the project's PDK read from its settings (technology entry) before the session starts; `is_confidential` true when the project setting or the mark is on.
+  2. A flag file inside each installed PDK folder.
+  3. Keep deferring (project setting only).
+- Recommendation: (1). The mark stays the user's (never read from a downloaded PDK or project, like the opt-in of Q-AGENT-11), the check runs before any project file is read, and the 64 KiB cap follows the standing rule for crafted-input limits.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 plan of `openspec/changes/m11-agent-mcp-server`, task 9.6)
+- Resolution: option (1). Spec "Confidential projects" amended in both copies (scenarios "Project whose PDK the user marked confidential", "Malformed confidential mark record"); design D12 updated; implemented by round 2 ENDPOINT, task 9.6. Magic has no MCP server, so no per-mode regression test applies.
+
+### Q-AGENT-64: How the D20 paint-throughput row is measured under the call limits
+- Kind: ambiguity
+- Finding: Design D20 asks for 10,000 sequential `paint` calls over a pipelined stdio client at 2,000 calls per second or more, but Q-AGENT-23 limits a connection to 64 queued or running requests and to 100 tool calls per sliding 1 s window (`MCP-LIMIT-006`), so no client can reach 2,000 calls per second of wall time, and a client that pipelines all 10,000 calls is refused after the 64th.
+- Options:
+  1. Measure the service rate within the limits: the bench pipelines bursts of at most 64 calls, paces them to at most 100 calls per window, and gates calls ÷ the summed burst times (first send to last response of each burst) at 2,000 per second; the paced wall time is recorded as information. The same pacing applies to the 10,000 `set_box` calls of the overhead row.
+  2. Add a bench-only switch that lifts the limits in `hefesto-cli mcp`.
+  3. Lower the D20 target to the rate limit (100 calls per second).
+- Recommendation: (1). It measures what the target is about (how fast the server serves calls) without a switch that weakens a crafted-input limit, and keeps the limits of Q-AGENT-23 as they are.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 DOCS workstream of `openspec/changes/m11-agent-mcp-server`, task 19.1)
+- Resolution: option (1). `bench/mcp/mcp_bench.py` (`Pacer`, `paint_calls`, `set_box_overhead`), gate in `bench/mcp/gates.json`; design D20 notes the method. No product behaviour changes, so no spec scenario or per-mode test applies.
+
+### Q-AGENT-65: What the `Agent` menu items do while the MCP server is off
+- Kind: ambiguity
+- Finding: The `Agent` menu (hook H4) registers `hefesto::mcp_server` and `hefesto::mcp_activity` before the main window wires the endpoint; the spec names the items but not what they do while the endpoint is off or not yet wired.
+- Options:
+  1. The items stay enabled; they open the MCP Server sheet (or the activity panel) and answer the endpoint's state ("MCP server: off"); nothing else happens until the user enables the server in the sheet. Until the window sets its actions, the commands answer the state and open nothing (inert but safe).
+  2. Disable the items while the server is off.
+- Recommendation: (1). The sheet is where the user enables the server, so it must open while the server is off; a logged command that only reports the state is safe.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 SHELL workstream of `openspec/changes/m11-agent-mcp-server`, task 17.2; recorded at the round-2 integration)
+- Resolution: option (1). `mcp_agent_menu.cpp` (`register_agent_commands`, `set_agent_actions`, `endpoint_state_text`); scenario "Agent menu while the server is off" in "Desktop approval and activity"; test `tests/unit/mcp/shell/mcp_agent_menu_test.cpp`. Magic has no MCP server, so no per-mode regression test applies.
+
+### Q-AGENT-66: A real-time backstop for the approval wait
+- Kind: ambiguity
+- Finding: The approval card's 120 s timeout (Q-AGENT-19) runs on an injectable clock so tests can drive it; if the UI clock stalls (a hung frame loop), a server thread waiting for the card would wait forever.
+- Options:
+  1. The server-thread wait also ends on a real-time backstop (the timeout plus 5 s of steady-clock time) with `MCP-TOOL-006`, whatever the injectable clock says.
+  2. Trust the injectable clock alone.
+- Recommendation: (1). A stalled UI must not hold an agent call forever; the backstop only fires after the normal timeout would have.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 SHELL workstream, task 17.3; recorded at the round-2 integration)
+- Resolution: option (1). `McpConnectionApprover` (`mcp_desktop_approver.cpp`, `kBackstopSlack`); scenario "Stalled interface clock" in "Desktop approval and activity"; test `tests/unit/mcp/shell/mcp_approval_test.cpp`. Same in both `magic-compat` settings (Magic has no MCP server).
+
+### Q-AGENT-67: Duration and size of the canvas highlight of touched regions
+- Kind: ambiguity
+- Finding: The spec highlights the region an edit touched for 2 s but does not say what happens when one call touches many regions (a 10,000-rectangle `paint`).
+- Options:
+  1. 2 s; above 256 regions the highlight collapses to their one bounding box.
+  2. Draw every region.
+- Recommendation: (1). Bounded drawing cost per frame; the bounding box still shows where the agent worked.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 SHELL workstream, task 17.3; recorded at the round-2 integration)
+- Resolution: option (1). `McpHighlight`, `kMaxHighlightRegions` = 256 (`mcp_highlight.hpp`); scenario "Highlight of a large edit" in "Desktop approval and activity"; test `tests/unit/mcp/shell/mcp_highlight_test.cpp`. Same in both settings.
+
+### Q-AGENT-68: Limits on reading the audit files for the MCP Activity panel
+- Kind: crafted-input limit
+- Finding: The MCP Activity panel reads the project's audit JSONL files, which a downloaded project may carry in any size or shape.
+- Options:
+  1. Read at most the newest 100 files, 64 MiB per file, lines up to 64 KiB + 1 KiB; malformed, too deep or over-long lines are skipped and counted; only the newest 10,000 records are kept (`McpActivityLimits`).
+  2. No limits.
+- Recommendation: (1), the recommended values.
+- Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 SHELL workstream, task 17.4; recorded at the round-2 integration)
+- Resolution: option (1) in both `magic-compat` settings. `load_activity`, `McpActivityLimits` (`mcp_activity_model.hpp`); rows in the "MCP input limits" table and scenario "Crafted audit file"; test `tests/unit/mcp/shell/mcp_activity_test.cpp`.
+
+### Q-AGENT-69: Subscriptions per connection
+- Kind: crafted-input limit
+- Finding: `resources/subscribe` (task 8.4) keeps a set of URIs per connection; a client could subscribe without bound.
+- Options:
+  1. At most 1,000 subscribed URIs per connection; one more answers -32602 with `MCP-RES-002`.
+  2. No limit.
+- Recommendation: (1), the recommended value.
+- Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 RUN-RES workstream, task 8.4; recorded at the round-2 integration)
+- Resolution: option (1) in both settings. `mcp::server::kMaxSubscriptions` (`subscriptions.hpp`); row in the "MCP input limits" table, scenario "Too many subscriptions" in "Resources"; tests `tests/unit/mcp/server/subscriptions_test.cpp`.
+
+### Q-AGENT-70: Which resources cannot be subscribed
+- Kind: ambiguity
+- Finding: `hefesto://diagnostics/{code}` never changes during a session, and a paged `hefesto://cells` URI (with `cursor` or `limit`) names a page, not a resource whose change can be reported.
+- Options:
+  1. Both are refused with -32602 `MCP-RES-002`; `hefesto://cells` without paging arguments can be subscribed.
+  2. Accept them and never notify.
+- Recommendation: (1). A subscription that can never fire misleads the client.
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by the round-2 RUN-RES workstream, task 8.4; recorded at the round-2 integration)
+- Resolution: option (1) in both settings. `server_methods.cpp` (subscribe); scenario "Subscription that cannot fire" in "Resources"; tests `tests/unit/mcp/server/subscriptions_test.cpp`.
+
+### Q-AGENT-71: Size of the CSV `simulate` returns inline
+- Kind: crafted-input limit
+- Finding: `simulate` (task 13.2) exports the vectors as CSV, which can be very large; the spec bounds `extract`'s inline netlist (1 MiB) but not the simulation output.
+- Options:
+  1. As `extract`: inline up to 1 MiB with an `MCP-LIMIT-008` warning, the rest by resource link.
+  2. Always inline up to the 8 MiB text limit.
+- Recommendation: (1), the recommended value, consistent with `extract`.
+- Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 RUN-RES workstream, task 13.2; recorded at the round-2 integration)
+- Resolution: option (1) in both settings. `mcp/tools/run/sim_tool.cpp`; row in the "MCP input limits" table; golden MCP-RUN-06 and `tests/unit/mcp/tools/run` tests.

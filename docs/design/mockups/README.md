@@ -22,6 +22,7 @@ Mockups"), which is no longer updated.
 | M13 sign-off board | `Signoff.dc.html` | see below |
 | M13 seal ring board | `SealRing.dc.html` | see below |
 | M13 shuttle export board | `ShuttleExport.dc.html` | see below |
+| M11 MCP server board | `AgentMCP.dc.html` | Agent menu; MCP Server sheet (off, enabled with clients and Disconnect, confidential acknowledgment, attach line); approval card (edit, run, 120 s countdown, queued calls); status-bar chip (off, listening, n clients, waiting for approval); MCP Activity panel (list, filter, one call's detail, export range); scratch review (changed cells, side by side, Apply, Discard); canvas highlight of a touched region; iPad-width note. Table and review in `docs/design/m11-mcp-ui-conformance.md`; signed off 2026-12-05 by the user (delegated; checked on the user's M3 Pro: the board rendered in a 1440 px WKWebView in both themes, 2600 px tall, nothing clipped, every D19 state drawn) |
 
 ## M2 boards (interactive editing)
 

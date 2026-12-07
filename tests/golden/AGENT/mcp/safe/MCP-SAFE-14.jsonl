@@ -1,0 +1,8 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-SAFE-14", "title": "approval denied: the audit records the refusal and nothing changes", "capability": "agent-mcp-server", "requirements": ["Desktop approval and activity", "Audit log and provenance"], "decisions": ["Q-AGENT-19", "Q-AGENT-27"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read", "edit"], "approve_without_asking": false}}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "paint", "arguments": {"layer": "metal1", "rects": [[0, 0, 1, 1]]}}}}
+{"stub": {"await_card": {"count": 1}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"answer": "deny"}}
+{"expect": {"$subset": {"id": 2, "result": {"$subset": {"isError": true, "structuredContent": {"$subset": {"diagnostics": {"$has": {"$subset": {"code": "MCP-TOOL-005"}}}}}}}}}, "ref": "agent-mcp-server \"Desktop approval and activity\""}
+{"stub": {"audit": {"record": {"$subset": {"tool": "paint", "outcome": "error", "codes": ["MCP-TOOL-005"], "cells_changed": []}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"stub": {"layout": "cell top\n"}, "ref": "agent-mcp-server \"Desktop approval and activity\""}

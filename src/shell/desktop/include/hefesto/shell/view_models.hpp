@@ -380,6 +380,7 @@ struct StatusBarInput {
   StatusChip drc = drc_chip_m1();
   std::string message;  // the last result or problem, first line, with its shape
   std::optional<StatusChip> problems;  // DiagnosticTally::chip()
+  std::optional<StatusChip> mcp;       // M11 hook H4: mcp::mcp_status_chip (none: no chip)
 };
 
 struct StatusBarText {
@@ -390,6 +391,7 @@ struct StatusBarText {
   std::string drc;     // "● DRC idle · 0 errors"
   std::string problems;  // "■ 1 error" (empty when clean)
   std::string message; // first line of the last result, at most 96 characters
+  std::string mcp;     // "● MCP listening · 2 clients" (empty: no chip; M11 hook H4)
 };
 
 [[nodiscard]] StatusBarText status_bar_text(const StatusBarInput& input);
