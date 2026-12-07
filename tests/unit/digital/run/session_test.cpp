@@ -215,6 +215,10 @@ TEST_CASE("flow run, status, runs, label, keep, delete and cleanup", "[cap:digit
   CHECK(runs.find("label baseline kept 1") != std::string::npos);
   CHECK(c.run("flow cleanup " + c.world.design.string() + " 0").value.to_string() ==
         "deleted {} proposed {}");  // kept runs are never proposed
+  // Q-DIGITAL-74: the age is a whole number of at most 36,500 days.
+  CHECK(first_error_code(c.run("flow cleanup " + c.world.design.string() + " 999999 -yes")) == "DIGITAL-RUN-018");
+  CHECK(first_error_code(c.run("flow cleanup " + c.world.design.string() + " 5abc")) == "CMD-USAGE-001");
+  CHECK(fs::exists(run_dir));
   CHECK(c.run("flow keep " + run_dir + " -off").ok());
   c.session.editor.prompt = nullptr;
   CHECK(first_error_code(c.run("flow delete " + run_dir)) == "CMD-USAGE-001");  // not confirmed
@@ -262,7 +266,8 @@ TEST_CASE("Headless run with the option: exit statuses", "[cap:digital-flow-run]
   CHECK(run::run_cli_flow_run(options, editor, w.fs, w.clock, sink) == 0);
   const auto got = sink.take();
   CHECK(std::any_of(got.begin(), got.end(), [](const auto& d) {
-    return d.code == "DIGITAL-RUN-012" && d.text.find("confirmed by --allow-external-flow") != std::string::npos;
+    return d.code == "DIGITAL-RUN-012" && d.text.find("confirmed by --allow-external-flow") != std::string::npos &&
+           d.severity == hefesto::diag::Severity::warning;  // Q-DIGITAL-68: printed as a warning
   }));
   CHECK_FALSE(run::has_consent(editor.settings, "3.1.0", w.design));  // the option is not recorded consent
   w.host->exit_status = 1;  // failed
@@ -319,4 +324,6 @@ TEST_CASE("A config.tcl next to config.json makes the launch ask which one",
   const auto named = run::find_config(files, design / "config.tcl");
   REQUIRE(named.ok());
   CHECK(named.value() == design / "config.tcl");
+  fs::create_directories(scratch.dir / "empty");
+  CHECK(run::find_config(files, scratch.dir / "empty").error().code == "DIGITAL-CONFIG-001");  // as documented
 }

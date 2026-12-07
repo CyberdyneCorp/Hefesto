@@ -55,10 +55,15 @@ class FlowRuntime {
 
   /// The front end's process host (platform_posix::PosixFlowProcessHost on
   /// Linux and macOS); nullptr restores the unsupported one.
+  /// Set at start-up; the pointers are read and written under the mutex, and
+  /// a replaced host stays alive while a call holds a reference to it only if
+  /// that caller keeps the shared pointer (shared_host()).
   void set_host(std::shared_ptr<FlowProcessHost> host);
   void set_pacer(std::shared_ptr<Pacer> pacer);
-  [[nodiscard]] FlowProcessHost& host() noexcept { return *host_; }
-  [[nodiscard]] Pacer& pacer() noexcept { return *pacer_; }
+  [[nodiscard]] FlowProcessHost& host() const { return *shared_host(); }
+  [[nodiscard]] Pacer& pacer() const { return *shared_pacer(); }
+  [[nodiscard]] std::shared_ptr<FlowProcessHost> shared_host() const;
+  [[nodiscard]] std::shared_ptr<Pacer> shared_pacer() const;
 
   HostPlatform platform = build_platform();
   platform::Path preferences;  // "" = <default storage>/preferences.json
@@ -70,6 +75,7 @@ class FlowRuntime {
 
   /// The login environment, captured on first use (Q-DIGITAL-24); a failure
   /// leaves the host's own environment and a DIGITAL-RUN-024 warning in `notes`.
+  /// Thread-safe: concurrent first callers wait for one capture.
   [[nodiscard]] Environment login_environment(platform::FileSystem& fs, std::vector<diag::Diagnostic>& notes);
   /// Tests: a fixed login environment.
   void set_login_environment(Environment env);
@@ -84,9 +90,10 @@ class FlowRuntime {
  private:
   std::shared_ptr<FlowProcessHost> host_;
   std::shared_ptr<Pacer> pacer_;
+  std::mutex login_mutex_;  // guards login_env_ and login_notes_ (held during the capture)
   std::optional<Environment> login_env_;
   std::vector<diag::Diagnostic> login_notes_;
-  mutable std::mutex mutex_;
+  mutable std::mutex mutex_;  // guards host_, pacer_ and active_
   std::map<std::string, ActiveRun> active_;
 };
 
@@ -143,7 +150,8 @@ struct PrepareInputs {
 
 /// The configuration file of a design directory (config.json, config.yaml,
 /// config.yml, else config.tcl); `path` may name the file itself.
-/// DIGITAL-CONFIG-002 when there are several, DIGITAL-RUN-002 when none.
+/// DIGITAL-CONFIG-002 when there are several, DIGITAL-CONFIG-001 (from
+/// config::find_design_config) when there is none.
 [[nodiscard]] diag::Outcome<platform::Path> find_config(platform::FileSystem& fs, const platform::Path& path);
 
 /// Checks and decides a launch; writes nothing and starts nothing except

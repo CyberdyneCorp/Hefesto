@@ -81,7 +81,9 @@ int run_cli_flow_run(const CliFlowRunOptions& options, editor::EditorState& edit
   const PdkInventory pdks = read_pdk_inventory(fs, pdk_root(editor));
   // Headless: --allow-external-flow is the consent; warnings are printed, not asked (Q-DIGITAL-68).
   Confirm confirm = [&sink](std::string_view, const std::string& question) {
-    sink.emit(info("confirmed by --allow-external-flow: " + question));
+    diag::Diagnostic d = diag::make(kRunNote, "confirmed by --allow-external-flow: " + question);
+    d.severity = diag::Severity::warning;  // a warning the user would have been asked about
+    sink.emit(std::move(d));
     return true;
   };
   auto prepared = prepare_run(runtime, PrepareInputs{fs, clock, editor.settings, pdks, platform::Path{options.design},

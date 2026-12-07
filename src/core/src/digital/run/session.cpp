@@ -338,11 +338,25 @@ diag::Status prepare_inputs(FlowRuntime& runtime, PrepareInputs& in, PreparedRun
 FlowRuntime::FlowRuntime() : host_(std::make_shared<UnsupportedFlowHost>()), pacer_(std::make_shared<SystemPacer>()) {}
 
 void FlowRuntime::set_host(std::shared_ptr<FlowProcessHost> host) {
-  host_ = host ? std::move(host) : std::make_shared<UnsupportedFlowHost>();
+  std::shared_ptr<FlowProcessHost> next = host ? std::move(host) : std::make_shared<UnsupportedFlowHost>();
+  std::lock_guard lock{mutex_};
+  host_.swap(next);
 }
 
 void FlowRuntime::set_pacer(std::shared_ptr<Pacer> pacer) {
-  pacer_ = pacer ? std::move(pacer) : std::make_shared<SystemPacer>();
+  std::shared_ptr<Pacer> next = pacer ? std::move(pacer) : std::make_shared<SystemPacer>();
+  std::lock_guard lock{mutex_};
+  pacer_.swap(next);
+}
+
+std::shared_ptr<FlowProcessHost> FlowRuntime::shared_host() const {
+  std::lock_guard lock{mutex_};
+  return host_;
+}
+
+std::shared_ptr<Pacer> FlowRuntime::shared_pacer() const {
+  std::lock_guard lock{mutex_};
+  return pacer_;
 }
 
 platform::Path FlowRuntime::preferences_path() const {
@@ -354,10 +368,13 @@ platform::Path FlowRuntime::scratch_path() const {
 }
 
 Environment FlowRuntime::login_environment(platform::FileSystem& fs, std::vector<diag::Diagnostic>& notes) {
+  std::lock_guard login_lock{login_mutex_};
   if (!login_env_) {
-    const Environment own = host_->own_environment();
+    const std::shared_ptr<FlowProcessHost> host = shared_host();
+    const std::shared_ptr<Pacer> pacer = shared_pacer();
+    const Environment own = host->own_environment();
     const auto shell = own.find("SHELL");
-    auto captured = install::capture_login_environment(*host_, fs, *pacer_, shell == own.end() ? "" : shell->second,
+    auto captured = install::capture_login_environment(*host, fs, *pacer, shell == own.end() ? "" : shell->second,
                                                        scratch_path(), limits);
     if (captured) {
       login_env_ = std::move(captured).value();
@@ -373,6 +390,7 @@ Environment FlowRuntime::login_environment(platform::FileSystem& fs, std::vector
 }
 
 void FlowRuntime::set_login_environment(Environment env) {
+  std::lock_guard login_lock{login_mutex_};
   login_env_ = std::move(env);
   login_notes_.clear();
 }
@@ -420,10 +438,6 @@ diag::Outcome<platform::Path> find_config(platform::FileSystem& fs, const platfo
   auto design = config::find_design_config(fs, abs);
   if (!design) {
     return design.error();
-  }
-  if (design.value().candidates.empty()) {
-    return diag::make(codes::kInstallUnusable, abs.string() + " is not a flow design: it has no config.json, "
-                                                              "config.yaml, config.yml or config.tcl.");
   }
   if (!design.value().chosen) {
     return diag::make(codes::kConfigSeveral, abs.string() + " holds several configuration files; name the one to "
