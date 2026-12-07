@@ -8,6 +8,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <atomic>
+#include <vector>
+
 #include "engine_fixture.hpp"
 
 namespace db = hefesto::db;
@@ -115,6 +118,39 @@ TEST_CASE("The pending list keeps DRCCheckThis's order and its last-entry quirk"
   CHECK(p.size() == 1);
   p.pop_front();
   CHECK(p.empty());
+}
+
+// Regression (m11-agent-mcp-server D20 cancel-drc): `drc catchup` ran
+// every pending square regardless of the session's interrupt, so an MCP
+// cancel waited for the whole check. It now stops at the interrupt
+// (DRCContinuous' SigInterruptPending) and leaves the rest pending.
+TEST_CASE("Catch-up stops at the interrupt and keeps the work pending",
+          "[cap:drc-engine][req:Pending list and background scheduling]") {
+  struct Log final : drc::DrcObserver {
+    std::vector<drc::CheckerState> states;
+    int squares = 0;
+    void on_state(drc::CheckerState st) override { states.push_back(st); }
+    void on_square_committed(const db::CellDef&, const db::Rect&) override { ++squares; }
+  } log;
+  Session s;
+  s.set_rules(s.rules(3, 100).build());
+  s.ed.drc.events.add(log);
+  db::CellDef& c = s.cell("c");
+  s.paint(c, "poly", db::Rect{20, 20, 30, 30});
+  drc::check_this(s.ed, c, db::Rect{0, 0, 350, 350});  // several squares
+  std::atomic<bool> interrupt{true};
+  REQUIRE(drc::catchup(s.ed, nullptr, &interrupt).ok());
+  CHECK(log.squares == 0);
+  CHECK(log.states == std::vector<drc::CheckerState>{drc::CheckerState::busy, drc::CheckerState::idle});
+  CHECK_FALSE(s.ed.drc.pending.empty());
+  CHECK_FALSE(drc::test::checks(c).empty());
+  // Lowered: the next run finishes the same work.
+  interrupt.store(false);
+  REQUIRE(drc::catchup(s.ed, nullptr, &interrupt).ok());
+  CHECK(log.squares > 1);
+  CHECK(s.ed.drc.pending.empty());
+  CHECK(drc::test::checks(c).empty());
+  s.ed.drc.events.remove(log);
 }
 
 TEST_CASE("Catch-up publishes busy and idle once around the work",

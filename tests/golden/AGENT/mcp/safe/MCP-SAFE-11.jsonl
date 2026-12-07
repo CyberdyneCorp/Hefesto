@@ -1,0 +1,21 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-SAFE-11", "title": "desktop audit log: rotation, then a later write failure stops edit calls", "capability": "agent-mcp-server", "requirements": ["Audit log and provenance"], "decisions": ["Q-AGENT-27"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read", "edit"], "approve_without_asking": true, "audit_max_file": 1500}}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 2, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 3, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"send": {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 4, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"send": {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 5, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"send": {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 6, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"send": {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 7, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"stub": {"audit": {"files": {"$min": 2}, "record": {"$subset": {"tool": "session_info", "outcome": "ok"}}}}, "ref": "agent-mcp-server \"Audit log and provenance\"", "note": "rotated past audit_max_file"}
+{"stub": {"audit_fail": true}, "note": "the disk fills up"}
+{"send": {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "session_info", "arguments": {}}}}
+{"expect": {"$subset": {"id": 8, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"send": {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "paint", "arguments": {"layer": "metal1", "rects": [[0, 0, 1, 1]]}}}}
+{"expect": {"$subset": {"id": 9, "result": {"$subset": {"isError": true, "structuredContent": {"$subset": {"diagnostics": {"$has": {"$subset": {"code": "MCP-SAFETY-004"}}}}}}}}}, "ref": "agent-mcp-server \"Audit log and provenance\""}
+{"stub": {"layout": "cell top\n"}, "ref": "agent-mcp-server \"Audit log and provenance\""}

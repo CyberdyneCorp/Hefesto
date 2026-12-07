@@ -162,6 +162,10 @@ struct NodePassOptions {
   /// Added in M7 R7: keep each region's tiles in visit order
   /// (RegionFinder::node_tiles()), for EXTCAP's substrate capacitance.
   bool record_tiles = false;
+  /// Polled before each region of the scan (Magic's SigInterruptPending):
+  /// true ends the pass with the regions found so far (the caller drops
+  /// them). Empty: never.
+  std::function<bool()> stop;
 };
 
 class RegionFinder {

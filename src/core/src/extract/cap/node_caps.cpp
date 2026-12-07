@@ -267,7 +267,7 @@ void add_in_plane_order(const Context& ctx, const NodeTileAccumulator& acc, Node
       if (const Node n = ctx.node(plane, t, t.right_side)) {
         acc.add(NodeTile{plane, t, t.right_side}, nodes[*n], *n);
       }
-      return true;
+      return !ctx.stopped();
     });
   }
 }
@@ -276,9 +276,9 @@ void add_in_plane_order(const Context& ctx, const NodeTileAccumulator& acc, Node
 /// recorded them, so the floating-point sums are Magic's (sky130 a221o_1
 /// a_109_297#: 0 in that order, 1.86517e-14 in plane order). A tile is
 /// added to the node the pass found it in; the node lookup must agree.
-void add_in_visit_order([[maybe_unused]] const Context& ctx, const NodeTileAccumulator& acc,
+void add_in_visit_order(const Context& ctx, const NodeTileAccumulator& acc,
                         std::span<const std::vector<NodeTile>> order, NodeRegionList& nodes) {
-  for (std::size_t k = 0; k < order.size() && k < nodes.size(); ++k) {
+  for (std::size_t k = 0; k < order.size() && k < nodes.size() && !ctx.stopped(); ++k) {
     const std::size_t n = node_index(nodes.size(), k);
     for (const NodeTile& t : order[k]) {
       assert(ctx.node(t.plane, t.tile, t.right_side) == Node{n});
@@ -294,7 +294,12 @@ diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
   if (!ctx.valid()) {
     return cap::missing_inputs("substrate capacitance");
   }
+  // The per-node loops poll the stop too: on a cell of 10^6 nodes each one
+  // alone outlasts the cancel budget (m11-agent-mcp-server D20).
   for (NodeRegion& n : nodes) {
+    if (ctx.stopped()) {
+      return diag::Done{};
+    }
     n.substrate_cap = 0.0;
     n.classes.assign(ctx.style().resist_classes.size(), ClassArea{});
   }
@@ -306,6 +311,9 @@ diag::Status substrate_caps(NodeRegionList& nodes, const CapInputs& in) {
   }
   if (!cap::class_values_stored(ctx.compat(), ctx.options().lumped)) {
     for (NodeRegion& n : nodes) {
+      if (ctx.stopped()) {
+        return diag::Done{};
+      }
       n.classes.assign(n.classes.size(), ClassArea{});
     }
   }

@@ -94,6 +94,11 @@ add_custom_command(TARGET hefesto_cli_tests POST_BUILD
 # CLI (m11-agent-mcp-server tasks 10.1-10.4): `hefesto-cli mcp` in-process,
 # and through pipes with a printing startup file (only MCP lines on stdout).
 target_sources(hefesto_cli_tests PRIVATE mcp_cli_test.cpp)
+# CLI (m11-agent-mcp-server task 11.3): `hefesto-cli mcp --attach` against the
+# headless desktop test host of tests/unit/mcp/endpoint (McpEndpoint).
+target_sources(hefesto_cli_tests PRIVATE mcp_attach_test.cpp)
+target_link_libraries(hefesto_cli_tests PRIVATE hefesto::mcp_endpoint)
+target_include_directories(hefesto_cli_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests/unit/mcp")
 add_test(NAME "hefesto-cli: mcp writes only MCP lines to stdout"
          COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/mcp_stdio_smoke.sh" "$<TARGET_FILE:hefesto-cli>"
                  "${CMAKE_CURRENT_BINARY_DIR}/mcp-smoke")

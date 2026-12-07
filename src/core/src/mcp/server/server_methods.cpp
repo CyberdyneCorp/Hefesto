@@ -12,7 +12,6 @@
 
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/mcp/codes.hpp"
-#include "hefesto/mcp/not_implemented.hpp"
 #include "hefesto/mcp/server/audit_sink.hpp"
 #include "hefesto/mcp/server/call_queue.hpp"
 #include "hefesto/mcp/server/cursor.hpp"
@@ -105,6 +104,28 @@ Json template_json(const ResourceTemplate& t) {
   return out;
 }
 
+bool is_resource_method(std::string_view method) {
+  return method == "resources/list" || method == "resources/read" || method == "resources/templates/list" ||
+         method == "resources/subscribe" || method == "resources/unsubscribe";
+}
+
+// The `uri` string of resources/read, subscribe and unsubscribe params.
+std::optional<std::string> uri_param(const Json& params) {
+  if (!params.is_object() || !params.contains("uri") || !params["uri"].is_string()) {
+    return std::nullopt;
+  }
+  return params["uri"].get<std::string>();
+}
+
+// An error naming `uri`: -32002 for MCP-RES-001, -32602 for MCP-RES-002
+// (a resource that cannot be subscribed to), else by code.
+Json uri_error(const rpc::Message& message, const diag::Diagnostic& error, const std::string& uri) {
+  Json extra = Json::object();
+  extra["uri"] = uri;
+  const int code = error.code == codes::kNotSubscribable ? rpc_error::kInvalidParams : rpc::rpc_code_of(error.code);
+  return rpc::make_error(message.id, code, error, extra);
+}
+
 // The progress token of a request, when it has a usable one.
 std::optional<Json> progress_token(const Json& params) {
   const auto meta = params.find("_meta");
@@ -161,11 +182,8 @@ void Server::Impl::handle_request(const rpc::Message& message) {
     on_tools_list(message);
   } else if (method == "tools/call") {
     on_tools_call(message);
-  } else if (method == "resources/list" || method == "resources/read" || method == "resources/templates/list") {
+  } else if (is_resource_method(method)) {
     on_resources(message);
-  } else if (method == "resources/subscribe" || method == "resources/unsubscribe") {
-    send(rpc::make_error(message.id, rpc_error::kMethodNotFound,
-                         not_implemented("resource subscriptions (round 2, task 8.4)")));
   } else if (method == "logging/setLevel") {
     on_set_level(message);
   } else {
@@ -404,6 +422,10 @@ void Server::Impl::run_resource_call(const rpc::Message& message) {
     response = resource_read(message);
   } else if (message.method == "resources/list") {
     response = resource_list(message);
+  } else if (message.method == "resources/subscribe") {
+    response = resource_subscribe(message);
+  } else if (message.method == "resources/unsubscribe") {
+    response = resource_unsubscribe(message);
   } else {
     response = templates_list(message);
   }
@@ -435,6 +457,39 @@ Json Server::Impl::resource_read(const rpc::Message& message) {
   Json result = Json::object();
   result["contents"] = std::move(contents);
   return rpc::make_result(*message.id, std::move(result));
+}
+
+// resources/subscribe (task 8.4): the provider checks the URI and keeps its
+// fingerprint; the connection's Subscriptions keeps it under its canonical
+// form (Q-AGENT-25).
+Json Server::Impl::resource_subscribe(const rpc::Message& message) {
+  const std::optional<std::string> uri = uri_param(message.params);
+  if (!uri) {
+    return rpc::make_error(message.id, rpc_error::kInvalidParams,
+                           invalid_params("resources/subscribe needs the resource's uri."));
+  }
+  RefreshState& state = subscriptions_->refresh_state();
+  diag::Outcome<std::string> canonical = resources_.subscribe(*uri, state);
+  if (!canonical.ok()) {
+    return uri_error(message, canonical.error(), *uri);
+  }
+  if (diag::Status added = subscriptions_->add(canonical.value(), *uri); !added.ok()) {
+    state.fingerprints.erase(canonical.value());  // add() fails only for a new URI over the limit
+    return uri_error(message, added.error(), *uri);
+  }
+  return rpc::make_result(*message.id, Json::object());
+}
+
+// resources/unsubscribe: ends the subscription; an unknown URI is no error
+// (MCP 2025-06-18 leaves it open; the subscription is gone either way).
+Json Server::Impl::resource_unsubscribe(const rpc::Message& message) {
+  const std::optional<std::string> uri = uri_param(message.params);
+  if (!uri) {
+    return rpc::make_error(message.id, rpc_error::kInvalidParams,
+                           invalid_params("resources/unsubscribe needs the resource's uri."));
+  }
+  subscriptions_->remove(resources_.canonical_uri(*uri));
+  return rpc::make_result(*message.id, Json::object());
 }
 
 Json Server::Impl::resource_list(const rpc::Message& message) {

@@ -34,7 +34,8 @@ class GeneratedCases(unittest.TestCase):
         ids = [c.id for c in mcp_cases.all_cases()]
         self.assertEqual(len(ids), len(set(ids)))
         expected = ([f"MCP-PROTO-{n:02d}" for n in range(1, 25)] + [f"MCP-TOOL-{n:02d}" for n in range(1, 37)]
-                    + [f"MCP-SAFE-{n:02d}" for n in range(1, 11)] + [f"MCP-E2E-{n:02d}" for n in range(1, 5)])
+                    + [f"MCP-SAFE-{n:02d}" for n in range(1, 11)] + [f"MCP-E2E-{n:02d}" for n in range(1, 5)]
+                    + [f"MCP-RUN-{n:02d}" for n in range(1, 13)])
         self.assertEqual(sorted(ids), sorted(expected))
         self.assertEqual([s.id for s in mcp_cases.magic_specs()], [f"MCP-MAGIC-{n:02d}" for n in range(1, 9)])
 

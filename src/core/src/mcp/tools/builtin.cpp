@@ -8,6 +8,7 @@
 #include "hefesto/mcp/tools/builtin.hpp"
 
 #include "hefesto/mcp/tools/edit/edit_tools.hpp"
+#include "hefesto/mcp/tools/image/image_tools.hpp"
 #include "hefesto/mcp/tools/read/read_tools.hpp"
 #include "hefesto/mcp/tools/run/run_tools.hpp"
 
@@ -17,6 +18,7 @@ void register_builtin_tools(Registry& registry) {
   read::register_read_tools(registry);
   edit::register_edit_tools(registry);
   run::register_run_tools(registry);
+  image::register_image_tools(registry);
 }
 
 }  // namespace hefesto::mcp::tools

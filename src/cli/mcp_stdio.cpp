@@ -224,11 +224,16 @@ diag::Outcome<McpProject> load_mcp_project(const Path& folder, const Path& prefe
       return file.error();
     }
     app::apply_project(project.settings, file.value());
+    if (const auto& pin = file.value().pdk) {
+      project.pdk_names = {pin->variant, pin->family};
+    }
   }
   auto loaded = safety::load_optin(project.settings, project.folder);
   project.optin = std::move(loaded.optin);
   project.optin_warning = std::move(loaded.warning);
-  project.confidential = safety::is_confidential(project.settings);
+  auto mark = safety::pdk_confidential_mark(project.settings, project.pdk_names);
+  project.pdk_mark_warning = std::move(mark.warning);
+  project.confidential = safety::is_confidential(project.settings, mark.marked);
   return project;
 }
 
@@ -567,8 +572,10 @@ Served serve(const McpOptions& options, const McpIo& io, const McpProject& proje
     return safety::file_uri(session.real_path(folder / std::string{path}));
   };
   server.set_host(std::move(host));
-  if (project.optin_warning) {
-    server.log(*project.optin_warning);
+  for (const auto* warning : {&project.optin_warning, &project.pdk_mark_warning}) {
+    if (*warning) {
+      server.log(**warning);
+    }
   }
   for (const auto& note : session.startup_diagnostics()) {
     server.log(note);

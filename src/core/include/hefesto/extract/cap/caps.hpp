@@ -131,6 +131,9 @@ struct CapInputs {
   /// substrate_caps() sums them in Magic's order. Empty: each plane's tiles
   /// in plane order.
   std::span<const std::vector<NodeTile>> node_tiles;
+  /// Polled between tiles (Magic's SigInterruptPending): true stops the
+  /// pass early, its sums partial (the caller drops them). Empty: never.
+  std::function<bool()> stop;
 };
 
 /// extNodeAreaFunc's capacitance and resistance-class work for one tile of

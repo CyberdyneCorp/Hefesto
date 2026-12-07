@@ -1,0 +1,13 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-10", "title": "scratch apply: one undo step restores the user's cells", "capability": "agent-mcp-server", "requirements": ["Scratch-session isolation", "Desktop approval and activity"], "decisions": ["Q-AGENT-20"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read", "edit"], "approve_without_asking": true, "scratch": true}}
+{"stub": {"connect": {"name": "claude-code", "initialize": true}}, "client": "a", "ref": "agent-mcp-server \"Desktop endpoint\"", "decision": "Q-AGENT-9"}
+{"send": {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "open_cell", "arguments": {"cell": "top"}}}}
+{"expect": {"$subset": {"id": 2, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Scratch-session isolation\""}
+{"send": {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "paint", "arguments": {"layer": "metal1", "rects": [[0, 0, 1, 1]]}}}}
+{"expect": {"$subset": {"id": 3, "result": {"$subset": {"isError": false}}}}, "ref": "agent-mcp-server \"Scratch-session isolation\""}
+{"stub": {"layout": "cell top\n"}, "ref": "agent-mcp-server \"Scratch-session isolation\"", "note": "the user's cells are untouched"}
+{"stub": {"undo": {"added": 0}}, "ref": "agent-mcp-server \"Scratch-session isolation\""}
+{"stub": {"apply_scratch": ["top"]}, "ref": "agent-mcp-server \"Scratch-session isolation\"", "decision": "Q-AGENT-20"}
+{"stub": {"layout": {"$contains": "metal1"}}, "ref": "agent-mcp-server \"Scratch-session isolation\""}
+{"stub": {"undo": {"added": 1, "label": "Apply agent changes (claude-code)"}}, "ref": "agent-mcp-server \"Scratch-session isolation\""}
+{"stub": {"user": "undo"}}
+{"stub": {"layout": "cell top\n"}, "ref": "agent-mcp-server \"Scratch-session isolation\"", "note": "spec scenario \"Apply as one undo step\""}

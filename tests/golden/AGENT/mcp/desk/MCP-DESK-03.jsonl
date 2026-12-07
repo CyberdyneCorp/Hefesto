@@ -1,0 +1,9 @@
+{"format": "hefesto.mcp-transcript/1", "id": "MCP-DESK-03", "title": "Wrong token: closed without any MCP message, refused with MCP-ENDPOINT-002", "capability": "agent-mcp-server", "requirements": ["Desktop endpoint", "Desktop approval and activity"], "decisions": ["Q-AGENT-9"], "harness": "desk", "setup": {"user": ["cellname create top", "load top"], "classes": ["read"]}}
+{"stub": {"connect": {"token": "0000"}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "ping"}}
+{"stub": {"expect_closed": true}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"event": {"$subset": {"kind": "refused", "code": "MCP-ENDPOINT-002"}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"connect": {"token": "none"}}, "client": "b", "ref": "agent-mcp-server \"Desktop endpoint\"", "note": "no token line at all"}
+{"send": {"jsonrpc": "2.0", "id": 1, "method": "ping"}, "client": "b"}
+{"stub": {"expect_closed": true}, "client": "b", "ref": "agent-mcp-server \"Desktop endpoint\""}
+{"stub": {"state": {"$subset": {"clients": 0}}}, "ref": "agent-mcp-server \"Desktop endpoint\""}

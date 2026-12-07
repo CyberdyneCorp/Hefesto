@@ -21,6 +21,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "hefesto/app/diag_codes.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/pdk/diag_codes.hpp"
 #include "hefesto/pdk/sha256.hpp"
@@ -1002,6 +1003,60 @@ SessionPdk make_session_pdk(platform::FileSystem& fs, std::unique_ptr<Fetcher> f
   out.manager->set_decompressor(out.decompressor.get());
   out.manager->set_root(out.manager->resolve_root(root));
   return out;
+}
+
+// ---- per-PDK confidential mark (Q-AGENT-5, Q-AGENT-63) ----
+
+namespace {
+
+ConfidentialMarks malformed_marks(std::string_view why) {
+  ConfidentialMarks out;
+  diag::Diagnostic d = diag::make(app::codes::kSettingsFile, "the user setting " + std::string{kConfidentialMarks} +
+                                                                 " is " + std::string{why} +
+                                                                 "; no PDK is treated as confidential");
+  d.severity = diag::Severity::warning;
+  out.warning = std::move(d);
+  return out;
+}
+
+}  // namespace
+
+ConfidentialMarks parse_confidential_marks(std::string_view text) {
+  if (text.empty()) {
+    return {};
+  }
+  if (text.size() > kMaxConfidentialMarks) {
+    return malformed_marks("larger than 64 KiB");
+  }
+  const nlohmann::json map = nlohmann::json::parse(text, nullptr, /*allow_exceptions=*/false);
+  if (map.is_discarded() || !map.is_object()) {
+    return malformed_marks("malformed");
+  }
+  ConfidentialMarks out;
+  for (const auto& [name, value] : map.items()) {
+    if (!value.is_boolean()) {
+      return malformed_marks("malformed");
+    }
+    out.marks.emplace(name, value.get<bool>());
+  }
+  return out;
+}
+
+std::string with_confidential_mark(std::string_view text, std::string_view pdk, bool marked) {
+  ConfidentialMarks current = parse_confidential_marks(text);
+  current.marks.insert_or_assign(std::string{pdk}, marked);
+  nlohmann::json map = nlohmann::json::object();  // std::map: keys in byte order
+  for (const auto& [name, value] : current.marks) {
+    map[name] = value;
+  }
+  return map.dump();
+}
+
+bool marked_confidential(const ConfidentialMarks& marks, const std::vector<std::string>& names) {
+  return std::any_of(names.begin(), names.end(), [&](const std::string& name) {
+    const auto it = marks.marks.find(name);
+    return it != marks.marks.end() && it->second;
+  });
 }
 
 }  // namespace hefesto::pdk

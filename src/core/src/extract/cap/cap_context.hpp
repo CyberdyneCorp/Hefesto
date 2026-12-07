@@ -68,6 +68,8 @@ class Context {
   [[nodiscard]] std::size_t plane_end() const noexcept { return plane_end_; }
   [[nodiscard]] const db::Plane& plane(tech::PlaneId p) const { return cell_->plane(p); }
   [[nodiscard]] const db::Rect& search_area() const noexcept { return search_; }
+  /// CapInputs::stop: true when the pass must end now.
+  [[nodiscard]] bool stopped() const { return stop_ && stop_(); }
 
   /// The node of a tile side (Magic's ExtGetRegion).
   [[nodiscard]] Node node(tech::PlaneId plane, const db::TileView& tile, bool right_side) const;
@@ -103,6 +105,7 @@ class Context {
   std::int32_t halo_ = 0;
   std::size_t plane_end_ = 0;
   NodeLookup node_of_;
+  std::function<bool()> stop_;
   NodeRegionList* nodes_ = nullptr;
   CouplingTable* table_ = nullptr;
   bool valid_ = false;

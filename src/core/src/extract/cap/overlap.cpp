@@ -97,7 +97,7 @@ void overlap_plane(const Context& ctx, tech::PlaneId plane) {
         return true;
       });
     }
-    return true;
+    return !ctx.stopped();
   });
 }
 
