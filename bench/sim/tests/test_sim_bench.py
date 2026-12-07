@@ -48,6 +48,60 @@ class Verdict(unittest.TestCase):
         self.assertEqual(BENCH.verdict(self.report(0.2, 1.5)), 1)
         self.assertEqual(BENCH.verdict(self.report(0.05, 1.0)), 1)
         self.assertEqual(BENCH.verdict(self.report(None, 1.5)), 2)
+        self.assertIsNone(BENCH.overhead(1.0, None))
+        self.assertIsNone(BENCH.overhead(1.0, 0.0))
+
+
+class WallReference(unittest.TestCase):
+    """Q-SIM-32: the overhead's reference is the standalone ngspice executable's wall time."""
+
+    def test_single_run_decks_write_their_raw_file(self):
+        work = Path("/w")
+        for name in ("inv", "rc1000"):
+            command, raw = BENCH.ngspice_command("ngspice", work, name)
+            self.assertEqual(command, ["ngspice", "-b", "-r", str(work / f"wall_{name}.raw"),
+                                       str(work / f"wall_{name}.cir")])
+            self.assertEqual(raw, work / f"wall_{name}.raw")
+            deck = BENCH.ngspice_wall_deck(name)
+            self.assertNotIn(".control", deck)  # nothing beside the analysis and the raw file
+            self.assertTrue(deck.rstrip().endswith(".end"))
+        command, raw = BENCH.ngspice_command("ngspice", work, "sweep")
+        self.assertIsNone(raw)  # `-keep none`: Hefesto stores no point either
+        self.assertIn("while k < 1000", BENCH.ngspice_wall_deck("sweep"))
+        self.assertNotIn("rusage", BENCH.ngspice_wall_deck("sweep"))
+
+    def test_overhead_uses_the_median_wall_time(self):
+        calls = iter([0.30, None, 0.10, 0.20])
+        saved = (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS)
+        try:
+            BENCH.DECKS = {"inv": BENCH.INV}
+            BENCH.hefesto_time = lambda *a, **k: 0.22
+            BENCH.ngspice_wall_time = lambda *a, **k: next(calls)
+            BENCH.ngspice_time = lambda *a, **k: 0.05
+            args = type("Args", (), {"cli": "cli", "ngspice": "ng", "work": Path("/w"), "repeat": 4})()
+            result = BENCH.measure_overheads(args)["inv"]
+        finally:
+            BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS = saved
+        self.assertAlmostEqual(result["ngspice_wall_s"], 0.20)  # median of the runs that finished
+        self.assertAlmostEqual(result["overhead"], 0.10)        # (0.22 - 0.20) / 0.20, not against 0.05
+        self.assertAlmostEqual(result["analysis_s"], 0.05)      # reported only
+
+    def test_ngspice_wall_time_measures_a_batch_run(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            fake = work / "fake-ngspice"
+            # Writes the raw file named after -r, as ngspice -b -r does.
+            fake.write_text("#!/bin/sh\nwhile [ $# -gt 0 ]; do [ \"$1\" = -r ] && : > \"$2\"; shift; done\n",
+                            encoding="utf-8")
+            fake.chmod(0o755)
+            elapsed = BENCH.ngspice_wall_time(str(fake), work, "inv")
+            self.assertIsNotNone(elapsed)
+            self.assertGreater(elapsed, 0.0)
+            silent = work / "no-raw"
+            silent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            silent.chmod(0o755)
+            self.assertIsNone(BENCH.ngspice_wall_time(str(silent), work, "inv"))  # no result file: a failed run
 
 
 class Runs(unittest.TestCase):

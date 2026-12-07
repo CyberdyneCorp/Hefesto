@@ -6,14 +6,17 @@ design D21, Q-SIM-28; hefesto-performance "LVS and simulation throughput").
 
 Overhead: three Hefesto-generated decks (built-in models, no PDK set needed) run as raw decks through
 `sim` in hefesto-cli (hefesto-simd and the ngspice adapter) and, for the reference, in the pinned ngspice
-executable of the same build (third_party/ngspice, HEFESTO_NGSPICE_EXECUTABLE=ON) whose `rusage
-all` (its Total analysis time) gives ngspice's own analysis time:
+executable of the same build (third_party/ngspice, HEFESTO_NGSPICE_EXECUTABLE=ON). Since Q-SIM-32
+(approved 2026-12-07 by the user) the reference is that executable's wall time running the same deck in
+batch mode, `ngspice -b -r <deck>.raw <deck>` (the result written as a binary raw file, as Hefesto
+writes result.raw), the median of --repeat runs; ngspice's `rusage all` Total analysis time is still
+reported, for information only:
   inv       a CMOS inverter, `.tran 1p 20n`
   rc1000    a 1 000-element RC ladder (500 R, 500 C), `.tran 1n 10u`
   sweep     the RC ladder's input resistor swept over 1 000 points: in Hefesto a 1 000-point run set
             (`sim sweep`, one worker, so worker reuse between points is inside the time); in ngspice
             a `.control` loop of 1 000 `alter` + `run`
-The overhead is (Hefesto job time - ngspice analysis time) / ngspice analysis time, gated at 10 %
+The overhead is (Hefesto job time - ngspice wall time) / ngspice wall time, gated at 10 %
 (hefesto-performance "LVS and simulation throughput"). The inverter uses built-in level-1 models and
 the decks need no PDK set (row R10-PERF-2).
 
@@ -89,6 +92,41 @@ def ngspice_deck(name: str) -> str:
     return body + control + ".end\n"
 
 
+def ngspice_wall_deck(name: str) -> str:
+    """The deck the wall-time reference runs (Q-SIM-32): the single-run decks as they are, their result
+    written by `-b -r`; the sweep as its .control loop (Hefesto's `-keep none` sweep stores no point)."""
+    if name == "sweep":
+        body = DECKS["sweep"].replace("{rin}", "1k")
+        control = (".control\nlet k = 0\nwhile k < {n}\nalter rin = 1k + k\nrun\nlet k = k + 1\nend\n"
+                   ".endc\n").format(n=POINTS)
+        return body + control + ".end\n"
+    return DECKS[name] + ".end\n"
+
+
+def ngspice_command(ngspice: str, work: Path, name: str) -> tuple[list[str], Path | None]:
+    """The batch command of the wall-time reference and the raw file it must leave (None for the sweep)."""
+    deck = work / f"wall_{name}.cir"
+    if name == "sweep":
+        return [ngspice, "-b", str(deck)], None
+    raw = work / f"wall_{name}.raw"
+    return [ngspice, "-b", "-r", str(raw), str(deck)], raw
+
+
+def ngspice_wall_time(ngspice: str, work: Path, name: str) -> float | None:
+    """One batch run's wall time; None when ngspice failed or wrote no result file."""
+    (work / f"wall_{name}.cir").write_text(ngspice_wall_deck(name), encoding="utf-8")
+    command, raw = ngspice_command(ngspice, work, name)
+    if raw is not None and raw.exists():
+        raw.unlink()
+    started = time.perf_counter()
+    proc = subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=3600, check=False)
+    elapsed = time.perf_counter() - started
+    if proc.returncode != 0 or (raw is not None and not raw.is_file()):
+        print(proc.stdout[-2000:] + proc.stderr[-2000:], file=sys.stderr)
+        return None
+    return elapsed
+
+
 def ngspice_time(ngspice: str, work: Path, name: str) -> float | None:
     deck = work / f"ref_{name}.cir"
     deck.write_text(ngspice_deck(name), encoding="utf-8")
@@ -152,10 +190,11 @@ def directory_bytes(path: Path) -> int:
 
 # ------------------------------------------------------------------ report
 
-def overhead(job: float | None, analysis: float | None) -> float | None:
-    if job is None or analysis is None or analysis <= 0:
+def overhead(job: float | None, reference: float | None) -> float | None:
+    """(job - reference) / reference; the reference is ngspice's wall time (Q-SIM-32)."""
+    if job is None or reference is None or reference <= 0:
         return None
-    return (job - analysis) / analysis
+    return (job - reference) / reference
 
 
 def median_or_none(times) -> float | None:
@@ -169,8 +208,10 @@ def measure_overheads(args: argparse.Namespace) -> dict:
     results = {}
     for name in DECKS:
         job = median_or_none(hefesto_time(args.cli, args.work, name) for _ in range(args.repeat))
-        analysis = ngspice_time(args.ngspice, args.work, name)
-        results[name] = {"job_s": job, "analysis_s": analysis, "overhead": overhead(job, analysis)}
+        wall = median_or_none(ngspice_wall_time(args.ngspice, args.work, name) for _ in range(args.repeat))
+        analysis = ngspice_time(args.ngspice, args.work, name)  # reported only (Q-SIM-32)
+        results[name] = {"job_s": job, "ngspice_wall_s": wall, "analysis_s": analysis,
+                         "overhead": overhead(job, wall)}
     return results
 
 
@@ -204,10 +245,11 @@ def verdict(report: dict) -> int:
 
 def summary(report: dict) -> str:
     lines = [f"## sim-bench ({report['host']}, w up to {report['workers']})", "",
-             "| Deck | Hefesto job (s) | ngspice analysis (s) | Overhead | Gate |", "|---|---|---|---|---|"]
+             "| Deck | Hefesto job (s) | ngspice wall (s) | Overhead | Gate | ngspice analysis (s), information |",
+             "|---|---|---|---|---|---|"]
     for name, r in report["overhead"].items():
         value = f"{r['overhead']:.1%}" if r["overhead"] is not None else "-"
-        lines.append(f"| {name} | {r['job_s']} | {r['analysis_s']} | {value} | <= 10 % |")
+        lines.append(f"| {name} | {r['job_s']} | {r['ngspice_wall_s']} | {value} | <= 10 % | {r['analysis_s']} |")
     lines += ["", "| Workers | MC 1 000 samples (s) | Speed-up | Required |", "|---|---|---|---|"]
     for w, r in report["scaling"].items():
         speed = f"{r['speedup']:.2f}" if r["speedup"] else "-"

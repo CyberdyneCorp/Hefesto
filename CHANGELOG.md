@@ -9,7 +9,7 @@ release notices.
 ### Added
 
 - **Post-layout Beta step.** `e2e.beta.<pdk>.postlayout` simulates the hand-drawn inverter with RC parasitics in its FO4 testbench and checks the delay against the schematic run; the Beta chain runs on Linux and macOS with the simulation engine in CI.
-- **LVS and simulation benchmarks** (`bench/lvs`, `bench/sim`, `perf.yml`): LVS instruction counts against netgen, simulation overhead against ngspice's own analysis time, Monte Carlo scaling.
+- **LVS and simulation benchmarks** (`bench/lvs`, `bench/sim`, `perf.yml`): LVS instruction counts against netgen, simulation overhead against the standalone ngspice executable's batch wall time on the same deck (Q-SIM-32; ngspice's own analysis time reported for information), Monte Carlo scaling.
 - **The simulation worker starts before the first job.** Creating or selecting a testbench starts the session's confined workers in the background, so the first `sim run` does not wait for a worker start; a worker that faults while idle is replaced, and the workers end with the session (Q-SIM-31).
 
 ### Fixed

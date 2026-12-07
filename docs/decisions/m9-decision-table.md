@@ -301,6 +301,7 @@ Two related audit decisions are already resolved and are used as they stand: D-1
 | Q-SIM-27 | Desktop Beta sign-off | **other** | (a) Three PDK flows with Hefesto-drawn schematic and layout, Hefesto DRC, FO4 testbench; CI plus the user's sign-off (J-4) |
 | Q-SIM-28 | Simulation performance gate | **platform** | (a) Overhead ≤ 10 % against ngspice's `rusage` analysis time; Monte Carlo scaling ≥ 0.6 × `w` for `w` up to `min(4, cores − 1)` of the runner |
 | Q-SIM-31 | Worker start before the first job | **platform** | (1) Start the session's workers, confined as now, when a testbench is created or selected; replace a faulted one; end them with the session |
+| Q-SIM-32 | Reference of the simulation overhead gate | **platform** | (1) Standalone ngspice's batch wall time (`-b -r`), median of the same runs; target 10 % unchanged |
 | Q-SIMADV-13 | Worker pool size and result order | **platform** | (a) A memory-aware pool, results in point-index order |
 | Q-SCHEM-39 | SCHEM-LVS-01 needs the LVS engine | **other** | (a) Defer to M9, as SCHEM-SIM-01/02 were |
 
@@ -1461,6 +1462,13 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Question: `sim-bench` (Q-SIM-28) still fails its single-run overhead gate after the result-transfer fixes; on the `inv` deck most of what remains is the worker's start and confinement (8–10 ms against a 27–30 ms analysis). What does Hefesto do?
 - Options: (1) start the worker before the first job (when a testbench is created or selected), confined as now; (2) write `result.raw` after the job's result is available, outside the job's timed path.
 - Recommendation: (1): a latency the user gains on every session's first job. (2) changes what the bench measures, not when the result is usable.
+
+#### Q-SIM-32: the reference of the simulation overhead gate
+- Status: approved 2026-12-07 by the user.
+- Resolution: (1): the overhead's reference is the median wall time of the standalone ngspice executable of the same build running the same deck in batch mode with its result written as a binary raw file (`ngspice -b -r`), over the same number of runs as Hefesto's job; the 10 % target stays; ngspice's `rusage` `Total analysis time` is reported for information only. Replaces the reference of Q-SIM-28 and R10-PERF-2. Test: `bench/sim/tests/test_sim_bench.py` `WallReference`.
+- Question: after the result-path fixes and Q-SIM-31, `sim-bench` still measured inv 13.4 % and rc1000 11.5 % against ngspice's `Total analysis time`, part of it ngspice's own setup that the timer leaves out. How is the gate settled?
+- Options: (1) standalone ngspice wall time as the reference (chosen); (2) keep the gate and waive it for Beta; (3) raise the target to 15 %; (4) keep optimizing.
+- Recommendation: (1).
 
 ### Rows of round 10 recorded at integration (lvs, simadv, waveforms)
 

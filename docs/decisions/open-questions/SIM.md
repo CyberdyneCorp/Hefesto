@@ -356,6 +356,20 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Spec effect: `simulation-engine-embedding` "Crash containment on desktop" (paragraph and scenarios "Worker started before the first job", "Pre-started worker killed while idle", "Pre-started workers end with their session").
 - Resolution: platform — option (1): `sim testbench new` and `sim testbench select` start, in the background, a worker for every pool slot without one (`JobManager::prestart`); it is started and confined exactly as a job's worker and keeps its confinement notes for the first job's log; a job submitted meanwhile waits for that start; an idle pre-started worker that faults, or the worker of a faulted job, is replaced by a new pre-started one, and after `kMaxWarmFailures` (3) failed starts in a row no more are started until the next testbench command; workers belong to their session's `JobManager` and end with it. Q-SIM-28's target and `sim-bench`'s job time (request to result) are unchanged. Both compat modes (the worker has no compat branch).
 
+### Q-SIM-32: The reference of the simulation overhead gate
+- Kind: platform
+- Status: approved 2026-12-07 by the user
+- ngspice behavior: n/a (the reference run is the pinned ngspice executable of the same build, unchanged).
+- Evidence: Q-SIM-28; R10-PERF-2; Q-SIM-31; `openspec/changes/m9-lvs-simulation/tasks.md` 19.2 (after the result-path fixes and the worker start before the first job, the M3 Pro still measured inv 13.4 % and rc1000 11.5 % against ngspice's `rusage` `Total analysis time`; 1.3–2.6 ms of the inverter's gap is ngspice's own setup inside the worker's run, which that timer does not count).
+- Options:
+  - (1) the overhead's reference is the wall time of the standalone ngspice executable running the same deck in batch mode, its result written as a binary raw file (`ngspice -b -r`), the median of the same number of runs; the 10 % target stays;
+  - (2) keep the `rusage` reference and the gate, and waive the single-run decks for Beta;
+  - (3) keep the `rusage` reference and raise the target to 15 %;
+  - (4) keep the reference and the target and keep optimizing.
+- Recommendation: (1).
+- Spec effect: `hefesto-performance` "LVS and simulation throughput" (the simulation overhead's definition, the "Simulation overhead" scenario, the new scenario "Overhead reference is standalone ngspice's wall time", the as-implemented note).
+- Resolution: platform — option (1): `sim-bench` gates Hefesto's job time (the op script's wall time minus the base script's, unchanged) against the median wall time of `ngspice -b -r <deck>.raw <deck>` over `--repeat` runs (the sweep as its `.control` loop with no raw file, as `-keep none` stores none); a run that fails or leaves no raw file does not count; the 10 % target stays; ngspice's `rusage` `Total analysis time` is still reported, for information. This replaces the reference of Q-SIM-28 and R10-PERF-2. Both compat modes (a benchmark).
+
 ### R10-BETA-1: the reference netlist of the Beta `lvs` step
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and test in `docs/decisions/m9-decision-table.md` "Round 10".
 - Resolution: (A): `e2e.beta.<pdk>.lvs` compares the extracted `beta_inv` against the LVS-mode netlist of `beta_inv.sch` (`schematic netlist -lvs -topsubckt`), not the simulation netlist `beta_inv.spice` (whose sg13 devices carry `mm_ok=1`); both modes.
