@@ -45,11 +45,25 @@ struct Root {
   platform::Path path;
 };
 
-/// The standard user and system roots of a platform, as the spec lists
-/// them. `home` is the user's home directory; `xdg_data_home` the value of
-/// XDG_DATA_HOME on Linux (empty: unset, giving ~/.local/share).
+/// Which host asks for the standard roots: the system roots are scanned by
+/// the desktop only (Requirement "Discovery locations").
+enum class HostKind : std::uint8_t { desktop, cli };
+
+/// The standard user and, for the desktop, system roots of a platform, as
+/// the spec lists them. `home` is the user's home directory;
+/// `xdg_data_home` the value of XDG_DATA_HOME on Linux (empty: unset,
+/// giving ~/.local/share).
 [[nodiscard]] std::vector<Root> standard_roots(std::string_view platform, const platform::Path& home,
-                                               const platform::Path& xdg_data_home);
+                                               const platform::Path& xdg_data_home,
+                                               HostKind host = HostKind::desktop);
+
+/// The app-data directory of a platform, which holds `plugins/state.json`
+/// (perm::StateStore): `$XDG_DATA_HOME/hefesto` (default
+/// `~/.local/share/hefesto`) on Linux, `~/Library/Application
+/// Support/Hefesto` on macOS, `Library/Application Support` inside the app
+/// container on iPadOS; empty for another platform.
+[[nodiscard]] platform::Path app_data_dir(std::string_view platform, const platform::Path& home,
+                                          const platform::Path& xdg_data_home);
 
 struct Discovered {
   manifest::Manifest manifest;

@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -23,6 +25,7 @@
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/plugin/loader/codes.hpp"
 #include "hefesto/plugin/loader/native_loader.hpp"
+#include "hefesto/plugin/perm/state_store.hpp"
 #include "options.hpp"
 #include "plugin_loader_posix.hpp"
 #include "plugin_mode.hpp"
@@ -182,6 +185,95 @@ TEST_CASE("the plugin argv mode lists and refuses what needs the state store", k
   CHECK(list.out.starts_with("["));
   CHECK(run_cli({"plugin", "frobnicate"}).status == cli::kExitUsage);
   CHECK(run_cli({"plugin", "info", "org.example.none"}).status == cli::kExitFailure);
+}
+
+// ---- state store (Q-PLUGIN-19, Q-PLUGIN-22) ----------------------------------
+
+namespace {
+
+/// Points HOME and XDG_DATA_HOME at `dir` for the scope, so the user root
+/// and <app data> lie in the scratch directory.
+class HomeOverride {
+ public:
+  explicit HomeOverride(const fs::path& dir) : home_(get("HOME")), xdg_(get("XDG_DATA_HOME")) {
+    ::setenv("HOME", dir.c_str(), 1);                              // NOLINT(concurrency-mt-unsafe)
+    ::setenv("XDG_DATA_HOME", (dir / "share").c_str(), 1);         // NOLINT(concurrency-mt-unsafe)
+  }
+  HomeOverride(const HomeOverride&) = delete;
+  HomeOverride& operator=(const HomeOverride&) = delete;
+  ~HomeOverride() {
+    restore("HOME", home_);
+    restore("XDG_DATA_HOME", xdg_);
+  }
+
+ private:
+  static std::optional<std::string> get(const char* name) {
+    const char* v = std::getenv(name);  // NOLINT(concurrency-mt-unsafe)
+    return v != nullptr ? std::optional<std::string>{v} : std::nullopt;
+  }
+  static void restore(const char* name, const std::optional<std::string>& value) {
+    if (value) {
+      ::setenv(name, value->c_str(), 1);  // NOLINT(concurrency-mt-unsafe)
+    } else {
+      ::unsetenv(name);  // NOLINT(concurrency-mt-unsafe)
+    }
+  }
+  std::optional<std::string> home_;
+  std::optional<std::string> xdg_;
+};
+
+/// The enabled state stored for `id`; nullopt when none.
+std::optional<bool> stored_enabled(const std::string& id) {
+  const fs::path file = cli::host_app_data() / "plugins" / "state.json";
+  std::ifstream in(file, std::ios::binary);
+  if (!in) {
+    return std::nullopt;
+  }
+  const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const auto state = plugin::perm::parse_state(bytes);
+  REQUIRE(state.ok());
+  const auto it = state.value().plugins.find(id);
+  return it == state.value().plugins.end() ? std::nullopt : std::optional<bool>{it->second.enabled};
+}
+
+}  // namespace
+
+TEST_CASE("plugin enable and disable are stored in state.json", kCommandLine) {
+  // Regression: the argv mode always failed with PLUGIN-LOAD-014 and an
+  // in-session `plugin disable` was never stored.
+  ScratchDir dir;
+  const HomeOverride home{dir.path()};
+  const auto roots = cli::host_roots();
+  REQUIRE(roots.size() == 1);  // the user root only: hefesto-cli never scans the system roots
+  write_file(roots[0].path / "org.example.hello" / "1.0.0" / "plugin.json", hello_manifest(""));
+  CHECK_FALSE(stored_enabled("org.example.hello").has_value());
+
+  CHECK(run_cli({"plugin", "disable", "org.example.hello"}).status == cli::kExitOk);
+  CHECK(stored_enabled("org.example.hello") == std::optional<bool>{false});
+  CHECK(run_cli({"plugin", "enable", "org.example.hello"}).status == cli::kExitOk);
+  CHECK(stored_enabled("org.example.hello") == std::optional<bool>{true});
+  const auto unknown = run_cli({"plugin", "disable", "org.example.none"});
+  CHECK(unknown.status == cli::kExitFailure);
+  CHECK(unknown.err.find("PLUGIN-LOAD-009") != std::string::npos);
+  CHECK_FALSE(stored_enabled("org.example.none").has_value());
+
+  // In a session, `plugin disable` is recorded for the next session.
+  const auto session = run_cli({"--no-log", "-c", "plugin disable org.example.hello"});
+  CHECK(session.status == cli::kExitOk);
+  CHECK(stored_enabled("org.example.hello") == std::optional<bool>{false});
+}
+
+TEST_CASE("An unreadable state.json is reported and left alone", kGrants) {
+  ScratchDir dir;
+  const HomeOverride home{dir.path()};
+  const fs::path file = cli::host_app_data() / "plugins" / "state.json";
+  write_file(file, "not json");
+  const auto r = run_cli({"--no-log", "-c", "plugin list"});
+  CHECK(r.status == cli::kExitOk);
+  CHECK(r.err.find("PLUGIN-SEC-002") != std::string::npos);
+  std::ifstream in(file, std::ios::binary);
+  const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  CHECK(bytes == "not json");
 }
 
 // ---- PLUGIN-SEC-06 ------------------------------------------------------------

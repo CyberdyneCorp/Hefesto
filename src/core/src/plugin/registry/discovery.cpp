@@ -120,21 +120,47 @@ std::string_view trust_name(Trust trust) noexcept {
   return "unsigned";
 }
 
-std::vector<Root> standard_roots(std::string_view platform, const Path& home, const Path& xdg_data_home) {
+namespace {
+
+std::vector<Root> all_standard_roots(std::string_view platform, const Path& home, const Path& xdg_data_home) {
   if (platform.starts_with("linux-")) {
-    const Path data = xdg_data_home.empty() ? home / ".local" / "share" : xdg_data_home;
-    return {{RootKind::user, data / "hefesto" / "plugins"},
+    return {{RootKind::user, app_data_dir(platform, home, xdg_data_home) / "plugins"},
             {RootKind::system, "/usr/share/hefesto/plugins"},
             {RootKind::system, "/usr/local/share/hefesto/plugins"}};
   }
   if (platform.starts_with("macos-")) {
-    return {{RootKind::user, home / "Library" / "Application Support" / "Hefesto" / "Plugins"},
+    return {{RootKind::user, app_data_dir(platform, home, xdg_data_home) / "Plugins"},
             {RootKind::system, "/Library/Application Support/Hefesto/Plugins"}};
   }
   if (platform.starts_with("ipados-")) {
-    return {{RootKind::user, home / "Library" / "Application Support" / "Plugins"}};  // home: the app container
+    return {{RootKind::user, app_data_dir(platform, home, xdg_data_home) / "Plugins"}};
   }
   return {};
+}
+
+}  // namespace
+
+Path app_data_dir(std::string_view platform, const Path& home, const Path& xdg_data_home) {
+  if (platform.starts_with("linux-")) {
+    const Path data = xdg_data_home.empty() ? home / ".local" / "share" : xdg_data_home;
+    return data / "hefesto";
+  }
+  if (platform.starts_with("macos-")) {
+    return home / "Library" / "Application Support" / "Hefesto";
+  }
+  if (platform.starts_with("ipados-")) {
+    return home / "Library" / "Application Support";  // home: the app container
+  }
+  return {};
+}
+
+std::vector<Root> standard_roots(std::string_view platform, const Path& home, const Path& xdg_data_home,
+                                 HostKind host) {
+  std::vector<Root> roots = all_standard_roots(platform, home, xdg_data_home);
+  if (host == HostKind::cli) {
+    std::erase_if(roots, [](const Root& r) { return r.kind == RootKind::system; });
+  }
+  return roots;
 }
 
 DiscoveryResult discover(platform::FileSystem& files, std::span<const Root> roots,

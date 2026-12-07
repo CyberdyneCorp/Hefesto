@@ -13,6 +13,8 @@
 #include "hefesto/diag/format.hpp"
 #include "hefesto/plugin/loader/builtin_table.hpp"
 #include "hefesto/plugin/manifest/manifest.hpp"
+#include "hefesto/plugin/perm/state_store.hpp"
+#include "hefesto/plugin/registry/discovery.hpp"
 #include "hefesto/plugin/registry/plugin_command.hpp"
 #include "hefesto/version.hpp"
 #include "plugin_loader_posix.hpp"
@@ -155,12 +157,47 @@ hefesto::diag::Outcome<plugin::Options> runtime_options(const PluginCliOptions& 
 }
 
 std::vector<plugin::registry::Root> host_roots() {
-  return plugin::registry::standard_roots(plugin::build_platform(), env_path("HOME"), env_path("XDG_DATA_HOME"));
+  return plugin::registry::standard_roots(plugin::build_platform(), env_path("HOME"), env_path("XDG_DATA_HOME"),
+                                          plugin::registry::HostKind::cli);
+}
+
+std::filesystem::path host_app_data() {
+  return plugin::registry::app_data_dir(plugin::build_platform(), env_path("HOME"), env_path("XDG_DATA_HOME"));
+}
+
+namespace {
+
+// Records `enabled` for `id`, keeping the rest of the stored state.
+hefesto::diag::Status store_enabled(plugin::perm::StateStore& store, std::string_view id, bool enabled) {
+  auto state = store.load();
+  if (!state) {
+    return state.error();
+  }
+  state.value().plugins[std::string{id}].enabled = enabled;
+  return store.save(state.value());
+}
+
+}  // namespace
+
+void bind_state_store(plugin::Services& services, plugin::perm::StateStore& store) {
+  services.stored_enabled = [&store](std::string_view id) -> std::optional<bool> {
+    const auto state = store.load();
+    if (!state) {
+      return std::nullopt;  // reported once when the session starts (PLUGIN-SEC-002)
+    }
+    const auto it = state.value().plugins.find(id);
+    return it == state.value().plugins.end() ? std::nullopt : std::optional<bool>{it->second.enabled};
+  };
+  services.store_enabled = [&store](std::string_view id, bool enabled) { return store_enabled(store, id, enabled); };
 }
 
 PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSystem& files,
                              hefesto::cmd::CommandRegistry& registry, hefesto::diag::DiagnosticSink& sink)
-    : loader_(std::make_unique<PosixNativeLoader>()) {
+    : loader_(std::make_unique<PosixNativeLoader>()),
+      state_(std::make_unique<plugin::perm::StateStore>(files, host_app_data())) {
+  if (const auto stored = state_->load(); !stored) {
+    sink.emit(stored.error());  // an unreadable state.json is ignored, never overwritten silently
+  }
   plugin::Services services;
   services.files = &files;
   services.loader = loader_.get();
@@ -170,6 +207,7 @@ PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSyst
   services.roots = host_roots();
   services.builtins = plugin::loader::builtin_plugins();
   services.host_version = host_version();
+  bind_state_store(services, *state_);
   auto policy = runtime_options(options);
   runtime_ = std::make_unique<plugin::Runtime>(std::move(services),
                                                policy ? std::move(policy).value() : plugin::Options{});
@@ -214,20 +252,23 @@ int run_plugin_argv(std::span<const std::string_view> args, std::FILE* out, std:
     print(out, words.size() == 2 ? plugin::format_list_json(plugins) : plugin::format_list_text(plugins));
     return kOk;
   }
+  const auto info = runtime.info(words[1]);
+  if (!info) {
+    print(err, hefesto::diag::format_text(hefesto::diag::make("PLUGIN-LOAD-009", "no plugin " + words[1] + " is installed")));
+    return kFailure;
+  }
   if (words[0] == "info") {
-    const auto info = runtime.info(words[1]);
-    if (!info) {
-      print(err, hefesto::diag::format_text(hefesto::diag::make("PLUGIN-LOAD-009", "no plugin " + words[1] + " is installed")));
-      return kFailure;
-    }
     print(out, plugin::format_info(*info));
     return kOk;
   }
-  // enable / disable record the decision in the state store (PERM, task 7.2);
-  // without it nothing could be recorded, so the command fails.
-  print(err, hefesto::diag::format_text(hefesto::diag::make("PLUGIN-LOAD-014", "plugin " + words[0] +
-                                                                  ": the plugin state store is not available yet")));
-  return kFailure;
+  // enable / disable record the decision in <app data>/plugins/state.json;
+  // the next session applies it (this process loads nothing).
+  plugin::perm::StateStore store(files, host_app_data());
+  if (auto stored = store_enabled(store, words[1], words[0] == "enable"); !stored) {
+    print(err, hefesto::diag::format_text(stored.error()));
+    return kFailure;
+  }
+  return kOk;
 }
 
 }  // namespace hefesto::cli

@@ -39,6 +39,7 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/plugin/perm/state_store.hpp"
 #include "hefesto/plugin/registry/runtime.hpp"
 
 namespace hefesto::cmd {
@@ -74,9 +75,18 @@ using OptionValue = std::function<std::optional<std::string_view>(std::string_vi
 /// CLI-USAGE-001.
 [[nodiscard]] hefesto::diag::Outcome<plugin::Options> runtime_options(const PluginCliOptions& options);
 
-/// Where this platform's user and system roots are (from HOME and, on
-/// Linux, XDG_DATA_HOME, the platform's definition of the data directory).
+/// Where this platform's user root is (from HOME and, on Linux,
+/// XDG_DATA_HOME, the platform's definition of the data directory). The
+/// system roots are desktop-only and never scanned by hefesto-cli.
 [[nodiscard]] std::vector<plugin::registry::Root> host_roots();
+
+/// `<app data>`, which holds `plugins/state.json` (Q-PLUGIN-19), from the
+/// same variables.
+[[nodiscard]] std::filesystem::path host_app_data();
+
+/// Binds the Runtime's enabled-state services to `store`: stored decisions
+/// are read at startup, `plugin enable|disable` are recorded.
+void bind_state_store(plugin::Services& services, plugin::perm::StateStore& store);
 
 /// The plugin set of one hefesto-cli session: created with the session,
 /// started before the first document is opened.
@@ -96,6 +106,7 @@ class PluginSession {
 
  private:
   std::unique_ptr<plugin::NativeLoader> loader_;
+  std::unique_ptr<plugin::perm::StateStore> state_;
   std::unique_ptr<plugin::Runtime> runtime_;
 };
 
