@@ -275,6 +275,25 @@ bool plain_safe(std::string_view s, bool in_flow) {
   return plain_shape_safe(s, in_flow) && yaml_plain_kind(s) == NodeKind::string;
 }
 
+// A JSON number in the form PyYAML's resolver reads as a number (Q-DIGITAL-62):
+// a float with an exponent needs a dot and a signed exponent, so `1e-3`
+// becomes `1.0e-3` and `2E5` becomes `2.0E+5`. Other numbers are unchanged.
+std::string pyyaml_number(const std::string& json) {
+  const std::size_t exp = json.find_first_of("eE");
+  if (exp == std::string::npos || yaml_plain_kind(json) == NodeKind::number) {
+    return json;
+  }
+  std::string mantissa = json.substr(0, exp);
+  std::string exponent = json.substr(exp + 1);
+  if (mantissa.find('.') == std::string::npos) {
+    mantissa += ".0";
+  }
+  if (!exponent.empty() && exponent.front() != '+' && exponent.front() != '-') {
+    exponent.insert(0, "+");
+  }
+  return mantissa + json[exp] + exponent;
+}
+
 }  // namespace
 
 std::string yaml_scalar(const ConfigNode& node, std::string_view source, bool in_flow) {
@@ -286,6 +305,9 @@ std::string yaml_scalar(const ConfigNode& node, std::string_view source, bool in
     if (!splits) {
       return std::string{raw};
     }
+  }
+  if (node.kind == NodeKind::number) {
+    return pyyaml_number(node.text);
   }
   if (node.kind != NodeKind::string) {
     return node.text;

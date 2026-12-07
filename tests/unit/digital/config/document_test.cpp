@@ -260,3 +260,27 @@ TEST_CASE("the example configurations validate against their catalogue", EDITOR)
     }
   }
 }
+
+// Regression: a number with an exponent but no dot or exponent sign (`1e-3`,
+// `2E5`) was written as typed, and PyYAML (Q-DIGITAL-62) reads it as a string.
+TEST_CASE("numbers are written to YAML in the form PyYAML reads as a number", EDITOR) {
+  auto doc = parsed("FP_CORE_UTIL: 45\nPL_TARGET_DENSITY_PCT: 50\nA: 1\nB: 1\n", cfg::ConfigFormat::yaml);
+  require_ok(doc.set({"FP_CORE_UTIL"}, cfg::ConfigNode::number("1e-3")));
+  require_ok(doc.set({"PL_TARGET_DENSITY_PCT"}, cfg::ConfigNode::number("2E5")));
+  require_ok(doc.set({"A"}, cfg::ConfigNode::number("1.5e3")));
+  require_ok(doc.set({"B"}, cfg::ConfigNode::number("-7")));
+  require_ok(doc.set({"C"}, cfg::ConfigNode::list({cfg::ConfigNode::number("3e2")})));
+  CHECK(doc.to_text() ==
+        "FP_CORE_UTIL: 1.0e-3\nPL_TARGET_DENSITY_PCT: 2.0E+5\nA: 1.5e+3\nB: -7\nC: [3.0e+2]\n");
+  const auto reread = cfg::ConfigDocument::parse(doc.to_text(), cfg::ConfigFormat::yaml);
+  REQUIRE(reread.ok());
+  for (const char* key : {"FP_CORE_UTIL", "PL_TARGET_DENSITY_PCT", "A", "B"}) {
+    INFO(key);
+    CHECK(reread.value().get({key})->kind == cfg::NodeKind::number);
+  }
+  CHECK(reread.value().get({"C"})->items.at(0).kind == cfg::NodeKind::number);
+  // JSON keeps the JSON spelling.
+  auto json = parsed("{\"FP_CORE_UTIL\": 45}", cfg::ConfigFormat::json);
+  require_ok(json.set({"FP_CORE_UTIL"}, cfg::ConfigNode::number("1e-3")));
+  CHECK(json.to_text().find("1e-3") != std::string::npos);
+}
