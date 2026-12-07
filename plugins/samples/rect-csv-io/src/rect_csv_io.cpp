@@ -104,7 +104,8 @@ class RectCsv final : public hf::Plugin {
     for (std::span<hf_rect> batch : batches) {
       rows += batch.size();
       if (rows > rectcsv::kMaxRows) {
-        return hf::Result<void>(hf::Status::limit, {diagnostic(rectcsv::kTooManyRows, "more than 1000000 rectangles")});
+        const std::string text = "more than " + std::to_string(rectcsv::kMaxRows) + " rectangles";
+        return hf::Result<void>(hf::Status::limit, {diagnostic(rectcsv::kTooManyRows, text)});
       }
       std::string text;
       for (const hf_rect& r : batch) text += rectcsv::format_row(layer, r.x0, r.y0, r.x1, r.y1);

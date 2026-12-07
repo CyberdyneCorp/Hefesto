@@ -22,7 +22,7 @@ export -format example.rect-csv -cell top out.csv    ;# the cell's own paint, la
 | Code | Refusal |
 |---|---|
 | `EXAMPLE-CSV-001` | a line longer than 4 096 bytes (a CR before the LF does not count) |
-| `EXAMPLE-CSV-002` | more than 1 000 000 rectangles (import, and export of a larger cell) |
+| `EXAMPLE-CSV-002` | more than 500 000 rectangles (import, and export of a larger cell); each row costs the importer two of the host's 1 000 000 commands per callback |
 | `EXAMPLE-CSV-003` | not exactly 5 fields |
 | `EXAMPLE-CSV-004` | a coordinate that is not a decimal integer within ±1 000 000 000 |
 | `EXAMPLE-CSV-005` | an empty rectangle (x1 ≥ x2 or y1 ≥ y2) |

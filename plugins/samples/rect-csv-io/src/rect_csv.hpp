@@ -10,8 +10,9 @@
 //   - an optional header line `layer,x1,y1,x2,y2` (case-insensitive) before the first rectangle;
 //   - lines starting with `#` are comments; blank lines are skipped; CRLF line ends are accepted;
 //     spaces and tabs around a field are ignored.
-// Bounds (an importer is a file reader under hefesto-security): at most 1 000 000 rectangles and 4 096 bytes
-// per line; |coordinate| <= 1 000 000 000; layer names of at most 64 bytes of [A-Za-z0-9_.+-], so a name can
+// Bounds (an importer is a file reader under hefesto-security): at most 500 000 rectangles and 4 096 bytes
+// per line (each rectangle costs the importer two commands, `box` and `paint`, and the host runs at most
+// 1 000 000 commands per callback, so 500 000 rows always fit); |coordinate| <= 1 000 000 000; layer names of at most 64 bytes of [A-Za-z0-9_.+-], so a name can
 // never inject Tcl into the `paint` command. Every refusal is a diagnostic EXAMPLE-CSV-nnn (the plugin's
 // prefix `example`, Q-PLUGIN-17) naming the line.
 
@@ -27,7 +28,7 @@
 
 namespace rectcsv {
 
-inline constexpr std::uint64_t kMaxRows = 1000000;
+inline constexpr std::uint64_t kMaxRows = 500000;
 inline constexpr std::size_t kMaxLine = 4096;
 inline constexpr std::int64_t kMaxCoord = 1000000000;
 inline constexpr std::size_t kMaxLayer = 64;
@@ -166,7 +167,7 @@ class Reader {
     Row row;
     if (!parse(line, row)) return;
     if (rows_ == kMaxRows) {
-      fail(kTooManyRows, line_no_, "more than 1000000 rectangles");
+      fail(kTooManyRows, line_no_, "more than " + std::to_string(kMaxRows) + " rectangles");
       return;
     }
     ++rows_;

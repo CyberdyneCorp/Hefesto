@@ -132,7 +132,7 @@ TEST_CASE("rect-csv: line bound at and one past 4096 bytes (a CR does not count)
   CHECK(parse(" " + at_data).code == rectcsv::kLineTooLong);
 }
 
-TEST_CASE("rect-csv: row bound at and one past 1000000 rectangles", "[cap:plugin-sdk][req:Sample plugins]") {
+TEST_CASE("rect-csv: row bound at and one past 500000 rectangles", "[cap:plugin-sdk][req:Sample plugins]") {
   INFO(mode());
   const std::string at = rows_csv(rectcsv::kMaxRows);
   const Parsed ok = parse(at, 1 << 16);
@@ -161,6 +161,28 @@ TEST_CASE("rect-csv-io: the importer paints each row through run_command, in int
   CHECK(host.lines == std::vector<std::string>{"box 0i 0i 10i 10i", "paint polysilicon", "box 20i 0i 30i 10i",
                                                "paint metal1", "box 40i 0i 50i 10i", "paint metal2"});
   CHECK(host.diagnostics.empty());
+}
+
+TEST_CASE("rect-csv-io: the row cap fits the host's per-callback command budget",
+          "[cap:plugin-api][req:Plugin input limits][cap:plugin-sdk][req:Sample plugins]") {
+  // Regression: the reader accepted 1 000 000 rows while each row costs two
+  // commands, so any file over 500 000 rows failed with the host's HF_E_LIMIT
+  // (PLUGIN-CMD-005) instead of importing or naming the sample's own cap.
+  INFO(mode());
+  constexpr std::uint64_t kHostCommandsPerCallback = 1000000;  // bridge::kMaxCommandsPerCallback
+  FakeHost host;
+  REQUIRE(host.load(&hf_plugin_entry_example) == HF_OK);
+  std::uint64_t commands = 0;
+  host.on_run = [&commands](std::string_view) { return ++commands > kHostCommandsPerCallback ? HF_E_LIMIT : HF_OK; };
+  const std::string at = rows_csv(500000);
+  REQUIRE(host.import("example.rect-csv", at) == HF_OK);
+  CHECK(commands == 1000000);
+  commands = 0;
+  host.lines.clear();
+  REQUIRE(host.import("example.rect-csv", at + "m1,0,0,1,1\n") == HF_E_INVALID_ARG);
+  REQUIRE_FALSE(host.diagnostics.empty());
+  CHECK(host.diagnostics.back().code == "EXAMPLE-CSV-002");
+  CHECK(commands == 1000000);
 }
 
 TEST_CASE("rect-csv-io: a refused file fails the import with its EXAMPLE-CSV code (the host rolls back)",
@@ -204,7 +226,7 @@ TEST_CASE("rect-csv-io: the exporter writes the header and each layer's paint in
   CHECK(host.output() == "layer,x1,y1,x2,y2\npolysilicon,0,0,10,10\nmetal1,20,0,30,10\nmetal2,40,0,50,10\n");
 }
 
-TEST_CASE("rect-csv-io: export in batches, bound at and one past 1000000 rectangles",
+TEST_CASE("rect-csv-io: export in batches, bound at and one past 500000 rectangles",
           "[cap:plugin-api][req:Importers and exporters][cap:plugin-sdk][req:Sample plugins]") {
   INFO(mode());
   FakeHost host;
