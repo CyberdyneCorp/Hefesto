@@ -6,10 +6,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "hefesto/sim/engine/frames.hpp"
@@ -75,6 +77,34 @@ TEST_CASE("frames are little-endian and length-prefixed",
   const std::span<const std::byte, 4> prefix{framed.data(), 4};
   CHECK(frames::parse_length(prefix).first == 9);
   CHECK(frames::parse_length(prefix).second == frames::Error::none);
+}
+
+// Regression (M9 R10 sim-bench overhead): vec chunk doubles are now copied
+// in bulk; the wire stays little-endian IEEE-754, bit for bit.
+TEST_CASE("vec chunk doubles keep their little-endian bits in bulk",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  frames::VecChunk vec{"v(n1)", "voltage", false, 3, 0, {1.0, -0.0, std::numeric_limits<double>::quiet_NaN()}, {}};
+  const std::vector<std::byte> body = frames::encode(vec);
+  const std::size_t data = body.size() - 3 * 8;
+  CHECK(std::vector<std::byte>(body.begin() + static_cast<std::ptrdiff_t>(data),
+                               body.begin() + static_cast<std::ptrdiff_t>(data + 16)) ==
+        bytes({0, 0, 0, 0, 0, 0, 0xF0, 0x3F, 0, 0, 0, 0, 0, 0, 0, 0x80}));
+  const frames::Decoded decoded = frames::decode(body);
+  REQUIRE(decoded.error == frames::Error::none);
+  const auto& back = std::get<frames::VecChunk>(*decoded.message);
+  REQUIRE(back.real.size() == 3);
+  CHECK(back.real[0] == 1.0);
+  CHECK(std::signbit(back.real[1]));
+  CHECK(std::isnan(back.real[2]));
+  // A large chunk round-trips exactly, and an empty one too.
+  frames::VecChunk big{"time", "time", true, 100000, 0, {}, {}};
+  for (std::size_t i = 0; i < 100000; ++i) {
+    big.real.push_back(static_cast<double>(i) * 1e-9);
+    big.imag.push_back(-static_cast<double>(i));
+  }
+  CHECK(round_trip(big) == frames::Message{big});
+  const frames::VecChunk none{"v", "t", false, 0, 0, {}, {}};
+  CHECK(round_trip(none) == frames::Message{none});
 }
 
 TEST_CASE("a zero or oversize length is refused",

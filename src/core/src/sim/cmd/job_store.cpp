@@ -160,7 +160,7 @@ bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDec
   bool ok = store.files->write_atomic(folder / "log.txt", log_of(rec)).ok();
   ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
   const bool has_vectors = !rec.vectors.empty();
-  const bool raw_ok = has_vectors && store.write_raw(id, Plot{cmdimpl::plot_name(rec.vectors), rec.vectors}).ok();
+  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(rec.vectors), rec.vectors).ok();
   ok = (!has_vectors || raw_ok) && ok;
   ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
   raw = raw_ok ? folder / "result.raw" : platform::Path{};
@@ -233,7 +233,7 @@ bool store_point_files(platform::FileSystem& files, const platform::Path& folder
   if (raw_vectors != nullptr && !raw_vectors->empty()) {
     RawWriteOptions options;
     options.title = rec.job.id;
-    auto text = render_raw({Plot{plot_name(*raw_vectors), *raw_vectors}}, options);
+    auto text = render_raw(plot_name(*raw_vectors), *raw_vectors, options);
     ok = text.ok() && files.write_atomic(folder / "result.raw", text.value()).ok() && ok;
   }
   return files.write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;

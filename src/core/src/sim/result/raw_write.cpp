@@ -6,6 +6,7 @@
 
 #include <array>
 #include <bit>
+#include <cstdint>
 #include <cstdio>
 #include <ctime>
 
@@ -15,11 +16,20 @@ namespace hefesto::sim {
 
 namespace {
 
+// One plot to render, borrowed: the store renders a job's vectors without
+// copying them into a Plot first (sim-bench overhead).
+struct PlotView {
+  std::string_view name;
+  const std::vector<Vector>& vectors;
+};
+
 void put_le(std::string& out, double value) {
   const auto bits = std::bit_cast<std::uint64_t>(value);
-  for (int i = 0; i < 8; ++i) {
-    out.push_back(static_cast<char>((bits >> (8 * i)) & 0xFFU));
+  std::array<char, 8> bytes{};
+  for (std::size_t i = 0; i < bytes.size(); ++i) {
+    bytes[i] = static_cast<char>((bits >> (8U * i)) & 0xFFU);  // little-endian on every host
   }
+  out.append(bytes.data(), bytes.size());
 }
 
 std::string format_e15(double value) {
@@ -41,7 +51,7 @@ std::string now_asctime() {
   return std::string(buffer.data(), n);
 }
 
-bool any_complex(const Plot& plot) {
+bool any_complex(const PlotView& plot) {
   for (const Vector& v : plot.vectors) {
     if (v.complex) {
       return true;
@@ -52,13 +62,13 @@ bool any_complex(const Plot& plot) {
 
 double imag_at(const Vector& v, std::size_t i) { return v.complex && i < v.imag.size() ? v.imag[i] : 0.0; }
 
-void header(std::string& out, const Plot& plot, const RawWriteOptions& options, bool complex) {
+void header(std::string& out, const PlotView& plot, const RawWriteOptions& options, bool complex) {
   out += "Title: " + options.title + "\n";
   out += "Date: " + (options.date.empty() ? now_asctime() : options.date) + "\n";
   if (!options.command.empty()) {
     out += "Command: " + options.command + "\n";
   }
-  out += "Plotname: " + plot.name + "\n";
+  out += "Plotname: " + std::string{plot.name} + "\n";
   out += std::string{"Flags: "} + (complex ? "complex" : "real") + "\n";
   out += "No. Variables: " + std::to_string(plot.vectors.size()) + "\n";
   out += "No. Points: " + std::to_string(plot.vectors.front().real.size()) + "\n";
@@ -69,9 +79,12 @@ void header(std::string& out, const Plot& plot, const RawWriteOptions& options, 
   }
 }
 
-void binary_data(std::string& out, const Plot& plot, bool complex) {
+// sim-bench overhead: a 1 000-node `tran` result is ~40 MB; reserving the
+// whole block once keeps the point-major interleave from reallocating.
+void binary_data(std::string& out, const PlotView& plot, bool complex) {
   const std::size_t points = plot.vectors.front().real.size();
   out += "Binary:\n";
+  out.reserve(out.size() + points * plot.vectors.size() * (complex ? 16U : 8U));
   for (std::size_t p = 0; p < points; ++p) {
     for (const Vector& v : plot.vectors) {
       put_le(out, v.real[p]);
@@ -82,7 +95,7 @@ void binary_data(std::string& out, const Plot& plot, bool complex) {
   }
 }
 
-void ascii_data(std::string& out, const Plot& plot, bool complex) {
+void ascii_data(std::string& out, const PlotView& plot, bool complex) {
   const std::size_t points = plot.vectors.front().real.size();
   out += "Values:\n";
   for (std::size_t p = 0; p < points; ++p) {
@@ -98,14 +111,14 @@ void ascii_data(std::string& out, const Plot& plot, bool complex) {
   }
 }
 
-diag::Status check_plot(const Plot& plot) {
+diag::Status check_plot(const PlotView& plot) {
   if (plot.vectors.empty()) {
-    return diag::make("SIM-RESULT-004", "plot " + plot.name + " has no vectors");
+    return diag::make("SIM-RESULT-004", "plot " + std::string{plot.name} + " has no vectors");
   }
   const std::size_t points = plot.vectors.front().real.size();
   for (const Vector& v : plot.vectors) {
     if (v.real.size() != points || (v.complex && v.imag.size() != points)) {
-      return diag::make("SIM-RESULT-004", "plot " + plot.name + ": vector " + v.name + " has " +
+      return diag::make("SIM-RESULT-004", "plot " + std::string{plot.name} + ": vector " + v.name + " has " +
                                               std::to_string(v.real.size()) + " points, the scale " +
                                               std::to_string(points));
     }
@@ -126,19 +139,39 @@ std::string display_name(const Vector& vector) {
   return vector.name;
 }
 
+namespace {
+
+diag::Status append_plot(std::string& out, const PlotView& plot, const RawWriteOptions& options) {
+  if (diag::Status ok = check_plot(plot); !ok.ok()) {
+    return ok;
+  }
+  const bool complex = any_complex(plot);
+  header(out, plot, options, complex);
+  if (options.binary) {
+    binary_data(out, plot, complex);
+  } else {
+    ascii_data(out, plot, complex);
+  }
+  return diag::Done{};
+}
+
+}  // namespace
+
 diag::Outcome<std::string> render_raw(const std::vector<Plot>& plots, const RawWriteOptions& options) {
   std::string out;
   for (const Plot& plot : plots) {
-    if (diag::Status ok = check_plot(plot); !ok.ok()) {
+    if (diag::Status ok = append_plot(out, PlotView{plot.name, plot.vectors}, options); !ok.ok()) {
       return ok.error();
     }
-    const bool complex = any_complex(plot);
-    header(out, plot, options, complex);
-    if (options.binary) {
-      binary_data(out, plot, complex);
-    } else {
-      ascii_data(out, plot, complex);
-    }
+  }
+  return out;
+}
+
+diag::Outcome<std::string> render_raw(std::string_view name, const std::vector<Vector>& vectors,
+                                      const RawWriteOptions& options) {
+  std::string out;
+  if (diag::Status ok = append_plot(out, PlotView{name, vectors}, options); !ok.ok()) {
+    return ok.error();
   }
   return out;
 }

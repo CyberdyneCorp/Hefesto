@@ -14,6 +14,7 @@ release notices.
 ### Fixed
 
 - **The simulation worker is confined further:** on Linux it can no longer open Unix sockets or use io_uring, on Linux and macOS it can signal only itself, and a read-only PDK folder inside the job folder is refused on Linux instead of staying writable.
+- A simulation job's result reaches the session and `result.raw` faster: the worker frames copy doubles in bulk, the raw writer reserves its binary block, and the job store no longer copies the vectors before writing them (`sim-bench` rc1000 overhead 39 % to 19 % on the M3 Pro; the 10 % gate is still not met).
 - The Beta `lvs` step compares with the schematic's LVS netlist (the IHP step no longer reports property errors from simulation-only parameters).
 
 ## Unreleased (M13: plugins, round 1)

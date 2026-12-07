@@ -186,11 +186,20 @@ class Writer {
       str(s);
     }
   }
+  // One bulk copy on little-endian hosts (sim-bench overhead: a 1 000-node
+  // result is ~40 MB of doubles, byte-wise appends dominated its transfer).
   void doubles(const std::vector<double>& values) {
-    for (const double v : values) {
-      f64(v);
+    if constexpr (std::endian::native == std::endian::little) {
+      const auto* p = reinterpret_cast<const std::byte*>(values.data());  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+      bytes_.insert(bytes_.end(), p, p + values.size() * sizeof(double));
+    } else {
+      bytes_.reserve(bytes_.size() + values.size() * sizeof(double));
+      for (const double v : values) {
+        f64(v);
+      }
     }
   }
+  void reserve(std::size_t extra) { bytes_.reserve(bytes_.size() + extra); }
   [[nodiscard]] std::vector<std::byte> take() { return std::move(bytes_); }
 
  private:
@@ -250,6 +259,7 @@ struct EncodeVisitor {
     w.u32(m.count);
   }
   void operator()(const VecChunk& m) const {
+    w.reserve(64 + m.name.size() + m.type.size() + (m.real.size() + m.imag.size()) * sizeof(double));
     w.u8(static_cast<std::uint8_t>(Kind::vec));
     w.str(m.name);
     w.str(m.type);
@@ -376,8 +386,17 @@ class Reader {
       return {};
     }
     std::vector<double> values(count);
-    for (double& v : values) {
-      v = f64();
+    static_assert(sizeof(double) == 8);
+    if constexpr (std::endian::native == std::endian::little) {
+      if (count == 0) {
+        return values;
+      }
+      std::memcpy(values.data(), bytes_.data() + pos_, std::size_t{count} * sizeof(double));
+      pos_ += std::size_t{count} * sizeof(double);
+    } else {
+      for (double& v : values) {
+        v = f64();
+      }
     }
     return values;
   }

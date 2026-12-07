@@ -408,6 +408,11 @@ class WorkerEngine final : public Engine {
       return;
     }
     Vector& vector = partial_.back().vector;
+    if (chunk.offset == 0) {  // the first chunk is taken, not copied (sim-bench overhead)
+      vector.real = std::move(chunk.real);
+      vector.imag = std::move(chunk.imag);
+      return;
+    }
     vector.real.insert(vector.real.end(), chunk.real.begin(), chunk.real.end());
     vector.imag.insert(vector.imag.end(), chunk.imag.begin(), chunk.imag.end());
   }

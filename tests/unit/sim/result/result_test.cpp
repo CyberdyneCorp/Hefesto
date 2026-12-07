@@ -205,6 +205,34 @@ TEST_CASE("ResultStore writes result.raw per job and imports it",
   CHECK(sim::ResultStore{}.write_raw("j", dc_plot()).error().code == "SIM-RESULT-009");
 }
 
+// Regression (M9 R10 sim-bench overhead): the job store copied a job's
+// vectors twice into Plots before rendering and appended the binary block a
+// byte at a time; the borrowed-vectors path must give the same bytes.
+TEST_CASE("A raw file rendered from borrowed vectors equals the Plot rendering",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const sim::Plot ac = ac_plot();
+  for (const bool binary : {true, false}) {
+    const auto from_plot = sim::render_raw({ac}, fixed(binary));
+    const auto borrowed = sim::render_raw(ac.name, ac.vectors, fixed(binary));
+    REQUIRE(from_plot.ok());
+    REQUIRE(borrowed.ok());
+    CHECK(borrowed.value() == from_plot.value());
+  }
+  // Point-major, little-endian, real then imaginary: the second point's
+  // frequency is 1e4 = 0x40C3880000000000.
+  const std::string text = sim::render_raw(ac.name, ac.vectors, fixed(true)).value();
+  const std::size_t data = text.find("Binary:\n") + 8;
+  CHECK(text.size() == data + 2 * 2 * 16);
+  const unsigned char ten_k[8] = {0, 0, 0, 0, 0, 0x88, 0xC3, 0x40};
+  CHECK(std::memcmp(text.data() + data + 32, ten_k, 8) == 0);
+  CHECK(sim::render_raw("empty", {}, fixed(true)).error().code == "SIM-RESULT-004");
+  platform::MemoryFileSystem files;
+  const sim::ResultStore store{&files, "/proj/simulations/tb"};
+  REQUIRE(store.write_raw("job1", ac.name, ac.vectors).ok());
+  const std::string stored = files.read("/proj/simulations/tb/job1/result.raw").value();
+  CHECK(stored.ends_with(text.substr(text.find("Variables:"))));  // the store's own Title and Date lines
+}
+
 // Regression (M9 R2 review): the folder was `root / job` with an unchecked
 // job id, so `../x` or an absolute id escaped the result store.
 TEST_CASE("ResultStore refuses a job id that is not one path component",

@@ -43,6 +43,11 @@ struct RawWriteOptions {
 /// SIM-RESULT-004 when a plot is empty or its vectors differ in length.
 [[nodiscard]] diag::Outcome<std::string> render_raw(const std::vector<Plot>& plots, const RawWriteOptions& options);
 
+/// One plot named `name` with these vectors, rendered without copying them
+/// into a Plot (same output as render_raw({Plot{name, vectors}}, options)).
+[[nodiscard]] diag::Outcome<std::string> render_raw(std::string_view name, const std::vector<Vector>& vectors,
+                                                    const RawWriteOptions& options);
+
 /// Parses a raw file of one or more plots, binary or ASCII. `name` prefixes
 /// the diagnostics (`<name>:<line>: expected "No. Points:"`, `<name>: binary
 /// data ends after point K of N`). A file whose data would take more than

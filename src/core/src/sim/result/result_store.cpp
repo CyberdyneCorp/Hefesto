@@ -22,6 +22,11 @@ diag::Diagnostic no_files() { return diag::make("SIM-RESULT-009", "the result st
 }  // namespace
 
 diag::Status ResultStore::write_raw(const JobId& job, const Plot& plot) const {
+  return write_raw(job, plot.name, plot.vectors);
+}
+
+diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name,
+                                    const std::vector<Vector>& vectors) const {
   if (files == nullptr) {
     return no_files();
   }
@@ -30,7 +35,7 @@ diag::Status ResultStore::write_raw(const JobId& job, const Plot& plot) const {
   }
   RawWriteOptions options;
   options.title = job;
-  auto text = render_raw({plot}, options);
+  auto text = render_raw(plot_name, vectors, options);
   if (!text.ok()) {
     return text.error();
   }
