@@ -267,7 +267,7 @@ void add_in_plane_order(const Context& ctx, const NodeTileAccumulator& acc, Node
       if (const Node n = ctx.node(plane, t, t.right_side)) {
         acc.add(NodeTile{plane, t, t.right_side}, nodes[*n], *n);
       }
-      return true;
+      return !ctx.stopped();
     });
   }
 }
@@ -276,9 +276,9 @@ void add_in_plane_order(const Context& ctx, const NodeTileAccumulator& acc, Node
 /// recorded them, so the floating-point sums are Magic's (sky130 a221o_1
 /// a_109_297#: 0 in that order, 1.86517e-14 in plane order). A tile is
 /// added to the node the pass found it in; the node lookup must agree.
-void add_in_visit_order([[maybe_unused]] const Context& ctx, const NodeTileAccumulator& acc,
+void add_in_visit_order(const Context& ctx, const NodeTileAccumulator& acc,
                         std::span<const std::vector<NodeTile>> order, NodeRegionList& nodes) {
-  for (std::size_t k = 0; k < order.size() && k < nodes.size(); ++k) {
+  for (std::size_t k = 0; k < order.size() && k < nodes.size() && !ctx.stopped(); ++k) {
     const std::size_t n = node_index(nodes.size(), k);
     for (const NodeTile& t : order[k]) {
       assert(ctx.node(t.plane, t.tile, t.right_side) == Node{n});

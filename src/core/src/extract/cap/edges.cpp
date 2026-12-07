@@ -433,7 +433,7 @@ void couple_plane(const Context& ctx, tech::PlaneId plane, const Kinds& kinds) {
   ctx.plane(plane).enumerate(ctx.search_area(), t.side_types[plane], [&](const db::TileView& tile) {
     const tech::TileType type = side_type(tile, tile.right_side);
     enum_perimeter(ctx, kinds, plane, tile, tile.right_side, t.side_edges[type]);
-    return true;
+    return !ctx.stopped();
   });
 }
 

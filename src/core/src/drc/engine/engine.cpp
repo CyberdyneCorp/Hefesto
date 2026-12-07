@@ -204,12 +204,18 @@ void commit(editor::EditorState& editor, const SquareResult& result) {
   editor.drc.events.publish_square(*result.cell, result.square);
 }
 
-diag::Status catchup(editor::EditorState& editor, diag::DiagnosticSink* messages) {
+diag::Status catchup(editor::EditorState& editor, diag::DiagnosticSink* messages,
+                     const std::atomic<bool>* interrupt) {
   if (editor.drc.pending.empty()) {
     return diag::Done{};
   }
   editor.drc.events.publish_state(CheckerState::busy);
-  while (std::optional<SquareResult> r = process_square(editor)) {
+  const CancelToken cancel{interrupt};
+  while (!cancel.requested()) {
+    const std::optional<SquareResult> r = process_square(editor, cancel);
+    if (!r) {
+      break;  // nothing pending, or the interrupt stopped the square
+    }
     commit(editor, *r);
     if (!r->cell_done) {
       after_basic_check(editor, messages);  // DRCBasicCheck ends with drcCifCheck

@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "hefesto/mask/gen/progress.hpp"
+#include "hefesto/ui/diag_codes.hpp"
+#include "hefesto/ui/state.hpp"
 #include "run_fixture.hpp"
 
 using extcmd_test::mag;
@@ -90,4 +92,26 @@ TEST_CASE("an Interrupt taken at a tick inside the cell's passes keeps the previ
   CHECK(ticks >= 2);
   CHECK(s.read("leaf.ext") == "timestamp 1\nprevious\n");
   CHECK_FALSE(s.exists(".leaf.ext.hefesto-tmp"));
+}
+
+TEST_CASE("without a host, the session's interrupt stops extract all and keeps the previous .ext",
+          "[cap:extract-commands][req:Incremental extraction]") {
+  // Regression (m11-agent-mcp-server D20 cancel-extract): the inline run had
+  // no Progress, so neither Ctrl-C nor an MCP cancel (both raise
+  // interrupt_pending) stopped it; it ran to the end and wrote the .ext.
+  Session s;
+  s.load("leaf", kLeaf);
+  s.file("leaf.ext", "timestamp 1\nprevious\n");
+  hefesto::ui::state(s.editor).interrupt_pending = true;
+  const auto interrupted = s.run("extract all");
+  CHECK_FALSE(hefesto::ui::state(s.editor).interrupt_pending);  // the dispatcher took it
+  bool reported = false;
+  for (const auto& d : interrupted.diagnostics) {
+    reported = reported || d.code == hefesto::ui::codes::kInterrupted;
+  }
+  CHECK(reported);
+  CHECK(s.read("leaf.ext") == "timestamp 1\nprevious\n");
+  CHECK_FALSE(s.exists(".leaf.ext.hefesto-tmp"));
+  REQUIRE(s.run("extract all").ok());
+  CHECK(s.read("leaf.ext").rfind("timestamp 100", 0) == 0);
 }

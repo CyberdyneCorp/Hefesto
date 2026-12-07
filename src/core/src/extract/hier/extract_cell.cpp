@@ -30,6 +30,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -71,6 +73,21 @@ bool cancelled(const ExtractContext& ctx) {
     ctx.progress->tick();
   }
   return ctx.progress->cancelled();
+}
+
+// The poll of the tile loops inside a pass (NodePassOptions::stop,
+// CapInputs::stop): the flag at every tile, the host's tick at every
+// 1,024th (it is rate-limited but not free).
+std::function<bool()> tile_poll(const ExtractContext& ctx) {
+  if (ctx.progress == nullptr) {
+    return {};
+  }
+  return [progress = ctx.progress, count = std::uint32_t{0}]() mutable {
+    if ((++count & 1023U) == 0 && progress->tick) {
+      progress->tick();
+    }
+    return progress->cancelled();
+  };
 }
 
 void report(const ExtractContext& ctx, const diag::Diagnostic& d) {
@@ -228,6 +245,7 @@ diag::Status find_nodes(ExtractContext& ctx, const db::CellDef& cell, Basic& b, 
   b.finder.keep_clients = true;
   NodePassOptions options = node_pass_options(ctx, cell);
   options.record_tiles = true;  // substrate_caps sums each node in visit order
+  options.stop = tile_poll(ctx);
   auto found = b.finder.find_nodes(cell, *ctx.style, options);
   if (!found.ok()) {
     return found.error();
@@ -259,6 +277,7 @@ CapInputs cap_inputs(const ExtractContext& ctx, const db::CellDef& cell, const B
   in.options = &ctx.options;
   in.node_of = region_node_lookup(b.finder, cell, b.nodes.size());
   in.node_tiles = b.finder.node_tiles();
+  in.stop = tile_poll(ctx);
   return in;
 }
 
@@ -501,6 +520,9 @@ diag::Outcome<bool> extract_basic(ExtractContext& ctx, db::CellDef& cell, ExtWri
     return false;
   }
   write_basic(ctx, writer, cell, b, result);
+  if (cancelled(ctx)) {
+    return false;
+  }
   if (diag::Status s = write_subtree(ctx, writer, cell, b, result); !s.ok()) {
     return s.error();
   }

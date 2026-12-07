@@ -17,6 +17,9 @@
 #include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/tools/catalogue/catalogue.hpp"
 #include "hefesto/mcp/tools/catalogue/support.hpp"
+#include "hefesto/mcp/tools/read/region.hpp"
+#include "hefesto/db/cell.hpp"
+#include "hefesto/editor/editor_state.hpp"
 
 namespace {
 
@@ -152,6 +155,50 @@ TEST_CASE("query_region lists paint clipped to the region, labels and instances"
   const auto wrong = s.call("query_region", R"({"cell":"t","cursor":")" + other + R"("})");
   REQUIRE(wrong.ok());
   CHECK(wrong.value().is_error);
+}
+
+// Regression (D20 query-region-1m): query_region collected every item of
+// the cell before cutting the page; it now stops one item past the page,
+// with the same items and cursors as the whole listing.
+TEST_CASE("query_region stops one item past the page", "[cap:agent-mcp-server][req:Tool catalogue]") {
+  McpSession s;
+  s.edit_new("t");
+  for (int i = 0; i < 6; ++i) {
+    const std::string x = std::to_string(i * 20);
+    s.ok("box values " + x + "i 0i " + std::to_string(i * 20 + 10) + "i 10i; paint metal1");
+  }
+  s.ok("box values 5i 5i 5i 5i; label A n metal1");
+  const hefesto::db::CellDef& def = *s.editor().cells.find("t");
+  hefesto::mcp::read::RegionQuery q;
+  q.region = def.bbox();
+  const auto whole = hefesto::mcp::read::query(def, *s.editor().technology, q);
+  REQUIRE(whole.size() == 7);
+  for (std::size_t cap = 0; cap <= whole.size() + 1; ++cap) {
+    q.max_items = cap;
+    const auto cut = hefesto::mcp::read::query(def, *s.editor().technology, q);
+    REQUIRE(cut.size() == std::min(cap, whole.size()));
+    for (std::size_t i = 0; i < cut.size(); ++i) {
+      CHECK(cut[i].kind == whole[i].kind);
+      CHECK(cut[i].name == whole[i].name);
+      CHECK(cut[i].rect == whole[i].rect);
+    }
+  }
+  // Paged two at a time: every item once, the last page without a cursor.
+  std::string paged;
+  std::string cursor;
+  int pages = 0;
+  for (;; ++pages) {
+    const std::string args = cursor.empty() ? R"({"cell":"t","limit":2})"
+                                            : R"({"cell":"t","limit":2,"cursor":")" + cursor + R"("})";
+    const auto page = s.ok_call("query_region", args);
+    paged += text_of(page);
+    if (!page.structured.contains("nextCursor")) {
+      break;
+    }
+    cursor = page.structured.at("nextCursor").get<std::string>();
+  }
+  CHECK(pages == 3);
+  CHECK(paged == text_of(s.ok_call("query_region", R"({"cell":"t"})")));
 }
 
 TEST_CASE("list_labels and cell_info: script text, structured microns",
