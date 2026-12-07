@@ -604,7 +604,7 @@ def ihp_assembly_case(number: int, arguments: list[str], hefesto: str, *, descri
 
 def ring_outputs() -> list[Output]:
     return [*gds_outputs("sealring_complete.gds"),
-            Output("sealring_complete.ring.txt", "sealring_complete.gds", "ring-closed"),
+            Output("sealring_complete.ring.txt", "sealring_complete.gds", "ring-closed", GDS_MASKS),
             Output("extent.txt", "extent.txt", "bytes")]
 
 
