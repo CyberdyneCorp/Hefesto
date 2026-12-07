@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "org.example.bad",
+  "name": "Bad",
+  "version": "1.0.0",
+  "prefix": "magic",
+  "kind": "native",
+  "api": {
+    "major": 1,
+    "minorMin": 0
+  },
+  "platforms": [
+    "linux-x86_64",
+    "macos-arm64"
+  ],
+  "entry": {
+    "linux-x86_64": "bin/linux-x86_64/libbad.so",
+    "macos-arm64": "bin/macos-arm64/libbad.dylib"
+  },
+  "provides": [
+    "command"
+  ],
+  "permissions": [],
+  "license": "Apache-2.0"
+}

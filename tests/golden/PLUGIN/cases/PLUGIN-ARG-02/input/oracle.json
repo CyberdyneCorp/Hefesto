@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-ARG-02",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "fails with PLUGIN-CMD-002 naming `layer`",
+    "the handler is not called"
+  ],
+  "replayed_by": "tests/unit/plugin argument parsing test (task 8.2)",
+  "requirements": [
+    "Plugin command arguments and results"
+  ]
+}

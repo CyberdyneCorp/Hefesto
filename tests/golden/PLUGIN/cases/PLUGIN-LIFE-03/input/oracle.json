@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-LIFE-03",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "no third-party plugin is loaded: viafix::stitch is an unknown command"
+  ],
+  "replayed_by": "tests/unit/plugin lifecycle test (task 6.3) and the CLI flag test (task 6.6)",
+  "requirements": [
+    "Plugin lifecycle"
+  ]
+}

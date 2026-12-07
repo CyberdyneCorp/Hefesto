@@ -1,0 +1,17 @@
+{
+  "case": "PLUGIN-DIAG-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "viafix::diag -code DRC-RULE-001 -severity warning"
+  ],
+  "expected": [
+    "code PLUGIN-DIAG-001",
+    "severity warning",
+    "text contains DRC-RULE-001",
+    "origin names org.example.viafix"
+  ],
+  "replayed_by": "tests/unit/plugin diagnostics emitter test (task 3.4)",
+  "requirements": [
+    "Diagnostics from plugins"
+  ]
+}

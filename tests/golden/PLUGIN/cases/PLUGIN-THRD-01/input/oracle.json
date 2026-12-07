@@ -1,0 +1,16 @@
+{
+  "case": "PLUGIN-THRD-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "viafix::spawn -command {paint m1}"
+  ],
+  "expected": [
+    "run_command returns HF_E_WRONG_THREAD (-6)",
+    "no command runs; the layout is unchanged",
+    "viafix::spawn returns the status as an int: `-6`"
+  ],
+  "replayed_by": "tests/unit/plugin bridge thread test (task 8.1; fixture plugin_fixture_viafix)",
+  "requirements": [
+    "Command thread identity"
+  ]
+}

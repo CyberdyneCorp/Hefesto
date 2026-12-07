@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-SEC-09",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "viafix is not loaded",
+    "PLUGIN-SEC-004 names `layout.read`",
+    "viafix::stitch fails as unknown"
+  ],
+  "replayed_by": "CTest of LOADER task 6.6",
+  "requirements": [
+    "Grant and state store"
+  ]
+}

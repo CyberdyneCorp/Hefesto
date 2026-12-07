@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-DEP-02",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "PLUGIN-DEP-001 naming both requirements; A stays enabled",
+    "PLUGIN-DEP-003 listing the cycle from the smallest id"
+  ],
+  "replayed_by": "tests/unit/plugin resolution test (task 6.2)",
+  "requirements": [
+    "Dependency and version compatibility"
+  ]
+}

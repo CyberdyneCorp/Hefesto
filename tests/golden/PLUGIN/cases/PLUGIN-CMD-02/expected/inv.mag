@@ -1,0 +1,10 @@
+magic
+tech drctest
+timestamp 1796558843
+<< checkpaint >>
+rect 0 0 4 4
+rect 34 0 38 4
+rect 68 0 72 4
+<< metal2 >>
+rect 0 -10 1400 14
+<< end >>

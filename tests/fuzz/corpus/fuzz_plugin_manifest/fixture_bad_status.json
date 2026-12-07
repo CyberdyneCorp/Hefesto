@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "org.example.badstatus",
+  "name": "Bad status (test fixture)",
+  "version": "1.0.0",
+  "prefix": "badstatus",
+  "kind": "native",
+  "api": {
+    "major": 1,
+    "minorMin": 0
+  },
+  "platforms": [
+    "linux-x86_64",
+    "linux-aarch64",
+    "macos-arm64"
+  ],
+  "entry": {
+    "linux-x86_64": "bin/linux-x86_64/libbadstatus.so",
+    "linux-aarch64": "bin/linux-aarch64/libbadstatus.so",
+    "macos-arm64": "bin/macos-arm64/libbadstatus.dylib"
+  },
+  "provides": [
+    "command"
+  ],
+  "permissions": [],
+  "license": "Apache-2.0",
+  "authors": [
+    "The Hefesto Authors"
+  ]
+}

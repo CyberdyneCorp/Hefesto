@@ -1,0 +1,16 @@
+{
+  "case": "PLUGIN-SEC-07",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "viafix::run -line quit"
+  ],
+  "expected": [
+    "run_command returns HF_E_PERMISSION",
+    "PLUGIN-SEC-001 is emitted",
+    "the session continues"
+  ],
+  "replayed_by": "tests/unit/plugin command class test (task 7.3)",
+  "requirements": [
+    "Built-in command classes for plugins"
+  ]
+}
