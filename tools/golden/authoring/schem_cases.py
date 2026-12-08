@@ -1046,9 +1046,10 @@ mkdir -p /work/osdi
               f'> /work/runs/openvaf-{m}.log 2>&1 || echo "openvaf {m} failed"\n' for m, src in IHP_MODULES.items())
 NGSPICE_LOG = ("ngspice.txt", "out/ngspice.txt", "bytes",
                [r"regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$",
-                # ngspice's transient progress lines, whose number and place vary from run to run (verify runs
-                # 46806285994, 46807781960): every run of blank or progress lines becomes one token
-                r"regex:(?:\n[ \t\r]*(?:Reference value :[^\n]*)?)+(?=\n)"])
+                # ngspice's transient progress fragments, whose number and place vary from run to run (verify
+                # runs 46806285994, 46807781960), up to their carriage return, and blank lines; the text after
+                # the carriage return stays (verify run 47812300397)
+                "ngspice-progress"])
 
 # Tcl helpers of the xschem passes: the text records of a schematic or symbol file (a 'T {text} ...' record is a
 # Tcl list, completed over lines with 'info complete'), and the display value of a text: xschem translate, then,
