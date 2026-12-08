@@ -90,16 +90,21 @@ Compatibility: native
 ### Requirement: New-project command and atomic creation
 The new-project wizard SHALL have these steps: Template, PDK, Location, Settings and Review. The Review step SHALL list the files to be written and the equivalent command. The project name SHALL match `[A-Za-z][A-Za-z0-9_]{0,63}`; it SHALL also be the top cell name. The project folder SHALL be absent or empty. The defaults SHALL be `magic-compat` ON and the agent provider `none`.
 
-The wizard SHALL issue the command `project new -template <id> -pdk <name>[@<version>] [-units <units>] [-magic-compat on|off] <folder>`, which is also available to scripts and as `hefesto-cli --new-project <folder> --template <id> --pdk <name>[@<version>]`. The project SHALL be written into a temporary sibling folder and renamed into place, so that a failed or cancelled creation leaves no partial project.
+The wizard SHALL issue the command `project new -template <id> -pdk <name>[@<version>] [-units <units>] [-magic-compat on|off] [-agent <provider>] <folder>`, which is also available to scripts and as `hefesto-cli --new-project <folder> --template <id> --pdk <name>[@<version>]`. The project SHALL be written into a temporary sibling folder and renamed into place, so that a failed or cancelled creation leaves no partial project.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-147)
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-147, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-244)
 
 #### Scenario: Folder not empty
 - **GIVEN** a folder that holds a file
 - **WHEN** `project new -template analog-block -pdk sky130A <folder>` runs
 - **THEN** the command SHALL fail with an `OPS-PROJECT` diagnostic naming the folder, and nothing SHALL be written
+
+#### Scenario: Agent provider from the Settings step
+- **GIVEN** the agent provider `offline` chosen in the wizard's Settings step
+- **WHEN** the wizard issues `project new ... -agent offline <folder>`
+- **THEN** the project file SHALL record `agent-provider` `offline`; a provider name outside `[a-z][a-z0-9-]{0,31}` SHALL fail with an `OPS-PROJECT` diagnostic and nothing SHALL be written; the provider `none` SHALL add no option and write nothing
 
 #### Scenario: Same result from the wizard and the CLI
 - **WHEN** the same template, PDK, version and settings are chosen in the wizard and given to `hefesto-cli --new-project`

@@ -1485,3 +1485,58 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Build them now.
 - Recommendation: (a). There is no iPad shell before M14.
 - Resolution: approved 2026-12-06 with (a): the coverage report lists the iPadOS requirements as M14.
+
+### Q-TAPEOUT-239: Who may change operations consent from a command
+- Kind: behaviour
+- Status: proposed 2026-12-06 (raised by the review of the m13-operations round-1 pull request; implemented with the recommendation, awaiting the user)
+- Question: The desktop's first-launch sheet and Settings > Privacy & Updates issue `preferences set <key> <value>`, `preferences firstlaunch done` and `updates channel <name>`. No row decided the `preferences` command, and as an ordinary script command any sourced script, project or PDK startup file, plugin or agent could turn sending on and mark the sheet answered, bypassing Q-TAPEOUT-126 and -127.
+- Options:
+  - (a) Both modes: the `preferences` command exists (`set` for the four consent keys only, `firstlaunch done`, `preview crash-report|telemetry|update-check`). The three consent changes run only from the user's own action, origin `gui` (desktop controls and the console) or `cli` (a line typed at `hefesto-cli`); any other origin (a script file, a plugin, an agent, internal) gets OPS-CONSENT-006 and nothing is saved. Reading (`preview`, `updates channel` with no name, `updates status`) works from every origin.
+  - (b) Only `gui`.
+  - (c) No restriction.
+- Recommendation: (a). The `cli` origin is a person typing at the prompt; command-line flags never prompt (Q-TAPEOUT-131).
+
+### Q-TAPEOUT-240: Tcl names of the operations commands in both modes
+- Kind: compat
+- Status: proposed 2026-12-06 (raised by the review of the m13-operations round-1 pull request; round 1 ships option (b), awaiting the user)
+- Question: `project`, `crashreport`, `telemetry`, `updates` and `preferences` are exact-name `*script` procedures (Magic's abbreviations unchanged). Round 1 also makes them global Tcl commands in both modes, so with `magic-compat` ON they appear in `info commands` and clash with a user `proc project` or `proc preferences`, which Magic 8.3.694 does not have.
+- Options:
+  - (a) `magic-compat` ON: only `magic::<name>` (and `*script`), as Magic has none of them; OFF: also global. Scripts that must run in both modes call `magic::project`.
+  - (b) Global in both modes (round 1).
+- Recommendation: (a), per the standing rule (ON copies Magic, OFF the intended thing). It needs a mode-aware global-name hook in the script binding (`src/core/src/script/binding/bind.cpp`, owned by the script area).
+
+### Q-TAPEOUT-241: Name of the update command
+- Kind: compat
+- Status: proposed 2026-12-06 (implemented with the recommendation in round 1, awaiting the user)
+- Question: The specs name an update check but no command. In Magic `update` abbreviates `updatedisplay`.
+- Options:
+  - (a) `updates check|status|channel`; `update` keeps Magic's meaning in both modes.
+  - (b) `update ...`, shadowing Magic's abbreviation.
+- Recommendation: (a).
+
+### Q-TAPEOUT-242: Site layer values, malformed site file and other layers
+- Kind: behaviour
+- Status: proposed 2026-12-06 (implemented with the recommendation in round 1, awaiting the user)
+- Question: The spec says the site (administrator) layer "MAY force `never` or `off`". It does not say whether it may force `ask` or `stable`, what a malformed site file does, or what happens to a consent value found in a project, PDK or session layer.
+- Options:
+  - (a) The site file is `/Library/Application Support/Hefesto/site.json` (macOS) or `/etc/hefesto/site.json`. A site value applies only when it is more restrictive than the user's, in the order never < ask < always, off < on, and stable < beta (so it may force `ask` and `stable` too). A malformed or over-64-KiB site file restricts every setting (never, off, off, stable) with OPS-CONSENT-004 until fixed. Values in the project, PDK or session layers are ignored with the Hefesto-only warning OPS-CONSENT-001.
+  - (b) Only `never`/`off`; a malformed site file is ignored.
+- Recommendation: (a): fail closed, and the administrator can keep the beta channel and automatic sending away. Once approved the spec "Operations settings and consent" gets the wording and a scenario.
+
+### Q-TAPEOUT-243: State folder override
+- Kind: platform
+- Status: proposed 2026-12-06 (implemented with the recommendation in round 1, awaiting the user)
+- Question: Tests and portable installs need another app state folder than D-8's. Round 1 reads `HEFESTO_STATE_DIR` in every build, release included.
+- Options:
+  - (a) `HEFESTO_STATE_DIR`, when set and non-empty, replaces the D-8 folder in every build (portable installs).
+  - (b) Test builds only (`HEFESTO_OPS_TEST=ON`).
+- Recommendation: (a). It only moves files the user already owns; the site file stays at its fixed path, so the override cannot lift an administrator restriction.
+
+### Q-TAPEOUT-244: Agent provider option of `project new`
+- Kind: behaviour
+- Status: proposed 2026-12-06 (implemented with the recommendation, awaiting the user)
+- Question: Q-TAPEOUT-147's Settings step chooses an agent provider (default `none`), but the decided command `project new ... [-units] [-magic-compat] <folder>` has no option for it, so the wizard's command failed for any other provider.
+- Options:
+  - (a) `project new ... [-agent <provider>] <folder>`: a name `[a-z][a-z0-9-]{0,31}` recorded as the project setting `agent-provider`; `none` adds no option and writes nothing; a bad name fails with OPS-PROJECT-007 before anything is written. `hefesto-cli --new-project` has no flag for it yet (as for `-units`).
+  - (b) Drop the provider from the wizard until M11 defines providers.
+- Recommendation: (a). The spec "New-project command and atomic creation" carries the option and the scenario "Agent provider from the Settings step".

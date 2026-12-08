@@ -63,6 +63,8 @@ jobs:
         run: python3 -m unittest discover -s bench/lefdef/tests -v
       - name: Unit tests of the OASIS reference-file script
         run: python3 -m unittest discover -s tests/data/oasis/codec -v
+      - name: Unit tests of the packaging and operations tools
+        run: python3 -m unittest discover -s tools/ops/tests -v
       - name: SPDX Apache-2.0 headers on first-party files
         run: python3 scripts/check_license_headers.py
       - name: Every pinned dependency is in THIRD_PARTY_NOTICES.md
@@ -1062,7 +1064,7 @@ jobs:
   gpu-readback-lavapipe:
     name: linux-x64 GPU readback (lavapipe)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45  # cold-cache build plus the render tests (24 min on main 2026-12-07, cancelled at 30 on PR legs)
     env:
       CC: gcc-14
       CXX: g++-14
@@ -1138,13 +1140,15 @@ jobs:
           # The M4 areas must stay in the comparison (m4-scripting task 13.6), and MASK
           # once its expected outputs exist (m5-mask-gds-cif task 15.4), and LEFDEF and OASIS
           # (m6-lef-def-oasis task 17.4), and EXTRACT and NETLIST (m7-extraction task 19.4).
-          # The SCHEM cases with xschem PDK inputs ([reference] xschem_sets in case.toml) run only on the legs
-          # that restore the xschem sets (matrix `xschem`); the other legs skip them as whole cases. The
-          # reference and the other `xschem` legs must run them (--must-run; keep the list in step with the matrix).
+          # The cases with xschem PDK inputs ([reference] xschem_sets in case.toml; SCHEM, and OPS for the
+          # analog-block templates) run only on the legs that restore the xschem sets (matrix `xschem`); the
+          # other legs skip them as whole cases. The reference and the other `xschem` legs must run them
+          # (--must-run; keep the list in step with the matrix).
           skip=()
-          for toml in tests/golden/SCHEM/cases/*/case.toml; do
+          for toml in tests/golden/*/cases/*/case.toml; do
             if grep -q '^xschem_sets *=' "$toml"; then
-              skip+=(--may-skip "SCHEM/$(basename "$(dirname "$toml")")")
+              case_dir=$(dirname "$toml")
+              skip+=(--may-skip "$(basename "$(dirname "$(dirname "$case_dir")")")/$(basename "$case_dir")")
             fi
           done
           python3 scripts/compare_golden_outputs.py --require-area SCRIPT --require-area DESKTOP --require-area MASK \
@@ -1159,7 +1163,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The suite takes about 28 minutes on a fast runner and passed 45 on slow
     # ones (6,600+ tests at ~1 s each under ASan); 75 leaves headroom.
-    timeout-minutes: 120  # build plus about 60-75 min of tests (76 min on 2026-12-05, cancelled at 75)
+    timeout-minutes: 180  # build plus tests: 110 min on main 2026-12-07, cancelled at 120 on PR legs with a cold ccache
     env:
       CC: clang-18
       CXX: clang++-18
@@ -1202,7 +1206,7 @@ jobs:
   tsan:
     name: linux-tsan (Clang, ThreadSanitizer)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120  # build, tests and the desktop shell pass (cancelled at 90 on 2026-12-05)
+    timeout-minutes: 180  # build, tests and the desktop shell pass: 80 min on main 2026-12-07, cancelled at 120 on PR legs
     env:
       CC: clang-18
       CXX: clang++-18
@@ -1251,7 +1255,7 @@ jobs:
   fuzz:
     name: fuzz (libFuzzer, 60 s per target)
     runs-on: ubuntu-24.04
-    timeout-minutes: 150  # every fuzz_* target x 60 s (about 70 min since m13-plugins), plus a build of up to an hour
+    timeout-minutes: 180  # every fuzz_* target x about 61 s plus a cold build of up to 75 min (2026-12-07)
     env:
       FUZZ_SECONDS: "60"
     steps:

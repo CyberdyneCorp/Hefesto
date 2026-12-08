@@ -110,18 +110,23 @@ Crash reporting, telemetry and update checks SHALL be governed by these settings
 | `updates.check` | `on`, `off` | `on` |
 | `updates.channel` | `stable`, `beta` | `stable` |
 
-The settings SHALL be read from the user settings layer only (capability `hefesto-settings`). The site layer MAY force `never` or `off`, and SHALL NOT turn sending on. A project file SHALL NOT set them, and preference sync SHALL NOT carry them.
+The settings SHALL be read from the user settings layer only (capability `hefesto-settings`). The site layer MAY force `never` or `off`, and SHALL NOT turn sending on. A project file SHALL NOT set them, and preference sync SHALL NOT carry them. A command that changes them, or records the first-launch sheet as answered, SHALL run only from the user's own action (a desktop control, the console, a line typed at `hefesto-cli`); from a script file, a plugin or an agent it SHALL fail and save nothing.
 
 At the first desktop launch a "Privacy and updates" sheet SHALL show the three choices with their defaults and the data categories of each. Closing the sheet SHALL keep the defaults. No network request of any kind SHALL be made before the sheet is answered or closed. The headless CLI SHALL NOT show the sheet.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-126, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-127)
+(Hefesto decision: docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-126, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-127, docs/decisions/open-questions/TAPEOUT.md#Q-TAPEOUT-239)
 
 #### Scenario: No request before the first-launch sheet
 - **GIVEN** a fresh desktop installation with update checks on by default
 - **WHEN** the app starts and the "Privacy and updates" sheet is still open
 - **THEN** no update check, crash report or telemetry request SHALL have been made
+
+#### Scenario: A script cannot turn sending on
+- **GIVEN** a project startup script that runs `preferences set privacy.telemetry on`, `preferences firstlaunch done` and `updates channel beta`
+- **WHEN** the project opens, in either `magic-compat` mode
+- **THEN** each command SHALL fail with `OPS-CONSENT-006`, and the user preferences and the first-launch state SHALL be unchanged
 
 #### Scenario: Administrator restricts telemetry
 - **GIVEN** the site layer sets `privacy.telemetry` to `off` and the user layer sets it to `on`

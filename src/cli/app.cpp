@@ -56,6 +56,10 @@
 #include "plugin_mode.hpp"
 #include "options.hpp"
 #include "tcl_lines.hpp"
+#include "hefesto/ops/cmd/cli.hpp"
+#include "hefesto/ops/cmd/project.hpp"
+#include "hefesto/ops/consent/consent.hpp"
+#include "hefesto/platform_ops/crash_handler.hpp"
 
 #include <unistd.h>
 
@@ -322,6 +326,9 @@ class Session {
       face_log_ = std::make_unique<view3d::FaceLogDisplay>(services_.files(), *path, nullptr, face_log_errors_.get());
       editor_.view3d.display = face_log_.get();
     }
+    // m13-operations design D2, D6: the crash record's ring of the last
+    // diagnostic codes (codes and severities only).
+    dispatcher_->add_sink(platform_ops::crash_code_sink());
   }
 
   Session(const Session&) = delete;
@@ -341,6 +348,10 @@ class Session {
     }
     start_plugins();  // m13-plugins design D4: plugins are initialized before the first document
     run_startup(startup);
+    // m13-operations Q-TAPEOUT-126: operations settings outside the user layer are ignored.
+    for (const auto& ignored : ops::consent::ignored_layer_values(editor_.settings)) {
+      dispatcher_->report(ignored);
+    }
     if (options_.netgen_mode) {
       print_netgen_banner();
     }
@@ -936,6 +947,30 @@ std::optional<app::StartupOptions> startup_options(const Options& options, const
   return startup;
 }
 
+// The operations flags (m13-operations design D3): each hands its
+// arguments to one function in hefesto/ops/cmd/ and exits with its status;
+// nullopt when none was given.
+std::optional<int> run_ops_flags(const Options& options, std::FILE* out, std::FILE* err) {
+  StreamSink sink{err, options.diagnostics};
+  const ops::cmd::CliIo io{[out](std::string_view line) { print_line(out, line); }, sink};
+  if (options.new_project) {
+    return ops::cmd::run_new_project_cli(*options.new_project, io);
+  }
+  if (options.crash_reports) {
+    return ops::cmd::run_crash_reports_cli(*options.crash_reports, io);
+  }
+  if (options.telemetry) {
+    return ops::cmd::run_telemetry_cli(*options.telemetry, io);
+  }
+  if (options.check_system) {
+    return ops::cmd::run_check_system_cli(io);
+  }
+  if (options.check_updates) {
+    return ops::cmd::run_check_updates_cli(*options.check_updates, io);
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 int run(std::span<const std::string_view> args, std::FILE* out, std::FILE* err) {
@@ -954,6 +989,9 @@ int run(std::span<const std::string_view> args, std::FILE* out, std::FILE* err) 
   }
   if (parsed.options.strip_reflibs) {
     return run_strip_reflibs(parsed.options, out, err);
+  }
+  if (const auto status = run_ops_flags(parsed.options, out, err)) {
+    return *status;
   }
   const script::ScriptHostCommandLine host =
       parsed.options.magic_mode ? script_host_line(parsed.options) : script::ScriptHostCommandLine{};
