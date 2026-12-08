@@ -104,6 +104,59 @@ class WallReference(unittest.TestCase):
             self.assertIsNone(BENCH.ngspice_wall_time(str(silent), work, "inv"))  # no result file: a failed run
 
 
+class Bounded(unittest.TestCase):
+    """Regression (PR #190, perf run 47812300406): the Linux sim-bench step ran 96 silent minutes into the
+    job timeout. Every tool run is bounded, killed with its workers past the bound, and logged."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = Path(self.tmp.name)
+        self.saved = BENCH.RUN_TIMEOUT
+
+    def tearDown(self):
+        BENCH.RUN_TIMEOUT = self.saved
+        self.tmp.cleanup()
+
+    def tool(self, body):
+        path = self.work / "tool"
+        path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    def test_a_stuck_tool_and_its_workers_are_killed(self):
+        import time
+        BENCH.RUN_TIMEOUT = 0.5
+        # The child holds the output pipe open: killing only the tool would leave communicate() waiting.
+        tool = self.tool("sleep 30 &\nsleep 30")
+        started = time.perf_counter()
+        self.assertIsNone(BENCH.run_tool([tool], self.work, "stuck"))
+        self.assertIsNone(BENCH.ngspice_wall_time(tool, self.work, "inv"))
+        self.assertIsNone(BENCH.ngspice_time(tool, self.work, "inv"))
+        self.assertIsNone(BENCH.hefesto_time(tool, self.work, "inv"))
+        self.assertLess(time.perf_counter() - started, 15.0)
+
+    def test_a_tool_reading_stdin_sees_end_of_file(self):
+        BENCH.RUN_TIMEOUT = 10.0
+        elapsed, proc = BENCH.run_tool([self.tool("cat; echo done")], self.work, "stdin")
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(proc.stdout, "done\n")
+
+    def test_runs_print_progress(self):
+        import contextlib
+        import io
+        BENCH.RUN_TIMEOUT = 10.0
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            BENCH.run_tool([self.tool("exit 3")], self.work, "ngspice wall inv")
+        self.assertIn("sim-bench: ngspice wall inv ...", err.getvalue())
+        self.assertIn("sim-bench: ngspice wall inv exit 3 in", err.getvalue())
+
+    def test_timeout_option(self):
+        self.assertEqual(BENCH.parse_args(["--ngspice", "n", "--work", "w"]).timeout, 1800.0)
+        self.assertEqual(BENCH.parse_args(["--ngspice", "n", "--work", "w", "--timeout", "60"]).timeout, 60.0)
+
+
 class Runs(unittest.TestCase):
     def test_median_skips_failed_runs(self):
         self.assertEqual(BENCH.median_or_none([None, 2.0, 4.0]), 3.0)

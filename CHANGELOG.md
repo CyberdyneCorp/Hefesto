@@ -16,6 +16,7 @@ release notices.
 
 - **The simulation worker is confined further:** on Linux it can no longer open Unix sockets or use io_uring, on Linux and macOS it can signal only itself, and a read-only PDK folder inside the job folder is refused on Linux instead of staying writable.
 - A simulation job's result reaches the session and `result.raw` faster: the worker frames copy doubles in bulk and are sent from the engine's arrays with one `writev`, the raw writer fills its binary block in point runs, the job manager takes the vectors instead of copying them, and the job store no longer copies them before writing (`sim-bench` rc1000 overhead 39 % to 11.5 % on the M3 Pro together with the worker start before the first job; the 10 % gate is still not met).
+- `sim-bench` bounds every hefesto-cli and ngspice run (`--timeout`, default 1800 s; the run and its workers are killed and the bench ends with status 2) and logs each run on stderr; the `perf.yml` job's limit is 180 minutes, as the wall-time reference's three ngspice sweeps took the step past 120.
 - The Beta `lvs` step compares with the schematic's LVS netlist (the IHP step no longer reports property errors from simulation-only parameters).
 
 ## Unreleased (M13: plugins, round 1)

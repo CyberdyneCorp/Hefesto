@@ -401,9 +401,11 @@ ctest --test-dir build/macos-debug -L beta --output-on-failure
 ```
 
 `bench/lvs/lvs_bench.py` (LVS instruction counts against netgen, callgrind, x86_64 runner) and
-`bench/sim/sim_bench.py` (simulation overhead against ngspice's `rusage`, Monte Carlo scaling,
-`measured` storage) are the M9 benchmarks (design D21); `perf.yml` jobs `lvs-bench` and `sim-bench`
-run them, and their scripts say how to run them locally.
+`bench/sim/sim_bench.py` (simulation overhead against the standalone ngspice executable's batch wall
+time, Q-SIM-32; Monte Carlo scaling; `measured` storage) are the M9 benchmarks (design D21); `perf.yml`
+jobs `lvs-bench` and `sim-bench` run them, and their scripts say how to run them locally. `sim_bench.py`
+prints a progress line on stderr for every tool run and kills a run (with its workers) past `--timeout`
+seconds (default 1800), which ends the bench with exit status 2.
 
 ### Replacing the ngspice library
 

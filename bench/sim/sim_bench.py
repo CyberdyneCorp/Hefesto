@@ -28,7 +28,12 @@ physical cores - 1); each speed-up must be at least 0.6 x w.
 (D-24 default decision), reported to the user.
 
   python3 bench/sim/sim_bench.py --cli <hefesto-cli beside hefesto-simd> --ngspice <ngspice> --work <dir>
-         [--host <name>] [--workers W] [--json <report>] [--summary <file>]
+         [--host <name>] [--workers W] [--timeout S] [--json <report>] [--summary <file>]
+
+Every hefesto-cli and ngspice run is bounded by --timeout seconds (default 1800; the 1 000-run jobs take
+about 560 s on the 4-vCPU Linux runner): a run past it is killed with its whole process group (the
+hefesto-simd workers too) and counts as a failed measurement, so a stuck tool ends the bench with
+verdict 2 instead of running into the CI job timeout. Each run prints a progress line on stderr.
 
 Exit status: 0 every gate met, 1 a gate not met, 2 a measurement failed.
 """
@@ -38,6 +43,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import statistics
 import subprocess
 import sys
@@ -48,6 +54,7 @@ OVERHEAD_LIMIT = 0.10
 SCALING_FACTOR = 0.6
 POINTS = 1000
 SAMPLES = 1000
+RUN_TIMEOUT = 1800.0  # seconds per tool run; --timeout overrides it
 
 INV = """* sim-bench inverter
 .model nch nmos level=1 vto=0.5 kp=200u
@@ -76,6 +83,32 @@ def rc_ladder(rin: str = "1k", save: str = "") -> str:
 # every point whatever `-keep` says (open item for SIMADV) and ngspice keeps as one plot per run.
 DECKS = {"inv": INV, "rc1000": rc_ladder(), "sweep": rc_ladder("{rin}", save="n500")}
 ANALYSIS = re.compile(r"Total analysis time \(seconds\)\s*=\s*([0-9.eE+-]+)")
+
+
+# ------------------------------------------------------------------ runs
+
+def progress(message: str) -> None:
+    """One progress line on stderr, flushed so a CI log shows where a long bench is."""
+    print(f"sim-bench: {message}", file=sys.stderr, flush=True)
+
+
+def run_tool(command: list[str], cwd: Path, label: str) -> tuple[float, subprocess.CompletedProcess] | None:
+    """Runs one tool with stdin closed, its output captured and RUN_TIMEOUT as its bound; the wall time
+    and the finished process, or None when it ran past the bound (its process group is killed)."""
+    progress(f"{label} ...")
+    started = time.perf_counter()
+    with subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, start_new_session=True) as proc:
+        try:
+            out, err = proc.communicate(timeout=RUN_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)  # the tool and every worker it started
+            proc.communicate()
+            progress(f"{label} timed out after {RUN_TIMEOUT:.0f} s and was killed")
+            return None
+    elapsed = time.perf_counter() - started
+    progress(f"{label} exit {proc.returncode} in {elapsed:.2f} s")
+    return elapsed, subprocess.CompletedProcess(command, proc.returncode, out, err)
 
 
 # ------------------------------------------------------------------ ngspice
@@ -118,9 +151,10 @@ def ngspice_wall_time(ngspice: str, work: Path, name: str) -> float | None:
     command, raw = ngspice_command(ngspice, work, name)
     if raw is not None and raw.exists():
         raw.unlink()
-    started = time.perf_counter()
-    proc = subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=3600, check=False)
-    elapsed = time.perf_counter() - started
+    ran = run_tool(command, work, f"ngspice wall {name}")
+    if ran is None:
+        return None
+    elapsed, proc = ran
     if proc.returncode != 0 or (raw is not None and not raw.is_file()):
         print(proc.stdout[-2000:] + proc.stderr[-2000:], file=sys.stderr)
         return None
@@ -130,8 +164,10 @@ def ngspice_wall_time(ngspice: str, work: Path, name: str) -> float | None:
 def ngspice_time(ngspice: str, work: Path, name: str) -> float | None:
     deck = work / f"ref_{name}.cir"
     deck.write_text(ngspice_deck(name), encoding="utf-8")
-    proc = subprocess.run([ngspice, "-b", str(deck)], cwd=work, capture_output=True, text=True, timeout=3600,
-                          check=False)
+    ran = run_tool([ngspice, "-b", str(deck)], work, f"ngspice analysis {name}")
+    if ran is None:
+        return None
+    proc = ran[1]
     match = ANALYSIS.search(proc.stdout + proc.stderr)
     return float(match.group(1)) if match else None
 
@@ -161,10 +197,10 @@ def write_deck(work: Path, name: str) -> None:
 
 
 def wall_time(cli: str, work: Path, script: Path) -> float | None:
-    started = time.perf_counter()
-    proc = subprocess.run([cli, "--no-log", str(script)], cwd=work, capture_output=True, text=True, timeout=7200,
-                          check=False)
-    elapsed = time.perf_counter() - started
+    ran = run_tool([cli, "--no-log", str(script)], work, f"hefesto {script.stem}")
+    if ran is None:
+        return None
+    elapsed, proc = ran
     if proc.returncode != 0:
         print(proc.stdout[-2000:] + proc.stderr[-2000:], file=sys.stderr)
         return None
@@ -297,13 +333,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--host", default="local")
     parser.add_argument("--workers", type=int, default=default_workers())
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--timeout", type=float, default=RUN_TIMEOUT,
+                        help="seconds one hefesto-cli or ngspice run may take before it is killed")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--summary", type=Path)
     return parser.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
+    global RUN_TIMEOUT
     args = parse_args(argv)
+    RUN_TIMEOUT = args.timeout
     args.work = args.work.resolve()
     args.ngspice = str(Path(args.ngspice).resolve())  # the runs' working folder is --work
     args.work.mkdir(parents=True, exist_ok=True)
@@ -313,8 +353,11 @@ def main(argv: list[str]) -> int:
         print("sim_bench: --cli or --build-dir is required", file=sys.stderr)
         return 2
     started = time.time()
-    report = {"host": args.host, "workers": args.workers, "overhead": measure_overheads(args),
-              "scaling": measure_scaling(args), "storage": measure_storage(args)}
+    report = {"host": args.host, "workers": args.workers}
+    for part, measure in (("overhead", measure_overheads), ("scaling", measure_scaling),
+                          ("storage", measure_storage)):
+        progress(f"== {part} ({time.time() - started:.0f} s elapsed)")
+        report[part] = measure(args)
     report["elapsed_s"] = round(time.time() - started, 1)
     text = summary(report)
     print(text)
