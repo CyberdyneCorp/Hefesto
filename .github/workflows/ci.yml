@@ -1088,7 +1088,7 @@ jobs:
   gpu-readback-lavapipe:
     name: linux-x64 GPU readback (lavapipe)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45  # cold-cache build plus the render tests (24 min on main 2026-12-07, cancelled at 30 on PR legs)
     env:
       CC: gcc-14
       CXX: g++-14
@@ -1187,7 +1187,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The suite takes about 28 minutes on a fast runner and passed 45 on slow
     # ones (6,600+ tests at ~1 s each under ASan); 75 leaves headroom.
-    timeout-minutes: 120  # build plus about 60-75 min of tests (76 min on 2026-12-05, cancelled at 75)
+    timeout-minutes: 180  # build plus tests: 110 min on main 2026-12-07, cancelled at 120 on PR legs with a cold ccache
     env:
       CC: clang-18
       CXX: clang++-18
@@ -1230,7 +1230,7 @@ jobs:
   tsan:
     name: linux-tsan (Clang, ThreadSanitizer)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120  # build, tests and the desktop shell pass (cancelled at 90 on 2026-12-05)
+    timeout-minutes: 180  # build, tests and the desktop shell pass: 80 min on main 2026-12-07, cancelled at 120 on PR legs
     env:
       CC: clang-18
       CXX: clang++-18
@@ -1279,7 +1279,7 @@ jobs:
   fuzz:
     name: fuzz (libFuzzer, 60 s per target)
     runs-on: ubuntu-24.04
-    timeout-minutes: 150  # every fuzz_* target x 60 s (about 70 min since m13-plugins), plus a build of up to an hour
+    timeout-minutes: 180  # every fuzz_* target x about 61 s plus a cold build of up to 75 min (2026-12-07)
     env:
       FUZZ_SECONDS: "60"
     steps:
