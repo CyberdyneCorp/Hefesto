@@ -72,16 +72,20 @@ class WallReference(unittest.TestCase):
 
     def test_overhead_uses_the_median_wall_time(self):
         calls = iter([0.30, None, 0.10, 0.20])
-        saved = (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS)
+        saved = (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS,
+                 BENCH.ngspice_memory_time)
         try:
             BENCH.DECKS = {"inv": BENCH.INV}
+            BENCH.ngspice_memory_time = lambda *a, **k: 0.25
             BENCH.hefesto_time = lambda *a, **k: 0.22
             BENCH.ngspice_wall_time = lambda *a, **k: next(calls)
             BENCH.ngspice_time = lambda *a, **k: 0.05
             args = type("Args", (), {"cli": "cli", "ngspice": "ng", "work": Path("/w"), "repeat": 4})()
             result = BENCH.measure_overheads(args)["inv"]
         finally:
-            BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS = saved
+            (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS,
+             BENCH.ngspice_memory_time) = saved
+        self.assertAlmostEqual(result["diagnostics"]["ngspice_memory_s"], 0.25)  # information only
         self.assertAlmostEqual(result["ngspice_wall_s"], 0.20)  # median of the runs that finished
         self.assertAlmostEqual(result["overhead"], 0.10)        # (0.22 - 0.20) / 0.20, not against 0.05
         self.assertAlmostEqual(result["analysis_s"], 0.05)      # reported only
@@ -102,6 +106,69 @@ class WallReference(unittest.TestCase):
             silent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             silent.chmod(0o755)
             self.assertIsNone(BENCH.ngspice_wall_time(str(silent), work, "inv"))  # no result file: a failed run
+
+
+class Diagnostics(unittest.TestCase):
+    """PR #190 (perf job 147659651461): the Linux runner's overhead (inv 10.8 %, rc1000 24.6 %) is absent
+    on the M3 Pro; the report now splits every run into CPU time, kernel time, faults and context switches,
+    and times ngspice keeping its vectors in memory, without touching the gate."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = Path(self.tmp.name)
+        self.saved = (BENCH.RUN_TIMEOUT, dict(BENCH.USAGE))
+        BENCH.RUN_TIMEOUT = 10.0
+        BENCH.USAGE.clear()
+
+    def tearDown(self):
+        BENCH.RUN_TIMEOUT = self.saved[0]
+        BENCH.USAGE.clear()
+        BENCH.USAGE.update(self.saved[1])
+        self.tmp.cleanup()
+
+    def test_every_run_records_its_resource_usage(self):
+        BENCH.run_tool(["/bin/sh", "-c", "i=0; while [ $i -lt 20000 ]; do i=$((i+1)); done"], self.work, "busy")
+        (usage,) = BENCH.USAGE["busy"]
+        self.assertEqual(set(usage), set(BENCH.USAGE_FIELDS) | {"wall"})
+        self.assertGreater(usage["ru_utime"] + usage["ru_stime"], 0.0)
+        self.assertGreater(usage["wall"], 0.0)
+
+    def test_hefesto_job_usage_is_op_minus_base(self):
+        def run(utime):
+            return {field: 0.0 for field in BENCH.USAGE_FIELDS} | {"ru_utime": utime, "wall": utime}
+        BENCH.USAGE["hefesto run_inv_1_op"] = [run(0.5), run(0.7), run(0.6)]
+        BENCH.USAGE["hefesto run_inv_1_base"] = [run(0.1)]
+        BENCH.USAGE["ngspice wall inv"] = [run(0.4)]
+        args = type("Args", (), {"ngspice": "ng", "work": self.work, "repeat": 1})()
+        saved = BENCH.ngspice_memory_time
+        try:
+            BENCH.ngspice_memory_time = lambda *a, **k: 0.45
+            d = BENCH.diagnostics(args, "inv")
+        finally:
+            BENCH.ngspice_memory_time = saved
+        self.assertAlmostEqual(d["hefesto_job"]["ru_utime"], 0.5)
+        self.assertAlmostEqual(d["ngspice_wall"]["ru_utime"], 0.4)
+        self.assertAlmostEqual(d["ngspice_memory_s"], 0.45)
+        self.assertIsNone(BENCH.usage_difference(None, d["ngspice_wall"]))
+        lines = "\n".join(BENCH.diagnostics_lines({"overhead": {"inv": {"diagnostics": d}}}))
+        self.assertIn("| inv | Hefesto job | 0.500 |", lines)
+        self.assertIn("inv 0.45", lines)
+
+    def test_memory_deck_keeps_vectors_and_writes_raw(self):
+        deck = BENCH.ngspice_memory_deck("rc1000")
+        self.assertIn("run\nwrite mem_rc1000.raw", deck)
+        self.assertIn("set filetype=binary", deck)
+        self.assertTrue(deck.rstrip().endswith(".end"))
+        fake = self.work / "fake-ngspice"
+        # Writes the raw file named in the deck, as ngspice's `write` does.
+        fake.write_text("#!/bin/sh\n: > mem_inv.raw\n", encoding="utf-8")
+        fake.chmod(0o755)
+        self.assertIsNotNone(BENCH.ngspice_memory_time(str(fake), self.work, "inv"))
+        silent = self.work / "silent"
+        silent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        silent.chmod(0o755)
+        self.assertIsNone(BENCH.ngspice_memory_time(str(silent), self.work, "inv"))
 
 
 class Bounded(unittest.TestCase):

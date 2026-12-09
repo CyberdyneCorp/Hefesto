@@ -20,6 +20,12 @@ The overhead is (Hefesto job time - ngspice wall time) / ngspice wall time, gate
 (hefesto-performance "LVS and simulation throughput"). The inverter uses built-in level-1 models and
 the decks need no PDK set (row R10-PERF-2).
 
+Diagnostics (information only, no gate; PR #190): for every deck the median CPU user and system time,
+minor faults and context switches of Hefesto's job (op run minus base run, hefesto-simd included) and of
+the ngspice wall-time reference, and for inv and rc1000 the wall time of ngspice keeping its vectors in
+memory and writing the raw file after the run (`run` + `write`, as the shared library holds them), so a
+platform-specific overhead shows whether it is kernel time, page faults or the in-memory result.
+
 Monte Carlo scaling: 1 000 samples of the RC deck (`sim mc set -mode process -runs 1000`, a user
 `agauss` parameter on the resistor) with w = 1 and w = 2..W workers (`sim engine workers`), W = min(4,
 physical cores - 1); each speed-up must be at least 0.6 x w.
@@ -43,6 +49,7 @@ import argparse
 import json
 import os
 import re
+import resource
 import signal
 import statistics
 import subprocess
@@ -82,6 +89,12 @@ def rc_ladder(rin: str = "1k", save: str = "") -> str:
 # (row R10-PERF-3): with every node saved each run holds ~80 MB of vectors, which the host keeps for
 # every point whatever `-keep` says (open item for SIMADV) and ngspice keeps as one plot per run.
 DECKS = {"inv": INV, "rc1000": rc_ladder(), "sweep": rc_ladder("{rin}", save="n500")}
+# Diagnostics (information only, PR #190): the CPU time, page faults and context switches of every run,
+# the tool and every process it waited for (hefesto-simd is reaped by hefesto-cli, so its share is in
+# RUSAGE_CHILDREN too), keyed by the run's progress label. They split a Linux-only overhead into user
+# time, kernel time and faults without changing what the gate measures.
+USAGE_FIELDS = ("ru_utime", "ru_stime", "ru_minflt", "ru_majflt", "ru_nvcsw", "ru_nivcsw")
+USAGE: dict[str, list[dict[str, float]]] = {}
 ANALYSIS = re.compile(r"Total analysis time \(seconds\)\s*=\s*([0-9.eE+-]+)")
 
 
@@ -92,10 +105,25 @@ def progress(message: str) -> None:
     print(f"sim-bench: {message}", file=sys.stderr, flush=True)
 
 
+def child_usage() -> dict[str, float]:
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return {field: float(getattr(usage, field)) for field in USAGE_FIELDS}
+
+
+def record_usage(label: str, before: dict[str, float], wall: float) -> None:
+    """Keeps one run's resource usage (the delta of RUSAGE_CHILDREN) and wall time under its label."""
+    after = child_usage()
+    delta = {field: after[field] - before[field] for field in USAGE_FIELDS}
+    delta["wall"] = wall
+    USAGE.setdefault(label, []).append(delta)
+
+
 def run_tool(command: list[str], cwd: Path, label: str) -> tuple[float, subprocess.CompletedProcess] | None:
     """Runs one tool with stdin closed, its output captured and RUN_TIMEOUT as its bound; the wall time
-    and the finished process, or None when it ran past the bound (its process group is killed)."""
+    and the finished process, or None when it ran past the bound (its process group is killed). The run's
+    resource usage is kept in USAGE (diagnostics)."""
     progress(f"{label} ...")
+    before = child_usage()
     started = time.perf_counter()
     with subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, start_new_session=True) as proc:
@@ -107,6 +135,7 @@ def run_tool(command: list[str], cwd: Path, label: str) -> tuple[float, subproce
             progress(f"{label} timed out after {RUN_TIMEOUT:.0f} s and was killed")
             return None
     elapsed = time.perf_counter() - started
+    record_usage(label, before, elapsed)
     progress(f"{label} exit {proc.returncode} in {elapsed:.2f} s")
     return elapsed, subprocess.CompletedProcess(command, proc.returncode, out, err)
 
@@ -159,6 +188,27 @@ def ngspice_wall_time(ngspice: str, work: Path, name: str) -> float | None:
         print(proc.stdout[-2000:] + proc.stderr[-2000:], file=sys.stderr)
         return None
     return elapsed
+
+
+def ngspice_memory_deck(name: str) -> str:
+    """Diagnostics: the single-run deck run the way the shared library runs it, the vectors kept in
+    memory for the whole analysis and written as a binary raw file after it (`run` + `write`), instead
+    of `-b -r`, which streams every point to the file and keeps no vector."""
+    control = f".control\nset filetype=binary\nrun\nwrite mem_{name}.raw\n.endc\n"
+    return DECKS[name] + control + ".end\n"
+
+
+def ngspice_memory_time(ngspice: str, work: Path, name: str) -> float | None:
+    """Diagnostics: one wall time of ngspice_memory_deck; None when it failed or wrote no raw file."""
+    deck = work / f"mem_{name}.cir"
+    deck.write_text(ngspice_memory_deck(name), encoding="utf-8")
+    raw = work / f"mem_{name}.raw"
+    if raw.exists():
+        raw.unlink()
+    ran = run_tool([ngspice, "-b", str(deck)], work, f"ngspice memory {name}")
+    if ran is None or ran[1].returncode != 0 or not raw.is_file():
+        return None
+    return ran[0]
 
 
 def ngspice_time(ngspice: str, work: Path, name: str) -> float | None:
@@ -247,8 +297,33 @@ def measure_overheads(args: argparse.Namespace) -> dict:
         wall = median_or_none(ngspice_wall_time(args.ngspice, args.work, name) for _ in range(args.repeat))
         analysis = ngspice_time(args.ngspice, args.work, name)  # reported only (Q-SIM-32)
         results[name] = {"job_s": job, "ngspice_wall_s": wall, "analysis_s": analysis,
-                         "overhead": overhead(job, wall)}
+                         "overhead": overhead(job, wall), "diagnostics": diagnostics(args, name)}
     return results
+
+
+def median_usage(label: str) -> dict[str, float] | None:
+    runs = USAGE.get(label, [])
+    if not runs:
+        return None
+    return {field: statistics.median(run[field] for run in runs) for field in runs[0]}
+
+
+def usage_difference(op: dict | None, base: dict | None) -> dict | None:
+    if op is None or base is None:
+        return None
+    return {field: op[field] - base[field] for field in op}
+
+
+def diagnostics(args: argparse.Namespace, name: str) -> dict:
+    """Information only (PR #190): the median resource usage of Hefesto's job (op run minus base run)
+    and of the ngspice wall-time reference, and for the single-run decks the wall time of ngspice keeping
+    its vectors in memory (the shared library's way) before writing the raw file."""
+    hefesto = usage_difference(median_usage(f"hefesto run_{name}_1_op"), median_usage(f"hefesto run_{name}_1_base"))
+    result = {"hefesto_job": hefesto, "ngspice_wall": median_usage(f"ngspice wall {name}")}
+    if name != "sweep":
+        result["ngspice_memory_s"] = median_or_none(ngspice_memory_time(args.ngspice, args.work, name)
+                                                    for _ in range(args.repeat))
+    return result
 
 
 def measure_scaling(args: argparse.Namespace) -> dict:
@@ -290,10 +365,35 @@ def summary(report: dict) -> str:
     for w, r in report["scaling"].items():
         speed = f"{r['speedup']:.2f}" if r["speedup"] else "-"
         lines.append(f"| {w} | {r['s']} | {speed} | {r['required']:.1f} |")
+    lines += diagnostics_lines(report)
     s = report["storage"]
     lines += ["", f"`measured` storage: {s['measured_bytes']} bytes against {s['all_bytes']} for `all` "
                   f"(ratio {s['ratio']})"]
     return "\n".join(lines) + "\n"
+
+
+def usage_cells(usage: dict | None) -> str:
+    if usage is None:
+        return "- | - | - | - | -"
+    return (f"{usage['ru_utime']:.3f} | {usage['ru_stime']:.3f} | {usage['ru_minflt']:.0f} | "
+            f"{usage['ru_nvcsw']:.0f} | {usage['ru_nivcsw']:.0f}")
+
+
+def diagnostics_lines(report: dict) -> list[str]:
+    """The diagnostics table (information only, no gate)."""
+    lines = ["", "Diagnostics, information only (median per run; Hefesto = op script minus base script):", "",
+             "| Deck | Side | user s | sys s | minor faults | voluntary cs | involuntary cs |",
+             "|---|---|---|---|---|---|---|"]
+    memory = []
+    for name, r in report["overhead"].items():
+        d = r.get("diagnostics") or {}
+        lines.append(f"| {name} | Hefesto job | {usage_cells(d.get('hefesto_job'))} |")
+        lines.append(f"| {name} | ngspice wall | {usage_cells(d.get('ngspice_wall'))} |")
+        if "ngspice_memory_s" in d:
+            memory.append(f"{name} {d['ngspice_memory_s']}")
+    if memory:
+        lines += ["", "ngspice with its vectors in memory (`run` + `write`, s): " + ", ".join(memory)]
+    return lines
 
 
 ADAPTERS = ("hefesto-ngspice-adapter.so", "hefesto-ngspice-adapter.dylib")
