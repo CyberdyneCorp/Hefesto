@@ -14,6 +14,7 @@
 // (MCP-PROTO-19/23 failing on loaded CI runners). The test holds the call in
 // that window through the on_call_start() seam, so the race is deterministic.
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -58,11 +59,13 @@ TEST_CASE("A call leaving the queue is the running call at once",
   });
 
   auto cancel = std::make_shared<CancelSignal>();
-  bool stopped_when_run = false;
+  std::atomic<bool> stopped_when_run{false};
   REQUIRE(queue.push(job("i:1", cancel, [&] { stopped_when_run = cancel->stopped(); })).ok());
+  // Catch2 assertions are not thread-safe: the runner thread only records, the test thread checks.
+  std::atomic<bool> ran_next{mode == CallQueue::Mode::worker};
   std::thread runner;
   if (mode == CallQueue::Mode::manual) {
-    runner = std::thread([&queue] { CHECK(queue.run_next()); });
+    runner = std::thread([&queue, &ran_next] { ran_next = queue.run_next(); });
   }
   REQUIRE(entered.get_future().wait_for(kWait) == std::future_status::ready);
 
@@ -75,6 +78,7 @@ TEST_CASE("A call leaving the queue is the running call at once",
     runner.join();
   }
   queue.shutdown();
+  CHECK(ran_next);
   CHECK(stopped_when_run);
   CHECK(queue.pending(1) == 0);
 }
