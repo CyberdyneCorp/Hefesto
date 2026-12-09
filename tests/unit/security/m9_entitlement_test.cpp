@@ -7,7 +7,11 @@
 // ad-hoc signed libngspice-hefesto. The source tree (not the docs, the
 // build trees or the caches) must name the entitlement in exactly one file,
 // src/simd/hefesto-simd.entitlements, and only src/simd/CMakeLists.txt may
-// sign with an entitlements file.
+// sign with an entitlements file. The macOS packaging scripts (M13
+// tapeout, Q-TAPEOUT-143/144) are the one exception: make_app.sh re-signs
+// hefesto-simd with that same file after install_name_tool, and
+// check_bundle.sh checks that it kept it. Every entitlements signing line
+// there must name src/simd/hefesto-simd.entitlements and nothing else.
 //
 // Owner: SECURITY (M9 R10, BETA-EXIT workstream).
 
@@ -18,6 +22,7 @@
 #include <iterator>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -60,10 +65,38 @@ std::set<std::string> files_naming(const std::string& needle) {
   return found;
 }
 
+// The lines of `relative` (under the source tree) that hold `needle`.
+std::vector<std::string> lines_naming(const std::string& relative, const std::string& needle) {
+  std::ifstream in{fs::path{HEFESTO_SOURCE_DIR} / relative};
+  std::vector<std::string> found;
+  for (std::string line; std::getline(in, line);) {
+    if (line.find(needle) != std::string::npos) {
+      found.push_back(line);
+    }
+  }
+  return found;
+}
+
 }  // namespace
 
 TEST_CASE("Only hefesto-simd carries the library-validation entitlement",
           "[cap:simulation-engine-embedding][req:Worker confinement]") {
-  CHECK(files_naming(kEntitlement) == std::set<std::string>{"src/simd/hefesto-simd.entitlements"});
-  CHECK(files_naming(kSignWithEntitlements) == std::set<std::string>{"src/simd/CMakeLists.txt"});
+  CHECK(files_naming(kEntitlement) ==
+        std::set<std::string>{"packaging/macos/check_bundle.sh", "src/simd/hefesto-simd.entitlements"});
+  CHECK(files_naming(kSignWithEntitlements) ==
+        std::set<std::string>{"packaging/macos/check_bundle.sh", "packaging/macos/make_app.sh",
+                              "src/simd/CMakeLists.txt"});
+}
+
+TEST_CASE("The macOS packaging scripts sign and check only hefesto-simd with its entitlements",
+          "[cap:simulation-engine-embedding][req:Worker confinement]") {
+  for (const char* script : {"packaging/macos/make_app.sh", "packaging/macos/check_bundle.sh"}) {
+    const std::vector<std::string> lines = lines_naming(script, kSignWithEntitlements);
+    CHECK_FALSE(lines.empty());
+    for (const std::string& line : lines) {
+      INFO(script << ": " << line);
+      CHECK((line.find("hefesto-simd.entitlements") != std::string::npos ||
+             line.find("MacOS/hefesto-simd") != std::string::npos));
+    }
+  }
 }
