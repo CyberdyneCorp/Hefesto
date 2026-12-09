@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 The Hefesto Authors -->
+<!-- Hefesto application icon (packaging placeholder): a die with layout strips. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="16" y="16" width="224" height="224" rx="36" fill="#1f2430"/>
+  <g fill="#c9a24a">
+    <rect x="40" y="6" width="12" height="20" rx="2"/>
+    <rect x="80" y="6" width="12" height="20" rx="2"/>
+    <rect x="120" y="6" width="12" height="20" rx="2"/>
+    <rect x="160" y="6" width="12" height="20" rx="2"/>
+    <rect x="200" y="6" width="12" height="20" rx="2"/>
+    <rect x="40" y="230" width="12" height="20" rx="2"/>
+    <rect x="80" y="230" width="12" height="20" rx="2"/>
+    <rect x="120" y="230" width="12" height="20" rx="2"/>
+    <rect x="160" y="230" width="12" height="20" rx="2"/>
+    <rect x="200" y="230" width="12" height="20" rx="2"/>
+  </g>
+  <rect x="60" y="60" width="40" height="136" fill="#d64545"/>
+  <rect x="156" y="60" width="40" height="136" fill="#d64545"/>
+  <rect x="60" y="108" width="136" height="40" fill="#3f7fd6"/>
+  <rect x="116" y="116" width="24" height="24" fill="#e8e8e8"/>
+</svg>

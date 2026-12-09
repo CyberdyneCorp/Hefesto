@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 The Hefesto Authors -->
+<!-- Entitlements of hefesto and hefesto-cli (Q-TAPEOUT-144): nothing beyond the
+     hardened runtime until Q-PLUGIN-3 is resolved. hefesto-simd keeps
+     src/simd/hefesto-simd.entitlements (Q-SIM-20). Used by the signing step,
+     which runs only when every signing secret is present. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>

@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+#
+# Release packages (hefesto-build-and-distribution, "Release packaging pipeline";
+# openspec/changes/m13-operations design D17, tasks 16.1-16.4):
+#   linux-x86_64, linux-aarch64  AppImage and .deb from one AlmaLinux 8 build tree (Q-TAPEOUT-140, -141, -142)
+#   macos-arm64                  Hefesto.app with the pinned MoltenVK and Vulkan loader, as a zip (Q-TAPEOUT-143)
+#   stage-tests                  unit tests of packaging/common (tools/ops/tests)
+#
+# Runs on pull requests that touch packaging/ or this file, on manual dispatch and on v* tags (Q-TAPEOUT-145).
+# Signing and notarization run only when every signing secret is present (Q-TAPEOUT-144); this workflow has
+# no signing step yet (task 16.5), so every artifact is named -unsigned and a notice says signing did not run.
+# Nothing is published: the only upload is actions/upload-artifact. The jobs fetch pinned dependencies and
+# send nothing else off the runner. Publishing is a later manual job behind the `release` environment (16.9).
+
+name: package
+
+on:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/package.yml"
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_VERSION: "3.31.6"
+  NINJA_VERSION: "1.11.1.4"
+  PYTHON_VERSION: "3.12"
+  # Pull-request packages are kept 7 days (Q-TAPEOUT-145).
+  RETENTION_DAYS: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+  TEST_KEY: tests/data/ops/keys/test-ed25519.pub
+  UNSIGNED_NOTICE: >-
+    Signing and notarization did not run (no signing step in this workflow yet, and the signing secrets
+    of Q-TAPEOUT-144 are required for it): the artifacts are unsigned and named -unsigned.
+
+jobs:
+  stage-tests:
+    name: stage-tests (packaging/common)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Unit tests of stage.py and assert_no_test_key.py
+        run: python3 -m unittest discover -s tools/ops/tests -v
+
+  linux:
+    name: linux-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, os: ubuntu-24.04 }
+          - { arch: aarch64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Package version
+        run: |
+          base="$(sed -n 's/^  VERSION \([0-9][0-9.]*\)$/\1/p' CMakeLists.txt)"
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="${base}-$(git rev-parse --short=9 HEAD)"; fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "OUT=${RUNNER_TEMP}/out" >> "$GITHUB_ENV"
+          mkdir -p "${RUNNER_TEMP}/out"
+
+      - name: Build the AlmaLinux 8 image (pinned by digest)
+        run: docker build -f packaging/linux/Containerfile.el8 -t hefesto-el8 packaging/linux
+
+      - name: Build and stage (Release, desktop, CLI, simulation worker; OpenSSL static)
+        run: docker run --rm -v "$PWD:/src" -v "$OUT:/out" hefesto-el8 sh /src/packaging/linux/build.sh /src /out "$VERSION"
+
+      - name: No glibc symbol newer than 2.28 (objdump -T), OpenSSL linked statically
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$OUT:/out" hefesto-el8 sh /src/packaging/linux/check_binaries.sh \
+            "/out/stage-$ARCH/bin/hefesto" "/out/stage-$ARCH/bin/hefesto-cli" "/out/stage-$ARCH/bin/hefesto-simd"
+
+      - name: AppImage
+        run: docker run --rm -v "$PWD:/src" -v "$OUT:/out" hefesto-el8 sh /src/packaging/linux/appimage.sh /src "/out/stage-$ARCH" /out "$VERSION" "$ARCH"
+
+      - name: .deb from the same build tree
+        run: docker run --rm -v "$PWD:/src" -v "$OUT:/out" hefesto-el8 sh /src/packaging/linux/deb/make_deb.sh /src "/out/stage-$ARCH" /out "$VERSION" "$ARCH"
+
+      - name: The TEST ONLY public key is in no packaged file
+        run: python3 packaging/common/assert_no_test_key.py --key "$TEST_KEY" "$OUT/stage-$ARCH"
+
+      - name: Launch test on the runner (hefesto-cli --version from the AppImage and from the .deb tree)
+        run: |
+          appimages=("$OUT"/Hefesto-*-unsigned.AppImage)
+          debs=("$OUT"/hefesto_*-unsigned.deb)
+          appimage="${appimages[0]}"
+          deb="${debs[0]}"
+          "$appimage" --appimage-extract-and-run hefesto-cli --version
+          dpkg-deb --contents "$deb" | grep -E ' ./usr/(bin/hefesto-cli|lib/hefesto/hefesto-cli)'
+          mkdir -p "$RUNNER_TEMP/deb-root"
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb-root"
+          "$RUNNER_TEMP/deb-root/usr/lib/hefesto/hefesto-cli" --version
+
+      - name: Unsigned notice
+        run: echo "::notice title=linux-${ARCH} unsigned::${UNSIGNED_NOTICE}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hefesto-linux-${{ matrix.arch }}-unsigned
+          path: |
+            ${{ runner.temp }}/out/*.AppImage
+            ${{ runner.temp }}/out/*.deb
+          if-no-files-found: error
+          retention-days: ${{ env.RETENTION_DAYS }}
+
+  macos-arm64:
+    name: macos-arm64
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install CMake and Ninja
+        run: python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+
+      # Build time only (headers and the link of the desktop); removed before the launch tests below.
+      - name: Install the Vulkan headers, loader and MoltenVK for the build
+        run: brew install molten-vk vulkan-loader vulkan-headers
+
+      - name: Package version
+        run: |
+          base="$(sed -n 's/^  VERSION \([0-9][0-9.]*\)$/\1/p' CMakeLists.txt)"
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="${base}-$(git rev-parse --short=9 HEAD)"; fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "OUT=${RUNNER_TEMP}/out" >> "$GITHUB_ENV"
+
+      - name: Configure (Release, desktop, packaging, no test keys)
+        run: |
+          cmake --preset macos-release -B build/package \
+            -DHEFESTO_BUILD_DESKTOP=ON -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_PACKAGING=ON \
+            -DHEFESTO_OPS_TEST=OFF -DHEFESTO_OPS_TEST_KEYS=OFF
+
+      - name: Build the executables and the pinned Vulkan loader
+        run: cmake --build build/package --target hefesto hefesto-cli hefesto-simd hefesto_vulkan_loader
+
+      - name: Stage
+        run: python3 packaging/common/stage.py --source . --build build/package --out "$RUNNER_TEMP/stage"
+
+      - name: Fetch the pinned MoltenVK
+        run: sh packaging/macos/fetch_moltenvk.sh "$RUNNER_TEMP/moltenvk"
+
+      - name: Hefesto.app
+        run: |
+          sh packaging/macos/make_app.sh . "$RUNNER_TEMP/stage" "$RUNNER_TEMP/moltenvk" \
+            build/package/third_party/vulkan/lib/libvulkan.1.dylib "$OUT" "$VERSION"
+
+      - name: Every Mach-O loads only the bundle, /System and /usr/lib (otool -L)
+        run: sh packaging/macos/check_bundle.sh "$OUT/Hefesto.app"
+
+      - name: The TEST ONLY public key is in no bundled file
+        run: python3 packaging/common/assert_no_test_key.py --key "$TEST_KEY" "$OUT/Hefesto.app"
+
+      - name: Build the Vulkan probe against the bundled loader (test copy only)
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe"
+          cp -R "$OUT/Hefesto.app" "$RUNNER_TEMP/probe/Hefesto.app"
+          clang -arch arm64 -mmacosx-version-min=14.0 -I build/package/third_party/vulkan/include \
+            packaging/macos/vk_probe.c "$RUNNER_TEMP/probe/Hefesto.app/Contents/Frameworks/libvulkan.1.dylib" \
+            -Wl,-rpath,@executable_path/../Frameworks -o "$RUNNER_TEMP/probe/Hefesto.app/Contents/MacOS/hefesto-vk-probe"
+
+      - name: Remove Homebrew's Vulkan packages
+        run: |
+          brew uninstall --ignore-dependencies molten-vk vulkan-loader vulkan-headers
+          for lib in /opt/homebrew/lib/libvulkan* /usr/local/lib/libvulkan* /opt/homebrew/lib/libMoltenVK*; do
+            if [ -e "$lib" ]; then echo "::error::$lib is still installed outside the bundle"; exit 1; fi
+          done
+
+      - name: Launch test (hefesto-cli --version from the bundle)
+        run: '"$OUT/Hefesto.app/Contents/MacOS/hefesto-cli" --version'
+
+      - name: Vulkan instance through the bundled MoltenVK
+        run: |
+          set -o pipefail
+          VK_LOADER_DEBUG=driver "$RUNNER_TEMP/probe/Hefesto.app/Contents/MacOS/hefesto-vk-probe" 2>&1 | tee "$RUNNER_TEMP/probe.log"
+          grep -q 'Vulkan instance created' "$RUNNER_TEMP/probe.log"
+          grep -q 'Frameworks/libMoltenVK.dylib' "$RUNNER_TEMP/probe.log"
+
+      - name: Zip (ditto)
+        run: |
+          cd "$OUT"
+          ditto -c -k --keepParent Hefesto.app "Hefesto-${VERSION}-macos-arm64-unsigned.zip"
+
+      - name: Unsigned notice
+        run: echo "::notice title=macos-arm64 unsigned::${UNSIGNED_NOTICE} The bundle carries ad-hoc signatures only."
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hefesto-macos-arm64-unsigned
+          path: ${{ runner.temp }}/out/*.zip
+          if-no-files-found: error
+          retention-days: ${{ env.RETENTION_DAYS }}

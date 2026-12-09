@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -26,6 +27,7 @@ class ArgParser {
         parse_option(arg);
       }
     }
+    check_ops();
     check_shuttle();
     check_netlist();
     check_block_import();
@@ -89,7 +91,8 @@ class ArgParser {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
     } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
-               !parse_flow_run_option(arg) && !parse_digital_results_option(arg) && !parse_plugin_flag(arg)) {
+               !parse_flow_run_option(arg) && !parse_digital_results_option(arg) && !parse_ops_option(arg) &&
+               !parse_plugin_flag(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -362,6 +365,36 @@ class ArgParser {
     return true;
   }
 
+  // The operations flags (m13-operations design D3): --new-project,
+  // --template, --crash-reports, --telemetry, --check-system and
+  // --check-updates; false when `arg` is none of them (--pdk is read by
+  // parse_netlist_option and moved to --new-project by check_ops).
+  bool parse_ops_option(std::string_view arg) {
+    auto& o = result_.options;
+    if (is_option(arg, "--new-project")) {
+      set_value(arg, "--new-project", [this](std::string_view v) { new_project_.folder = std::string{v}; });
+      ++ops_groups_;
+      new_project_given_ = true;
+    } else if (is_option(arg, "--template")) {
+      set_value(arg, "--template", [this](std::string_view v) { new_project_.template_id = std::string{v}; });
+    } else if (is_option(arg, "--crash-reports")) {
+      set_value(arg, "--crash-reports", [&o](std::string_view v) { o.crash_reports = {std::string{v}}; });
+      ++ops_groups_;
+    } else if (is_option(arg, "--telemetry")) {
+      set_value(arg, "--telemetry", [&o](std::string_view v) { o.telemetry = {std::string{v}}; });
+      ++ops_groups_;
+    } else if (arg == "--check-system") {
+      o.check_system = true;
+      ++ops_groups_;
+    } else if (arg == "--check-updates") {
+      o.check_updates = std::vector<std::string>{};
+      ++ops_groups_;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   bool flow_run_given_ = false;
   bool flow_run_words_ = false;
   std::vector<std::string> flow_run_args_;
@@ -394,6 +427,64 @@ class ArgParser {
   digital::results::CliFlowResultsOptions flow_results_;
   bool macro_export_given_ = false;
   digital::macro::CliMacroExportOptions macro_export_;
+
+  // One operations flag at most, with no scripts, layout files, --magic,
+  // --netlist, --shuttle, --block-import or a flow mode; the script words
+  // after it are its arguments.
+  void check_ops() {
+    if (result_.error) {
+      return;
+    }
+    if (ops_groups_ == 0) {
+      if (new_project_.template_id) {
+        fail("--template needs --new-project");
+      }
+      return;
+    }
+    auto& o = result_.options;
+    const bool flow_mode = flow_run_given_ || flow_results_given_ || macro_export_given_;
+    if (ops_groups_ > 1 || netlist_given_ || shuttle_given_ || block_import_given_ || flow_mode || o.magic_mode ||
+        !o.files.empty()) {
+      fail("--new-project, --crash-reports, --telemetry, --check-system and --check-updates exclude one another "
+           "and take no layout files, --magic, --netlist, --shuttle, --block-import, --flow-run, --flow-results "
+           "or --macro-export");
+      return;
+    }
+    std::vector<std::string> words;
+    for (const auto& source : o.sources) {
+      if (source.kind != ScriptSource::Kind::file) {
+        fail("an operations flag takes no -c commands or standard input");
+        return;
+      }
+      words.push_back(source.value);
+    }
+    o.sources.clear();
+    assign_ops_words(std::move(words));
+  }
+
+  // Hands the words after an operations flag to its group.
+  void assign_ops_words(std::vector<std::string> words) {
+    auto& o = result_.options;
+    if (new_project_given_ || o.check_system) {
+      if (!words.empty()) {
+        fail("--new-project and --check-system take no further words");
+        return;
+      }
+      if (new_project_given_) {
+        new_project_.pdk = std::exchange(netlist_.pdk, std::nullopt);
+        new_project_.pdk_root = o.pdk_root;
+        o.new_project = new_project_;
+      }
+      return;
+    }
+    auto& group = o.crash_reports ? *o.crash_reports : (o.telemetry ? *o.telemetry : *o.check_updates);
+    group.insert(group.end(), std::make_move_iterator(words.begin()), std::make_move_iterator(words.end()));
+  }
+
+  int ops_groups_ = 0;
+  bool new_project_given_ = false;
+  ops::cmd::CliNewProjectOptions new_project_;
+
   // m13-plugins task 6.6: the plugin flags (plugin_mode.hpp).
   bool parse_plugin_flag(std::string_view arg) {
     std::optional<std::string> error;
@@ -493,6 +584,14 @@ std::string usage_text() {
          "                            -j, -pdk, -scl, -install, -rerun, -resume <tag>); exits\n"
          "                            0 succeeded,\n"
          "                            10 failed or completed with errors, 1 other errors\n"
+         "  --new-project <folder>    create a project from a template: --template <id>,\n"
+         "                            --pdk <name>[@<version>] (as `project new`)\n"
+         "  --crash-reports <sub>     list | show <id> | send <id> | delete <id>|all the\n"
+         "                            pending crash reports (never prompts)\n"
+         "  --telemetry <sub>         show | delete | status of the telemetry queue\n"
+         "  --check-system            check this computer against the system requirements\n"
+         "  --check-updates [<file>]  check a signed update manifest (with <file>.sig next\n"
+         "                            to it); never downloads\n"
          "  --strip-reflibs <dir>     remove the GDS_START/GDS_END lines of every .mag\n"
          "                            file in <dir> (reference-library stripper) and exit\n"
          "  --log-dir=<dir>           session log directory (default: app storage)\n"

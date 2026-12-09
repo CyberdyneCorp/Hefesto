@@ -22,6 +22,7 @@ __pycache__/
 
 # Fuzzing and benchmark artifacts
 crash-*
+!assets/ops/schemas/crash-report-*.json
 leak-*
 timeout-*
 oom-*

@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+#
+# What every Hefesto package contains (hefesto-build-and-distribution,
+# "Packaging per platform" and "Release packaging pipeline";
+# m13-operations design D17). packaging/common/stage.py copies exactly these
+# entries into a staging tree, and the platform scripts lay that tree out:
+#
+#   <stage>/bin/<executable>        built executables
+#   <stage>/assets/<dest>           data the executables find next to themselves
+#   <stage>/licenses/<file>         licence and notice files
+#   <stage>/stage-manifest.json     every staged file with its size and SHA-256
+#
+# Linux packages put bin/*, assets/ and licenses/ in usr/lib/hefesto/; the
+# macOS bundle puts bin/* in Contents/MacOS and assets/, licenses/ in
+# Contents/Resources (both are searched by the asset lookups of the core and
+# the desktop shell). No install() rule of another target is involved.
+#
+# Fields: `source` is relative to the source tree, `build_path` to the build
+# tree. An `optional` entry that does not exist yet (its workstream has not
+# landed) is reported and skipped; stage.py --strict refuses it instead.
+
+schema = "hefesto-stage/1"
+
+[[executable]]
+name = "hefesto-cli"
+build_path = "src/cli/hefesto-cli"
+
+[[executable]]
+name = "hefesto"
+build_path = "src/shell/desktop/hefesto"
+
+[[executable]]
+name = "hefesto-simd"
+build_path = "src/simd/hefesto-simd"
+
+# Bundled technologies (the equivalents of Magic's minimum, scmos and
+# gdsquery). `minimum` is compiled into the core (src/core/src/tech/loader.cpp).
+[[technology]]
+name = "minimum"
+builtin = true
+
+[[technology]]
+name = "scmos"
+source = "assets/technologies/scmos.tech"
+optional = true
+
+[[technology]]
+name = "gdsquery"
+source = "assets/technologies/gdsquery.tech"
+optional = true
+
+[[asset]]
+role = "display styles and colour maps"
+source = "assets/display"
+dest = "display"
+
+[[asset]]
+role = "fonts used by the shell and by exact output"
+source = "assets/fonts"
+dest = "fonts"
+
+[[asset]]
+role = "toolbar icons"
+source = "assets/icons"
+dest = "icons"
+
+[[asset]]
+role = "plot styles"
+source = "assets/plot"
+dest = "plot"
+
+[[asset]]
+role = "schematic system library (XSCHEM_SHAREDIR)"
+source = "assets/schematic"
+dest = "schematic"
+
+[[asset]]
+role = "digital flow step and variable tables"
+source = "assets/digital"
+dest = "digital"
+
+[[asset]]
+role = "tapeout data"
+source = "assets/tapeout"
+dest = "tapeout"
+
+[[asset]]
+role = "operations data (release keys, system requirements)"
+source = "assets/ops"
+dest = "ops"
+optional = true
+
+[[asset]]
+role = "project templates"
+source = "assets/templates"
+dest = "templates"
+optional = true
+
+[[asset]]
+role = "example designs"
+source = "assets/examples"
+dest = "examples"
+optional = true
+
+[[asset]]
+role = "tutorials"
+source = "assets/tutorials"
+dest = "tutorials"
+optional = true
+
+[[asset]]
+role = "command help"
+source = "assets/help"
+dest = "help"
+optional = true
+
+[[licence]]
+source = "LICENSE"
+
+[[licence]]
+source = "NOTICE"
+
+[[licence]]
+source = "THIRD_PARTY_NOTICES.md"

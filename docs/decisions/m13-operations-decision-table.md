@@ -47,6 +47,12 @@ Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, CRYPTO, CON
 | Q-TAPEOUT-153 | Operations input limits | (a) the limits table, both modes | approved 2026-12-06 (standing rule for input limits) | R1 CRASH (5.1), UPDATE (8.1), FUZZ (18.1); R2 (6.2, 9.1, 18.2) | Operations input limits |
 | Q-TAPEOUT-154 | Shared Ed25519/SHA-256 service | (a) `src/platform_crypto/`, first lander creates, the other reuses | approved 2026-12-06 (standing rule) | R1 CRYPTO (3.1–3.3) | — (D-13, `hefesto-licensing`) |
 | Q-TAPEOUT-155 | iPadOS parts | (a) deferred to M14; models reusable | approved 2026-12-06 (standing rule) | R4 INTEGRATION (20.1) | iPadOS updates; the iPad parts of the others |
+| Q-TAPEOUT-239 | Who may change consent from a command | (a) `preferences`; consent changes only from origin gui or cli (OPS-CONSENT-006) | proposed 2026-12-06 (review of round 1) | R1 CONSENT (fix pass) | Operations settings and consent |
+| Q-TAPEOUT-240 | Tcl names of the operations commands | (a) ON: `magic::` only; OFF: also global (round 1 ships global in both modes) | proposed 2026-12-06 (review of round 1) | open item for the script area | — |
+| Q-TAPEOUT-241 | Name of the update command | (a) `updates`; `update` keeps Magic's meaning | proposed 2026-12-06 | R1 UPDATE (8.4) | Desktop update channels |
+| Q-TAPEOUT-242 | Site layer values, malformed site file, other layers | (a) site may force any more restrictive value; malformed file fails closed; other layers ignored with OPS-CONSENT-001 | proposed 2026-12-06 | R1 CONSENT (4.1) | Operations settings and consent |
+| Q-TAPEOUT-243 | State folder override | (a) `HEFESTO_STATE_DIR` in every build | proposed 2026-12-06 | R1 SCAFFOLD | — |
+| Q-TAPEOUT-244 | Agent provider option of `project new` | (a) `-agent <provider>`, `[a-z][a-z0-9-]{0,31}` | proposed 2026-12-06 (review of round 1) | R1 PROJECT (fix pass) | New-project command and atomic creation |
 
 ## Personal items (pending; never marked approved here)
 

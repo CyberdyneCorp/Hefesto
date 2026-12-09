@@ -18,6 +18,7 @@
 #   Catch2::Catch2WithMain          Catch2 v3.7.1             (HEFESTO_BUILD_TESTS)
 #   raven::raven                    Raven v0.3.0              (HEFESTO_BUILD_DESKTOP; desktop shell only)
 #   hefesto::cgltf                  cgltf v1.15, header-only (glTF writer of view3d/export)
+#   hefesto::sodium                 libsodium 1.0.22, static (Linux only; src/platform_crypto)
 #
 # When adding a dependency, also add its notice to THIRD_PARTY_NOTICES.md
 # (capability hefesto-licensing).
@@ -237,3 +238,80 @@ FetchContent_MakeAvailable(hefesto_cgltf)
 add_library(hefesto_cgltf INTERFACE)
 add_library(hefesto::cgltf ALIAS hefesto_cgltf)
 target_include_directories(hefesto_cgltf SYSTEM INTERFACE "$<BUILD_INTERFACE:${hefesto_cgltf_SOURCE_DIR}>")
+
+# --- libsodium 1.0.22 (ISC), Linux only -----------------------------------
+# Ed25519 verification and SHA-256 of src/platform_crypto on Linux
+# (Q-TAPEOUT-154; m13-operations design D7); macOS uses CryptoKit and must
+# not contain libsodium. The release tarball is fetched at configure time and
+# built static with its own configure script (position-independent, no
+# shared library) into the build tree; hefesto::sodium is the result.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET hefesto::sodium)
+  FetchContent_Declare(hefesto_sodium
+    URL https://github.com/jedisct1/libsodium/releases/download/1.0.22-RELEASE/libsodium-1.0.22.tar.gz
+    URL_HASH SHA256=adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    ${_hefesto_no_cmake})
+  FetchContent_MakeAvailable(hefesto_sodium)
+  include(ExternalProject)
+  set(_hefesto_sodium_prefix "${CMAKE_BINARY_DIR}/third_party/sodium")
+  set(_hefesto_sodium_lib "${_hefesto_sodium_prefix}/lib/libsodium.a")
+  ExternalProject_Add(hefesto_sodium_build
+    SOURCE_DIR "${hefesto_sodium_SOURCE_DIR}"
+    BINARY_DIR "${CMAKE_BINARY_DIR}/third_party/sodium-build"
+    INSTALL_DIR "${_hefesto_sodium_prefix}"
+    CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> --libdir=<INSTALL_DIR>/lib
+                      --disable-shared --enable-static --with-pic --disable-dependency-tracking
+                      "CC=${CMAKE_C_COMPILER}"
+    BUILD_COMMAND make -j4
+    INSTALL_COMMAND make install
+    BUILD_BYPRODUCTS "${_hefesto_sodium_lib}"
+    UPDATE_COMMAND ""
+    LOG_CONFIGURE TRUE
+    LOG_BUILD TRUE
+    LOG_INSTALL TRUE
+    LOG_OUTPUT_ON_FAILURE TRUE)
+  file(MAKE_DIRECTORY "${_hefesto_sodium_prefix}/include")
+  add_library(hefesto_sodium STATIC IMPORTED GLOBAL)
+  set_target_properties(hefesto_sodium PROPERTIES IMPORTED_LOCATION "${_hefesto_sodium_lib}")
+  target_include_directories(hefesto_sodium SYSTEM INTERFACE "${_hefesto_sodium_prefix}/include")
+  add_dependencies(hefesto_sodium hefesto_sodium_build)
+  add_library(hefesto::sodium ALIAS hefesto_sodium)
+endif()
+
+# --- Packaging-only dependencies (HEFESTO_PACKAGING=ON) --------------------
+# m13-operations design D17, Q-TAPEOUT-142, -143. Never part of a developer
+# or test build. On Linux the packaging container provides OpenSSL 3.0 LTS
+# built static (packaging/linux/Containerfile.el8, passed with
+# OPENSSL_ROOT_DIR and OPENSSL_USE_STATIC_LIBS); MoltenVK is fetched by
+# packaging/macos/fetch_moltenvk.sh. On macOS the Vulkan loader of the app
+# bundle, libvulkan.1.dylib, is built here from pinned Vulkan-Headers and
+# Vulkan-Loader sources (Apache-2.0) into <build>/third_party/vulkan
+# (target hefesto_vulkan_loader; packaging/macos/make_app.sh copies it).
+if(HEFESTO_PACKAGING AND APPLE AND NOT HEFESTO_IS_IOS)
+  include(ExternalProject)
+  set(_hefesto_vulkan_prefix "${CMAKE_BINARY_DIR}/third_party/vulkan")
+  set(_hefesto_vulkan_args
+    -DCMAKE_BUILD_TYPE=Release
+    "-DCMAKE_INSTALL_PREFIX=${_hefesto_vulkan_prefix}"
+    "-DCMAKE_PREFIX_PATH=${_hefesto_vulkan_prefix}"
+    "-DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}"
+    "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+    "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+    "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+  ExternalProject_Add(hefesto_vulkan_headers
+    URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz
+    URL_HASH SHA256=6d1bb65e49520344cc0a48af3dc02e993781efff14c7ebdcb8ae9fa23ddf7e83
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    CMAKE_ARGS ${_hefesto_vulkan_args} -DVULKAN_HEADERS_ENABLE_TESTS=OFF -DVULKAN_HEADERS_ENABLE_MODULE=OFF
+    UPDATE_COMMAND "")
+  ExternalProject_Add(hefesto_vulkan_loader
+    URL https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz
+    URL_HASH SHA256=602984a71000981e25e4feb419e6cdd70b18ffe2b8004f60f591706027bca468
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    DEPENDS hefesto_vulkan_headers
+    CMAKE_ARGS ${_hefesto_vulkan_args} -DBUILD_TESTS=OFF -DUPDATE_DEPS=OFF -DBUILD_WERROR=OFF
+               -DCMAKE_INSTALL_NAME_DIR=@rpath
+               -DSYSCONFDIR=/etc  # no build-machine path among the loader's search folders
+    BUILD_BYPRODUCTS "${_hefesto_vulkan_prefix}/lib/libvulkan.1.dylib"
+    UPDATE_COMMAND "")
+endif()
