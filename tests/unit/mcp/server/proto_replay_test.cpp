@@ -24,6 +24,7 @@
 // Owner: DOCS workstream (m11-agent-mcp-server round 2).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -88,10 +89,16 @@ bool is_sync_message(const Json& message) {
 /// Drives one transcript against a server on the fake clock.
 class Replay {
  public:
-  explicit Replay(Json ignore) : ignore_(std::move(ignore)), harness_(CallQueue::Mode::manual, &clock_) {
+  /// `start_delay` holds each call between leaving the queue and running
+  /// (a slow runner thread on a loaded machine).
+  explicit Replay(Json ignore, std::chrono::milliseconds start_delay = {})
+      : ignore_(std::move(ignore)), harness_(CallQueue::Mode::manual, &clock_) {
     harness_.config.grant = tools::Grant::read_only();  // setup: enable --classes read
     stub_.register_in(harness_.registry);
     harness_.start();
+    if (start_delay.count() > 0) {
+      harness_.queue->on_call_start([start_delay] { std::this_thread::sleep_for(start_delay); });
+    }
     runner_ = std::thread([this] { run_calls(); });
   }
   ~Replay() { stop(); }
@@ -172,7 +179,12 @@ class Replay {
     harness_.send(R"({"jsonrpc":"2.0","id":")" + id + R"(","method":"ping"})");
     REQUIRE(wait_until([&] { return answered(id); }));
     const std::uint64_t connection = harness_.server->connection();
-    REQUIRE(wait_until([&] { return stub_.parked() || harness_.queue->pending(connection) == 0; }));
+    const auto wall = std::chrono::system_clock::now();
+    const bool settled = wait_until([&] { return stub_.parked() || harness_.queue->pending(connection) == 0; });
+    INFO("sync " << syncs_ << ": parked " << stub_.parked() << ", pending " << harness_.queue->pending(connection)
+                 << ", wall ms " << std::chrono::duration_cast<std::chrono::milliseconds>(
+                                        std::chrono::system_clock::now() - wall).count());
+    REQUIRE(settled);
   }
 
   // The newest lines first: the ping's answer is among the last ones.
@@ -239,16 +251,17 @@ class Replay {
 };
 
 /// Replays transcript `id` and returns the first difference (empty: none).
-std::string replay(const std::string& id) {
+std::string replay(const std::string& id, std::chrono::milliseconds start_delay) {
   const Transcript t = load(id);
   const Json ignore = t.header.value("ignore", Json::array({"notifications/message"}));
-  Replay r{ignore};
+  Replay r{ignore, start_delay};
   r.drive(t.steps);
   return test::replay::compare(t.steps, r.messages(), ignore).value_or("");
 }
 
-void check_replay(const std::string& id) {
-  const std::string difference = replay(id);
+void check_replay(const std::string& id, std::chrono::milliseconds start_delay = {}) {
+  INFO("replaying " << id);
+  const std::string difference = replay(id, start_delay);
   INFO(id << ": " << difference);
   CHECK(difference.empty());
 }
@@ -278,6 +291,17 @@ TEST_CASE("MCP-PROTO-22 fake-clock replay: cancelling queued, unknown and finish
 TEST_CASE("MCP-PROTO-23 fake-clock replay: progress with and without a token",
           "[cap:agent-mcp-server][req:Cancellation, time limits and progress]") {
   check_replay("MCP-PROTO-23");
+}
+
+TEST_CASE("Fake-clock replays with a slow call start",
+          "[cap:agent-mcp-server][req:Call ordering and concurrency][req:Cancellation, time limits and progress]") {
+  // Regression: a call taken off the queue but not yet marked running was
+  // counted by neither, so the driver's settle() saw "nothing pending",
+  // advanced the clock without granting the stub its tick and the call
+  // never answered (flaky on loaded CI runners). The delay widens that
+  // window to 30 ms on every call.
+  const std::string id = GENERATE("MCP-PROTO-19", "MCP-PROTO-21", "MCP-PROTO-23");
+  check_replay(id, std::chrono::milliseconds(30));
 }
 
 namespace {

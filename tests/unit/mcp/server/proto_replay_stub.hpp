@@ -74,12 +74,15 @@ class TickStub {
     return tools::ToolResult::ok("waited " + std::to_string(ticks));
   }
 
-  // False when the call is shut down (end of input) while parked.
+  // False when the call is shut down (end of input) while parked, or no
+  // grant came within kParkLimit: a lost shutdown signal makes the replay
+  // fail instead of hanging the test binary.
   bool wait_for_grant(tools::CallContext& c) {
     std::unique_lock lock{mutex_};
     parked_ = true;
     const auto shut_down = [&c] { return c.cancel != nullptr && c.cancel->reason() == StopReason::shutdown; };
-    while (granted_ <= done_ && !shut_down()) {
+    const auto give_up = std::chrono::steady_clock::now() + kParkLimit;
+    while (granted_ <= done_ && !shut_down() && std::chrono::steady_clock::now() < give_up) {
       changed_.wait_for(lock, std::chrono::milliseconds(5));
     }
     parked_ = false;
@@ -91,6 +94,8 @@ class TickStub {
     ++done_;
     changed_.notify_all();
   }
+
+  static constexpr std::chrono::seconds kParkLimit{30};
 
   mutable std::mutex mutex_;
   std::condition_variable changed_;

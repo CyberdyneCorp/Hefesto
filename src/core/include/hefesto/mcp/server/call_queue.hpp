@@ -79,8 +79,15 @@ class CallQueue {
   /// running call with StopReason::shutdown and waits until it returned.
   void close_connection(std::uint64_t connection);
 
-  /// Queued and running requests of `connection`.
+  /// Queued and running requests of `connection`. A call counts as
+  /// running from the moment it leaves the queue (there is no instant at
+  /// which a taken call is neither queued nor running).
   [[nodiscard]] std::size_t pending(std::uint64_t connection) const;
+
+  /// Test seam: `hook` runs on the calling thread each time a call has
+  /// become the running call and before it runs (tests delay or hold a
+  /// call there to check that it is visible to pending() and cancel()).
+  void on_call_start(std::function<void()> hook);
 
   /// `worker` mode: stops the worker and the watchdog after the running
   /// call (queued calls are dropped). Called by the destructor.
@@ -94,10 +101,12 @@ class CallQueue {
     std::optional<Deadline> deadline;
   };
 
+  void start_locked(const Job& job);
   void run_job(Job job);
   void worker_loop();
   void watchdog_loop();
-  [[nodiscard]] std::optional<Job> pop_locked();
+  [[nodiscard]] std::optional<Job> take_locked();
+  [[nodiscard]] std::size_t pending_locked(std::uint64_t connection) const;
 
   Mode mode_;
   Clock& clock_;
@@ -108,6 +117,7 @@ class CallQueue {
   std::condition_variable watch_;
   std::deque<Job> queue_;
   std::optional<Running> running_;
+  std::function<void()> on_start_;
   bool stopping_ = false;
   std::thread worker_;
   std::thread watchdog_;
