@@ -196,6 +196,17 @@ class WorkerEngine final : public Engine {
     return results_;
   }
 
+  diag::Outcome<std::vector<Vector>> take_vectors() override {
+    std::lock_guard lock{mutex_};
+    if (fault_) {
+      return *fault_;
+    }
+    if (!results_ready_) {
+      return diag::make(kNoVectors, "no result vectors: no run has ended");
+    }
+    return std::exchange(results_, {});
+  }
+
  private:
   // --- requests (caller threads, one at a time) --------------------------------------
 
@@ -408,6 +419,11 @@ class WorkerEngine final : public Engine {
       return;
     }
     Vector& vector = partial_.back().vector;
+    if (chunk.offset == 0) {  // the first chunk is taken, not copied (sim-bench overhead)
+      vector.real = std::move(chunk.real);
+      vector.imag = std::move(chunk.imag);
+      return;
+    }
     vector.real.insert(vector.real.end(), chunk.real.begin(), chunk.real.end());
     vector.imag.insert(vector.imag.end(), chunk.imag.begin(), chunk.imag.end());
   }

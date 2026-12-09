@@ -150,9 +150,16 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
   FileState file{top_name_};
   db_.case_insensitive_read = db_.case_insensitive_read || case_insensitive_;
   if (!case_insensitive_) {
-    warn(file, codes::kCaseSensitive,
-         "Warning:  A case-sensitive file has been read and so the SPICE netlist must be treated case-sensitive to "
-         "match.");
+    std::string text =
+        "Warning:  A case-sensitive file has been read and so the SPICE netlist must be treated case-sensitive to "
+        "match.";
+    // netgen-compat ON: not counted as a warning (no `File <f> read with`
+    // summary follows it in NG-NAME-02; proposed row R10-LVS-2).
+    if (options_.netgen_compat) {
+      note(file, codes::kCaseSensitive, std::move(text));
+    } else {
+      warn(file, codes::kCaseSensitive, std::move(text));
+    }
   }
   bool stopped = false;
   if (auto status = read_text(file, bytes); !status) {

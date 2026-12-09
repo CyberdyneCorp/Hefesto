@@ -259,11 +259,13 @@ The worker SHALL NOT be reused after a fault. The editor process and the open la
 
 Between jobs, a worker SHALL be reused: after a job's results are copied out it SHALL clear the circuit as Requirement "Single engine instance per address space" requires, and before the next load it SHALL repeat the per-load steps of Requirement "Deterministic engine initialisation". `ngSpice_Reset` SHALL NOT be used on desktop.
 
+A worker SHALL be started before the first job (Q-SIM-31): when a testbench is created or selected, the core SHALL start, in the background, a worker for every pool slot that has none. A pre-started worker SHALL be started and confined exactly as a job's worker (Requirement "Worker confinement", the same job directory and read-only roots), and its job-log lines (the confinement notes) SHALL go to the log of the first job it runs. A job submitted while its worker is still starting SHALL wait for that start; creating or selecting a testbench SHALL NOT wait for it. A pre-started worker that faults while idle (it crashes, is killed or misses its heartbeat) SHALL be discarded and replaced by a new pre-started worker, as SHALL the worker of a job that faulted; after 3 failed starts in a row the core SHALL stop starting replacements until the next testbench is created or selected, and a job then starts its worker itself. Pre-started workers SHALL belong to the session whose testbench started them: a session SHALL NOT use another session's worker, and every worker of a session SHALL be shut down when the session ends. The job time of Requirement "LVS and simulation throughput" (capability `hefesto-performance`) still runs from the job's request to its result.
+
 In-process execution on desktop SHALL exist only in developer builds, for debugging. The developer host loads the same `hefesto-ngspice-adapter` plugin behind the same engine interface. Release builds SHALL NOT offer it and SHALL NOT load the plugin into the editor process.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, D-25.)
+(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, D-25.)
 
 #### Scenario: ngspice segmentation fault
 - **GIVEN** a deck that makes ngspice crash in the worker
@@ -274,6 +276,21 @@ Compatibility: native
 - **GIVEN** a deck that makes ngspice take its controlled-exit path
 - **WHEN** the job runs on Linux
 - **THEN** the job SHALL be `failed` with the error lines as diagnostic, and the next job SHALL run in a new worker process with a different process id
+
+#### Scenario: Worker started before the first job
+- **GIVEN** a session on macOS with a pool of one worker and no worker started
+- **WHEN** the user creates a testbench and, later, runs its first job
+- **THEN** the worker SHALL have started, confined, when the testbench was created, the job SHALL run in it without starting another worker, and the worker's confinement notes SHALL be in that job's log
+
+#### Scenario: Pre-started worker killed while idle
+- **GIVEN** a pre-started worker that has run no job
+- **WHEN** it is killed
+- **THEN** the core SHALL discard it and start a new confined worker, and the next job SHALL run in the new worker and complete
+
+#### Scenario: Pre-started workers end with their session
+- **GIVEN** two sessions that each created a testbench
+- **WHEN** the first session ends
+- **THEN** its worker SHALL be shut down, and the second session's jobs SHALL run only in the second session's own worker
 
 ### Requirement: In-process execution on iPadOS
 On iPadOS, which has no process creation, the engine SHALL run in the app process with one instance (Requirement "Single engine instance per address space"), linked as decision D-28 settles: statically, with object files and relink instructions offered, or as an embedded signed framework. Because a crash inside ngspice ends the app, Hefesto SHALL protect user data as follows:

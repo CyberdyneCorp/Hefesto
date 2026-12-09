@@ -409,13 +409,34 @@ TEST_CASE("R6-4: a real difference after the exchange is printed in both modes",
 // --------------------------------------------------- reconciliation
 
 TEST_CASE("Fingers versus wide device", "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
-  const Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd),
-                         def("l", lvs::PropertyType::real, 0.01, rule::kParallelCritical)})};
-  const auto result = check.run(device("M1", {{{"w", "1"}, {"l", "0.15"}}, {{"w", "1"}, {"l", "0.15"}}}),
-                                device("M1", {{{"w", "2"}, {"l", "0.15"}, {"M", "1"}}}));
-  CHECK(result.outcome == lvs::PropertyOutcome::match);
+  // Both modes match. M9 R10 (proposed row R10-LVS-4): with netgen-compat
+  // ON the completion line is left out for parallel fingers against one
+  // device, as NG-RED-01 shows (it was printed before); OFF reads each
+  // network as a circuit (R6-3), so no reconciliation rounds run.
+  for (const bool compat : {true, false}) {
+    Check check{fet({def("w", lvs::PropertyType::real, 0.01, rule::kParallelAdd),
+                     def("l", lvs::PropertyType::real, 0.01, rule::kParallelCritical)})};
+    check.settings.netgen_compat = compat;
+    const auto result = check.run(device("M1", {{{"w", "1"}, {"l", "0.15"}}, {{"w", "1"}, {"l", "0.15"}}}),
+                                  device("M1", {{{"w", "2"}, {"l", "0.15"}, {"M", "1"}}}));
+    CHECK(result.outcome == lvs::PropertyOutcome::match);
+    CHECK(result.console.empty());
+  }
+}
+
+TEST_CASE("R10-LVS-4: a chain against a parallel pair prints the completion line with netgen-compat ON",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // NG-PROP-19: 1k + 1k against 3k || 6k; both networks hold several
+  // records and one carries a series marker.
+  Check check{fet({def("value", lvs::PropertyType::real, 0.01, rule::kParallelPar | rule::kSeriesAdd)})};
+  check.settings.netgen_compat = true;
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  const auto pair = device("r:1", {{{"value", "3000"}}, {{"value", "6000"}}});
+  const auto result = check.run(chain, pair);
   REQUIRE(result.console.size() == 1);
   CHECK(result.console[0] == "No more changes can be made to series/parallel networks.");
+  // NG-REP-06: a chain against one record prints nothing with ON.
+  CHECK(check.run(chain, device("r:1", {{{"value", "2000"}}})).console.empty());
 }
 
 namespace {
@@ -533,6 +554,31 @@ TEST_CASE("R6-3: groups of series branches in parallel are read as a circuit wit
   const auto result = check.run(network("2000"), one_k);
   CHECK(result.outcome == lvs::PropertyOutcome::mismatch);
   CHECK(reported(result, " value circuit1: 1200   circuit2: 1000   (delta=16.7%, cutoff=1%)"));
+}
+
+TEST_CASE("R6-5: the verification-time check folds series branches in parallel by the parallel rule",
+          "[cap:lvs-property-matching][req:Series/parallel network reconciliation]") {
+  // R6-5 (A) ON, M9 R10 (NG-RED-04, NG-RED-08): (1k + 1k) || (1k + 1k)
+  // against one 1k. The verification-time check of netgen-compat ON
+  // (PropertySettings::fold_series_parallel, set by lvs/cmp) folds the four
+  // records by the parallel rule, 250 against 1000, which fails even with a
+  // tolerance of 100 % (NG-RED-08); the report check reconciles to 1k and
+  // prints nothing, so the pair keeps the property-error result with no
+  // detail line. Fails without the M9 R10 fold (the check matched).
+  const auto network = device("r:1", {{{"_tag", ")"}, {"_tag", "("}, {"value", "1000"}},
+                                      {{"_tag", "+"}, {"value", "1000"}},
+                                      {{"_tag", "("}, {"value", "1000"}},
+                                      {{"_tag", "+"}, {"value", "1000"}}});
+  const auto one_k = device("r:1", {{{"value", "1000"}}});
+  Check check{fet({def("value", lvs::PropertyType::real, 1.0, rule::kParallelPar | rule::kSeriesAdd)})};
+  check.settings.netgen_compat = true;
+  CHECK(check.run(network, one_k).outcome == lvs::PropertyOutcome::match);  // the report check
+  check.settings.fold_series_parallel = true;
+  CHECK(check.run(network, one_k).outcome == lvs::PropertyOutcome::mismatch);
+  CHECK(check.run(one_k, network).outcome == lvs::PropertyOutcome::mismatch);
+  // A plain series chain against one record is summed, not folded (NG-REP-06).
+  const auto chain = device("r:1", {{{"value", "1000"}}, {{"_tag", "+"}, {"value", "1000"}}});
+  CHECK(check.run(chain, device("r:1", {{{"value", "2000"}}})).outcome == lvs::PropertyOutcome::match);
 }
 
 TEST_CASE("Critical width is not folded (verify against netgen)",

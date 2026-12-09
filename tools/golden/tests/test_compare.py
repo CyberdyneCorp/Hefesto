@@ -121,6 +121,24 @@ class MaskTest(unittest.TestCase):
         self.assertEqual(apply_masks(b"sky130_fd_sc_hd__probec_p_8: 3 warnings\n", masks),
                          b"sky130_fd_sc_hd__probec_p_8: 3 warnings\n")
 
+    def test_ngspice_progress_keeps_the_text_after_the_carriage_return(self):
+        # Regression (verify run 47812300397, SCHEM-SIM-10): a progress fragment lands before a different
+        # stderr Note from run to run; the old mask ran to the end of the line and hid that Note.
+        note = b"Note: v1: dc value used for op instead of transient time=0 value.\n"
+        tdiff = b"tdiff = 4.31388e-08\n"
+        first = b"Solver\n Reference value :  0.00000e+00\r" + note + b"\nRows : 1\n" + note + note + tdiff
+        second = b"Solver\n" + note + b"\nRows : 1\n Reference value :  1.20000e-08\r" + note + note + tdiff
+        none = b"Solver\n" + note + b"Rows : 1\n" + note + note + tdiff
+        masked = apply_masks(first, ["ngspice-progress"])
+        self.assertEqual(masked, b"Solver\n" + note + b"Rows : 1\n" + note + note + tdiff)
+        self.assertEqual(apply_masks(second, ["ngspice-progress"]), masked)
+        self.assertEqual(apply_masks(none, ["ngspice-progress"]), masked)
+        # A Note fewer still differs.
+        self.assertFalse(compare_bytes(first, b"Solver\nRows : 1\n" + note + note + tdiff, "bytes",
+                                       ["ngspice-progress"]).equal)
+        # A progress fragment the console ends with a newline leaves no blank line either.
+        self.assertEqual(apply_masks(b"a\n Reference value :  1e-9\n\nb\n", ["ngspice-progress"]), b"a\nb\n")
+
     def test_regex_mask(self):
         a, b = b"* Created 2020-01-01\nR1 a b 1k\n", b"* Created 2026-11-07\nR1 a b 1k\n"
         self.assertTrue(compare_bytes(a, b, "bytes", [r"regex:\d{4}-\d{2}-\d{2}"]).equal)

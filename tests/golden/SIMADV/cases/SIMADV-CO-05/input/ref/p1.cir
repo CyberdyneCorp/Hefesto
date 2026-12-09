@@ -1,0 +1,18 @@
+* SIMADV-CO-05 reference deck p1: input/p1.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" ss
+Vdd vdd 0 1.8
+Vin in 0 pulse(0 1.8 0.5n 100p 100p 1.5n 4n)
+X1 out in 0 0 sky130_fd_pr__nfet_01v8 w=0.65 l=0.15
+X2 out in vdd vdd sky130_fd_pr__pfet_01v8 w=1 l=0.15
+C1 out 0 20f
+.tran 1p 4n
+.control
+set numdgt=12
+run
+meas tran tpd_p1 TRIG v(in) VAL=0.9 RISE=1 TARG v(out) VAL=0.9 FALL=1
+let hv_tpd_p1 = tpd_p1
+echo "CSV tpd_p1,$&hv_tpd_p1"
+.endc
+.end

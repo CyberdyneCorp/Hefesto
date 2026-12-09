@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,9 @@ class FrameWriter {
 
   /// False when the core has gone (the write failed).
   bool write(const sim::frames::Message& message);
+  /// Added in M9 R10: one encoded frame body; the length prefix and the body
+  /// go out in one writev, without copying the body.
+  bool write_body(std::span<const std::byte> body);
 
  private:
   int fd_;

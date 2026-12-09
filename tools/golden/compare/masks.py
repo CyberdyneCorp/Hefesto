@@ -122,6 +122,12 @@ A case lists masks by name in ``[[outputs]] masks``. Available masks:
     directory, followed by ``:``, a blank or the end of the line, becomes ``<prog>``, so the two
     programs' names never differ. Magic's own usage text (extflat/EFargs.c:158-165) does not start
     with the name, so on it the mask changes nothing.
+``ngspice-progress``
+    ngspice's transient progress output, `` Reference value : <time>`` ended by a carriage return,
+    whose number and place vary from run to run, is removed up to and including that carriage
+    return, so text ngspice writes after it on the same line (a ``Note:`` on stderr) stays compared;
+    then blank lines are removed. A mask that ran to the end of the line hid that ``Note:`` in some
+    runs only (verify run 47812300397, SCHEM-SIM-10).
 ``regex:<pattern>``
     Every match of the Python bytes regex ``<pattern>`` is replaced with
     ``<masked>``. For one-off fields; prefer adding a named mask when a field
@@ -403,6 +409,16 @@ def mask_prog_name(data: bytes) -> bytes:
     return _PROG_NAME.sub(b"<prog>", data)
 
 
+# ngspice's progress fragment (` Reference value : %12.5e` and a carriage return, or the end of the line), then
+# the blank lines it and the console leave.
+_NGSPICE_PROGRESS = re.compile(rb"[ \t]*Reference value :[^\n\r]*\r?")
+_BLANK_LINES = re.compile(rb"\n(?:[ \t\r]*\n)+")
+
+
+def mask_ngspice_progress(data: bytes) -> bytes:
+    return _BLANK_LINES.sub(b"\n", _NGSPICE_PROGRESS.sub(b"", data))
+
+
 def _regex_mask(pattern: str) -> Mask:
     compiled = re.compile(pattern.encode())
     return lambda data: compiled.sub(b"<masked>", data)
@@ -431,6 +447,7 @@ _NAMED: dict[str, Mask] = {
     "prog-name": mask_prog_name,
     "ext-devres-uninit-width": mask_ext_devres_uninit_width,
     "probec-zero-width-warnings": mask_probec_zero_width_warnings,
+    "ngspice-progress": mask_ngspice_progress,
 }
 
 

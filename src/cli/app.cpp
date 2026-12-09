@@ -354,6 +354,7 @@ class Session {
     }
     if (options_.netgen_mode) {
       print_netgen_banner();
+      start_netgen_session();
     }
     if (options_.netlist) {
       const int netlist_status = run_netlist(*options_.netlist);
@@ -402,6 +403,18 @@ class Session {
     static_cast<void>(std::strftime(date, sizeof date, "%a %b %d %H:%M:%S UTC %Y", &utc));
     for (const auto& line : lvs::console_banner(project_.compat.netgen_compat, date, version())) {
       print_line(out_, line);
+    }
+  }
+
+  // --netgen (M9 R10): the console keeps netgen's session database
+  // (lvs::Session::console). With netgen-compat ON, Magic's `reset` is not
+  // a command of netgen's shell (its scripts get `invalid command name
+  // "reset"`, NG-HIER-04; proposed row R10-LVS-5).
+  void start_netgen_session() {
+    editor_.lvs.console = true;
+    if (project_.compat.netgen_compat && editor_.script.interp != nullptr &&
+        editor_.script.interp->has_command("reset")) {
+      static_cast<void>(editor_.script.interp->evaluate("rename reset {}", cmd::Origin::internal));
     }
   }
 

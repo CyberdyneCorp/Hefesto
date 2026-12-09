@@ -1046,9 +1046,10 @@ mkdir -p /work/osdi
               f'> /work/runs/openvaf-{m}.log 2>&1 || echo "openvaf {m} failed"\n' for m, src in IHP_MODULES.items())
 NGSPICE_LOG = ("ngspice.txt", "out/ngspice.txt", "bytes",
                [r"regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$",
-                # ngspice's transient progress lines, whose number and place vary from run to run (verify runs
-                # 46806285994, 46807781960): every run of blank or progress lines becomes one token
-                r"regex:(?:\n[ \t\r]*(?:Reference value :[^\n]*)?)+(?=\n)"])
+                # ngspice's transient progress fragments, whose number and place vary from run to run (verify
+                # runs 46806285994, 46807781960), up to their carriage return, and blank lines; the text after
+                # the carriage return stays (verify run 47812300397)
+                "ngspice-progress"])
 
 # Tcl helpers of the xschem passes: the text records of a schematic or symbol file (a 'T {text} ...' record is a
 # Tcl list, completed over lines with 'info complete'), and the display value of a text: xschem translate, then,
@@ -1466,7 +1467,7 @@ def lvs_spec() -> Spec:
                 {"inv_1.sch": lvs_inverter(), "extract.tcl": LVS01_TCL}, shell=LVS01_SH,
                 outputs=[netlist_out("inv_1.spice"),
                          ("layout.spice", "out/sky130_fd_sc_hd__inv_1.spice", "bytes", []),
-                         ("lvs.out", "out/lvs.out", "bytes", []),
+                         ("lvs.out", "out/lvs.out", "lvs-canonical", []),
                          # Magic's and netgen's banners carry the image build time and the host's file limit.
                          ("stdout.txt", "stdout", "bytes", ["schem-paths", r"regex:(?i)compiled on [^\n]*",
                                                             r"regex:rlim_cur=\d+"])] + STREAMS[1:],
@@ -1668,6 +1669,11 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
 SIM_RESULTS_REASON = ("captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs "
                       "m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, "
                       "tabulate/to_eng pinned from these captures)")
+SIM_GOLDEN_REASON = ("captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the "
+                     "xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on "
+                     "the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not "
+                     "simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time "
+                     "free_rawfile line")
 LATER: dict[str, tuple[str, str]] = {
     # m9-lvs-simulation task 3.9: SCHEM-SIM-02 and the new SCHEM-SIM cases are captured with simulation results
     # loaded; the Hefesto side (operating-point annotation, embedded graphs, results interchange) is task 16.2.
@@ -1675,7 +1681,11 @@ LATER: dict[str, tuple[str, str]] = {
                            "ngspice run with the sky130-ngspice models, then the @spice_get_voltage/@spice_get_current "
                            "texts and ngspice::get_voltage; operating-point annotation is m9 task 16.2"),
     **{case_id: ("M9", SIM_RESULTS_REASON) for case_id in (
-        "SCHEM-SIM-04", "SCHEM-SIM-05", "SCHEM-SIM-06", "SCHEM-SIM-07", "SCHEM-SIM-08", "SCHEM-SIM-09", "SCHEM-SIM-10")},
+        "SCHEM-SIM-04", "SCHEM-SIM-05", "SCHEM-SIM-06", "SCHEM-SIM-07", "SCHEM-SIM-10")},
+    # M9 R10 (R7-GOLDEN-1..3): xschem-compat ON copies these captures' xschem raw, raw_read and simulate results,
+    # checked by unit tests on the captured raw file (tests/unit/schem/sim/simulate_test.cpp); the replay still
+    # needs the Hefesto side to run the deck through its engine first (replay.hef reads out/<case>.raw).
+    **{case_id: ("M9", SIM_GOLDEN_REASON) for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09")},
     # Q-SCHEM-39, approved 2026-11-22.
     "SCHEM-LVS-01": ("M9", "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* "
                            "capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); "
@@ -1700,13 +1710,9 @@ REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
                      "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice "
                      "models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on "
                      "it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"),
-    # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice and inv_1.spice
-    # match. lvs.out differs only in the order of the top pair's final pin table (the LVS engine's, an open
-    # item for LVSCMD); stdout.txt and stderr.txt are decided (Q-SCHEM-82, records R9-SCHEM-3, DECIDED).
-    "SCHEM-LVS-01": ("M9", ["lvs.out"],
-                     "lvs.out differs only in the order of the top pair's final 'Subcircuit pins' table (netgen "
-                     "lists circuit 2's port order reversed, Hefesto sorts the names): LVS engine (m9 task 16.3, "
-                     "M9 R9)"),
+    # M9 R10 (task 16.3): SCHEM-LVS-01's lvs.out is compared with lvs-canonical (Q-LVS-2: pin rows compare as a
+    # set), so the order of the top pair's final pin table no longer differs; stdout.txt and stderr.txt stay
+    # decided (Q-SCHEM-82, DECIDED).
 }
 
 # Why a case not yet replayed still differs; the others keep M8_REASON. Empty since M8 round 10: SCHEM-NL-05

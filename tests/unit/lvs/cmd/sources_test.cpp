@@ -18,6 +18,7 @@
 
 #include "../../extract/command/run_fixture.hpp"
 #include "hefesto/cell/host.hpp"
+#include "hefesto/lvs/cmd/codes.hpp"
 #include "hefesto/lvs/cmd/commands.hpp"
 #include "hefesto/netlist/name_map.hpp"
 #include "hefesto/netlist/spice/spice.hpp"
@@ -257,6 +258,35 @@ TEST_CASE("an LVS .sch side leaves out lvs_ignore instances",
   INFO(*circuit.value().source.bytes);
   CHECK(circuit.value().source.bytes->find("R1 a b 1k") != std::string::npos);
   CHECK(circuit.value().source.bytes->find("R2") == std::string::npos);
+}
+
+// M9 R10 (round-9 open item): a `.sch` side whose symbols are not found
+// (a Magic-mode run without `schematic pdk <variant>`) is no longer
+// netlisted as an empty cell without a word: LVS-CMD-012 names the
+// missing symbols and the run goes on. Fails without the fix (no warning).
+TEST_CASE("an LVS .sch side with missing symbols warns with LVS-CMD-012",
+          "[cap:lvs-command][req:Layout netlist from extraction]") {
+  for (const bool compat : {true, false}) {
+    Session s;
+    s.project.compat.netgen_compat = compat;
+    platform::LocalFileSystem local;
+    const platform::Path devices = platform::Path{HEFESTO_SOURCE_DIR} / "tests/data/schem/net/devices";
+    auto pin = local.read(devices / "lab_pin.sym");
+    REQUIRE(pin.ok());
+    s.file("lab_pin.sym", pin.value());
+    s.file("rmiss.sch",
+           "v {xschem version=3.4.8RC file_version=1.3}\nG {}\nK {}\nV {}\nS {}\nE {}\n"
+           "C {sky130_fd_pr/nfet_01v8.sym} 0 0 0 0 {name=M1 L=0.15 W=1}\n"
+           "C {lab_pin.sym} 0 -30 0 0 {name=l1 lab=a}\n");
+    s.editor.schem.search_path = hefesto::schem::SearchPath{std::vector<platform::Path>{platform::Path{"/w"}}};
+    const auto circuit = lvs::schematic_circuit(s.editor, s.files(), "/w/rmiss.sch", s.project.compat);
+    REQUIRE(circuit.ok());
+    REQUIRE(circuit.value().warnings.size() == 1);
+    const auto& warning = circuit.value().warnings.front();
+    CHECK(warning.code == lvs::cmd_codes::kMissingSymbols);
+    INFO(warning.text);
+    CHECK(warning.text.find("1 symbol was not found (sky130_fd_pr/nfet_01v8.sym)") != std::string::npos);
+  }
 }
 
 // Fix pass (review of PR #155): with the session's environment

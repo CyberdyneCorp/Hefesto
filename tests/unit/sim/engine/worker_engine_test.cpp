@@ -250,6 +250,26 @@ TEST_CASE("load, run and vectors go through the worker",
   CHECK(recorder.saw(sim::EngineState::loaded));
 }
 
+// M9 R10 (sim-bench overhead): the job manager takes the final vectors
+// instead of copying them out of the engine.
+TEST_CASE("take_vectors hands the result over and keeps no copy",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  Recorder recorder;
+  engine->set_callbacks(recorder.callbacks());
+  CHECK(engine->take_vectors().error().code == "SIM-ENGINE-012");
+  REQUIRE(engine->load({"* rc", "R1 a 0 1k"}).ok());
+  REQUIRE(engine->run().ok());
+  const auto taken = engine->take_vectors();
+  REQUIRE(taken.ok());
+  REQUIRE(taken.value().size() == 2);
+  CHECK(taken.value()[0].real == std::vector<double>{0.0, 1.0, 2.0});
+  const auto after = engine->vectors();
+  REQUIRE(after.ok());
+  CHECK(after.value().empty());
+}
+
 TEST_CASE("a reused worker clears the last job and reseeds before the next load",
           "[cap:simulation-engine-embedding][req:Single engine instance per address space]") {
   FakeHost host{healthy};
@@ -422,6 +442,24 @@ TEST_CASE("job-log lines sent before set_callbacks reach the first on_output",
   CHECK(recorder.output[0] == "confinement: applied");
   host.channel_->emit(frames::Output{frames::Stream::output, "later"});
   CHECK(recorder.output.size() == 2);
+}
+
+// M9 R10 (Q-SIM-31): a pre-started engine gets state-only callbacks before
+// any job; the confinement notes must still reach the first job's log.
+TEST_CASE("job-log lines wait for the first on_output when earlier callbacks have none",
+          "[cap:simulation-engine-embedding][req:Worker confinement]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  std::vector<sim::EngineState> states;
+  sim::EngineCallbacks warm;
+  warm.on_state = [&states](sim::EngineState state) { states.push_back(state); };
+  engine->set_callbacks(warm);
+  host.channel_->emit(frames::Output{frames::Stream::output, "confinement: applied"});
+  Recorder recorder;
+  engine->set_callbacks(recorder.callbacks());
+  REQUIRE(recorder.output.size() == 1);
+  CHECK(recorder.output[0] == "confinement: applied");
+  CHECK(states.empty());
 }
 
 // Regression (M9 R1 integration): error-stream lines lost their stream on the

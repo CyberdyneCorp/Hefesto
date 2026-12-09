@@ -431,3 +431,28 @@ Behaviours no Q-row covered, raised by M9 round 9 (`docs/decisions/m9-decision-t
 - Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (M9 round 9 fix pass; implemented as recommended); question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of round 9").
 - Resolution: (A); reopen if the next capture batch shows a cell whose only instances are subcircuit calls doubling its pins.
 - Recommendation: (A): R8-13 doubles the unpaired circuit-2 pins only of cells that hold no instance at all; a cell whose only instances are subcircuit calls lists them once in both modes. A capture of that shape goes into the next capture batch.
+
+### R10-BETA-2: the NG-RED-04 capture compared with a tolerance of 100 %
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed in the round-9 findings. Options in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): NG-RED-04 and NG-RED-07 replay with a 100 % tolerance on the compared property value of the 2x2 network only (exit status, verdict and every other line exact) until the R6-5 (A) ON reconciliation order is settled; the deviation entry is the LVS replay owner's (open item of round 10).
+
+### R10-PERF-1: the `cells` workload of `lvs-bench` (Q-LVS-35)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): a generated library of 400 standard-cell-like subcircuits stands in for `sky130_fd_sc_hd` until a pinned data set holds its SPICE netlist; base scripts start and quit the tool, op scripts run `lvs`, so reading and setup evaluation count in both tools' op.
+
+### R10-PERF-4: which `lvs-bench` workload runs only on the schedule (Q-LVS-35)
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): `flat50k` (netgen 1 766 s, Hefesto over 3 h under callgrind) runs only on the schedule and `workflow_dispatch`; `hier1m` (netgen 9 s under callgrind) runs on pull requests that touch LVS. Measurements in `docs/decisions/m9-decision-table.md` "Round 10".
+
+### R10-LVS-2, R10-LVS-4, R10-LVS-5, R10-LVS-6: `--netgen` console and probe behaviours of round 10
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 10 recorded at integration".
+- Resolution: (A) for each. R10-LVS-2: with `netgen-compat` ON the reader's undefined-subcircuit and case-sensitivity notes go to stdout uncounted; OFF counted warnings on stderr. R10-LVS-4: ON prints `No more changes can be made to series/parallel networks.` only when both networks hold several records and one carries a series marker; OFF whenever more than one reconciliation round ran. R10-LVS-5: ON keeps the session's netlist database across `lvs` runs (files numbered across the session, no second read, no Magic `reset`); OFF reads both files again per run and keeps `reset`. R10-LVS-6 (both modes): probing a schematic object without a layout partner returns its own schematic places with the note `no layout counterpart`; `LVS-CMD-011` only when there is no place.
+
+### Q-LVS-37: NG-CMD-01 console output (records R10-LVS-7)
+- Kind: other
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 10 recorded at integration".
+- netgen behavior: NG-CMD-01's capture reads the extracted netlist `inv_ext.spice` (`Reading netlist file inv_ext.spice`); Hefesto's replay runs `lvs -layout`, extracting the layout in the same session, so its stdout holds Magic's extraction lines and `Reading layout cell` instead.
+- Evidence: `tests/golden/LVS/cases/NG-CMD-01`; lvs-command "Layout netlist from extraction"
+- Options: (A) a decided deviation by design; (B) keep it deferred.
+- Recommendation: (A).
+- Resolution: (A): NG-CMD-01's `stdout.txt` is an approved deviation (`tests/golden/deviations.toml` `[NG-CMD-01]`, `lvs_cases.COMP_DECIDED`); every other output of the case is compared. Both modes.

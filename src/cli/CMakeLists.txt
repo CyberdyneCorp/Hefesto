@@ -37,8 +37,13 @@ add_custom_command(TARGET hefesto-cli POST_BUILD
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets/schematic" DESTINATION assets)
 
 # PLATFORM (m9-lvs-simulation task 5.3): the POSIX worker host
-# (platform::WorkerHost; hefesto-architecture "Long-lived worker processes").
-target_sources(hefesto_cli_lib PRIVATE worker_host_posix.cpp)
+# (platform::WorkerHost; hefesto-architecture "Long-lived worker processes"),
+# a library of its own so the desktop shell installs the same host (M9 R10).
+add_library(hefesto_worker_host_posix STATIC worker_host_posix.cpp)
+target_include_directories(hefesto_worker_host_posix PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(hefesto_worker_host_posix PUBLIC hefesto::core PRIVATE hefesto::platform_posix)
+hefesto_set_warnings(hefesto_worker_host_posix)
+target_link_libraries(hefesto_cli_lib PUBLIC hefesto_worker_host_posix)
 
 # CLI (m11-agent-mcp-server task 10.2, design D13): `hefesto-cli mcp`, the
 # headless MCP server.

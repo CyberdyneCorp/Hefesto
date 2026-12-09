@@ -106,6 +106,7 @@ struct JobManager::Impl {
     std::optional<diag::Diagnostic> unavailable;  // the factory failed
     std::optional<diag::Diagnostic> error;        // load or run failed
     bool ran = false;                             // run() was called and succeeded
+    bool warm = false;                            // M9 R10: a prestart (no job): only the factory
   };
 
   struct Slot {
@@ -123,6 +124,7 @@ struct JobManager::Impl {
     /// callback counts them on the engine's thread).
     std::shared_ptr<std::atomic<std::uint64_t>> streamed;
     std::uint64_t over_budget = 0;       // the estimate that passed the budget; 0 = within it
+    bool unused = false;                 // M9 R10: a pre-started engine that has run no job yet
   };
 
   /// Deferred states kept per loading job before they are coalesced.
@@ -143,6 +145,8 @@ struct JobManager::Impl {
   std::uint64_t engines = 0;
   std::size_t active = 0;  // jobs in loading, running or paused
   std::size_t peak = 0;
+  bool prestarting = false;          // M9 R10 (Q-SIM-31): prestart() was called
+  std::uint32_t warm_failures = 0;   // pre-started engines that failed in a row
 
   explicit Impl(JobManagerOptions opts) : options(std::move(opts)) {
     auto size = worker_pool_size(options.pool);
@@ -242,8 +246,103 @@ struct JobManager::Impl {
   }
 
   [[nodiscard]] std::size_t loading() const noexcept {
-    return static_cast<std::size_t>(
-        std::count_if(slots.begin(), slots.end(), [](const Slot& slot) { return slot.loader != nullptr; }));
+    return static_cast<std::size_t>(std::count_if(
+        slots.begin(), slots.end(), [](const Slot& slot) { return slot.loader != nullptr && !slot.loader->warm; }));
+  }
+
+  [[nodiscard]] std::size_t warming() const noexcept {
+    return static_cast<std::size_t>(std::count_if(
+        slots.begin(), slots.end(), [](const Slot& slot) { return slot.loader != nullptr && slot.loader->warm; }));
+  }
+
+  // --- pre-started workers (M9 R10, Q-SIM-31) ---
+
+  /// Starts an engine for slot `s` on a loader thread with no job. Its
+  /// callbacks carry only on_state, so the hello's job-log lines (the
+  /// confinement notes) stay in the engine's backlog for the first job,
+  /// and a fault of the idle engine reaches apply() and replaces it.
+  void warm(std::size_t s) {
+    Slot& slot = slots[s];
+    slot.generation = ++generations;
+    slot.deferred.clear();
+    slot.failed_while_loading = false;
+    slot.loader = std::make_unique<Loader>();
+    slot.loader->warm = true;
+    EventQueue* queue_ptr = &events;
+    EngineCallbacks callbacks;
+    callbacks.on_state = [queue_ptr, s, generation = slot.generation](EngineState state) {
+      queue_ptr->post(EngineEvent{s, generation, EngineEvent::Kind::state, {}, state});
+    };
+    slot.loader->thread = std::thread([this, loader = slot.loader.get(), callbacks = std::move(callbacks), s,
+                                       generation = slot.generation]() mutable {
+      if (Engine* engine = make_engine(*loader); engine != nullptr) {
+        engine->set_callbacks(std::move(callbacks));
+      }
+      events.post(EngineEvent{s, generation, EngineEvent::Kind::started, {}, EngineState::idle});
+    });
+  }
+
+  /// Warm-starts every idle slot without an engine. Returns the starts begun.
+  std::size_t warm_idle() {
+    if (!prestarting || !options.make_engine || warm_failures >= kMaxWarmFailures) {
+      return 0;
+    }
+    std::size_t begun = 0;
+    for (std::size_t s = 0; s < slots.size(); ++s) {
+      if (!slots[s].engine && !slots[s].loader && !slots[s].job) {
+        warm(s);
+        ++begun;
+      }
+    }
+    return begun;
+  }
+
+  /// A warm start of slot `s` ended: keep its engine unless the factory
+  /// failed or the engine faulted while it started.
+  void on_warmed(std::size_t s) {
+    Slot& slot = slots[s];
+    const std::unique_ptr<Loader> loader = std::move(slot.loader);
+    loader->thread.join();
+    const bool failed = slot.failed_while_loading || loader->made == nullptr;
+    slot.failed_while_loading = false;
+    if (failed) {
+      ++warm_failures;
+      slot.generation = 0;  // late events of the discarded engine are dropped
+      return;               // `loader` and its engine end here
+    }
+    slot.engine = std::move(loader->made);
+    slot.engine_number = ++engines;
+    slot.unused = true;
+  }
+
+  /// Joins every warm start (used before the pool is resized or reset).
+  void settle_warm_starts() {
+    for (std::size_t s = 0; s < slots.size(); ++s) {
+      if (slots[s].loader && slots[s].loader->warm) {
+        on_warmed(s);
+      }
+    }
+  }
+
+  /// Events of a slot with no job: a warm start's end, or a fault of an
+  /// idle (pre-started or reused) engine, which is replaced.
+  void apply_idle(std::size_t s, const EngineEvent& event) {
+    Slot& slot = slots[s];
+    const bool fault_event = event.kind == EngineEvent::Kind::state && event.state == EngineState::failed;
+    if (slot.loader) {
+      if (event.kind == EngineEvent::Kind::started) {
+        on_warmed(s);
+      } else if (fault_event) {
+        slot.failed_while_loading = true;  // the engine is dropped when its start ends
+      }
+      return;
+    }
+    if (fault_event) {
+      if (slot.unused) {
+        ++warm_failures;
+      }
+      fault(s, std::nullopt);  // an idle engine that failed is replaced too
+    }
   }
 
   // --- starting jobs ---
@@ -320,6 +419,10 @@ struct JobManager::Impl {
       return;
     }
     slot.job = job;
+    if (slot.unused) {
+      warm_failures = 0;  // a pre-started engine took a job
+    }
+    slot.unused = false;
     slot.saw_running = false;
     slot.cancel_requested = false;
     slot.halted = false;
@@ -465,8 +568,8 @@ struct JobManager::Impl {
     std::size_t started = 0;
     std::size_t s = 0;
     while (s < slots.size() && !queue.empty()) {
-      if (slots[s].job) {
-        ++s;
+      if (slots[s].job || slots[s].loader) {
+        ++s;  // busy, or still starting its pre-started engine (the job waits for it)
         continue;
       }
       const std::size_t job = queue.front();
@@ -512,12 +615,13 @@ struct JobManager::Impl {
     slot.engine.reset();
     slot.generation = 0;
     slot.job.reset();
+    slot.unused = false;
   }
 
   void finish(std::size_t s) {
     Slot& slot = slots[s];
     JobRecord& rec = records[*slot.job];
-    diag::Outcome<std::vector<Vector>> vectors = slot.engine->vectors();
+    diag::Outcome<std::vector<Vector>> vectors = slot.engine->take_vectors();  // M9 R10: no copy
     if (!vectors.ok()) {
       fault(s, vectors.error());
       return;
@@ -672,9 +776,7 @@ struct JobManager::Impl {
     }
     Slot& slot = slots[event.slot];
     if (!slot.job) {
-      if (event.kind == EngineEvent::Kind::state && event.state == EngineState::failed) {
-        fault(event.slot, std::nullopt);  // an idle engine that failed is replaced too
-      }
+      apply_idle(event.slot, event);
       return;
     }
     if (slot.failed_while_loading && event.kind != EngineEvent::Kind::started) {
@@ -824,6 +926,7 @@ std::size_t JobManager::poll() {
     }
     total += n;
   }
+  impl_->warm_idle();  // M9 R10: replaces a pre-started engine that faulted or was reset
   return total;
 }
 
@@ -873,6 +976,16 @@ std::size_t JobManager::loading() const noexcept {
   return impl_->loading();
 }
 
+std::size_t JobManager::prestart() {
+  impl_->prestarting = true;
+  impl_->warm_failures = 0;
+  return impl_->warm_idle();
+}
+
+std::size_t JobManager::warming() const noexcept {
+  return impl_->warming();
+}
+
 std::size_t JobManager::peak_queued_events() const {
   return impl_->events.peak();
 }
@@ -904,7 +1017,9 @@ diag::Status JobManager::set_user_limit(std::optional<std::uint32_t> limit) {
   impl_->workers = size.value();
   // No slot holds a job here (none loads or runs), so dropping the extra
   // slots only destroys idle engines; their late events fail the slot check.
+  impl_->settle_warm_starts();
   impl_->slots.resize(size.value());
+  impl_->warm_idle();
   return diag::Done{};
 }
 
@@ -914,9 +1029,12 @@ diag::Status JobManager::reset_engines() {
   }
   // An idle slot's generation is 0, so late events of the destroyed engine
   // (each carries its job's generation) are dropped.
+  impl_->settle_warm_starts();
   for (auto& slot : impl_->slots) {
     slot.engine.reset();
+    slot.unused = false;
   }
+  impl_->warm_idle();  // pre-started workers are replaced by new ones
   return diag::Done{};
 }
 

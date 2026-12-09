@@ -83,6 +83,10 @@ class Engine {
   [[nodiscard]] virtual diag::Status cancel() = 0;
   /// The final vectors of the current plot.
   [[nodiscard]] virtual diag::Outcome<std::vector<Vector>> vectors() const = 0;
+  /// Added in M9 R10: the final vectors handed over without a copy; the
+  /// engine keeps none of them afterwards (a later vectors() returns an
+  /// empty list). The default copies vectors().
+  [[nodiscard]] virtual diag::Outcome<std::vector<Vector>> take_vectors() { return vectors(); }
 };
 
 /// How to start the worker (passed to WorkerHost as a WorkerSpec).

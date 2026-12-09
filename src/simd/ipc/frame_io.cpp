@@ -5,6 +5,7 @@
 
 #include "ipc/frame_io.hpp"
 
+#include <sys/uio.h>
 #include <unistd.h>
 
 #include <array>
@@ -27,14 +28,28 @@ bool read_exact(int fd, std::byte* data, std::size_t size) {
   return true;
 }
 
-bool write_all(int fd, const std::byte* data, std::size_t size) {
-  while (size > 0) {
-    const ssize_t n = ::write(fd, data, size);
-    if (n > 0) {
-      data += n;
-      size -= static_cast<std::size_t>(n);
-    } else if (n < 0 && errno != EINTR) {
+// Writes `head` then `body` with writev, continuing after a short write.
+bool write_all_v(int fd, std::span<const std::byte> head, std::span<const std::byte> body) {
+  std::array<iovec, 2> parts{};
+  parts[0] = iovec{const_cast<std::byte*>(head.data()), head.size()};  // NOLINT(cppcoreguidelines-pro-type-const-cast): writev does not write
+  parts[1] = iovec{const_cast<std::byte*>(body.data()), body.size()};  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+  std::size_t first = 0;
+  while (first < parts.size()) {
+    const ssize_t n = ::writev(fd, &parts[first], static_cast<int>(parts.size() - first));
+    if (n < 0) {
+      if (errno == EINTR) {
+        continue;
+      }
       return false;
+    }
+    auto left = static_cast<std::size_t>(n);
+    while (first < parts.size() && left >= parts[first].iov_len) {
+      left -= parts[first].iov_len;
+      ++first;
+    }
+    if (first < parts.size()) {
+      parts[first].iov_base = static_cast<std::byte*>(parts[first].iov_base) + left;
+      parts[first].iov_len -= left;
     }
   }
   return true;
@@ -43,12 +58,17 @@ bool write_all(int fd, const std::byte* data, std::size_t size) {
 }  // namespace
 
 bool FrameWriter::write(const sim::frames::Message& message) {
-  const std::vector<std::byte> body = sim::frames::encode(message);
-  std::vector<std::byte> frame;
-  frame.reserve(body.size() + 4);
-  sim::frames::append_length(frame, body);
+  return write_body(sim::frames::encode(message));
+}
+
+bool FrameWriter::write_body(std::span<const std::byte> body) {
+  std::array<std::byte, 4> prefix{};  // the little-endian body length (frames.hpp)
+  const auto size = static_cast<std::uint32_t>(body.size());
+  for (std::size_t i = 0; i < prefix.size(); ++i) {
+    prefix[i] = static_cast<std::byte>((size >> (8U * i)) & 0xFFU);
+  }
   std::lock_guard lock{mutex_};
-  return write_all(fd_, frame.data(), frame.size());
+  return write_all_v(fd_, prefix, body);
 }
 
 ReadResult read_frame(int fd, std::vector<std::byte>& body, std::string& detail, std::uint32_t limit) {

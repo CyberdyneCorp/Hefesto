@@ -368,13 +368,13 @@ struct NetlistButtonView {
 [[nodiscard]] NetlistButtonView netlist_button(const NetlistAction& action, bool has_document);
 
 /// Places the netlist bar's parts (board tile 6; M8 round 9): Netlist at the
-/// left, then "Simulate · arrives in M9", the card's text or the last result,
+/// left, then the Simulate hint, the card's text or the last result,
 /// and the Interrupt button at the right edge. In a narrow bar (the 469 px
 /// canvas of the 1024 px macOS screen) the Simulate hint gives way first; the
 /// text is then ellipsized to `text_max`, so it never runs under Interrupt.
 /// Widths in logical units; `interrupt_width` is 0 when no card is shown.
 struct NetlistBarLayout {
-  bool simulate_hint = true;  // "Simulate · arrives in M9" drawn
+  bool simulate_hint = true;  // the Simulate hint drawn
   float text_x = 0.0F;        // where the card's text or the result starts
   float text_max = 0.0F;      // the width it may take (ellipsize to it)
   float interrupt_x = -1.0F;  // the Interrupt button's left edge, -1 without a card
@@ -400,9 +400,9 @@ bool run_netlist(NetlistAction& action, bool has_document, std::string label,
 /// is the editor's ordinary Interrupt; false.
 bool interrupt_schematic(NetlistAction& action, editor::EditorState& editor);
 
-/// The editor-view tabs of the top bar that can be shown (Waveforms arrives
-/// in M9).
-enum class EditorTab : std::uint8_t { layout, schematic, view3d };
+/// The editor-view tabs of the top bar that can be shown (Waveforms since
+/// M9 R10).
+enum class EditorTab : std::uint8_t { layout, schematic, view3d, waveforms };
 
 /// The window's `tab` command (M8 round 7): `tab` reports the tab shown,
 /// `tab layout|schematic|3d` shows one, like a click on its segment. A
@@ -413,9 +413,9 @@ struct TabRequest {
   bool ok = false;
   std::optional<EditorTab> show;  // nullopt with ok: report the tab shown
 };
-inline constexpr std::string_view kTabCommandUsage = "tab ?layout|schematic|3d?";
+inline constexpr std::string_view kTabCommandUsage = "tab ?layout|schematic|3d|waveforms?";
 [[nodiscard]] TabRequest parse_tab_command(const std::vector<std::string>& args);
-/// The word of `tab` that names `tab` ("layout", "schematic", "3d").
+/// The word of `tab` that names `tab` ("layout", "schematic", "3d", "waveforms").
 [[nodiscard]] std::string_view editor_tab_name(EditorTab tab) noexcept;
 
 }  // namespace hefesto::shell

@@ -225,6 +225,16 @@ TEST_CASE("A schematic place is shown only in its own document", "[cap:lvs-comma
   CHECK_FALSE(same_schematic(ref, ""));
 }
 
+TEST_CASE("A place in another schematic opens that file first", "[cap:lvs-command][req:Cross-probing]") {
+  // M9 R10 (round-9 gap): the Schematic tab descends to the place's file
+  // (`schematic open`) instead of leaving it unhighlighted.
+  const netlist::SchematicRef ref{"/w/a/sub inv.sch", schem::ObjectRef{schem::ObjectKind::wire, 0}};
+  CHECK(schematic_open_line(ref, "/w/top.sch") == std::optional<std::string>{"schematic open {/w/a/sub inv.sch}"});
+  CHECK(schematic_open_line(ref, "") == std::optional<std::string>{"schematic open {/w/a/sub inv.sch}"});
+  CHECK_FALSE(schematic_open_line(ref, "/w/a/sub inv.sch"));
+  CHECK_FALSE(schematic_open_line(netlist::SchematicRef{"", ref.object}, "/w/top.sch"));
+}
+
 TEST_CASE("Edit after a match", "[cap:lvs-command][req:LVS status chip]") {
   // GIVEN the chip shows `LVS match` for the shown cell, WHEN the user
   // paints metal1 in it, THEN the chip shows `LVS stale`.

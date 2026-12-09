@@ -15,11 +15,21 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
+#include <string>
 
 #include "hefesto/platform/worker_host.hpp"
 
 namespace hefesto::cli {
+
+/// The path a worker spec's `program` is started from: a name with a `/` as
+/// given; otherwise `<exe_dir>/<program>` when it exists, else
+/// `<exe_dir>/../simd/<program>` when that exists (the build tree's layout,
+/// m9-lvs-simulation task 14.1), else `<exe_dir>/<program>`. An empty
+/// `exe_dir` leaves the name as given.
+[[nodiscard]] std::string resolve_worker_program(const std::string& program, const std::string& exe_dir,
+                                                 const std::function<bool(const std::string&)>& exists);
 
 class PosixWorkerHost final : public platform::WorkerHost {
  public:

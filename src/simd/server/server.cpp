@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -32,17 +33,14 @@ void send_vector(void* user, const hefesto_engine_vector* vector) {
   std::size_t offset = 0;
   do {
     const std::size_t count = std::min(frames::kVectorChunkValues, vector->length - offset);
-    frames::VecChunk chunk;
-    chunk.name = vector->name != nullptr ? vector->name : "";
-    chunk.type = vector->type != nullptr ? vector->type : "";
-    chunk.complex = complex;
-    chunk.length = vector->length;
-    chunk.offset = offset;
-    chunk.real.assign(vector->real + offset, vector->real + offset + count);
-    if (complex) {
-      chunk.imag.assign(vector->imag + offset, vector->imag + offset + count);
-    }
-    sink.out.write(chunk);
+    // M9 R10 (sim-bench overhead): encoded straight from the engine's
+    // arrays; a VecChunk copy of ~40 MB per 1 000-node result is gone.
+    const std::span<const double> real{vector->real + offset, count};
+    const std::span<const double> imag = complex ? std::span<const double>{vector->imag + offset, count}
+                                                 : std::span<const double>{};
+    sink.out.write_body(frames::encode_vec_chunk(vector->name != nullptr ? vector->name : "",
+                                                 vector->type != nullptr ? vector->type : "", complex,
+                                                 vector->length, offset, real, imag));
     offset += count;
   } while (offset < vector->length);
   ++sink.count;

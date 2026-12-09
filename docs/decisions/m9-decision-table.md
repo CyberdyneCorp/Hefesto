@@ -300,6 +300,8 @@ Two related audit decisions are already resolved and are used as they stand: D-1
 | Q-SIM-26 | When D-28 must be settled | **other** | (a) Desktop question in R0 and reviewed before Beta; iPad part before M14, as D-28 says (J-3) |
 | Q-SIM-27 | Desktop Beta sign-off | **other** | (a) Three PDK flows with Hefesto-drawn schematic and layout, Hefesto DRC, FO4 testbench; CI plus the user's sign-off (J-4) |
 | Q-SIM-28 | Simulation performance gate | **platform** | (a) Overhead ≤ 10 % against ngspice's `rusage` analysis time; Monte Carlo scaling ≥ 0.6 × `w` for `w` up to `min(4, cores − 1)` of the runner |
+| Q-SIM-31 | Worker start before the first job | **platform** | (1) Start the session's workers, confined as now, when a testbench is created or selected; replace a faulted one; end them with the session |
+| Q-SIM-32 | Reference of the simulation overhead gate | **platform** | (1) Standalone ngspice's batch wall time (`-b -r`), median of the same runs; target 10 % unchanged |
 | Q-SIMADV-13 | Worker pool size and result order | **platform** | (a) A memory-aware pool, results in point-index order |
 | Q-SCHEM-39 | SCHEM-LVS-01 needs the LVS engine | **other** | (a) Defer to M9, as SCHEM-SIM-01/02 were |
 
@@ -1387,3 +1389,183 @@ The clean-room roster attestation (`docs/contributing/cleanroom.md` "LVS roster"
 #### SO-4: design-board sign-off of the LVS-Browser board (task 17.1, LVS half)
 - Status: signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes, and the built LVS chip and result browser compared with it after a matching and a mismatching `lvs -layout` run of sky130A `inv_1`). Recorded in `docs/design/m9-ui-conformance.md`, the board's chip and the mockups README. Task 17.1 stays open for `Waveforms.dc.html`.
 - Seen in the same check: selecting a net row of the browser (`lvs probe net …`, then `box values …; findbox zoom`) turns the chip to `▲ LVS stale` with no edit made. This is the coarse moved-undo-mark signal SO-1 (A) replaces; it stays until `UndoLog::changes_cell_since` lands.
+
+## Round 10 (2026-12-05)
+
+Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exit`: INTEGRATION, DECIDE, SECURITY, PERF), which is on neither LVS team and read no netgen or xschem source; netgen runs only as a black box in `perf.yml`'s `lvs-bench`. Rows that the parallel lvs, simadv and waveforms workstreams raise this round are recorded at integration after their branches land.
+
+### Rows of round 10
+
+#### R10-BETA-1: the reference netlist of `e2e.beta.<pdk>.lvs`
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): the `lvs` step compares the extracted `beta_inv` against `beta_inv_lvs.spice`, the LVS-mode netlist of `beta_inv.sch` (`schematic netlist beta_inv_lvs.spice -lvs -topsubckt`), not the simulation netlist `beta_inv.spice`. Same in both modes (the step runs no compat branch). `e2e.beta.ihp.lvs` passes locally on macOS arm64 with it (it failed on origin/main, M9 R9 notes).
+- Question: `beta_inv.spice` of the schematic step is a simulation netlist; on IHP its sg13 devices carry `mm_ok=1`, which the IHP netgen setup file does not delete, so the step reports property errors (exit 1). Which netlist is the step's reference?
+- Options: (A) point the step at the LVS-mode netlist (`-lvs`), as `lvs-sch` already compares in memory; (B) make the schematic netlister drop `mm_ok` from simulation netlists; (C) delete `mm_ok` in the setup file of the step.
+- Recommendation: (A): the simulation netlist keeps what a simulation needs (`mm_ok` is the Monte Carlo mismatch switch of the sg13 models), and LVS compares the LVS view, as xschem's own LVS flow does. Test: `e2e.beta.ihp.lvs` (and the sky130 and gf180mcu steps, which take the same path).
+
+#### R10-BETA-2: the NG-RED-04 capture compared with a tolerance of 100 %
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed in the round-9 findings ("capture of NG-RED-04 with tolerance 100 % still proposed").
+- Resolution: (A): until the reconciliation order of R6-5 (A) ON is settled, NG-RED-04 and NG-RED-07 are replayed with a 100 % tolerance on the compared property value of the 2x2 network (netgen 285.714, Hefesto 800 for NG-RED-07; the exit status, the match verdict and every other line still compared exactly). Implementation is the LVS replay owner's (`tests/golden/deviations.toml`, an approved-deviation entry naming this row); open item of this round.
+- Options: (A) tolerance 100 % on that value only, the case otherwise exact; (B) keep both cases in `COMP_DEFERRED`; (C) re-author the network so that both tools fold it the same way.
+- Recommendation: (A): the cases replay again and guard every other line; the value difference stays visible in the deviation entry.
+
+#### R10-SEC-1: the confined Linux worker creates no socket of any family
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; a confinement fix of the M9 security review, task 18.1).
+- Resolution: the seccomp filter of `hefesto-simd` refuses `socket()` for every family, `AF_UNIX` included (`EACCES`), as the macOS profile's `(deny system-socket)` already does. A deck could otherwise reach a local service through its socket file (a display server, a session bus, a container daemon). Test: "Confined worker: TCP, UDP and Unix sockets are denied" (`tests/unit/security/m9_confinement_test.cpp`; fails on Linux without the fix).
+
+#### R10-SEC-2: the confined worker signals only itself
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; M9 security review).
+- Resolution: Linux: `kill`, `tgkill`, `rt_sigqueueinfo` and `rt_tgsigqueueinfo` only with the worker's own process id, `tkill` and `pidfd_send_signal` refused (`EPERM`); macOS: `(deny signal)` then `(allow signal (target self))`. Before, a deck could signal any process of the user (`kill(-1, SIGKILL)` included). Test: "Confined worker: a signal to another process is denied, to itself allowed" (fails on macOS without the fix, checked locally).
+
+#### R10-SEC-3: a read-only root inside the job directory (Linux)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; M9 security review).
+- Resolution: Landlock can allow writes beneath a directory but never deny a part of it again, so a read-only root (the PDK store) at or below the job directory stayed writable on Linux. Linux confinement now fails with `read-only root <root> lies inside the job directory <dir>` (the worker exits with its start-up error); macOS keeps the profile's last-rule denial. Hefesto itself never starts the worker that way (the session passes no job directory and the PDK store roots, `sim/cmd/job_store.cpp`). Test: "Confined worker: a PDK store inside the job directory stays read-only".
+
+#### R10-SEC-4: io_uring in the confined Linux worker
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; M9 security review).
+- Resolution: `io_uring_setup`, `io_uring_enter` and `io_uring_register` are refused (`EPERM`): io_uring operations (socket, connect) are not seen by the seccomp filter. No test opens a ring (the denial is the filter rule; reviewed).
+
+#### R10-SEC-5: ngspice's other process-starting control commands
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; a hardening of Q-SIM-9's list, implementation is SIMDECK's).
+- Resolution: (A): `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` and `set unixcom` (which makes ngspice run unknown commands through the shell) join Q-SIM-9's forbidden control commands (`SIM-DECK-004`), and a control line with an output redirection (`>`, `>>`) outside the job folder is refused. Until SIMDECK lands it (open item with the exact edit), the worker's confinement denies what they would do: process creation, network and writes outside the job directory.
+- Options: (A) extend the list; (B) rely on the confinement alone.
+- Recommendation: (A): defence in depth; the review found them by checking ngspice's documented command set, not its source.
+
+#### R10-PERF-1: the `cells` workload of `lvs-bench`
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): until a pinned data set holds the SPICE netlist of `sky130_fd_sc_hd`, `lvs-bench`'s library workload is a generated library of 400 standard-cell-like subcircuits (2 to 60 transistors each) compared cell by cell under one top cell (`bench/lvs/lvs_bench.py`); the other two workloads are the generated 50k-transistor flat block and the 1M-transistor hierarchical block of D21. Hefesto has no separate netlist-read command, so the base script only starts and quits the tool, and reading and the (empty) setup evaluation are inside the op count for both tools.
+- Options: (A) as above; (B) add a `sky130-spice` data set to `fetch_pdk.py` first; (C) extract the library GDS with Hefesto and compare the extracted netlists.
+- Recommendation: (A) now, (B) when the data set exists.
+
+#### R10-PERF-2: the analysis-time reference of `sim-bench`
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): the overhead's reference is the pinned ngspice executable of the same build (`third_party/ngspice`, `HEFESTO_NGSPICE_EXECUTABLE=ON`) running the same deck with `rusage all` (its `Total analysis time`); Hefesto's job time is the wall time of the script that runs the job minus that of the same script without it (the sandboxed Tcl has no clock). The adapter does not send `rusage` after each analysis (design D21's wording), because an extra line in every job log would change the SIM goldens' logs.
+- Options: (A) as above; (B) the adapter sends `rusage` after each analysis and reports it as a job event (adapter and frame change).
+- Recommendation: (A); (B) if a later round adds an analysis-time event to the frames.
+
+#### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): the 1 000-point sweep and the Monte Carlo deck save only the ladder's end node (`.save v(n500)`) in both tools; the single-run `rc1000` deck keeps every node. Test: `bench/sim/tests/test_sim_bench.py` `test_thousand_run_decks_save_one_node`.
+- Question: with every node saved, one run of the 1 000-element ladder holds about 83 MB of vectors; `hefesto-cli` kept all of them for every point of a `sim runset run -keep none` (measured on the M3 Pro: 0.89 GB after 10 points, 3.4 GB after 40, 14 GB when stopped during the 1 000-point sweep), and ngspice keeps one plot per `run`. What does the bench save?
+- Options: (A) one node in the 1 000-run decks; (B) every node, the bench needing ~80 GB until the host frees point results; (C) fewer points.
+- Recommendation: (A): the overhead and the scaling of the job machinery are what D21 measures; the in-memory retention is a separate SIMADV open item (below). With (A) the 40-point sweep peaks at 35 MB.
+
+#### R10-PERF-4: which `lvs-bench` workload runs only on the schedule
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; D21 "Time budget": measure, then move the workload that does not fit).
+- Resolution: (A): measured in Performance run 47605196291, the 1M-device `hier1m` takes netgen 9 s under callgrind (the whole job 28 min) while the 25 000-inverter chain `flat50k` takes netgen 1 766 s (360.5e9 instructions) and Hefesto over 3 h; `hier1m` runs on pull requests that touch LVS, `flat50k` only on the weekly schedule and `workflow_dispatch` (`perf.yml` job `lvs-bench`).
+- Options: (A) as above; (B) keep `hier1m` as the scheduled one (D21's wording, which assumed the 1M-device run is the long one) and let `flat50k` take up to 6 h on every LVS pull request.
+- Recommendation: (A). Hefesto's `flat50k` time against netgen's is a finding for the LVS workstream (below).
+
+#### Q-SIM-31: worker start before the first job
+- Status: approved 2026-12-07 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (1): when a testbench is created or selected, the session starts a confined worker in the background for every pool slot without one; a job submitted meanwhile waits for it; a pre-started worker that faults while idle is replaced (at most 3 failed starts in a row); workers end with their session and are never shared. Q-SIM-28's 10 % target and `sim-bench`'s job time are unchanged. Tests: `tests/unit/sim/engine/job_manager_test.cpp` "Worker start before the first job: every worker starts its engine before any job", "A pre-started worker that crashes or is killed while idle is replaced", "Pre-started workers belong to one session's manager and end with it" and the others of that block; `worker_engine_test.cpp` "job-log lines wait for the first on_output when earlier callbacks have none".
+- Question: `sim-bench` (Q-SIM-28) still fails its single-run overhead gate after the result-transfer fixes; on the `inv` deck most of what remains is the worker's start and confinement (8–10 ms against a 27–30 ms analysis). What does Hefesto do?
+- Options: (1) start the worker before the first job (when a testbench is created or selected), confined as now; (2) write `result.raw` after the job's result is available, outside the job's timed path.
+- Recommendation: (1): a latency the user gains on every session's first job. (2) changes what the bench measures, not when the result is usable.
+
+#### Q-SIM-32: the reference of the simulation overhead gate
+- Status: approved 2026-12-07 by the user.
+- Resolution: (1): the overhead's reference is the median wall time of the standalone ngspice executable of the same build running the same deck in batch mode with its result written as a binary raw file (`ngspice -b -r`), over the same number of runs as Hefesto's job; the 10 % target stays; ngspice's `rusage` `Total analysis time` is reported for information only. Replaces the reference of Q-SIM-28 and R10-PERF-2. Test: `bench/sim/tests/test_sim_bench.py` `WallReference`.
+- Question: after the result-path fixes and Q-SIM-31, `sim-bench` still measured inv 13.4 % and rc1000 11.5 % against ngspice's `Total analysis time`, part of it ngspice's own setup that the timer leaves out. How is the gate settled?
+- Options: (1) standalone ngspice wall time as the reference (chosen); (2) keep the gate and waive it for Beta; (3) raise the target to 15 %; (4) keep optimizing.
+- Recommendation: (1).
+
+### Rows of round 10 recorded at integration (lvs, simadv, waveforms)
+
+Raised by the lvs, simadv and waveforms workstreams of round 10 (branches `m9-round10-lvs`, `m9-round10-simadv`, `m9-round10-waveforms`), recorded by the round-10 integration (branch `m9-round10`) with the recommended option under the user's standing rules (2026-12-02: follow the recommendation; 2026-11-25: crafted-input limits in both modes with the recommended value; behaviours no row covers: compat ON copies the reference tool, OFF does the intended thing). Every row is implemented on `m9-round10`.
+
+#### R10-LVS-2: reader notes in the `--netgen` console
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): with `netgen-compat` ON the reader's `Call to undefined subcircuit <c>` and case-sensitivity notes go to stdout and are not counted in `read with <n> warnings`; OFF keeps them as counted warnings on stderr. Tests: "A SPICE side after a Verilog side stays case-sensitive", "R10-LVS-2: undefined-cell lines are not counted as warnings with netgen-compat ON".
+- Options: (A) as above (no NG-* capture prints the summary); (B) netgen's behaviour in both modes; (C) the spec's behaviour in both modes.
+- Recommendation: (A).
+
+#### R10-LVS-4: when `No more changes can be made to series/parallel networks.` is printed
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): ON prints it only when both networks hold several records and one of them carries a series marker (NG-HIER-08 and NG-PROP-19 to -23 print it; NG-RED-01, NG-PROP-12 and NG-REP-06 do not); OFF prints it whenever more than one reconciliation round ran. Tests: "Fingers versus wide device", "R10-LVS-4: a chain against a parallel pair prints the completion line with netgen-compat ON".
+- Options: (A) as above; (B) always; (C) never.
+- Recommendation: (A).
+
+#### R10-LVS-5: the `--netgen` console's session database
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): ON keeps every netlist file a run read (no second read, no `Reading netlist file` line), numbers files across the session and has no Magic `reset` (`invalid command name "reset"`, NG-HIER-04); OFF reads every file again in each run (files 0 and 1) and keeps `reset`. Tests: "R10-LVS-5: the console reuses its loaded netlists with netgen-compat ON", "... reads its netlists again with netgen-compat OFF" (`tests/unit/lvs/cmd/round10_test.cpp`) and the per-mode reset check in `cli_lvs_netgen.cmake`.
+- Options: (A) as above; (B) a fresh database per run in both modes; (C) the session database in both modes.
+- Recommendation: (A).
+
+#### R10-LVS-6: probing a schematic object without a layout partner
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A), both modes: `lvs probe` returns the object's own schematic places with the note `no layout counterpart`; it fails with `LVS-CMD-011` only when there is no place at all. Test: probe_test "Probing a schematic net without a partner shows no layout counterpart" (updated).
+- Options: (A) as above; (B) fail with `LVS-CMD-011` (the round-9 behaviour).
+- Recommendation: (A): it satisfies "SHALL show no layout counterpart" and still highlights the object.
+
+#### R10-LVS-7: NG-CMD-01's stdout (recorded as Q-LVS-37)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: (A): a decided deviation by design (Q-LVS-37 in `open-questions/LVS.md`; the `[NG-CMD-01]` entry of `tests/golden/deviations.toml` names it). Hefesto's replay extracts the layout in the same session (`lvs -layout`), so Magic's extraction lines and `Reading layout cell` take the place of netgen's `Reading netlist file inv_ext.spice`.
+- Options: (A) decided deviation; (B) keep it deferred.
+- Recommendation: (A).
+
+#### R10-BETA-2 as landed
+- NG-RED-07's `comp.out` is compared with the new pairwise comparator `lvs-canonical:value-tolerance=1.0` (`tools/golden/compare/lvs_canonical.py`, registered in `tools/golden/compare/__init__.py`; tests `LvsCanonicalValueTolerance`). NG-RED-04 needs no tolerance: with R6-5 (A) ON implemented it replays exactly, and so does its 100 % variant NG-RED-08.
+
+#### R10-SIM-1: SIMMEAS crafted-input limits (standing rule for crafted-input limits)
+- Status: approved 2026-12-05 under the standing rule of 2026-11-25 (both modes, the recommended values; recorded at the round-10 integration).
+- Resolution: an expression longer than 4 096 bytes or nested deeper than 64 levels (parentheses, unary signs, calls) is refused when defined (`Measure <m>: expression longer than 4096 bytes` / `... nested deeper than 64 levels`, `SIM-MEAS-010`); a testbench holds at most 10 000 measurements; at most 10 000 `.meas` statements of a deck are imported (the rest reported once and left to ngspice); histograms have at most 1 000 bins. Native capability, no compat branch. Fuzz target `fuzz_sim_meas`.
+
+#### R10-SIM-2: number form of `sim stats` and `sim meas` results
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: reals are returned in the shortest form that reads back as the same double (`simulation-command` "Return values and errors in scripts"); exported files keep `%.17g`.
+
+#### R10-SIM-3: linear or logarithmic AC sweeps
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: an AC sweep counts as linear when its frequency steps are equal within a relative 1e-6; otherwise as logarithmic (dec/oct) when every frequency is positive.
+
+#### R10-SIM-4: tolerance of the debug-build `.meas` cross-check
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: relative 1e-3 of the larger magnitude with an absolute floor of 1e-15 unless the measurement sets its own; ngspice's value is read from its job-log line `<name> = <number> ...`.
+
+#### R10-SIM-5: vector name lookup and stale points
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: `v(<node>)` also finds the vector named `<node>`; vector names compare case-insensitively. A point whose waveforms were not kept has no value, with reason `stale`, until it is re-run.
+
+#### R10-SIM-6: one specification per measurement
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: a second `sim spec add` for the same measurement replaces the first.
+
+#### R10-SIM-7: deleting a measurement
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: deleting a measurement that an expression names fails (`sim meas: Measure gbw: unknown name a0`) and changes nothing; deleting one that no expression names also deletes its specification.
+
+#### R10-SIM-8: the `sim stats` result list
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: `sim stats <rs> [<m>]` returns `group all measurement <m> n <n> excluded <k>` then mean, std, min, p25, median, p75, max, lsl, usl, cp, cpk, yield, yield_lo and yield_hi, an undefined value being the empty string; without a measurement one such list per measurement; `sim stats corr` returns the empty string when the coefficient is undefined.
+
+#### R10-SIM-9: `.meas` import details (copies ngspice)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: `TD=` in the TARG part of a TRIG...TARG statement delays the target crossing and `TD=` of the TRIG part the trigger; a later statement with the same name (case-insensitive) replaces an earlier one; `+` continuation lines are joined before reading.
+
+#### R10-SCHEM-1: `xschem simulate` without a callback (xschem-compat ON)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: with `xschem-compat` ON, `xschem simulate` without a callback also loads nothing and returns empty, as with a callback (R7-GOLDEN-2 covers only the callback case; the SCHEM-SIM-09 capture shows xschem loads nothing itself), and `Simulation started: execution ID: <n>` goes to stdout, n counting from 0 per interpreter; OFF unchanged. Tests: one per mode in `tests/unit/schem/sim/simulate_test.cpp`.
+
+#### R10-SCHEM-2: `xschem raw` with nothing loaded (xschem-compat ON)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: with ON every `xschem raw` query except `loaded` raises `No raw file loaded` when nothing is loaded (the capture shows rawfile, vars and value; datasets, list, points and index follow the same rule); `raw_read` of a file that exists but cannot be parsed (or has no plot of the asked type) returns 0 without a console line; OFF unchanged.
+
+#### R10-SHELL-1: the Waveforms viewer without a live job
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: when the job manager holds no job, the viewer shows the newest stored job (`sim import`, or a job stored in an earlier session); its traces have no net-name map, so selecting one says `No layout net for <vector>`. Tests in `tests/unit/shell/waveform_model_test.cpp` and `waveform_probe_test.cpp`.
+
+#### R10-SHELL-2: streamed points per vector (standing rule for crafted-input limits)
+- Status: approved 2026-12-05 under the standing rule of 2026-11-25 (both modes, the recommended value; recorded at the round-10 integration).
+- Resolution: `shell::LiveTraces` keeps at most 4 000 000 streamed points per vector; further points are dropped and counted. Not wired yet: the job manager does not keep a running job's streamed points (SIMENG open item).
+
+#### R10-SHELL-3: the testbench panel's actions wait
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration).
+- Resolution: the panel runs `sim run -wait`, `sim run -all -wait` and `schematic simulate -wait`, because the desktop does not poll the job manager between commands; revisit when the shell polls jobs for live traces.
+
+### Findings for other workstreams (no decision needed)
+- `lvs-bench` `flat50k` (a flat chain of 25 000 inverters): Hefesto's `lvs` takes 89 s natively on the M3 Pro (128 MB) and 1 836.8e9 instructions under callgrind on the x86_64 runner (Performance run 47614325569), 5.10 x netgen's 360.5e9 (1 785 s under callgrind); both report a unique match. The `lvs-bench` gate for `flat50k` is not met. Open item for the LVS workstream: profile the partition refinement on long chains.
+- `sim runset run -keep none` keeps every point's vectors in `hefesto-cli`'s memory (about 83 MB per point of the 1 000-element ladder with every node saved, linear in the points: 0.89 GB at 10, 3.4 GB at 40); a 1 000-point sweep of that deck needs about 80 GB. Open item for SIMADV: release a point's result once its retention (`-keep`) and its measurements are done (R10-PERF-3).
+- `measured` retention (D-24) is not reachable from the command line: `sim runset run -keep` accepts `all`, `failing` and `none` only (`sim/cmd/runset_cmds.cpp`), so `sim-bench` reports the `measured` storage as not available. Open item for SIMADV.
+- `CORE-NOTIMPL-009` is still answered by `sim meas`, `sim spec`, `sim stats` (SIMMEAS task 15.4) and `sim opt` (M11), and by `sim::evaluate_measurements` and `sim::statistics` (`sim/meas/meas.cpp`).
+- The Beta `simulate` step never matched a real job log (`O stdout tpd = ...`; it looked for `O tpd = ...`); fixed in `run_beta.py` this round.

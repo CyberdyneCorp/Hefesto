@@ -26,6 +26,8 @@ extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*,
 #include <condition_variable>
 #include <csignal>
 #include <cstring>
+#include <filesystem>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -36,6 +38,22 @@ extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*,
 #include "hefesto/platform_posix/executable.hpp"
 
 namespace hefesto::cli {
+
+std::string resolve_worker_program(const std::string& program, const std::string& exe_dir,
+                                   const std::function<bool(const std::string&)>& exists) {
+  if (program.find('/') != std::string::npos || exe_dir.empty()) {
+    return program;
+  }
+  const std::filesystem::path dir{exe_dir};
+  const std::string beside = (dir / program).string();
+  if (exists(beside)) {
+    return beside;
+  }
+  // The build tree puts hefesto-simd in src/simd and hefesto-cli in src/cli
+  // (m9-lvs-simulation task 14.1, round-4 open item (2)).
+  const std::string sibling = (dir.parent_path() / "simd" / program).string();
+  return exists(sibling) ? sibling : beside;
+}
 
 namespace {
 
@@ -279,11 +297,9 @@ class PosixWorkerChannel final : public WorkerChannel {
 };
 
 std::string resolve_program(const std::string& program) {
-  if (program.find('/') != std::string::npos) {
-    return program;
-  }
   const platform::Path dir = platform_posix::executable_dir();
-  return dir.empty() ? program : (dir / program).string();
+  return resolve_worker_program(program, dir.string(),
+                                [](const std::string& path) { return ::access(path.c_str(), X_OK) == 0; });
 }
 
 std::vector<std::string> worker_arguments(const WorkerSpec& spec, const std::string& program) {

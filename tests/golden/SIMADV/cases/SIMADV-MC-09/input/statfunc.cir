@@ -1,0 +1,9 @@
+* SIMADV-MC-09 deck statfunc (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.option stat_param_as_func
+.param p='agauss(0,1,1)'
+V1 a 0 1
+R1 a 0 {1k*(1+0.1*p)}
+.op
+.end

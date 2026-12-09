@@ -383,3 +383,39 @@ Fixed in round 2 of the change, each with a regression test (listed under task 1
 `fuzz_gds_reader` (plain and gzip, with the content-hash scan, a seek back and an in-memory GDS write after the read), `fuzz_cif_reader` (read, then a CIF or GDS write), `fuzz_cifoutput_section` and `fuzz_cifinput_section` (design D21) live in `tests/fuzz/`; their file comments list the mode bits and resource caps. `tests/fuzz/gen_mask_seeds.py` regenerates their seeds from the MASK golden cases and the test technologies (`--check` reports a stale corpus); hand-added regression inputs are named `regress-*`. CI runs each for 60 s (`fuzz` job) and replays the seeds on every leg (`fuzz-seeds.*`).
 
 When you change a GDS, CIF or mask reader, replay the seeds of these targets, and for a change to a bound above add a regression test named "security fix M5-..." or extend this table.
+
+## LVS setup files, simulation decks, raw files and the simulation worker (M9 review, 2026-12-05)
+
+The M9 security review (design D22 of `openspec/changes/m9-lvs-simulation/`, task 18.1) checked five areas with hostile inputs: the netgen setup-file sandbox, deck sanitisation, the core's frame parser, raw import and the worker's confinement. The reviewer is the BETA-EXIT workstream of M9 round 10, an agent outside both LVS teams (no netgen or xschem source read); the review is recorded in the M9 exit table of `openspec/changes/m9-lvs-simulation/tasks.md`. Each attempt is a test in `tests/unit/security/` (targets `hefesto_security_tests` and `hefesto_security_confinement_tests`) that expects the setup, deck or result diagnostic, or the OS error.
+
+### Bounds in place
+
+| Area | Hostile input | Denial | Tests |
+|---|---|---|---|
+| Setup files (`lvs-setup-file`) | `exec`, `socket` (client and server), `open` outside the roots for reading and writing, `file mkdir`/`delete` outside them, `load`, `interp create`, `source` of a system file, `cd` | each line fails with a setup error and the evaluation goes on; nothing is created or deleted outside the sandbox; both `netgen-compat` modes | `m9_setup_hostile_test.cpp` |
+| Setup files | `while {1} {}`, endless recursion, `vwait`, `after 600000`, `gets stdin`, `update` | every evaluation ends (completed or stopped by the step or wall-time budget, `LVS-SETUP-004`) within 5 s with a 500 ms budget | `m9_setup_hostile_test.cpp`; earlier `tests/unit/lvs/setup/runtime_test.cpp` |
+| Decks (`simulation-netlist-preparation`) | `shell`, `source`, `cd`, `load`, `write`, `wrdata`, `codemodel`, `osdi`, `pre_osdi` in a `.control` section in any case or indentation, with `allowControl` on or off | `SIM-DECK-004`; a hidden escape in an included or nested file too | `m9_deck_hostile_test.cpp` |
+| Decks | a line break, carriage return or NUL inside one deck line (a smuggled card) | `SIM-DECK-015` | `m9_deck_hostile_test.cpp` |
+| Decks | `.lib` outside the PDK store: absolute, `..` after the store, quoted, through `$PDK_ROOT/..` and `$PDKPATH/../..`, relative | `SIM-DECK-016`; the PDK's own library is accepted | `m9_deck_hostile_test.cpp` |
+| Decks | `$HOME`, `${HOME}`, `$TMPDIR` in a file reference | `SIM-DECK-023` | `m9_deck_hostile_test.cpp` |
+| Decks | a self-include and a 2^20-include bomb | `SIM-DECK-002` (depth), `SIM-DECK-014` (count) or `SIM-DECK-003` (size) | `m9_deck_hostile_test.cpp` |
+| Frame parser | malformed, unknown, zero-length and oversize frames, inconsistent vector chunks, a worker that stops answering | the worker is terminated (`SIM-ENGINE-*`), the job fails; a missed heartbeat replaces the worker | `tests/unit/sim/engine/frames_test.cpp`, `worker_engine_test.cpp`, `fuzz_sim_frames` (reviewed, no change) |
+| Raw import (`simulation-analyses-and-results`) | negative and overflowing counts, 2^32 claimed points, fewer variable lines than claimed, truncated binary and ASCII data, 200 000 empty plots | `SIM-RESULT-001`/`002`/`003` before allocating; the many-plot file stops at the result budget | `m9_raw_hostile_test.cpp`; `fuzz_sim_raw` |
+| Worker (`simulation-engine-embedding` "Worker confinement") | TCP connect, UDP send, Unix-socket connect, write outside the job directory, write into the PDK store, write through a symbolic link that leaves the job directory, `posix_spawn`, `fork`, a signal to another process | OS error (`EPERM`, `EACCES`, sandbox denial); the job directory stays writable; Linux without Landlock does not confine writes (the job log says so; the write checks then warn) | `m9_confinement_test.cpp` (confine() in a forked child), `m9_worker_confinement_test.cpp` (a deck through `hefesto-simd`) |
+| Entitlements | another binary or file naming the library-validation entitlement, another signing command with an entitlements file | only `src/simd/hefesto-simd.entitlements` and `src/simd/CMakeLists.txt` | `m9_entitlement_test.cpp` |
+
+### Findings of this review
+
+| Item | Finding | Resolution |
+|---|---|---|
+| R10-SEC-1 | Linux: the seccomp filter allowed `AF_UNIX` sockets, so a deck could connect to a local service through its socket file (display server, session bus, container daemon); macOS already denied every socket. | Fixed: `socket()` refused for every family. Test "Confined worker: TCP, UDP and Unix sockets are denied". |
+| R10-SEC-2 | Linux and macOS: the confined worker could signal any process of the user (`kill(-1, SIGKILL)` included). The macOS rule `(deny signal (target others))` had no effect; `(deny signal)` then `(allow signal (target self))` does. | Fixed: signals only to the worker itself. Test "Confined worker: a signal to another process is denied, to itself allowed" (fails on macOS without the fix). |
+| R10-SEC-3 | Linux: Landlock cannot deny a part of the writable job directory, so a read-only root inside it stayed writable. | Fixed: confinement fails for such a root (macOS denies it by the profile's last rule). Test "Confined worker: a PDK store inside the job directory stays read-only". Hefesto's own sessions pass no job directory. |
+| R10-SEC-4 | Linux: io_uring operations are not seen by seccomp. | Fixed: `io_uring_setup`, `_enter`, `_register` refused. |
+| R10-SEC-5 | ngspice has other process-starting control commands (`edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy`, `set unixcom`) and output redirection, not on Q-SIM-9's list. The confinement denies their effects. | Row approved; implementation is SIMDECK's (open item with the exact edit). |
+| Raw import | Count fields are read by their leading number (`0x10` as 0, `1e3` as 1, `1 2` as 1) and malformed values or out-of-order indexes may be read leniently. | Accepted: the result stays consistent with what was read and never reads past the file (tests above). |
+| Production worker | The session starts the worker with no job directory and the PDK store roots read-only (`sim/cmd/job_store.cpp`), so the production worker may write nowhere but `/dev/null`. | Noted; stricter than the spec's "writes only in the job directory". |
+
+### Fuzz targets
+
+`fuzz_lvs_setup`, `fuzz_lvs_spice`, `fuzz_lvs_verilog`, `fuzz_sim_deck`, `fuzz_sim_frames`, `fuzz_sim_raw`, `fuzz_sim_runset` and `fuzz_tcl_sandbox` cover these readers (`tests/fuzz/`); CI runs each for 60 s and replays their seeds on every leg. When you change the setup sandbox, deck preparation, the frame codec, raw import or `src/simd/sandbox/`, run `hefesto_security_tests` and `hefesto_security_confinement_tests` on macOS and Linux.

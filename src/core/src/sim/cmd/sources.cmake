@@ -8,6 +8,7 @@
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/job_cmds.cpp
   ${CMAKE_CURRENT_LIST_DIR}/job_store.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/meas_cmds.cpp
   ${CMAKE_CURRENT_LIST_DIR}/models.cpp
   ${CMAKE_CURRENT_LIST_DIR}/options.cpp
   ${CMAKE_CURRENT_LIST_DIR}/persist.cpp

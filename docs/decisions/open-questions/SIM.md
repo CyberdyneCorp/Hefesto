@@ -343,3 +343,49 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Recommendation: (a).
 - Spec effect: `simulation-ui-and-crossprobe` "Data feed to 3D overlays", "Probing a layout net", "Probing device currents", "Operating-point annotation" (scenarios owned by SIMLAYOUT in round 7).
 - Resolution: other: (a): (a) a time outside the plot's scale is an error (`SIM-PROBE-006`), never clamped; (b) complex plots (`ac`, `noise`) give no overlay or annotation values (`SIM-PROBE-012`); (c) a node's vector is found as `<simName>` or `v(<simName>)`, ignoring case; (d) resistor edges are the `R` cards at the top level of the DUT subcircuit whose two nodes are map entries, naming nodes by rnode; (e) device-current vectors match `@<letter>.xdut.<path>[<param>]`, with a wrapper-subcircuit form and a raw-deck top-level form; (f) op labels have 3 significant digits with an SI prefix (ASCII `u` for micro) and are view-only records, never database labels. Both `magic-compat` modes. Approved by the user 2026-12-01 with the recommended option (R5-3).
+
+### Q-SIM-31: Worker start before the first job
+- Kind: platform
+- Status: approved 2026-12-07 (user's standing rule of 2026-12-02: follow the recommendation) (raised 2026-12-07 by the M9 round-10 integration after `sim-bench` run 47727977194 failed the Q-SIM-28 single-run overhead gate)
+- ngspice behavior: n/a (Hefesto's worker process; ngspice runs inside it unchanged).
+- Evidence: Q-SIM-28; `bench/sim/sim_bench.py`; per-phase timing of the `inv` deck on the M3 Pro (macos-release): the worker's start and confinement took 8–10 ms of a job whose analysis takes 27–30 ms; `openspec/changes/m9-lvs-simulation/tasks.md` 19.2.
+- Options:
+  - (1) start the session's workers in the background when a testbench is created or selected, confined exactly as a job's worker, replaced after a fault, shut down with the session;
+  - (2) write `result.raw` after the job's result is available instead of before `sim run -wait` returns.
+- Recommendation: (1). The user gains the worker start on the first job of a session. (2) moves the result write out of what `sim-bench` times without making the result any sooner usable, so it changes the measurement rather than the latency.
+- Spec effect: `simulation-engine-embedding` "Crash containment on desktop" (paragraph and scenarios "Worker started before the first job", "Pre-started worker killed while idle", "Pre-started workers end with their session").
+- Resolution: platform — option (1): `sim testbench new` and `sim testbench select` start, in the background, a worker for every pool slot without one (`JobManager::prestart`); it is started and confined exactly as a job's worker and keeps its confinement notes for the first job's log; a job submitted meanwhile waits for that start; an idle pre-started worker that faults, or the worker of a faulted job, is replaced by a new pre-started one, and after `kMaxWarmFailures` (3) failed starts in a row no more are started until the next testbench command; workers belong to their session's `JobManager` and end with it. Q-SIM-28's target and `sim-bench`'s job time (request to result) are unchanged. Both compat modes (the worker has no compat branch).
+
+### Q-SIM-32: The reference of the simulation overhead gate
+- Kind: platform
+- Status: approved 2026-12-07 by the user
+- ngspice behavior: n/a (the reference run is the pinned ngspice executable of the same build, unchanged).
+- Evidence: Q-SIM-28; R10-PERF-2; Q-SIM-31; `openspec/changes/m9-lvs-simulation/tasks.md` 19.2 (after the result-path fixes and the worker start before the first job, the M3 Pro still measured inv 13.4 % and rc1000 11.5 % against ngspice's `rusage` `Total analysis time`; 1.3–2.6 ms of the inverter's gap is ngspice's own setup inside the worker's run, which that timer does not count).
+- Options:
+  - (1) the overhead's reference is the wall time of the standalone ngspice executable running the same deck in batch mode, its result written as a binary raw file (`ngspice -b -r`), the median of the same number of runs; the 10 % target stays;
+  - (2) keep the `rusage` reference and the gate, and waive the single-run decks for Beta;
+  - (3) keep the `rusage` reference and raise the target to 15 %;
+  - (4) keep the reference and the target and keep optimizing.
+- Recommendation: (1).
+- Spec effect: `hefesto-performance` "LVS and simulation throughput" (the simulation overhead's definition, the "Simulation overhead" scenario, the new scenario "Overhead reference is standalone ngspice's wall time", the as-implemented note).
+- Resolution: platform — option (1): `sim-bench` gates Hefesto's job time (the op script's wall time minus the base script's, unchanged) against the median wall time of `ngspice -b -r <deck>.raw <deck>` over `--repeat` runs (the sweep as its `.control` loop with no raw file, as `-keep none` stores none); a run that fails or leaves no raw file does not count; the 10 % target stays; ngspice's `rusage` `Total analysis time` is still reported, for information. This replaces the reference of Q-SIM-28 and R10-PERF-2. Both compat modes (a benchmark).
+
+### R10-BETA-1: the reference netlist of the Beta `lvs` step
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and test in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): `e2e.beta.<pdk>.lvs` compares the extracted `beta_inv` against the LVS-mode netlist of `beta_inv.sch` (`schematic netlist -lvs -topsubckt`), not the simulation netlist `beta_inv.spice` (whose sg13 devices carry `mm_ok=1`); both modes.
+
+### R10-SEC-1 to R10-SEC-4: worker confinement fixes of the M9 security review
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02; task 18.1). Details and tests in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: the confined worker creates no socket of any family on Linux (R10-SEC-1), signals only itself on Linux and macOS (R10-SEC-2), Linux confinement fails for a read-only root inside the job directory (R10-SEC-3), and io_uring is refused on Linux (R10-SEC-4). Same in both compat modes (the worker has no compat branch).
+
+### R10-SEC-5: ngspice's other process-starting control commands (Q-SIM-9 hardening)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` and `set unixcom` join the forbidden control commands (`SIM-DECK-004`), and an output redirection (`>`, `>>`) in a control line is refused; implementation is SIMDECK's (open item of round 10); until then the worker's confinement denies their effects.
+
+### R10-PERF-2: the analysis-time reference of `sim-bench` (Q-SIM-28)
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): ngspice's analysis time comes from the pinned ngspice executable's `rusage all` (its `Total analysis time`) on the same deck, and Hefesto's job time from the wall time of the job script minus the same script without the job; the adapter does not send `rusage` (it would add a line to every job log).
+
+### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks (Q-SIM-28)
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and measurements in `docs/decisions/m9-decision-table.md` "Round 10".
+- Resolution: (A): the 1 000-point sweep and the Monte Carlo deck of `sim-bench` save only `v(n500)` in Hefesto and in ngspice; `rc1000` keeps every node. The host's in-memory retention of every point (`-keep none` included) is an open item for SIMADV.

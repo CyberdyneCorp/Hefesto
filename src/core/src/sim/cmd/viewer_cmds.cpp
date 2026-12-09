@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Viewer options of `sim` (probe, view, cursor, annotate) and the options
-// whose behaviour other workstreams own (meas, spec, stats: SIMMEAS task
-// 15.4; opt: simulation-optimization-hooks, M11).
+// Viewer options of `sim` (probe, view, cursor, annotate) and the option
+// whose behaviour another milestone owns (opt: simulation-optimization-
+// hooks, M11). meas, spec and stats are meas_cmds.cpp's (M9 R10).
 //
 // "Headless and batch use": in a session without a display, `probe
 // -selection`, `probe -device`, `view`, `cursor` and `annotate` fail with
@@ -36,9 +36,7 @@ Result viewer_cmd(Call& call) {
 }
 
 Result delegated_cmd(Call& call) {
-  const std::string owner = call.option == "opt" ? "simulation-optimization-hooks, M11"
-                                                 : "simulation-measurements-and-statistics, SIMMEAS task 15.4";
-  return Call::fail(not_implemented("sim " + call.option + " (" + owner + ")"));
+  return Call::fail(not_implemented("sim " + call.option + " (simulation-optimization-hooks, M11)"));
 }
 
 }  // namespace hefesto::sim::cmdimpl

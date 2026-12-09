@@ -1,0 +1,12 @@
+* SIMADV-CO-01 reference deck sec_fs: input/sec_fs.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" fs
+V1 a 0 1
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

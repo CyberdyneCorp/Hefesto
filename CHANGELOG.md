@@ -4,6 +4,21 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 10: Beta exit, 2026-12-05)
+
+### Added
+
+- **Post-layout Beta step.** `e2e.beta.<pdk>.postlayout` simulates the hand-drawn inverter with RC parasitics in its FO4 testbench and checks the delay against the schematic run; the Beta chain runs on Linux and macOS with the simulation engine in CI.
+- **LVS and simulation benchmarks** (`bench/lvs`, `bench/sim`, `perf.yml`): LVS instruction counts against netgen, simulation overhead against the standalone ngspice executable's batch wall time on the same deck (Q-SIM-32; ngspice's own analysis time reported for information), Monte Carlo scaling.
+- **The simulation worker starts before the first job.** Creating or selecting a testbench starts the session's confined workers in the background, so the first `sim run` does not wait for a worker start; a worker that faults while idle is replaced, and the workers end with the session (Q-SIM-31).
+
+### Fixed
+
+- **The simulation worker is confined further:** on Linux it can no longer open Unix sockets or use io_uring, on Linux and macOS it can signal only itself, and a read-only PDK folder inside the job folder is refused on Linux instead of staying writable.
+- A simulation job's result reaches the session and `result.raw` faster: the worker frames copy doubles in bulk and are sent from the engine's arrays with one `writev`, the raw writer fills its binary block in point runs, the job manager takes the vectors instead of copying them, and the job store no longer copies them before writing (`sim-bench` rc1000 overhead 39 % to 11.5 % on the M3 Pro together with the worker start before the first job; the 10 % gate is still not met).
+- `sim-bench` bounds every hefesto-cli and ngspice run (`--timeout`, default 1800 s; the run and its workers are killed and the bench ends with status 2) and logs each run on stderr; the `perf.yml` job's limit is 180 minutes, as the wall-time reference's three ngspice sweeps took the step past 120.
+- The Beta `lvs` step compares with the schematic's LVS netlist (the IHP step no longer reports property errors from simulation-only parameters).
+
 ## Unreleased (M13: plugins, round 1)
 
 ### Added

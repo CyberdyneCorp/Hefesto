@@ -243,6 +243,12 @@ target_sources(hefesto_shell_tests PRIVATE
   lvs_browser_test.cpp
   lvs_probe_test.cpp)
 
+# M9 R10 waveform viewer model, cross-probing and the Simulate button
+# (openspec/changes/m9-lvs-simulation task 17.2, Waveforms half, SHELL).
+target_sources(hefesto_shell_tests PRIVATE
+  sim_simulate_test.cpp
+  waveform_model_test.cpp
+  waveform_probe_test.cpp)
 # M13 operations: the first-launch sheet and network gate, Settings > Privacy &
 # Updates, the New Project wizard and the menu items (openspec/changes/m13-operations
 # tasks 15.1-15.3, SHELL). The view models live in src/shell/desktop/src.

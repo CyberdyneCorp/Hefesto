@@ -346,9 +346,41 @@ TEST_CASE("Probing a schematic net without a partner shows no layout counterpart
   request.circuit = 2;
   request.name = "Q";
   REQUIRE_FALSE(lvs::find_partner(result, 2, lvs::ObjectRef::Kind::net, "", "Q"));
+  // M9 R10 (proposed row R10-LVS-6): the schematic object's own place is
+  // still shown, with `no layout counterpart` as the note (before, the
+  // probe failed and the schematic showed nothing).
   const auto places = lvs::probe(result, lvs::ProbeMaps{&layout, &schematic}, request);
-  REQUIRE_FALSE(places.ok());
-  CHECK(places.error().text == "no layout counterpart");
+  REQUIRE(places.ok());
+  CHECK(places.value().layout.empty());
+  REQUIRE(places.value().schematic.size() == 1);
+  CHECK(places.value().schematic[0].object.index == 4);
+  CHECK(places.value().note == "no layout counterpart");
+  // Without any place at all the probe still fails.
+  const auto none = netlist::NameMap::make({wire("Y", 3)}, {});
+  const auto empty = lvs::probe(result, lvs::ProbeMaps{&layout, &none}, request);
+  REQUIRE_FALSE(empty.ok());
+  CHECK(empty.error().text == "no layout counterpart");
+}
+
+TEST_CASE("Probing a top net of an in-memory schematic netlisted as a subcircuit",
+          "[cap:lvs-command][req:Cross-probing]") {
+  // M9 R10 (round-9 open item): the LVS-mode netlist of a `.sch` side
+  // writes its top cell as `.subckt inv`, so the NameMap holds the wire in
+  // section `inv`; `lvs probe net 2 Y` finds it there (fails without the
+  // fix: the top-level lookup found nothing).
+  const auto result = lvs_hier_test::run(kInv, kInv);
+  const auto layout = netlist::NameMap::make({layout_net("Y", "", {4, 5})}, {});
+  const auto schematic = netlist::NameMap::make(
+      {netlist::NetEntry{"Y", {}, "inv", netlist::SchematicRef{"inv.sch", schem::ObjectRef{schem::ObjectKind::wire, 7}}}},
+      {});
+  lvs::ProbeRequest request;
+  request.circuit = 2;
+  request.name = "Y";
+  const auto places = lvs::probe(result, lvs::ProbeMaps{&layout, &schematic}, request);
+  REQUIRE(places.ok());
+  REQUIRE(places.value().schematic.size() == 1);
+  CHECK(places.value().schematic[0].object.index == 7);
+  CHECK(places.value().layout.size() == 1);
 }
 
 TEST_CASE("lvs probe and lvs probe clear", "[cap:lvs-command][req:Cross-probing]") {

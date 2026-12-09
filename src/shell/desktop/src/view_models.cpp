@@ -413,7 +413,7 @@ const std::vector<DeferredControl>& deferred_view_tabs() {
   static const std::vector<DeferredControl> tabs = {
       {"Schematic", "Schematic editor: xschem-compatible schematics (M8)"},
       {"3D", "3D inspection: Options > 3D Display or render3d opens the 3D window"},
-      {"Waveforms", "Waveforms: arrive in M9"},
+      {"Waveforms", "Waveforms: simulation results, cursors and cross-probing (M9)"},
   };
   return tabs;
 }
@@ -421,7 +421,7 @@ const std::vector<DeferredControl>& deferred_view_tabs() {
 const std::vector<DeferredControl>& deferred_actions() {
   static const std::vector<DeferredControl> actions = {
       {"Extract", ""},  // M7: live; extract_button_view gives its tooltip (m7_window.cpp)
-      {"Simulate", "Simulation: arrives in M9"},
+      {"Simulate", ""},  // M9 R10: live; simulate_button_view gives its tooltip (waveform_window.cpp)
       {"Ask agent", "AI agent: arrives in M11"},
   };
   return actions;

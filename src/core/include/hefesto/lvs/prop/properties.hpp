@@ -53,6 +53,13 @@ struct PropertySettings {
   /// device's permutable pins are exchanged ("Pin-associated properties").
   /// R6-4 (A): the verification-time check of netgen-compat ON clears it.
   bool swap_associated = true;
+  /// R6-5 (A), M9 R10: the verification-time check of netgen-compat ON
+  /// folds every record of a series/parallel network (series chains joined
+  /// in parallel) by the parallel rule when its partner holds one record
+  /// (NG-RED-04, -07, -08: four 1k resistors give 250 against 1000, a
+  /// property error even with a tolerance of 100 %). The report check does
+  /// not set it, so a pair that fails only here prints no detail line.
+  bool fold_series_parallel = false;
 };
 
 /// A net key per pin that is equal for two pins exactly when their nets

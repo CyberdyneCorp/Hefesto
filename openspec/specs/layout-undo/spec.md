@@ -263,3 +263,20 @@ Compatibility: native
 - **WHEN** `flatten -doinplace x1` is executed and then `undo` is executed
 - **THEN** `top` SHALL again contain instance `x1` at translate(100,0) and SHALL NOT contain metal1 (100,0)–(105,5)
 
+
+### Requirement: Per-cell change query
+
+Hefesto SHALL answer whether the steps made since a mark of the log changed a given cell, so that a consumer that read a cell (an LVS run, capability `lvs-command` "Execution model") can tell an edit of that cell from a step that changes no cell, such as a box change or a `sim` testbench edit. The query is true when a step closed, undone or redone since the mark holds an event that references the cell (the same reference test that clears the history when a cell is deleted). It SHALL also be true, without looking at events, when the log was cleared since the mark, when the history limit dropped the mark's position, when the mark is older than the last 1 024 steps closed or replayed, or when a step closed or replayed since the mark is no longer in the log (discarded by a new command after an undo). Events of the open step are not counted.
+Compatibility: native
+
+(Decision SO-1 (A), approved 2026-12-04; M9 R10.)
+
+#### Scenario: A box change is not an edit of the cell
+- **GIVEN** a mark taken before `box 0 0 10 10` in edit cell `inv`
+- **WHEN** the query asks whether `inv` changed since the mark
+- **THEN** it SHALL answer false
+
+#### Scenario: Paint, undo and redo are edits of the cell
+- **GIVEN** a mark taken before `paint metal1` in edit cell `inv`
+- **WHEN** the query asks about `inv`, and again after a mark taken before `undo` and before `redo`
+- **THEN** it SHALL answer true each time, and false for another cell `buf`

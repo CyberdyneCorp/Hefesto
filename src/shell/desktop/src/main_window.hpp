@@ -80,6 +80,7 @@
 #include "hefesto/shell/mask_job_host.hpp"
 #include "hefesto/shell/lvs_status.hpp"
 #include "lvs_panel.hpp"
+#include "waveform_panel.hpp"
 #include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/file_picker_host.hpp"
 #include "hefesto/shell/tcl_console.hpp"
@@ -188,6 +189,20 @@ class MainWindow {
   bool show_lvs_schematic(const netlist::SchematicRef& ref);
   TopButton add_lvs_run_button(ui::Box& row);
   [[nodiscard]] std::optional<std::string> schematic_lvs_command();
+  /// M9 R10 (waveform_window.cpp, task 17.2): the Waveforms tab's viewer
+  /// card, the Simulate button and its testbench panel, waveform
+  /// cross-probing (trace to layout and schematic, probe to trace).
+  void build_waveforms();
+  void show_waveforms(bool on);
+  void show_testbench_panel(bool on);
+  void refresh_waveforms();
+  void load_latest_job();
+  void load_stored_job();
+  void select_waveform_trace(std::size_t trace);
+  void probe_waveform_net();
+  void add_probed_vectors(const std::vector<std::string>& vectors);
+  void clear_waveforms();
+  TopButton add_simulate_button(ui::Box& row, std::string_view label);
   /// M7 (task 16.1, m7_window.cpp): the top bar's Extract button, driven by
   /// extract_button_view; a click runs `extract all` as a typed line.
   TopButton add_extract_button(ui::Box& row, std::string_view label);
@@ -530,6 +545,18 @@ class MainWindow {
   bool lvs_visible_ = false;
   bool lvs_result_changed_ = false;  // a run ended since the browser's rows were built
   std::string lvs_shown_;            // the document the browser's rows show
+  // M9 R10 (waveform_window.cpp): the waveform viewer, its card, the
+  // testbench panel and the cross-probe highlight (client `sim-probe`).
+  std::unique_ptr<WaveformViewer> waveform_viewer_;
+  std::unique_ptr<WaveformPanel> waveform_panel_;
+  std::unique_ptr<TestbenchPanel> testbench_panel_;
+  std::unique_ptr<LvsLayoutHighlight> sim_highlight_;
+  ui::Painted* simulate_button_ = nullptr;
+  bool waveforms_visible_ = false;
+  bool testbench_visible_ = false;
+  std::string waveform_job_;     // the job whose traces the viewer shows
+  std::string waveform_notice_;  // the card's line under the title
+  std::vector<sim::Vector> waveform_stored_;  // the vectors of a stored job shown (no manager record)
   std::unique_ptr<TclConsole> tcl_console_;
   std::unique_ptr<ConsolePanel> console_panel_;
   std::unique_ptr<ManagerPanels> managers_;

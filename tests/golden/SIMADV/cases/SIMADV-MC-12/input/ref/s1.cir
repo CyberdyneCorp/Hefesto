@@ -1,0 +1,15 @@
+* SIMADV-MC-12 reference deck s1: input/s1.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param rload='gauss(10k,0.05,3)'
+V1 in 0 1
+R1 in out 10k
+R2 out 0 {rload}
+.op
+.control
+set numdgt=12
+run
+let hv_vout_s1 = v(out)
+echo "CSV vout_s1,$&hv_vout_s1"
+.endc
+.end

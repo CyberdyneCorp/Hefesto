@@ -238,6 +238,37 @@ class GdsRtLabelTest(unittest.TestCase):
             self.assertIn("external input unavailable", report.detail)
 
 
+class RequiresEngineTest(unittest.TestCase):
+    """m9-lvs-simulation M9 R10: a case that runs a simulation replays only on a hefesto-cli with the engine."""
+
+    def engine_case(self, root: Path) -> Path:
+        case_dir = make_case(root, "CORE-ENG")
+        toml = case_dir / "case.toml"
+        text = toml.read_text(encoding="utf-8")
+        toml.write_text(text.replace("[hefesto]\n", "[hefesto]\nrequires_engine = true\n", 1), encoding="utf-8")
+        return case_dir
+
+    def test_skipped_without_engine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = replay.run_one(Path("/nonexistent"), self.engine_case(Path(tmp)), replay.Options())
+            self.assertEqual(report.status, "skip")
+            self.assertIn("--engine", report.detail)
+
+    def test_replayed_with_engine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = replay.run_one(Path("/nonexistent"), self.engine_case(Path(tmp)), replay.Options(engine=True))
+            self.assertNotIn("--engine", report.detail)
+
+    def test_main_passes_the_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "golden"
+            self.engine_case(root)
+            summary = Path(tmp) / "s.json"
+            argv = ["--hefesto-cli", "/nonexistent", "--root", str(root), "--json", str(summary)]
+            quiet(replay.main, argv)
+            self.assertEqual(json.loads(summary.read_text(encoding="utf-8"))["cases"][0]["status"], "skip")
+
+
 class RequireInputsTest(unittest.TestCase):
     def test_missing_input_skips_by_default_and_fails_when_required(self):
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict("os.environ", {"HEFESTO_PDK_ROOT": tmp}):

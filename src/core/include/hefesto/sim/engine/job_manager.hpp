@@ -176,6 +176,11 @@ inline constexpr std::size_t kMaxQueuedStateEvents = 4096;
 /// poll(): what arrives after the last batch waits for the next poll.
 inline constexpr std::size_t kMaxPollPasses = 4;
 
+/// Added in M9 R10 (Q-SIM-31): pre-started engines that failed in a row
+/// (a factory error, or a fault before the engine ran a job) before poll()
+/// stops starting replacements; prestart() starts again.
+inline constexpr std::uint32_t kMaxWarmFailures = 3;
+
 /// Added in M9 R1: what the manager keeps of one job.
 struct JobRecord {
   Job job;
@@ -250,7 +255,8 @@ class JobManager {
   [[nodiscard]] std::size_t peak_active() const noexcept;
   /// Added in M9 R1: engines started by the factory so far.
   [[nodiscard]] std::uint64_t engines_started() const noexcept;
-  /// Added in M9 R2: jobs whose loader thread has not ended yet.
+  /// Added in M9 R2: jobs whose loader thread has not ended yet (since M9
+  /// R10 not counting warm starts, see warming()).
   [[nodiscard]] std::size_t loading() const noexcept;
   /// Added in M9 R2: the most events the queue held at once so far.
   [[nodiscard]] std::size_t peak_queued_events() const;
@@ -274,6 +280,18 @@ class JobManager {
   [[nodiscard]] diag::Status reset_engines();
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
+
+  /// Added in M9 R10 (Q-SIM-31, simulation-engine-embedding "Worker start
+  /// before the first job"): starts an engine through the factory, on a
+  /// background thread, for every worker that has none, so that the first
+  /// job does not wait for the worker's start. From then on poll() starts a
+  /// new engine for a worker whose engine faulted or was reset, until warm
+  /// starts fail kMaxWarmFailures times in a row. A job submitted while its
+  /// worker is still starting waits for that start. Returns the number of
+  /// starts begun. No effect without a factory.
+  std::size_t prestart();
+  /// Added in M9 R10: workers whose engine is being started by prestart().
+  [[nodiscard]] std::size_t warming() const noexcept;
 
  private:
   struct Impl;
