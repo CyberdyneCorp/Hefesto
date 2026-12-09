@@ -31,6 +31,7 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/clock.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/signoff/model/types.hpp"
 #include "hefesto/tapeout/signoff/profile/profile.hpp"
 #include "hefesto/tapeout/signoff/run/providers.hpp"
@@ -76,6 +77,9 @@ struct ItemOutcome {
   std::uint64_t unlisted_markers = 0;
   std::vector<std::string> evidence;  // relative to the run folder
   Fingerprint fingerprint;
+  /// Set by the item that found the input's single top cell (top-cell):
+  /// becomes RunResult::top for the later items.
+  std::optional<std::string> top;
 };
 
 struct RunContext;
@@ -106,9 +110,18 @@ struct RunContext {
   /// (TAPEOUT-SIGNOFF-012).
   std::map<std::string, ItemEvaluator, std::less<>> evaluators;
   ExternalToolRunner* tool_runner = nullptr;
+  /// The services the sign-off session is opened with (ENGINE, LVS, pins);
+  /// nullptr: those items are `not-run`.
+  const platform::PlatformServices* services = nullptr;
+  /// The caller's magic-compat mode, used by the sign-off session.
+  bool magic_compat = true;
   std::atomic<bool> cancel{false};
   ProgressCallback progress;
   std::optional<ExportRecord> export_record;
+  /// The Magic types the caller's loaded layout has no GDS mapping for in
+  /// the active cifoutput style; set only when the caller's session has the
+  /// checked top cell loaded (Q-TAPEOUT-59).
+  std::optional<std::vector<std::string>> dropped_types;
   std::string hefesto_version;
   std::string host;
 };

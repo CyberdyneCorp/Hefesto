@@ -20,6 +20,11 @@ timeout_s = 3600
 args = ["--no-log", "{input}/hefesto.tcl"]
 requires_commands = ["density"]
 
+[[external]]
+source = "pdk"
+path = "sky130A/libs.tech/magic"
+to = "pdk/sky130A/libs.tech/magic"
+
 [[outputs]]
 name = "chip.json"
 source = "chip.json"

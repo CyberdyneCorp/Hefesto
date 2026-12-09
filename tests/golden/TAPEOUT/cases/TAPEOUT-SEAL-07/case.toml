@@ -15,7 +15,6 @@ capability = "tapeout-seal-ring"
 requirements = ["IHP seal ring assembly", "IHP seal ring cells"]
 tool = "magic"
 description = "ihp-sg13g2 Q-TAPEOUT-13: generate_seal.py's Magic assembly against the KLayout sealring PCell for a 2 x 2 mm and a 1 x 3 mm die, XOR per layer"
-capture_blocked = "goldenlib/external.py PDK_SETS does not list the gf180mcu-sealring and ihp-sealring data sets yet, so the KLayout trees cannot be staged (m13-tapeout-sealring task 2.5, round 2)"
 
 [reference]
 script = "input/reference.sh"
@@ -29,12 +28,32 @@ requires_commands = ["sealring"]
 PDK_ROOT = "{work}/input/pdk"
 PDK = "ihp-sg13g2"
 MAGTYPE = "mag"
+PYTHONUTF8 = "1"
+LC_ALL = "C.UTF-8"
 
 [[external]]
 source = "pdk"
 set = "ihp"
 path = "ihp-sg13g2/libs.tech/magic"
 to = "pdk/ihp-sg13g2/libs.tech/magic"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/python"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/python"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/tech/pymacros"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/tech/pymacros"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/tech/scripts"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/tech/scripts"
 
 [[outputs]]
 name = "xor_2000x2000.txt"

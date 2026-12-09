@@ -84,6 +84,8 @@ PDK_SETS = (
     "gf180mcu-netgen", "ihp-netgen",
     # The M9 ngspice model sets (m9-lvs-simulation design D19): the SIM and SCHEM-SIM cases stage them.
     "sky130-ngspice", "gf180mcu-ngspice", "ihp-ngspice",
+    # The seal ring reference sets (m13-tapeout-sealring task 2.5): the KLayout TAPEOUT-SEAL cases stage them.
+    "gf180mcu-sealring", "ihp-sealring",
 )
 
 

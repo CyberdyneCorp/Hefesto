@@ -88,6 +88,8 @@ TEST_CASE("the operations flags exclude one another and scripts", CLI_TAGS) {
   CHECK(cli::parse_args(Args{"--telemetry", "show", "-c", "box"}).error);
   CHECK(cli::parse_args(Args{"--crash-reports", "list", "--magic"}).error);
   CHECK(cli::parse_args(Args{"--crash-reports", "list", "a.mag"}).error);
+  CHECK(cli::parse_args(Args{"--check-system", "--density", "a.gds"}).error);
+  CHECK(cli::parse_args(Args{"--telemetry", "show", "--signoff", "a.gds"}).error);
   CHECK(cli::parse_args(Args{"--template", "x"}).error);
   CHECK(cli::parse_args(Args{"--crash-reports"}).error);  // needs a subcommand
   // --pdk still belongs to --netlist without --new-project.

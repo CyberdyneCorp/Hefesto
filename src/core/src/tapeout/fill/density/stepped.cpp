@@ -340,10 +340,18 @@ SteppedShape stepped_shape(const db::Rect& extent, std::int64_t step_x, std::int
   return s;
 }
 
+diag::Diagnostic too_small_error() {
+  return diag::make(codes::kLayoutTooSmall, "Layout is < 700um x 700um;  cannot run density checks.");
+}
+
 diag::Status check_stepped_shape(const SteppedShape& shape, std::uint64_t max_tiles) {
   if (shape.xtiles < kSteppedWindowTiles || shape.ytiles < kSteppedWindowTiles) {
-    return diag::make(codes::kLayoutTooSmall, "Layout is < 700um x 700um;  cannot run density checks.");
+    return too_small_error();
   }
+  return check_stepped_tiles(shape, max_tiles);
+}
+
+diag::Status check_stepped_tiles(const SteppedShape& shape, std::uint64_t max_tiles) {
   // Each factor first, so the product cannot overflow.
   const auto cap = static_cast<std::int64_t>(std::min<std::uint64_t>(max_tiles, std::numeric_limits<std::int64_t>::max()));
   if (shape.xtiles > cap || shape.ytiles > cap || shape.tile_count() > cap) {

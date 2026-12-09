@@ -258,9 +258,22 @@ diag::Outcome<SteppedResult> grid_of(const SteppedRequest& request) {
   SteppedResult grid;
   grid.shape = stepped_shape(extent, step, step);
   grid.fixed_bbox = fixed;
-  const diag::Status ok = check_stepped_shape(grid.shape, request.controls.limits.max_windows_per_rule);
-  if (!ok.ok()) {
+  const std::uint64_t cap = request.controls.limits.max_windows_per_rule;
+  const diag::Status ok = check_stepped_shape(grid.shape, cap);
+  // Q-TAPEOUT-247: magic-compat ON measures a too-small layout's tiles
+  // first, as check_density.py does; a grid without tiles fails at once in
+  // both modes (Q-TAPEOUT-124).
+  const bool measure_anyway = !ok.ok() && ok.error().code == codes::kLayoutTooSmall && request.magic_compat &&
+                              grid.shape.xtiles > 0 && grid.shape.ytiles > 0;
+  if (!ok.ok() && !measure_anyway) {
     return ok.error();
+  }
+  if (measure_anyway) {
+    if (diag::Status tiles = check_stepped_tiles(grid.shape, cap); !tiles.ok()) {
+      return tiles.error();
+    }
+    grid.too_small = true;
+    grid.pass = false;
   }
   return grid;
 }
@@ -299,12 +312,17 @@ diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request) {
   if (!tiles.ok()) {
     return tiles.error();
   }
+  if (grid.value().too_small) {
+    grid.value().tiles = std::move(tiles).value();
+    return grid;
+  }
   const SteppedBounds bounds = request.rules != nullptr ? stepped_bounds(*request.rules) : bundled_stepped_bounds();
   diag::Outcome<SteppedResult> result = aggregate_stepped(grid.value().shape, tiles.value(), request.controls,
                                                          static_cast<std::uint64_t>(grid.value().shape.tile_count()),
                                                          bounds);
   if (result.ok()) {
     result.value().fixed_bbox = grid.value().fixed_bbox;
+    result.value().tiles = std::move(tiles).value();
   }
   return result;
 }

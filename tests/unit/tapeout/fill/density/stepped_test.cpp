@@ -113,12 +113,30 @@ TEST_CASE("Too small", "[cap:tapeout-fill-and-density][req:sky130 stepped densit
   CHECK(st.error().code == "TAPEOUT-DENSITY-001");
   CHECK(st.error().text == "Layout is < 700um x 700um;  cannot run density checks.");
 
-  DensityFixture f;
-  db::CellDef& top = f.cell("chip");
-  f.background(top, Rect{0, 0, 500, 900});
-  const diag::Outcome<SteppedResult> r = stepped_check(request(f, top));
-  REQUIRE_FALSE(r.ok());
-  CHECK(r.error().code == "TAPEOUT-DENSITY-001");
+  // Q-TAPEOUT-247: with magic-compat ON the tiles are measured first, as
+  // check_density.py prints them before its too-small line; OFF stops
+  // before measuring.
+  for (const bool on : {true, false}) {
+    INFO("magic-compat " << on);
+    DensityFixture f(on);
+    db::CellDef& top = f.cell("chip");
+    f.background(top, Rect{0, 0, 500, 900});
+    f.half_metal1(top, Rect{0, 0, 500, 900}, 70);
+    const diag::Outcome<SteppedResult> r = stepped_check(request(f, top, on));
+    if (!on) {
+      REQUIRE_FALSE(r.ok());
+      CHECK(r.error().code == "TAPEOUT-DENSITY-001");
+      continue;
+    }
+    REQUIRE(r.ok());
+    CHECK(r.value().too_small);
+    CHECK_FALSE(r.value().pass);
+    CHECK(r.value().shape.xtiles == 8);
+    CHECK(r.value().shape.ytiles == 13);
+    REQUIRE(r.value().tiles.size() == 8 * 13);
+    CHECK(format3(r.value().tiles[0].reference[kMet1]) == "0.500");
+    CHECK(r.value().layers[kMet1].windows.empty());  // nothing aggregated
+  }
 }
 
 // Q-TAPEOUT-124 (b): check_density.py prints "Failed to read XTILES or YTILES

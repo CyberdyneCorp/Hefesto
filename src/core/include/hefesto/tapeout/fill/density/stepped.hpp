@@ -197,13 +197,27 @@ struct SteppedResult {
   std::array<SteppedLayerResult, kSteppedLayerCount> layers;  // stepped_layers() order
   SteppedBounds bounds;     // the bounds checked (error lines, the rule set's source)
   bool pass = true;         // the verdict, on the reference values
+  /// The measured tiles, row-major (stepped_check() keeps them for the
+  /// reference text's per-tile lines; aggregate_stepped() leaves it empty).
+  std::vector<SteppedTile> tiles;
+  /// The grid has fewer than 10 tiles in x or y (but at least one in each).
+  /// With magic-compat ON stepped_check() still measures and keeps the
+  /// tiles, as check_density.py prints every tile before its too-small line
+  /// (Q-TAPEOUT-247); nothing is aggregated and `pass` is false.
+  bool too_small = false;
 };
+
+/// TAPEOUT-DENSITY-001 with the script's text.
+[[nodiscard]] diag::Diagnostic too_small_error();
 
 /// TAPEOUT-DENSITY-001 with the script's text when the grid has fewer than
 /// 10 tiles in x or y; TAPEOUT-DENSITY-007 when it has more tiles than
 /// `max_tiles` (Limits::max_windows_per_rule, Q-TAPEOUT-46). Nothing else is
 /// checked.
 [[nodiscard]] diag::Status check_stepped_shape(const SteppedShape& shape,
+                                               std::uint64_t max_tiles = Limits{}.max_windows_per_rule);
+/// The tile-count part of check_stepped_shape() alone (TAPEOUT-DENSITY-007).
+[[nodiscard]] diag::Status check_stepped_tiles(const SteppedShape& shape,
                                                std::uint64_t max_tiles = Limits{}.max_windows_per_rule);
 
 /// The progress total of a run on `shape`: one step per tile, then one per
@@ -251,7 +265,8 @@ struct SteppedRequest {
 };
 
 /// The whole check on `request.top`. Errors: TAPEOUT-DENSITY-001 (too
-/// small), TAPEOUT-DENSITY-007 (too many tiles), the style errors of
+/// small; with magic-compat ON and at least one tile each way, the result
+/// instead holds the measured tiles with `too_small` set), TAPEOUT-DENSITY-007 (too many tiles), the style errors of
 /// density_style(), MASK-GEN-001 when the style lacks a measured layer,
 /// TAPEOUT-DENSITY-009 when cancelled. Nothing is produced on error.
 [[nodiscard]] diag::Outcome<SteppedResult> stepped_check(const SteppedRequest& request);

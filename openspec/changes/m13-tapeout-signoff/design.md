@@ -52,6 +52,8 @@ The decisions were approved before planning finished, so the spec amendments wen
 
 Rounds 3 and 4 may merge into one round if the parallel changes have landed by then.
 
+**As landed in round 2 (2026-12-06), and what moved.** Every R2 workstream landed, and HOSTS' POSIX `ExternalToolRunner` came forward from R3 (the CLI needs it for the KLayout items, which run in CI only, P-18). The Sign-off panel landed as a view model only; its Raven view, marker overlay and menu entries stay with SHELL in **R3**, with PERF. The review fix added Q-TAPEOUT-249 (pin reader limits, `fuzz_signoff_pins`) and TAPEOUT-SIGNOFF-605 (report writes that fail are reported).
+
 ### D2. Licence boundary
 
 - **Program prechecks** (tt-support-tools, mpw_precheck, gf180mcu-precheck, Apache-2.0) are read-only references. The spec's messages and the Magic DRC report layout follow them; no code is copied. The golden `signoff-ref` step (D12) runs their check functions in the capture image only, as a reference, never in Hefesto.
@@ -352,6 +354,22 @@ Recorded by SCAFFOLD (task 2.1, round 1, branch `m13-signoff-round1-core` from o
 - **Fuzz.** One guarded block in `tests/fuzz/CMakeLists.txt` appends `fuzz_signoff_profile`, `fuzz_signoff_results`, `fuzz_signoff_gds_scan` and `fuzz_signoff_oasis_scan` to `HEFESTO_FUZZ_TARGETS` only when `tests/fuzz/<target>.cpp` exists; STRUCT adds the last two sources and their `corpus/` directories.
 - **Docs.** `docs/diagnostics/codes/tapeout.md` has the shared preamble, the "Sign-off" section with one subsection per range (MODEL … VIEW, each with its own table), and the generated table at the end. The other changes add their sections next to "Sign-off".
 - **Model contract.** `model/types.hpp` and `profile/profile.hpp` were pushed in the scaffold commit set and change only additively from then on. The profile's optional `cell_names {max_length, prefix}` (the 32-character limit and the prefix rule of "Cell-name legality and uniqueness") joins the optional fields requested from the shuttle change. A check's JSON keys are `id`, `title`, `category`, `severity`, `program_name`, `waivable`, `optional`, `external`, `deck`, `variables` (an object) and `informational`; `requires` is `ChecklistProfile::requirements` in C++.
+
+## As-landed round 2 contracts
+
+Recorded by round 2 (2026-12-06, branch `m13-tapeout-round2-signoff`). The contracts above changed additively, except where noted.
+
+- **Run model.** `ItemOutcome::top` (set by the `top-cell` evaluator) becomes `RunResult::top` for the later items. `RunContext` gained `services` (the session's platform services; without them the engine, LVS and pin-session items are `not-run`, TAPEOUT-SIGNOFF-252), `magic_compat` and `dropped_types` (Q-TAPEOUT-59, set by a caller that has the top cell loaded).
+- **Shared structural pass.** `structure::add_structure_evaluators` returns the `structure::StructurePass` its evaluators share; the layer evaluator and the providers read the same table through it. `ProviderInput::records` is a `const structure::StructureTable*` (the scaffold's forward declaration named a type that never existed); `ProviderInput` gained `spec`, `top` and `files`.
+- **Default evaluators.** `cmd/command.hpp` `add_default_evaluators(RunContext&, KlayoutSettings)` registers every item kind; hosts install a `SignoffHost` (tool runner, KLayout settings, export facts) with `set_signoff_host`. `run_with_arguments` is the one path of `signoff run` and `hefesto-cli --signoff`.
+- **Session.** `SignoffSession::open(request, services, SessionOptions)`, `run`, `load_top`, `root`, `unread_layers`, `output_scale`; `quote_word` quotes paths for its command lines (ParsSplit double quotes). `tech load` is given the technology path without `.tech`, and a scratch window with the CLI's default point is opened before the read-back.
+- **Magic DRC.** Runs tt's command sequence (`drc check` and `drc listall why` on the box `select top cell` leaves), so the error areas are the ones Magic reports (TAPEOUT-SIGNOFF-09 replays byte for byte); `collect_magic_drc`, `magic_drc_outcome`, `why_list`, `failure_result`.
+- **Antenna.** `run_antenna(..., extract_dir)` writes the `.ext` files into the item's evidence folder and reads them back from there.
+- **Pins.** `check_pins` and `check_power_pins` take the run's `FileSystem` instead of the session: Hefesto's LEF/DEF lexer reads the pin statements without importing cells.
+- **Waivers.** `WaiverEvaluation` gained `active` and `lapsed_items`; `WaiverStore::parse`, `to_json`, `find`; `refuse_waiver`, `messages_sha256`, `waiver_id`.
+- **KLayout.** `UnsupportedToolRunner`, `version_invocation`, `parse_lyrdb`, `parse_sidecar`, `sidecar_path`, `apply_report`, `attach_report`, `to_string(AttachMatch)`, `kToolLogTail`; `LyrdbLimits::database_unit_um` (not a limit: the conversion unit); `RunPaths` gained `variant`.
+- **Decisions.** The plan's Q-TAPEOUT-145..154 were taken on origin/main by `m13-operations`; round 2's rows are Q-TAPEOUT-190..197.
+- **Open for R3/R4.** The private per-run PDK root of Q-TAPEOUT-14 needs a symlink call on `platform::FileSystem` (decks see the pinned version directory meanwhile); the fill (`DensityProvider`, `FillStatusProvider`) and seal ring (`SealRingProvider` over `find_seal_ring`) adapters wait for those changes on main; program profiles of the shuttle change are not yet mapped to `ChecklistProfile` (18.1), so the golden cases that name them (-02..-05, -08's profile, -13, -15, -17) replay only through their structural or unit parts; TAPEOUT-SIGNOFF-12's antenna count deviates (0 against Magic's 6, antenna-check owner); the reports do not list lapsed waivers yet; the GDS pin labels are not compared; the desktop panel, its tool runner and the marker overlay (15.2, 16.2, 16.3) are round 3.
 
 ## Risks / Trade-offs
 

@@ -57,8 +57,8 @@ struct StructureInputs {
 [[nodiscard]] std::string file_stem(std::string_view path);
 
 /// The built-in manufacturing grid of a PDK family (5 nm for sky130,
-/// gf180mcu, ihp-sg13g2 and sg13cmos5l; Q-TAPEOUT-60 stub until the LAYERS
-/// grid table lands); nullopt for any other family.
+/// gf180mcu, ihp-sg13g2 and sg13cmos5l): layers' grid_for() table of
+/// Q-TAPEOUT-60; nullopt for any other family.
 [[nodiscard]] std::optional<double> builtin_grid_nm(std::string_view family) noexcept;
 /// The grid the off-grid item uses: the profile's, else the built-in one.
 [[nodiscard]] std::optional<double> grid_nm_for(const ChecklistProfile& profile) noexcept;

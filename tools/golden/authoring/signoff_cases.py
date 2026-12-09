@@ -689,7 +689,7 @@ def case12() -> Case:
                       (keep("ant_gf180.feedback.tcl", "ant_gf180.antenna.txt"),))]
     oracle = [{"name": "sky130", "items": [item("antenna", "fail", severity="blocking")]},
               {"name": "gf180", "items": [item("antenna", "warning", severity="warning"),
-                                          item("klayout-antenna", "not-run")]}]
+                                          item("klayout:gf180mcu-antenna", "not-run")]}]
     return Case(
         12, "Antenna item: sky130 gating, gf180 advisory", ["Antenna check item"], "sky130A",
         "S: an nfet gate on a 2 x 400 um met1 antenna; G: the same on gf180mcuD", "item results and violation list",

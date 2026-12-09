@@ -12,6 +12,8 @@
 
 #include <atomic>
 
+#include "hefesto/platform/file_system.hpp"
+
 #include "hefesto/tapeout/signoff/profile/profile.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
 
@@ -21,5 +23,9 @@ class SignoffSession;  // session/session.hpp
 
 [[nodiscard]] ProviderOutcome run_antenna(SignoffSession& session, const ItemSpec& spec,
                                           const std::atomic<bool>& cancel);
+/// run_antenna with the extracted `.ext` files written to `extract_dir`
+/// (`extract path`); empty: the session's default.
+[[nodiscard]] ProviderOutcome run_antenna(SignoffSession& session, const ItemSpec& spec,
+                                          const std::atomic<bool>& cancel, const platform::Path& extract_dir);
 
 }  // namespace hefesto::tapeout::signoff

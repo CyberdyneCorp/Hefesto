@@ -53,6 +53,8 @@ Reference sources (read-only, never executed by Hefesto): open_pdks `c6df28c1` (
 
 Two to four rounds: if R1 and R2 land fully, R3 and R4 merge into one round.
 
+**As landed in round 2 (2026-12-06), and what moved.** IHP (cells, assembly), WRAP (`sealring wrap`, `sealring find`) and CMD for sky130 and IHP landed, with the Seal Ring dialog's view model. GF (the gf180mcu generator, task 7.1) moved to **R3**: G1-KL is not met, since TAPEOUT-SEAL-07's PCell comes out empty in batch KLayout and SEAL-08/-16 are captured but not committed (their size is a user decision). The Seal Ring dialog's Raven view, menu entry and delegated board sign-off stay with SHELL in R3, and the IHP/gf180 golden SEAL replays wait for those captures (R3). The review fix made a forced wrap delete the old `<top>_sealed` only after the ring is generated, inside the same undo step.
+
 **Parallel efforts.** M9 rounds 7 (simulation) and 8 (LVS), M10 plot/route round 4, `m13-tapeout-fill`, `m13-tapeout-signoff` and `m13-tapeout-shuttle` run at the same time. This change owns no module of theirs; the shared files are:
 
 | Shared file | Other edits expected | This change's edit | Owner here |
@@ -307,6 +309,16 @@ The SEAL rows of `tests/golden/TAPEOUT/CASES.md` become TAPEOUT-SEAL-NN and are 
 - D5 "Abstract view": written atomically as text, not through the cell save path (see D5).
 - `sealring generate` runs under the session's progress host (`editor.mask.write_host`, the M5 job host: progress card, frames, Cancel) when one is set, and under the session interrupt in every case. Private-session failures (its technology load, a `generate_gds.tcl` step) are `TAPEOUT-SEALRING-050` with the inner code and text.
 - `sealring generate` writes the files and does not read the ring cell into the session; `-dir` defaults to the project folder, which is the session's working folder (R7-SIMCORE-4). Both are proposed decisions of the round 1 fix pass (the spec's "loads the ring cell" waits for them).
+
+### Amendments as landed (round 2, 2026-12-06)
+
+- The private generation session is shared: `sky130/private_session` (own editor, dispatcher and technology on an in-memory file system). The IHP generator loads the PDK's `ihp-sg13g2.tech` and its `include`d files into it as the magicrc does (`scalegrid 1 2`, `tech load`), paints the native cells with the scripts' own `box values`/`paint` steps and assembles `sealring_complete` with generate_seal.tcl's commands, then saves every cell with `writeall force` and writes the files atomically to the request's folder. Failures name the generation (`IHP seal ring generation failed: <code>: <text>`, TAPEOUT-SEALRING-050).
+- `ihp_side_cell` has 24 paint steps (the spec's table, one step per rectangle); `native_matches` takes the file system; `checked_side_digest`, `checked_corner_digest`, `assemble`, `square_height`, `kSquareHeightFixed`, `padframe_offset` and `output_files` are added. With magic-compat OFF the saved cells keep `magscale 1 2` (the `.mag` writer's own rule); the geometry is the same.
+- The Tcl fallback of D6 is not in round 2: without matching digests generation fails with `TAPEOUT-SEALRING-011` whether or not scripts may run (the command passes no interpreter).
+- WRAP's area contract takes the session: `seal_into(cmd::CommandContext&, editor::EditorState&, const Recipe&, const RingRequest&, const CancelToken&)` runs `cellname create`, `load`, `getcell <ring> child 0 0 parent 0 0` and `getcell <top> child <boundary ll> parent <offset>` with undo recording suspended, and makes `<top>_sealed` the edit cell; `wrap_chip` records one `def::detail::CreatedCellEvent` per cell the wrap made (children first) so one undo deletes them and redo makes them again. `find_seal_ring(const editor::EditorState&, const db::CellDef&)` reads the session's grid for the inner rectangle; `generate_ring`, `chip_boundary`, `inner_offset_nm`, `ring_band_nm` and `nm_per_unit` are added. The shuttle's `SealRingPort` adapter calls `seal_into` on its scratch session.
+- gf180mcu recognition is by the `sealring` cell only: the gf180mcuD Magic technology ignores 167/5 on GDS input (Q-TAPEOUT-198).
+- `sealring wrap` writes the ring files to the working folder (no `-dir`, as the spec's syntax) and uses the program profile's ring width for gf180mcu when the policy names one.
+- The dialog's view model lives in `src/shell/desktop/src/sealring_dialog_model.{hpp,cpp}` (the test includes it by path); with "Wrap chip after generating" it issues one `sealring wrap <recipe>` (Q-TAPEOUT-74).
 
 ## Risks / Trade-offs
 

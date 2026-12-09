@@ -1,0 +1,2 @@
+doc/TRL-{trl_kind}.md
+trl_kind=Analog

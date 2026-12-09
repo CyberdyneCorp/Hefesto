@@ -1169,9 +1169,9 @@ jobs:
       CXX: clang++-18
     steps:
       - uses: actions/checkout@v5
-      # Since m13-plugins round 1 (the plugin SDK, samples and their tests) the
-      # ASan build runs out of disk at link time; drop the same unused
-      # toolchains as the desktop legs.
+      # Since M13 tapeout round 2 and m13-plugins round 1 the ASan-instrumented fuzz
+      # targets fill the runner's disk at link time ("No space left on device"):
+      # drop the preinstalled toolchains this job does not use.
       - name: Free disk space
         run: |
           df -h /
@@ -1255,7 +1255,7 @@ jobs:
   fuzz:
     name: fuzz (libFuzzer, 60 s per target)
     runs-on: ubuntu-24.04
-    timeout-minutes: 180  # every fuzz_* target x about 61 s plus a cold build of up to 75 min (2026-12-07)
+    timeout-minutes: 180  # every fuzz_* target x about 61 s (tapeout round 2 and m13-plugins), plus a cold build of up to 75 min (2026-12-07)
     env:
       FUZZ_SECONDS: "60"
     steps:

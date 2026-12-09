@@ -7,12 +7,14 @@ requirement "Density report": for an exact rule set, ``<top>.check_density.log``
 ``check_density.py`` (c6df28c1). The text has two parts:
 
 * the **run**: the script's first line, then Magic's output, up to and including the script's line
-  ``Magic exited with status <n>``. check_density.py reads Magic's stdout and stderr through ``select()``
-  (check_density.py:300-345), so where Magic's messages (start-up, warnings, the read) fall among the lines
-  depends on timing (TAPEOUT-FILL-DEN-02, golden-capture run 46914409174). The run's *data* lines, ``XTILES``,
-  ``YTILES``, ``XFRAC``, ``YFRAC``, ``Density results for tile x=<x> y=<y>`` and the per-tile coverage lines
-  ``<LAYER>: <v>``, are compared in order; every other line of the run is compared as a multiset (canonical
-  form: those lines sorted, ahead of the data lines).
+  ``Magic exited with status <n>``. The script's first line, the run's *data* lines (``XTILES``, ``YTILES``,
+  ``XFRAC``, ``YFRAC``, ``Density results for tile x=<x> y=<y>`` and the per-tile coverage lines
+  ``<LAYER>: <v>``, in order) and the exit line are compared. Magic's own console lines (banner, start-up
+  and PDK rc messages, warnings, the read) are not compared (Q-TAPEOUT-138, approved 2026-12-06): they are
+  host mechanics of a second Magic process, check_density.py interleaves them with the data through
+  ``select()`` (check_density.py:300-345) so even two Magic runs order them differently (golden-capture run
+  46914409174), and Hefesto runs the check in-process. The canonical form keeps the first line, the data
+  lines and the exit line of the run.
 * the **report**: everything after that line, byte for byte.
 
 Masks (decision X-1: documented time- or host-dependent fields; each value becomes ``<time>``, ``<date>`` or
@@ -73,14 +75,14 @@ def masked(data: bytes) -> bytes:
 
 
 def canonicalize(data: bytes) -> bytes:
-    """The masked text with the run's message lines sorted ahead of its data lines (module docstring)."""
+    """The masked text with the run cut to its first line and data lines (module docstring)."""
     lines = masked(data).split(b"\n")
     end = next((i for i, line in enumerate(lines) if line.startswith(_EXITED)), None)
     if end is None:
         return b"\n".join(lines)
     run = lines[:end]
-    messages = sorted(line for line in run if not _DATA.match(line))
-    return b"\n".join([*messages, *(line for line in run if _DATA.match(line)), *lines[end:]])
+    data = [line for line in run[1:] if _DATA.match(line)]
+    return b"\n".join([*run[:1], *data, *lines[end:]])
 
 
 def _next_section(line: bytes, section: str) -> str:

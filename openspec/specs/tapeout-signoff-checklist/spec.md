@@ -234,6 +234,16 @@ Compatibility: behavioral
 - **WHEN** sign-off runs
 - **THEN** the power-pin item SHALL fail with `VGND does not have a corresponding 'USE GROUND ;'`
 
+#### Scenario: Power pins are not extra pins
+- **GIVEN** a Tiny Tapeout template without power pins, and a LEF with `VGND` (`USE GROUND`) and `VDPWR` (`USE POWER`) besides the template's pins
+- **WHEN** sign-off runs
+- **THEN** the pin item SHALL NOT report `VGND` or `VDPWR` as extra pins, and the power-pin item SHALL require `USE GROUND` for `VGND` and `USE POWER` for `VDPWR` (see Q-TAPEOUT-195)
+
+#### Scenario: LEF rectangle with a mask number
+- **GIVEN** a LEF pin port `RECT MASK 2 0.850 1.500 1.150 2.500 ;`
+- **WHEN** the pin item reads it
+- **THEN** the shape SHALL be 0.850 1.500 1.150 2.500 µm; the mask number SHALL NOT be read as a coordinate
+
 ### Requirement: Magic DRC sign-off run
 The Magic DRC item SHALL run Hefesto's DRC engine (capability `drc-engine`) on the submitted GDS. The GDS is read back with mask hints enabled. The run loads the top cell expanded, with Euclidean distance on and DRC style `drc(full)`, and performs a complete check of the whole cell. The result SHALL be the list of (rule text, error rectangles) of `drc listall why` (capability `drc-commands`). A text report SHALL be produced in this format:
 
@@ -264,6 +274,11 @@ Compatibility: behavioral
 - **GIVEN** a gf180mcuD design for wafer.space with 3 Magic DRC errors and a clean KLayout run
 - **WHEN** sign-off runs
 - **THEN** the Magic DRC item SHALL be `warning` and SHALL not block `ready`
+
+#### Scenario: Technology without drc(full)
+- **GIVEN** a technology whose DRC section has no style `drc(full)`
+- **WHEN** the Magic DRC item runs
+- **THEN** it SHALL check with the technology's current style, as Magic does, and SHALL add a note that `drc(full)` was not available (TAPEOUT-SIGNOFF-256, see Q-TAPEOUT-192)
 
 ### Requirement: Position on KLayout DRC decks
 Hefesto SHALL implement Magic's DRC exactly. It SHALL NOT claim that Magic DRC replaces a foundry or shuttle KLayout deck. Each program profile SHALL list the KLayout decks that its precheck gates on, each with its deck path within the pinned PDK and its `-rd` variables:
@@ -331,6 +346,11 @@ Compatibility: native
 #### Scenario: LVS mismatch
 - **WHEN** the extracted netlist has one net fewer than the reference
 - **THEN** the LVS item SHALL fail, and link to the LVS report (capability `lvs-reports`)
+
+#### Scenario: LVS file without pairs
+- **GIVEN** an `lvs -json` file that lists no compared pair
+- **WHEN** the LVS item reads it
+- **THEN** the item SHALL NOT pass; it passes only when every listed pair has equal device and net counts, no bad nets, bad elements or property errors and equal pin lists (see Q-TAPEOUT-193)
 
 ### Requirement: Waivers
 A user MAY waive a failing item, or individual DRC markers, with a free-text reason. Waivers SHALL be stored in the project, keyed by item id, rule and marker geometry, and SHALL be shown in every report. A profile SHALL declare which items accept waivers. Items that the program's own precheck enforces SHALL NOT accept waivers toward `ready`. A waiver SHALL lapse when the waived marker no longer matches the input geometry.
@@ -411,6 +431,11 @@ Compatibility: native
 #### Scenario: Headless run of a foreign file
 - **WHEN** sign-off runs headless on a GDS that this session did not export
 - **THEN** the renamed-name and dropped-type findings SHALL be `not-applicable` with the reason "file not exported in this session"
+
+#### Scenario: A renamed cell turns a passing item into a warning
+- **GIVEN** a run started from the session whose last `gds write` produced the input and renamed one cell, and a cell-name item that otherwise passes
+- **WHEN** sign-off runs
+- **THEN** the cell-name item SHALL be `warning` and list the renamed cell; the dropped-type and unread-layer findings SHALL appear as messages of the layer and Magic DRC items (see Q-TAPEOUT-190)
 
 ### Requirement: Checklist profiles
 The checklist SHALL read the program profile of capability `tapeout-shuttle-packages` (Requirement "Program profile format"). It uses:
@@ -514,6 +539,16 @@ Compatibility: native
 - **WHEN** the user attaches a `.lyrdb` whose top cell is `chip_core`
 - **THEN** Hefesto SHALL refuse the report, and the deck item SHALL stay `not-run`
 
+#### Scenario: Report item without geometry
+- **GIVEN** a `.lyrdb` item whose only value is `float: 1.5`, in a category that is not informational
+- **WHEN** the report is imported
+- **THEN** the item SHALL still give one marker, and the deck item SHALL fail (see Q-TAPEOUT-194)
+
+#### Scenario: Deck child processes
+- **GIVEN** a deck that starts a child process and exits
+- **WHEN** the deck item finishes, times out or is cancelled
+- **THEN** no process of the deck's process group SHALL be left running (see Q-TAPEOUT-196)
+
 ### Requirement: Waiver store
 Waivers SHALL be stored in `signoff/waivers.json`, sorted by item id, rule and geometry. Each waiver SHALL have:
 - a stable id, the item id and an optional rule
@@ -569,13 +604,30 @@ The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--ou
 - 2 on a usage or input error
 - 3 when the run could not complete
 
+`delete <run-id>` SHALL remove a symbolic link inside the run folder (or the run folder itself, when it is one) without following it. When a run's `profile.json`, or the reports rewritten after `waive` or `unwaive`, cannot be written, the command SHALL still succeed and SHALL report TAPEOUT-SIGNOFF-605 (a warning) naming the file.
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-67)
 
+#### Scenario: Delete a run folder holding a link
+- **GIVEN** a run folder that holds a symbolic link to a folder outside it
+- **WHEN** `signoff delete <run-id>` runs
+- **THEN** the run folder SHALL be removed and the link's target and its files SHALL be left untouched
+
+#### Scenario: Reports that cannot be rewritten
+- **GIVEN** a completed run whose `results.md` cannot be written
+- **WHEN** `signoff waive <item> -reason <text>` runs
+- **THEN** the waiver SHALL be stored, and the command SHALL succeed with TAPEOUT-SIGNOFF-605 instead of leaving `results.*` stale silently
+
 #### Scenario: Unknown profile
 - **WHEN** `hefesto-cli --signoff top.gds --profile no-such-profile` runs
 - **THEN** it SHALL print the error and exit with status 2, and no run folder SHALL be created
+
+#### Scenario: Status of a run uses the profile it ran with
+- **GIVEN** a run made with `signoff run -profile mine.json`, after which `mine.json` is changed
+- **WHEN** `signoff status` runs
+- **THEN** it SHALL evaluate the run with the profile text stored in the run folder (`profile.json`), not the changed file (see Q-TAPEOUT-191)
 
 ### Requirement: Sign-off panel
 The desktop SHALL provide a dockable Sign-off panel, opened from Window > Sign-off and from the "Sign-off" row of the DRC panel. The panel SHALL provide:
@@ -607,12 +659,23 @@ Every file and argument the checklist reads SHALL be checked against these limit
 - provider result files, and `results.json` read back: at most 256 MiB each, and `results.json` nesting depth 64
 - run ids: at most 64 characters of `[0-9A-Za-z-]`
 - KLayout logs: the last 1 MiB of stdout and of stderr
+- pin inputs (`-lef`, the pin template DEF): at most 256 MiB each as read, lexed as they are parsed, and at most 1 048 576 pins and pin shapes (Q-TAPEOUT-249)
 
-A file or input over a limit SHALL fail the item or be refused, with a diagnostic code that names the limit. It SHALL NOT crash, hang or truncate silently.
+A file or input over a limit SHALL fail the item or be refused, with a diagnostic code that names the limit. It SHALL NOT crash, hang or truncate silently. A JSON file whose `schema` member is not the unsigned integer the reader expects (an array, a string, a boolean, a fraction or a number out of range) SHALL be refused as malformed, without converting the value.
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15; see Q-TAPEOUT-63, Q-TAPEOUT-91, Q-TAPEOUT-95)
+
+#### Scenario: Pin input over a limit
+- **GIVEN** a pin template DEF with more than 1 048 576 pins, or a `-lef` file larger than 256 MiB
+- **WHEN** the pin item runs, with `magic-compat` ON or OFF
+- **THEN** the item SHALL fail with TAPEOUT-SIGNOFF-460 naming the limit, without holding the file's tokens in memory (Q-TAPEOUT-249)
+
+#### Scenario: JSON schema member of the wrong type
+- **GIVEN** a `waivers.json` or a report sidecar whose `schema` is `[1]`, `1e96`, `true` or `"1"`
+- **WHEN** it is read, with `magic-compat` ON or OFF
+- **THEN** it SHALL be refused with TAPEOUT-SIGNOFF-504 (waivers) or TAPEOUT-SIGNOFF-309 (sidecar), without throwing or converting the value
 
 #### Scenario: Entity expansion in a report
 - **GIVEN** a `.lyrdb` file with a DTD that defines nested entities
@@ -628,3 +691,7 @@ Compatibility: native
 - **GIVEN** an OASIS file whose first rectangle has a 1000-instance list repetition and whose next 50 rectangles reuse it through the modal repetition
 - **WHEN** the structural pass reads it with a list-instance limit of 50 999
 - **THEN** it SHALL stop with TAPEOUT-SIGNOFF-105; with a limit of 51 000 it SHALL read the file, reporting each large list by its first and extreme instances, and the top cell's bounding box SHALL be exact
+
+#### Scenario: Oversized command word
+- **WHEN** `signoff report` is given a run id of 4 097 bytes, or `signoff` is given 65 words
+- **THEN** Hefesto SHALL refuse the command with TAPEOUT-SIGNOFF-602, in both `magic-compat` modes (see Q-TAPEOUT-197)

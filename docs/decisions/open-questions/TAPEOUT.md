@@ -380,6 +380,7 @@ Sources:
 - Recommendation: verify with the capture (TAPEOUT-SEAL-10, a square 1000 µm frame). If Magic's `sealring_complete` shows the gap or the extra height, fix it in both `magic-compat` modes (a ring with a gap is not a seal ring) and record the case as a documented deviation; if it does not, replicate.
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: verify, as a conditional rule: fix in both modes, with a documented TAPEOUT-SEAL-10 deviation, if the capture shows the gap or the taller ring; replicate otherwise. The outcome is recorded here as a `Verified` line with the capture run id (`openspec/changes/m13-tapeout-sealring`, task 2.6, design D6).
+- Verified 2026-12-06 (task 2.6): the capture shows the gap. TAPEOUT-SEAL-10 (`generate_seal.py 1000`, Magic) was captured by golden-capture runs 46914302611 (committed expected/), 46919627609 and 46919635295 (identical): `sealring_complete.ring.txt` reads `layer 1/0 components 2 gap 10800` on every metal and the extent is 206440 x 208600 internal units, i.e. the ring is open and taller than wide. So the fix applies in both magic-compat modes: Hefesto's square frame uses `u2i(H) + separation` (`ihp::square_height`, `ihp::kSquareHeightFixed`), its ring is closed and 206440 x 206440 units, and TAPEOUT-SEAL-10 carries the decided deviation in `tests/golden/deviations.toml` (tests "the square frame's height, both branches" and "a square IHP frame is closed in both modes").
 
 ### Q-TAPEOUT-34: `generate_seal.py` decides "square" by comparing the argument strings
 - Kind: quirk
@@ -950,6 +951,7 @@ Sources:
 - Options: (a) issue the TAPEOUT-SEALRING-004 warning on the default path too, in both modes; the geometry stays the reference's | (b) no warning | (c) refuse such sizes
 - Recommendation: (a).
 - Resolution: approved 2026-12-02 with (a); implementation in round 2.
+- Implemented 2026-12-06 (round 2): `request_warnings` gives `TAPEOUT-SEALRING-004` with and without `-exact` (text `size <w> x <h> µm: ...` on the default path), the same in both modes; tests "an on-grid size whose quadrants misalign warns too" and "an on-grid misaligned size warns without -exact (both modes)".
 
 ### Q-TAPEOUT-72: `sealring generate` writes files only
 - Kind: ambiguity
@@ -958,6 +960,7 @@ Sources:
 - Options: (a) amend the spec: `generate` only writes the files and `wrap` loads them | (b) load the cell in `generate` and accept the deviation
 - Recommendation: (a).
 - Resolution: approved 2026-12-02 with (a); the spec text follows in round 2.
+- Implemented 2026-12-06 (round 2): "Seal ring command" now says `generate` writes the files and `wrap` reads the ring cell into the session.
 
 ### Q-TAPEOUT-73: Default `-dir` of `sealring generate`
 - Kind: ambiguity
@@ -1486,6 +1489,215 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). There is no iPad shell before M14.
 - Resolution: approved 2026-12-06 with (a): the coverage report lists the iPadOS requirements as M14.
 
+### Q-TAPEOUT-156: The earlier MANIFEST.sha256 during a re-export
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 6.2). Same in both `magic-compat` modes (Magic has no shuttle export).
+- Finding: Q-TAPEOUT-30 writes `MANIFEST.sha256` last so that an interrupted export never leaves a manifest matching partial content, but a re-export into a previous export folder starts with the earlier manifest in place: an export interrupted after its first file would leave the old manifest naming the old bytes of a file already replaced. The same holds for `shuttle metadata ... set`, which rewrites one file of a package.
+- Options: (a) the writer removes the earlier `MANIFEST.sha256` (Hefesto's own file) before it writes the first package file, and writes the new one last; an interrupted re-export or a metadata edit leaves no manifest | (b) keep the earlier manifest until the new one replaces it | (c) rename it to `MANIFEST.sha256.old`
+- Recommendation: (a). A folder then holds a manifest only when that manifest matches every file it names, and nothing the user wrote is deleted.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/fs/atomic_writer.cpp` (`remove_earlier_manifest`); spec scenario "Interrupted re-export"; tests `writing_test.cpp` "an interrupted write leaves no manifest and no temporary file" and `shuttle_command_test.cpp` (metadata edit).
+
+### Q-TAPEOUT-157: Name of the assembled top when a port adds geometry
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.1). Same in both modes.
+- Finding: design D7 assembles the final top "as a new cell in a scratch copy of the hierarchy", but the package top must carry the program's top name (`chip_top` for wafer.space), which the user's own top cell usually already has. No row says which cell takes the name when a seal-ring or fill port is available and adds geometry.
+- Options: (a) the scratch cell takes the package top name and holds one instance of the user's design cell (`-cell <design>`); when the design cell already has that name, the export stops with TAPEOUT-SHUTTLE-328 asking for another name; the scratch cell is removed after the views are written, with undo recording suspended | (b) rename the user's cell to `<top>_core` for the length of the export | (c) flatten the user's top into the scratch cell
+- Recommendation: (a). The user's cells and names are never changed, and the written hierarchy is the user's design under the program's top. Revisit when the adapters land (task 11.1); with the stub ports no geometry is added and the design cell is written directly.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/views/assemble.cpp` (`make_scratch`, `discard_assembly`); code TAPEOUT-SHUTTLE-328; spec scenario "Seal ring placed by an available port"; test `export_test.cpp` "an available port places into a scratch cell, never the user's".
+
+### Q-TAPEOUT-158: Width of a bus in the black-box Verilog
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.4; the R1 GOLDEN note on the Tiny Tapeout analog `ua` bus). Same in both modes.
+- Finding: Q-TAPEOUT-29 collapses `name[i]` bits to `name[msb:lsb]` and stops on missing bits, but does not say where a bus starts nor how wide a lone analog pin is: the Tiny Tapeout analog template declares `inout wire [7:0] ua`, while a tile with one analog pin has only `ua[0]`.
+- Options: (a) exactly the layout's bits: a bus is declared `[max:0]`, every bit from 0 to the highest present must exist (else TAPEOUT-SHUTTLE-317 naming the missing bits), so a lone `ua[0]` is `[0:0]`; power pins without a class are `inout` | (b) widen `ua` to the template's eight bits | (c) declare `[max:min]` with any first bit
+- Recommendation: (a). The spec requires "exactly those ports"; the R1 hand oracle of TAPEOUT-SHUTTLE-07 lists `ua[0:0]`.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/views/verilog.cpp`; spec scenario "Lone analog pin"; tests `views_meta_test.cpp` "Black-box Verilog" and "a bus with a missing bit stops the black box".
+
+### Q-TAPEOUT-159: A placeholder value that holds `/`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (crafted-input rule of the standing rule of 2026-12-02, both modes). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 6.1).
+- Finding: the path rules of Q-TAPEOUT-24 apply to the expanded path, so a top name `a/b` would add a folder level that the profile never listed, and a value `..` would be refused only through the expanded segment.
+- Options: (a) a placeholder value fills part of one segment: a value holding `/` is refused with TAPEOUT-SHUTTLE-300 naming the placeholder; the expanded path is checked against every rule as well | (b) only check the expanded path
+- Recommendation: (a). The profile alone decides the folder layout.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/fs/paths.cpp`; spec scenario "Placeholder value with a slash"; test `writing_test.cpp` "expand_paths refuses every rejected form"; fuzz target `fuzz_shuttle_paths`.
+
+### Q-TAPEOUT-160: Power pins the ChipFoundry gate-level check requires
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.4). Same in both modes (profile data).
+- Finding: the `chipfoundry-caravel` profile lists the eight Caravel supplies (`vdda1`, `vdda2`, `vssa1`, `vssa2`, `vccd1`, `vccd2`, `vssd1`, `vssd2`), all required; the R1 cases TAPEOUT-SHUTTLE-09 (passes with `vccd1`/`vssd1` only) and -10 (expects exactly `vccd1`, `vssd1` missing) assume the digital pair. The program's precheck has no gate-level power-pin check of its own.
+- Options: (a) `vccd1` and `vssd1` required; the other six marked `optional` in the profile (analog and second-domain supplies a digital wrapper may leave out); the check reads the netlist with `USE_POWER_PINS` defined, as the program's flow does | (b) all eight required (cases 09 and 10 re-authored)
+- Recommendation: (a). It matches the authored oracles and the one supply domain every user project wrapper has.
+- Resolution: approved 2026-12-06 as recommended: (a). `assets/tapeout/shuttle/profiles/chipfoundry-caravel.json` (and its fuzz seed copy; profile version unchanged: the program facts did not change); `package/views/verilog.cpp`; spec scenario "Gate-level netlist without vccd1"; test `views_meta_test.cpp` "the gate-level netlist must carry the power pins".
+
+### Q-TAPEOUT-161: Which path components the symbolic-link rule checks
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 6.2). Same in both modes.
+- Finding: Q-TAPEOUT-30 and "Package input limits" refuse a write through a symbolic link, "`lstat` on each component". The ancestors of a target folder are often links that the user did not make (`/tmp` and `/var` on macOS), so checking them would refuse ordinary folders.
+- Options: (a) `lstat` the target folder itself and every component of each package path below it, including the final file and the writer's temporary file; the target's ancestors are not checked | (b) every component from the file-system root
+- Recommendation: (a). It covers every name the export creates or replaces, which is what a link planted in a template clone could redirect.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/fs/atomic_writer.cpp`, `package/fs/target.cpp`; spec scenario "Symbolic link on the package path"; tests `writing_test.cpp` "the atomic writer never writes through a symbolic link" and "inspect_target refuses a symbolic-link target".
+
+### Q-TAPEOUT-162: Dates in the package GDS
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 7.2). Same in both modes: the shuttle export has no `magic-compat` branch.
+- Finding: design D14 asks for "no wall clock in any package file"; `gds write` takes the creation date from the cell timestamp and, with `magic-compat` ON, the modification date from the clock (Q-MASK-202), so two exports of one layout differed.
+- Options: (a) the export writes the GDS (and OASIS) with `datestamp 0`, the clock fixed at 0 and the zone `UTC0`, in both modes: every date is 1970-01-01 00:00:00 | (b) the cell's timestamp for both dates | (c) the project's own date setting
+- Recommendation: (a). Packages are byte-identical across runs and platforms, which the `.zip` and the golden replays rely on; the programs ignore GDS dates.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/views/layout.cpp`; spec scenario "Repeated export"; test `export_test.cpp` "the package GDS is read back with the top, 1 nm units and no wall clock".
+
+### Q-TAPEOUT-163: Where a copied package file comes from
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 8.5). Same in both modes.
+- Finding: profiles name `copy` entries with a `source` (`docs/info.md`, `verilog/rtl/user_defines.v`, `TRL-templates/TRL-<kind>.md`, `netlist`) but no row says where the source is looked up, nor what a missing source does.
+- Options: (a) the source `netlist` is the export's netlist file (`-netlist`); a source bundled with Hefesto (the IHP TRL templates) comes from the bundle; otherwise the project folder, then the target folder, where a template clone's own file at the same path is kept and listed in the manifest without being rewritten; a missing required source stops the export before any file is written (TAPEOUT-SHUTTLE-325), a missing optional one is skipped with TAPEOUT-SHUTTLE-326 | (b) the target folder only | (c) a missing source writes an empty file
+- Recommendation: (a). A template clone keeps the user's own documentation, a project can carry the files, and nothing incomplete is written.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/export_files.cpp` (`copy_file`), `package/templates.hpp` (bundled TRL templates); spec scenario "Missing required source"; tests `validate_test.cpp` "a required copy source that is missing stops the export" and "an IHP export writes the IP repository tree".
+
+### Q-TAPEOUT-164: Which info.yaml a Tiny Tapeout export edits
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-shuttle` round 2 (PACKAGE, task 8.5). Same in both modes.
+- Finding: the spec says Hefesto creates and edits `info.yaml`, but not which file an export starts from when the target is a template clone, a previous export, or empty, nor which top a Tiny Tapeout export takes when `-top` is not given (the profile's top rule is a pattern with no default).
+- Options: (a) the target's `info.yaml`, else the project's, else a generated yaml_version 6 file with every pinout key; the export's metadata settings, `project.top_module` (the package top) and `project.tiles` (the slot) are set only where they differ, so an unchanged file is written back byte-identical; without `-top`, the top is that file's `top_module` | (b) always generate a new file | (c) require `-top`
+- Recommendation: (a). The user's comments and fields survive (Q-TAPEOUT-23), and `hefesto-cli --shuttle <profile> -o <folder>` works in a project as the scenario "Headless export in CI" runs it.
+- Resolution: approved 2026-12-06 as recommended: (a). `package/export_files.cpp` (`tt_document`, `proposed_top`); spec scenario "Export from a project without a template clone"; tests `export_test.cpp` "Export into template clone" and `shuttle_command_test.cpp` "Headless export in CI".
+
+<!-- Q-TAPEOUT-190..197: raised by m13-tapeout-signoff round 2 (2026-12-06). The range 145..154 the round plan assigned was taken on origin/main by m13-operations (Q-TAPEOUT-130..155), so the rows start at 190 to stay clear of the other tapeout round-2 workstreams; integration kept these numbers and moved the seal ring row to Q-TAPEOUT-198. -->
+
+### Q-TAPEOUT-190: How the export-dependent findings appear in a run
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (LAYERS).
+- Question: Q-TAPEOUT-59 defines the three findings (types dropped on export, cells renamed on export, input layers not read) but not where they appear in the 17-item checklist, how a finding changes its item's result, or which reason the dropped-type finding gives for a file this session did not export.
+- Options:
+  - (a) Each finding is reported as messages of the item it belongs to: dropped types on `layers`, renamed cells on `cell-names`, unread input layers on `magic-drc` (whose read-back finds them). A finding that lists something is a `warning`: it turns a passing item into `warning` and leaves a failing one as it is. A finding without its source adds a `not-applicable (<reason>)` message (TAPEOUT-SIGNOFF-225) and changes nothing. The dropped-type finding needs the same-session export first ("file not exported in this session"), then the loaded top cell ("no layout loaded").
+  - (b) Three extra checklist items (`layers:dropped-types`, ...), each with its own result.
+- Recommendation: (a). The profile's item list and the program check names stay as the spec lists them, and a finding can never turn an item into a pass.
+- Resolution: approved 2026-12-06 with (a). `layers/evaluator.cpp` (`append_finding`, `add_export_findings`) and `session/evaluators.cpp`; spec scenario "A renamed cell turns a passing item into a warning" (Requirement "Export-dependent findings"); tests "a warning finding turns a passing item into a warning (Q-TAPEOUT-190)" and "Headless run of a foreign file" in `tests/unit/tapeout/signoff/layers/layers_test.cpp`. Native: one behaviour in both modes.
+
+### Q-TAPEOUT-191: The `signoff` command's PDK, run selection and stored profile
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (CMD).
+- Question: Q-TAPEOUT-67 lists the subcommands but not how `signoff run` finds the pinned PDK, how a variant is chosen when a profile allows several, which run `waive` and `attach` act on, or how a later `status` knows the profile a run used.
+- Options:
+  - (a) `signoff run` takes the extra options `-pdk <variant>` (default: the profile's first variant) and `-slot <name>` (the profile slot); the PDK comes from the session's PDK store (`find_technology(<variant>)`, i.e. `<root>/<variant>/libs.tech/magic/<variant>.tech`), the version hash from a `versions/<hash>/` part of that path. `waive`, `unwaive`, `attach` and `status` act on the run `latest.json` names unless `-run <id>` (or, for `status`, the run id) is given; `-out` (default `signoff`) is accepted by every subcommand. Each run folder keeps the profile text it ran with as `profile.json`. Results: `run` gives `{<run-id> ready|not-ready|incomplete {<blocking>}}`.
+  - (b) Only the spec's options; the PDK from a project setting.
+- Recommendation: (a). It works headless without a project and keeps a run self-describing for later `status`, `waive` and `attach` calls.
+- Resolution: approved 2026-12-06 with (a). `cmd/` (`run_command.cpp`, `support.cpp`, `command.cpp`); spec scenario "Status of a run uses the profile it ran with" (Requirement "Sign-off command and headless mode"); tests in `tests/unit/tapeout/signoff/cmd/command_test.cpp`. Native. Open: the generic gf180mcu profile lists `gf180mcuA` first, so `-pdk gf180mcuD` is needed for the spec's variant until the profile order is changed.
+
+### Q-TAPEOUT-192: A technology without the DRC style `drc(full)`
+- Kind: magic-difference
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation; magic-compat ON copies the reference). Raised by `m13-tapeout-signoff` round 2 (ENGINE).
+- Question: tt's `magic_drc.tcl` runs `drc style drc(full)`. In a technology without that style Magic prints an error and keeps its current style. What does the Magic DRC item do?
+- Options:
+  - (a) Keep the current style, as Magic does, and add the note TAPEOUT-SIGNOFF-256 to the item; the item's result comes from the check as usual. The same in both modes (the note is Hefesto's addition).
+  - (b) Fail the item.
+- Recommendation: (a). It copies the reference run, and the note keeps the substitution visible.
+- Resolution: approved 2026-12-06 with (a). `drc/magic_drc.cpp` checks the style list for `drc(full)` before selecting it (`drc style` copies Magic and succeeds on an unknown style, so its result cannot tell); spec scenario "Technology without drc(full)" (Requirement "Magic DRC sign-off run"); test `tests/unit/tapeout/signoff/session/engine_test.cpp` "Technology without drc(full)" (both modes).
+
+### Q-TAPEOUT-193: How the LVS item reads a unique match from the JSON file
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (PROVIDERS).
+- Question: Q-TAPEOUT-64 passes the LVS item "only on the unique-match classification of `lvs-reports`", but the JSON file of `lvs -json` holds the lists, not the classification.
+- Options:
+  - (a) A compared pair is a unique match when its circuit 1 and circuit 2 device lists and net counts are equal, its `badnets`, `badelements` and `properties` lists are empty and its two pin lists are equal; the item passes when every pair is, and fails (or warns, on a warning item) otherwise, with one message per pair; a file with no pair is no match.
+  - (b) Run `lvs` again in list mode and read the classification from the command result.
+- Recommendation: (a). The file is the evidence the item links, and these are the conditions under which netgen prints "Circuits match uniquely." without further lists.
+- Resolution: approved 2026-12-06 with (a). `providers/providers.cpp` (`read_lvs_json`, `lvs_outcome`); spec scenario "LVS file without pairs" (Requirement "LVS item"); test "LVS mismatch".
+
+### Q-TAPEOUT-194: `.lyrdb` items with several values or none
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (KLAYOUT).
+- Question: Q-TAPEOUT-62 makes each `<item>` one marker, but an item can carry several `<value>`s, values without geometry (`float:`) or none at all, and its category path can be quoted (`'M2.b'.'sub'`).
+- Options:
+  - (a) The marker takes the first value with geometry; values without geometry are ignored; an item with none is still a marker (kind `point`, no points), so it still fails the item; a quoted category path is unquoted segment by segment and joined with `.`; a polygon's holes are dropped (its hull is the marker).
+  - (b) One marker per geometric value.
+- Recommendation: (a). The marker count equals KLayout's item count, which is what the program's precheck counts.
+- Resolution: approved 2026-12-06 with (a). `klayout/lyrdb.cpp`; spec scenario "Report item without geometry" (Requirement "KLayout deck invocation and report import"); test "read_lyrdb maps categories, cells and every value kind to database units".
+
+### Q-TAPEOUT-195: Power pins in the pin item, and which power pins are ground
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (PINS).
+- Question: the pin item fails on "extra pins", but a Tiny Tapeout template has no power pins while the LEF must have them; and the power-pin item needs to know which pins must be `USE GROUND`.
+- Options:
+  - (a) LEF pins with `USE POWER`/`USE GROUND`, or named in the profile's power pins, are not extra pins; a power pin whose name holds `GND` or `VSS` must be `USE GROUND`, any other `USE POWER` (tt's `VGND`, `VDPWR`, `VAPWR`).
+  - (b) Power pins listed in the template only.
+- Recommendation: (a). It matches tt's `pin_check.py` and `power_pin_check` on the program's own templates (TAPEOUT-SIGNOFF-08).
+- Resolution: approved 2026-12-06 with (a). `pins/pins.cpp`; spec scenario "Power pins are not extra pins" (Requirement "Pin and power-pin checks"); test "TAPEOUT-SIGNOFF-08 replay: missing and moved template pins".
+
+### Q-TAPEOUT-196: Children a deck leaves behind, and the version probe
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-signoff` round 2 (HOSTS).
+- Question: Q-TAPEOUT-61 stops the deck's process group on timeout and cancel. What about children still running when the deck exits normally, and how long may `klayout -v` take?
+- Options:
+  - (a) After every run the runner sends SIGKILL to the deck's process group, so no child outlives it; `klayout -v` has a 60 s timeout, and a failure there makes the deck items `not-run` with the "needs a desktop with KLayout" note.
+  - (b) Leave such children running.
+- Recommendation: (a). A sign-off run must not leave processes behind, and a hanging `klayout -v` must not hold the run.
+- Resolution: approved 2026-12-06 with (a). `src/cli/external_tool_runner_posix.cpp`, `klayout/evaluator.cpp`; spec scenario "Deck child processes" (Requirement "KLayout deck invocation and report import"); test "the POSIX runner stops a deck and its children on timeout and on cancel".
+
+### Q-TAPEOUT-197: New input limits of round 2
+- Kind: input-limit
+- Status: approved 2026-12-06 (pre-approved: new crafted-input resource limits in both modes take the recommended value). Raised by `m13-tapeout-signoff` round 2.
+- Question: two inputs had no cap: the report sidecar `<report>.meta.json` an attach reads, and the words of the `signoff` command.
+- Options:
+  - (a) A sidecar is at most 1 MiB and nested at most 64 levels (TAPEOUT-SIGNOFF-309); `signoff` reads at most 64 words of at most 4 096 bytes each, with no NUL byte (TAPEOUT-SIGNOFF-602). Both modes.
+  - (b) No caps.
+- Recommendation: (a). Real sidecars are a hundred bytes and real command lines a dozen words.
+- Resolution: approved 2026-12-06 with (a). Spec scenario "Oversized command word" (Requirement "Sign-off input safety and limits"); tests "sidecars round-trip and malformed sidecars are refused" and "signoff argument errors".
+
+### Q-TAPEOUT-235: Region rules of a density deck
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (RECIPE, task 4.5). Numbered in 235..238 because the range given to this round (135..144) was taken on main by `m13-operations`.
+- Question: TAPEOUT-FILL-DEN-10 captured, besides the global rules of Q-TAPEOUT-77, the gf180mcu deck rule DCF.1a ("all area between COMP polygons spaced 20 µm or more must be filled with dummy COMP"), which bounds no density. The rule-set schema has only `global` and `window` scopes. How is DCF.1a carried?
+- Options:
+  - (a) A third scope `region`: listed in the rule set with its trace, never measured natively, never blocking; reports show it as "not checked (region rule)".
+  - (b) Leave DCF.1a out of the rule set.
+- Recommendation: (a). The rule set stays a complete copy of the deck's rule list (the DEN-10 replay checks every id) without claiming a native check Hefesto does not do.
+- Implemented: (a) (`recipe/parse.cpp` scope `region` with no window or step, `assets/tapeout/fill/gf180mcu.json` DCF.1a, `density/check.cpp` `RuleResult::checked = false`, `report/report.cpp`). Same in both magic-compat modes.
+- Resolution: approved 2026-12-06 with (a): scope `region` in the rule-set data, DCF.1a in `gf180mcu-precheck`, reported unchecked and non-blocking; spec scenario "Region rule listed, not measured" (Density rule sets); tests in `tests/unit/tapeout/fill/recipe_gf180_deck_test.cpp` and `density/check_test.cpp`.
+
+### Q-TAPEOUT-236: What a GDS layer term of a density rule measures
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (RULES, task 6.3).
+- Question: Native rules name GDS layers (`8/0 + 8/22 - 8/24`), but Hefesto's layout holds Magic paint types, not GDS layers. Which geometry does a GDS term measure?
+- Options:
+  - (a) The geometry the layout writes to that GDS layer: the session's current output style generated flat over the boundary, and every non-temporary style layer whose `calma` pair the term matches; a term no layer matches measures zero. A style-layer name measures that layer.
+  - (b) Keep the GDS layers of read GDS files beside the paint and measure those only.
+- Recommendation: (a). It measures what the PDK deck would see in the GDS Hefesto writes, works for drawn layouts as for read ones, and needs no second geometry store.
+- Implemented: (a) (`density/rules.cpp` `parse_layer_expression`, `resolve_terms`; `density/check.cpp` generation). Same in both magic-compat modes; non-Manhattan tiles count their triangle, clipped exactly to each window it crosses (`AreaGrid::add_triangle`, since the round-2 review fix; native rules are not Magic's coverage).
+- Resolution: approved 2026-12-06 with (a): GDS terms resolve against the current output style's `calma` numbers; spec text and scenario "GDS terms measure the written layers" (Density rule sets); tests in `density/rules_test.cpp`, `density/check_test.cpp`; TAPEOUT-FILL-DEN-06 replays against the KLayout precheck deck.
+
+### Q-TAPEOUT-237: `density check` on named layouts, and where reports go without a project
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (COMMANDS, task 9.1).
+- Question: The spec's `density check [-rules <id>] [-o <dir>]` checks the window's root cell, but scripts and the golden cases check a layout file the way `check_density.py <file>` does, and Hefesto has no project folder in the core session. Which syntax, which top cell, which report folder, and what does the reference text's first line name?
+- Options:
+  - (a) `density check [<layout>...] [-rules <id>] [-o <dir>]`: each named layout is read into the session (`gds read` for GDS files, else `load`) and its top cell is the cell named after the file, as `check_density.py` names it; without a layout, the root cell. Reports go to `-o <dir>`, else `tapeout/density/` beside the layout. The reference text names the layout by its file name (the reference runs from the layout's folder). `density rules [<pdk>|<rule-set>] [-json <file>]` writes a rule set as a `hefesto.density/1` rule list. `hefesto-cli --density <layout> [--rules <id>] [-o <dir>]`.
+  - (b) Root cell only; scripts read the layout first.
+- Recommendation: (a). One command covers the script and CLI use, the replay of TAPEOUT-FILL-DEN-02..06 needs it, and the reports stay next to the layout as Q-TAPEOUT-50 says for the no-project case.
+- Implemented: (a) (`cmd/density_command.cpp`, `src/cli/options.cpp`, `app.cpp`). Same in both magic-compat modes.
+- Resolution: approved 2026-12-06 with (a): the spec's "Fill and density commands" gives the extended syntax with scenario "Density check of a named layout"; tests in `tests/unit/tapeout/fill/cmd/commands_test.cpp` and `tests/unit/cli/fill_density_cli_test.cpp`.
+
+### Q-TAPEOUT-238: Magic's console lines in `<top>.check_density.log`
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 2 (REPORT, task 6.6); refines Q-TAPEOUT-78 (1).
+- Question: Q-TAPEOUT-78 compares the run's message lines of `check_density.py`'s text as a multiset, while Hefesto writes only "the Magic-console lines it can reproduce". The message lines are Magic's banner, the PDK rc's start-up messages, the GDS read's messages and blank lines from a second Magic process; Hefesto runs the check in-process and cannot reproduce them, so no replay could pass. What does the comparator compare?
+- Options:
+  - (a) The script's first line, the run's data lines in order (XTILES, YTILES, XFRAC, YFRAC, the per-tile header and coverage lines), the exit line and the report part byte for byte; Magic's console lines are not compared.
+  - (b) Keep the multiset and make Hefesto print Magic's start-up and read messages into the log.
+- Recommendation: (a). Every value the script computes and prints is still compared exactly; the console lines are host mechanics (P-15) whose order differs even between two Magic runs.
+- Implemented: (a) (`tools/golden/compare/density_text.py`, `tools/golden/tests/test_density_compare.py`; `report/report.cpp` writes the first line, the data lines, `Magic exited with status 0` and the report part).
+- Resolution: approved 2026-12-06 with (a): "Density report" states the comparison; TAPEOUT-FILL-DEN-02, -03 and -05 replay (local replay 2026-12-06: 9 of the 15 captured fill cases pass).
+
+### Q-TAPEOUT-198: Recognising a gf180mcu ring without a Magic layer for GUARD_RING_MK
+- Kind: platform
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by `m13-tapeout-sealring` round 2 (WRAP). Numbered outside the round's assigned range Q-TAPEOUT-125..134, which `m13-operations` took on main first; integration renumbered it from Q-TAPEOUT-190 (taken by the sign-off rows 190..197).
+- Question: "Seal ring recognition" also recognises a gf180mcu ring "as shapes on `GUARD_RING_MK` (167/5)". The gf180mcuD Magic technology has no layer for 167/5: `gf180mcuD-cifin.tech` maps it to `SCRIBE` and `ignore`s it (open_pdks 5740c4a8), so a ring read from GDS into the session keeps no marker shapes to find. How is a gf180mcu ring recognised?
+- Options:
+  - (a) By the reference top cell name only (`sealring`, the cell the pinned `sealring.py` writes and Hefesto's generator names), in both magic-compat modes; a flat ring without that cell is not recognised, and the result says no ring
+  - (b) Also read the 167/5 shapes from the GDS file behind a GDS-backed vendor view (`GDS_FILE`), when the ring cell is one
+- Recommendation: (a). Magic drops the marker on input, so the session never has it; (b) re-reads GDS for one query and still misses rings that are not vendor views. Sign-off's structural pass reads the GDS records itself (Q-TAPEOUT-58), where the marker is present.
+- Implemented: (a) (`place::find_seal_ring` matches the technology's recipes' top cell names; gf180mcu's is `sealring`).
+- Resolution: approved 2026-12-06 with (a): a gf180mcu ring is recognised by its `sealring` instance; "Seal ring recognition" amended with scenario "gf180mcu ring read from GDS"; unit tests "no ring is found in a cell without one" and "gf180mcu ring read from GDS" (both modes, `tests/unit/tapeout/sealring/place/wrap_test.cpp`).
+
 ### Q-TAPEOUT-239: Who may change operations consent from a command
 - Kind: behaviour
 - Status: proposed 2026-12-06 (raised by the review of the m13-operations round-1 pull request; implemented with the recommendation, awaiting the user)
@@ -1540,3 +1752,61 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) `project new ... [-agent <provider>] <folder>`: a name `[a-z][a-z0-9-]{0,31}` recorded as the project setting `agent-provider`; `none` adds no option and writes nothing; a bad name fails with OPS-PROJECT-007 before anything is written. `hefesto-cli --new-project` has no flag for it yet (as for `-units`).
   - (b) Drop the provider from the wizard until M11 defines providers.
 - Recommendation: (a). The spec "New-project command and atomic creation" carries the option and the scenario "Agent provider from the Settings step".
+
+<!-- Q-TAPEOUT-245..249: raised by the M13 tapeout round-2 review fix (2026-12-06). First numbered 240..244; renumbered to 245..249 when merging origin/main, where m13-operations round 1 took Q-TAPEOUT-239..244. -->
+
+### Q-TAPEOUT-245: Forbidden layers of a shuttle profile without GDS numbers
+- Kind: ambiguity
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-2 review fix (`m13-tapeout-shuttle`, PACKAGE). Same in both modes (no Magic behaviour).
+- Finding: every built-in Tiny Tapeout profile listed its forbidden layers by name only (`met5.drawing`, `Metal5`, `TopMetal2.drawing`, ...), and `validate_package` checked an entry only when it had a layer number, so a package with met5 validated clean against design D8 ("forbidden layers absent from the written GDS") and "met5 SHALL be forbidden". An entry with a layer number and no datatype was checked for datatype 0 only.
+- Options:
+  - (a) Give the built-in profiles' forbidden layers their GDS numbers (sky130A met5 72/20, 72/16, 72/5; gf180mcuD Metal5 81/0, Metal5_Label 81/10; IHP TopMetal2 134/0, 134/2, 134/25 and TopMetal1 126/0, 126/2, 126/25, from the pinned PDKs' GDS layer tables); a layer number without a datatype forbids every datatype of the layer; an entry with a name only is reported as not checkable (TAPEOUT-SHUTTLE-330, warning) instead of skipped.
+  - (b) Resolve the names through the PDK's `.lyp` at validation time (needs the PDK, which `shuttle validate` does not otherwise read).
+  - (c) Keep skipping name-only entries.
+- Recommendation: (a). The numbers are profile data like the tile table, validation needs no PDK, and nothing passes silently.
+- Implemented: (a) (`assets/tapeout/shuttle/profiles/tinytapeout-*.json`, `package/validate/validate.cpp` `check_forbidden`).
+- Resolution: approved 2026-12-06 with (a): "Program profile format" states the forbidden-layer form; scenarios "met5 in a Tiny Tapeout package" and "Forbidden layer without numbers"; tests `tests/unit/tapeout/shuttle/package/validate_test.cpp` "Tiny Tapeout forbidden layers are checked in the written GDS".
+
+### Q-TAPEOUT-246: Limits of the package GDS scan
+- Kind: input-limit
+- Status: approved 2026-12-06 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by the round-2 review fix (`m13-tapeout-shuttle`, PACKAGE).
+- Finding: `shuttle validate` read a package GDS of up to 4 GiB whole, copied it again, inflated a `.gds.gz` up to another 4 GiB and stored every SNAME as a string, so a small gzip bomb or an SNAME flood in a folder needed well over 10 GiB.
+- Options:
+  - (a) Stream the records: a plain file of at most 4 GiB read from disk as it is scanned; a `.gz` file of at most 1 GiB held compressed and inflated as it is scanned, at most 4 GiB; references counted per name; a structure table of at most 256 MiB; over a limit, TAPEOUT-SHUTTLE-331 naming it. Both modes.
+  - (b) Keep the whole-file read with a lower size cap.
+- Recommendation: (a). Peak memory is bounded by the compressed size plus the table, and real packages (Tiny Tapeout tiles to a wafer.space die) stay far below every limit.
+- Implemented: (a) (`package/validate/gds_scan.cpp` `scan_gds_file`, `scan_gds(ByteSource&)`).
+- Resolution: approved 2026-12-06 with (a): "Package input limits" lists the scan limits; scenario "Package GDS over a scan limit"; tests `validate_test.cpp` "the package GDS scan counts references and stops at its table limit" and "a gzip package GDS over 1 GiB is refused before it is read".
+
+### Q-TAPEOUT-247: `density check` of a layout under 700 µm
+- Kind: magic-difference
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by the round-2 review fix (`m13-tapeout-fill`, COVERAGE/REPORT), from TAPEOUT-FILL-DEN-04.
+- Finding: `check_density.py` measures every 70 µm tile in Magic and prints its coverage, and only after Magic exits does it check the grid size and print `Layout is < 700um x 700um;  cannot run density checks.` (exit 1). `density check` stopped with TAPEOUT-DENSITY-001 before measuring and wrote no log, so TAPEOUT-FILL-DEN-04 could not replay.
+- Options:
+  - (a) magic-compat ON: measure the tiles, write `<top>.check_density.log` with the first line, the data lines, `Magic exited with status 0` and the too-small line (no JSON or table, as the script writes only its text), then fail with TAPEOUT-DENSITY-001; a grid with no tile in x or y still fails at once (Q-TAPEOUT-124). OFF: fail before measuring, nothing written.
+  - (b) Both modes as OFF (keep the deferral).
+- Recommendation: (a), the standing rule.
+- Implemented: (a) (`density/stepped_run.cpp` `grid_of`, `stepped_check`; `density/check.cpp`; `report/report.cpp`; `cmd/density_command.cpp`).
+- Resolution: approved 2026-12-06 with (a): scenario "Too small" amended for both modes; tests `tests/unit/tapeout/fill/density/stepped_test.cpp` "Too small" and `check_test.cpp` "Too small, end to end" (both modes), `report/report_test.cpp` "TAPEOUT-FILL-DEN-04 replay: a too-small layout's log"; TAPEOUT-FILL-DEN-04 leaves the deferral list (replayed in CI).
+
+### Q-TAPEOUT-248: IHP density deck results that the native rules do not produce
+- Kind: divergence
+- Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the round-2 review fix (`m13-tapeout-fill`, RULES), from TAPEOUT-FILL-DEN-07.
+- Finding: the captured IHP KLayout density deck reports rules `LBE.i` and `Slt.i_*` that the spec's IHP rule table does not list, and on the 1000 µm chip it reports no (0, 0) window where the native placement measures one. The reference is a KLayout deck, not Magic, so the magic-compat setting does not choose; the deck source is only read in CI (P-18).
+- Options:
+  - (a) Follow the deck in both modes: add `LBE.i` and `Slt.i_*` to the IHP rule set and place windows as the deck does, once its source is read in CI (round 3, with the gf180/IHP deck work); until then TAPEOUT-FILL-DEN-07 stays deferred with this row named.
+  - (b) Keep the spec's table and placement and record the difference as permanent.
+- Recommendation: (a). The native results are labelled "native (not sign-off)" but should still agree with the deck they mirror.
+- Implemented: not yet (round 3); `tests/golden/deviations.toml` TAPEOUT-FILL-DEN-07 names this row.
+- Resolution: approved 2026-12-06 with (a); implementation in round 3 (fill design D1).
+
+### Q-TAPEOUT-249: Limits of the sign-off pin reader
+- Kind: input-limit
+- Status: approved 2026-12-06 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by the round-2 review fix (`m13-tapeout-signoff`, PINS).
+- Finding: the `-lef` and pin-template DEF files were tokenised whole into memory with no size cap and no fuzz target.
+- Options:
+  - (a) Lex as the parse goes (one token of lookahead); a file of at most 256 MiB as read (gzip inflates within the GDS reader's cap); at most 1 048 576 pins and pin shapes; over a limit, TAPEOUT-SIGNOFF-460. Both modes. A fuzz target `fuzz_signoff_pins`.
+  - (b) A token-count cap on the whole-file tokenisation.
+- Recommendation: (a). Memory no longer grows with the tokens outside the pins, and the limits are far above a Tiny Tapeout or Caravel LEF.
+- Implemented: (a) (`pins/pins.cpp` `Cursor`, `parse_file`; `tests/fuzz/fuzz_signoff_pins.cpp`).
+- Resolution: approved 2026-12-06 with (a): "Sign-off input safety and limits" lists the pin limits; scenario "Pin input over a limit"; tests `tests/unit/tapeout/signoff/pins/pins_test.cpp` "pin inputs over a limit are refused" and "a LEF RECT with a MASK number reads its four coordinates".

@@ -152,14 +152,16 @@ RUN set -eux; \
 # as separate programs (oasis-validate, the OASIS captures); Hefesto never links or calls them.
 # KLayout is the Debian package of the APT snapshot, its .deb checked against the SHA-256 of the
 # snapshot's Packages index. gdstk is a PyPI wheel checked by SHA-256 and installed, without
-# dependencies, into a virtual environment that sees the snapshot's python3-numpy.
+# dependencies, into a virtual environment that sees the snapshot's python3-numpy. python3-tk (the snapshot's)
+# is there for IHP's PCell library (pycell4klayout-api cni/dlo.py imports tkinter and runs its parameter
+# callbacks through tkinter.Tcl(), which needs no display): TAPEOUT-SEAL-07 runs it in KLayout.
 RUN set -eux; \
     apt-get -o Acquire::Check-Valid-Until=false update; \
     cd /tmp; \
     apt-get download "klayout=${KLAYOUT_DEB_VERSION}"; \
     deb="$(ls /tmp/klayout_*_amd64.deb)"; \
     echo "${KLAYOUT_DEB_SHA256}  ${deb}" | sha256sum -c -; \
-    apt-get install -y --no-install-recommends "${deb}" python3-venv python3-numpy; \
+    apt-get install -y --no-install-recommends "${deb}" python3-venv python3-numpy python3-tk; \
     rm -f "${deb}"; rm -rf /var/lib/apt/lists/*; \
     wheel="/tmp/$(basename "${GDSTK_WHEEL_URL}")"; \
     python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
@@ -169,6 +171,7 @@ RUN set -eux; \
     "${PREFIX}/py/bin/pip" install --no-deps --no-index --no-cache-dir "${wheel}"; \
     rm -f "${wheel}"; \
     klayout -v; \
+    python3 -c 'import tkinter; tkinter.Tcl().eval("info patchlevel")'; \
     "${PREFIX}/py/bin/python3" -c 'import importlib.metadata as m, gdstk; print("gdstk", m.version("gdstk"))'; \
     test "$("${PREFIX}/py/bin/python3" -c 'import importlib.metadata as m; print(m.version("gdstk"))')" = "${GDSTK_VERSION}"
 

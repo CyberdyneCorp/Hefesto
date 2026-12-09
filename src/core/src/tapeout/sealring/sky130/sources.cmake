@@ -7,4 +7,5 @@
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/dims.cpp
   ${CMAKE_CURRENT_LIST_DIR}/generate.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/private_session.cpp
   ${CMAKE_CURRENT_LIST_DIR}/templates.cpp)

@@ -16,7 +16,9 @@
 
 #include "hefesto/diag/format.hpp"
 #include "hefesto/tapeout/shuttle/cmd/commands.hpp"
+#include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
+#include "signoff_mode.hpp"
 #include "hefesto/ops/cmd/project.hpp"
 #include "plugin_mode.hpp"
 
@@ -92,6 +94,18 @@ struct Options {
   /// project (--project or the current folder) and exit 0, or 1 on failure
   /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
   std::optional<digital::CliBlockImportOptions> block_import;
+  /// --signoff <file> [--profile <id|file>] [--out <dir>]: run the sign-off
+  /// checklist headless and exit 0 (ready), 1 (not ready), 2 (usage or input
+  /// error) or 3 (incomplete) (tapeout-signoff-checklist "Sign-off command
+  /// and headless mode", Q-TAPEOUT-67).
+  std::optional<SignoffModeOptions> signoff;
+  /// --density <layout> [--rules <id>] [-o <dir>]: run the PDK's density
+  /// rules, write the reports and exit 0 (every blocking rule passes), 10 (a
+  /// rule fails) or 1 (any other error); --fill <layout> [-keep]
+  /// [-gds_layers x99|x28] [-o <dir>]: generate fill, the same statuses
+  /// (tapeout-fill-and-density "Fill and density commands").
+  std::optional<tapeout::fill::CliDensityOptions> density;
+  std::optional<tapeout::fill::CliFillOptions> fill;
   /// Plugin flags (--no-plugins, --plugin, --plugin-path, --developer-mode,
   /// --safe-mode, --yes-permissions; m13-plugins task 6.6, plugin_mode.hpp).
   PluginCliOptions plugins;
