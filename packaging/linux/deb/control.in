@@ -1,0 +1,14 @@
+Package: hefesto
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Hefesto maintainers <maintainers@hefesto.invalid>
+Installed-Size: @INSTALLED_SIZE@
+Depends: libc6 (>= 2.31), libstdc++6, libgcc-s1 | libgcc1, libvulkan1, libx11-6, libxkbcommon0, libwayland-client0
+Section: electronics
+Priority: optional
+Homepage: https://github.com/CyberdyneCorp/Hefesto
+Description: VLSI layout editor, data-compatible with Magic VLSI
+ Hefesto is a C++20 VLSI layout editor that reads and writes Magic's data
+ formats. This package holds the desktop application (hefesto), the
+ command-line tool (hefesto-cli) and the simulation worker (hefesto-simd),
+ installed under /usr/lib/hefesto with links in /usr/bin.

@@ -21,7 +21,7 @@ that every dependency declared there is listed here with its pin.
 | ↳ Roboto Regular, subset (in Raven) | as bundled by Raven | Apache-2.0 | desktop | https://github.com/googlefonts/roboto |
 | ↳ Roboto Mono Regular, subset (in Raven) | as bundled by Raven | OFL-1.1 | desktop | https://github.com/googlefonts/RobotoMono |
 | ↳ Wayland protocol descriptions (in Raven) | as bundled by Raven | MIT | desktop (Linux) | https://gitlab.freedesktop.org/wayland/wayland-protocols |
-| MoltenVK | pinned when the macOS package is built (M14 packaging) | Apache-2.0 | macOS package | https://github.com/KhronosGroup/MoltenVK |
+| MoltenVK | the developer's Vulkan SDK in builds; the macOS package pins it (see "Components in M13") | Apache-2.0 | macOS package | https://github.com/KhronosGroup/MoltenVK |
 | Catch2 | v3.7.1, commit `fa43b77429ba76c462b1898d6cd2f2d7a9416b14` | BSL-1.0 | **not shipped** (unit tests only) | https://github.com/catchorg/Catch2 |
 | Vulkan-Headers | from the Vulkan SDK used to build | Apache-2.0 OR MIT | **not shipped** (build only) | https://github.com/KhronosGroup/Vulkan-Headers |
 
@@ -103,6 +103,18 @@ Program data bundled by `tapeout-shuttle-packages` (`openspec/changes/m13-tapeou
 | Tiny Tapeout pin-template DEFs (tt-support-tools `tech/<pdk>/def`, 70 files, in `assets/tapeout/shuttle/templates/tinytapeout/`) | commit `9d13ff3e3e6202090740110438c6a10c1d62ca0f` | Apache-2.0 | all packages (bundled data) | https://github.com/TinyTapeout/tt-support-tools |
 | IHP Open-Silicon-MPW `ip-categories.json` and `TRL-templates/TRL-{Analog,Digital-Hard-IP,Mixed-Signal-IP,RF}.md` (in `assets/tapeout/shuttle/templates/ihp-openmpw/`) | commit `18b9e30fcc6d4cbb229099201ebb0ef562e82e42` | Apache-2.0 | all packages (bundled data) | https://github.com/IHP-GmbH/Open-Silicon-MPW |
 | ttsky-verilog-template `info.yaml` (test inputs `tests/data/tapeout/shuttle/meta/ttsky-verilog-template/info.yaml` and `tests/golden/TAPEOUT/cases/TAPEOUT-SHUTTLE-04/input/template-info.yaml`) | commit `a42e6662fab316e93b4e26399e21d41664a460b7` | Apache-2.0 | **not shipped** (test data) | https://github.com/TinyTapeout/ttsky-verilog-template |
+
+Operations and packaging (`openspec/changes/m13-operations`, decisions Q-TAPEOUT-140, -142, -143, -154). libsodium is linked into every Linux binary through `src/platform_crypto` (macOS uses the system CryptoKit). OpenSSL is built static into the Linux packages only (developer builds use the system's, see M1). MoltenVK and the Vulkan loader are bundled in the macOS `.app` only.
+
+| Component | Version / pin | License | Shipped in | Source |
+|---|---|---|---|---|
+| libsodium (Ed25519 verification, SHA-256) | 1.0.22-RELEASE, release archive SHA-256 `adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349` | ISC | Linux (`src/platform_crypto`, static) | https://github.com/jedisct1/libsodium |
+| OpenSSL (TLS for libcurl in the packages) | 3.0.22 (`openssl-3.0.22`), SHA-256 `67ebca7e50d17383028045486653492195b83db95f8558709701bb47b5c1ef81` | Apache-2.0 | Linux AppImage and .deb (static) | https://github.com/openssl/openssl |
+| MoltenVK | v1.4.2, `MoltenVK-macos.tar` SHA-256 `f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e` | Apache-2.0 | macOS `.app` (`Contents/Frameworks`) | https://github.com/KhronosGroup/MoltenVK |
+| Vulkan-Loader | vulkan-sdk-1.4.350.1, commit `a9e72c66d5cb79911eb9a9063bf4016dd0a3a123`, tarball SHA-256 `602984a71000981e25e4feb419e6cdd70b18ffe2b8004f60f591706027bca468` | Apache-2.0 | macOS `.app` (`Contents/Frameworks`) | https://github.com/KhronosGroup/Vulkan-Loader |
+| Vulkan-Headers (for the bundled loader) | vulkan-sdk-1.4.350.1, commit `8864cdc896bbc2a9b6eb36b3218fc9ef57908d77`, SHA-256 `6d1bb65e49520344cc0a48af3dc02e993781efff14c7ebdcb8ae9fa23ddf7e83` | Apache-2.0 OR MIT | **not shipped** (build only) | https://github.com/KhronosGroup/Vulkan-Headers |
+| AppImage type2-runtime | 20251108, SHA-256 `2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d` (x86_64), `00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444` (aarch64) | MIT | Linux AppImage (embedded runtime) | https://github.com/AppImage/type2-runtime |
+| linuxdeploy, appimagetool | 1-alpha-20251107-1, 1.9.1 | MIT | **not shipped** (packaging tools) | https://github.com/linuxdeploy/linuxdeploy, https://github.com/AppImage/appimagetool |
 
 ## libcurl
 
@@ -707,9 +719,10 @@ The above is the version of the MIT "Expat" License used by X.org:
 
 The Vulkan-on-Metal layer bundled in the macOS package (capability `hefesto-build-and-distribution`,
 requirement "Dependency policy"). Copyright The Brenwill Workshop Ltd. Licensed under the Apache
-License 2.0; the license text is the same as Hefesto's `LICENSE`. M0 uses the MoltenVK of the
-developer's Vulkan SDK and bundles nothing; the exact notice and pin are copied here from the
-pinned release when macOS packaging starts bundling it.
+License 2.0; the license text is the same as Hefesto's `LICENSE`. Developer builds use the MoltenVK
+of the developer's Vulkan SDK and bundle nothing. The macOS `.app` built by `packaging/macos/`
+bundles MoltenVK v1.4.2 and the Khronos Vulkan-Loader (Apache-2.0), pinned under "Components in
+M13".
 
 ## Catch2 (build-time only, not shipped)
 
@@ -862,9 +875,7 @@ networking and data formats" and "Bundled fonts and PDK data licensing" of `hefe
 |---|---|---|---|
 | Magic scmos tech files (including the scmos MOSIS notice) | UC Berkeley permissive notice + MOSIS notice | all, if bundled | M1 tests generate scmos.tech from build/ref/magic; not shipped |
 | ngspice compact models compiled in (IHP PSP103, `cap_cmomi`, `cap_cmomf`) | per model | `libngspice-hefesto` | M9 task 5.2; ngspice itself is under "Components in M9" |
-| libsodium (or Monocypher) | ISC (BSD-2-Clause or CC0-1.0) | Linux | |
 | libcurl | curl license (MIT-style) | Linux | |
-| OpenSSL 3.x | Apache-2.0 | Linux, where the package bundles it | libcurl's TLS library |
 | FreeSans | GPL with font exception | where bundled for font labels | kept as a separate data file |
 | Sparse linear solver (e.g. Eigen) | MPL-2.0 | all, if used | Q-RELIABILITY-9 |
 | PDK packs (sky130, gf180mcu, IHP) | Apache-2.0, to confirm per pack | installed with the pack | upstream LICENSE and NOTICE kept |

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+#
+# Build environment of the Linux packages (Q-TAPEOUT-140, -142; m13-operations
+# design D17, task 16.2): AlmaLinux 8 (glibc 2.28) pinned by the digest of its
+# multi-architecture index, gcc-toolset-13, CMake and Ninja at the versions of
+# ci.yml, the Vulkan, X11 and Wayland development packages (headers to build
+# against; the libraries come from the host at run time), dpkg for the .deb,
+# and OpenSSL 3.0 LTS built static from its pinned release tarball.
+#
+#   docker build -f packaging/linux/Containerfile.el8 -t hefesto-el8 packaging/linux
+#
+# Used on ubuntu-24.04 (x86_64) and ubuntu-24.04-arm (aarch64) by
+# .github/workflows/package.yml; the same file serves both architectures.
+
+FROM docker.io/library/almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+
+ARG CMAKE_VERSION=3.31.6
+ARG NINJA_VERSION=1.11.1.4
+ARG OPENSSL_VERSION=3.0.22
+ARG OPENSSL_SHA256=67ebca7e50d17383028045486653492195b83db95f8558709701bb47b5c1ef81
+
+RUN dnf -y install dnf-plugins-core epel-release \
+ && dnf config-manager --set-enabled powertools \
+ && dnf -y install \
+      gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ gcc-toolset-13-binutils \
+      make perl-core perl-IPC-Cmd python3.11 python3.11-pip \
+      git patch file findutils which tar gzip xz bzip2 \
+      vulkan-headers vulkan-loader-devel \
+      libX11-devel libXext-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel \
+      libxkbcommon-devel libxkbcommon-x11-devel wayland-devel \
+      desktop-file-utils dpkg \
+ && dnf clean all
+
+ENV PATH=/opt/rh/gcc-toolset-13/root/usr/bin:/usr/local/bin:$PATH \
+    CC=gcc \
+    CXX=g++
+
+RUN python3.11 -m pip install --no-cache-dir "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+
+# OpenSSL 3.0 LTS, static, for libcurl's TLS (Q-TAPEOUT-142). openssldir is
+# /etc/ssl, so the default verify paths are the host's /etc/ssl/cert.pem
+# (Fedora, Arch) and /etc/ssl/certs (Debian, Ubuntu, openSUSE); no CA bundle
+# is shipped.
+RUN curl -sSfL -o /tmp/openssl.tar.gz \
+      "https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz" \
+ && echo "${OPENSSL_SHA256}  /tmp/openssl.tar.gz" | sha256sum -c - \
+ && mkdir /tmp/openssl && tar -xzf /tmp/openssl.tar.gz -C /tmp/openssl --strip-components=1 \
+ && cd /tmp/openssl \
+ && ./config no-shared no-tests no-module --prefix=/opt/openssl --libdir=lib --openssldir=/etc/ssl \
+ && make -j"$(nproc)" \
+ && make install_sw \
+ && cd / && rm -rf /tmp/openssl /tmp/openssl.tar.gz
+
+RUN git config --global --add safe.directory '*'

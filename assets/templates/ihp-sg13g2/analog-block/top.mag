@@ -1,0 +1,18 @@
+magic
+tech ihp-sg13g2
+timestamp 1765000000
+<< metal1 >>
+rect 0 0 100 100
+rect 500 0 600 100
+rect 1000 0 1100 100
+rect 1500 0 1600 100
+<< labels >>
+flabel metal1 s 0 0 100 100 0 FreeSans 200 0 0 0 IN
+port 1 nsew signal input
+flabel metal1 s 500 0 600 100 0 FreeSans 200 0 0 0 OUT
+port 2 nsew signal bidirectional
+flabel metal1 s 1000 0 1100 100 0 FreeSans 200 0 0 0 VDD
+port 3 nsew power bidirectional
+flabel metal1 s 1500 0 1600 100 0 FreeSans 200 0 0 0 VSS
+port 4 nsew ground bidirectional
+<< end >>

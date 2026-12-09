@@ -6,6 +6,15 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <spawn.h>
+// Linux packages build against glibc 2.28 (Q-TAPEOUT-140), whose headers lack
+// posix_spawn_file_actions_addchdir_np (glibc 2.29). It is declared weak there
+// and checked before use, so a host without it reports ENOSYS instead of
+// crashing.
+#if defined(__GLIBC__)
+#if !__GLIBC_PREREQ(2, 29)
+extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*, const char*) __attribute__((weak));
+#endif
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -24,6 +33,21 @@ extern char** environ;  // NOLINT(readability-redundant-declaration)
 namespace hefesto::platform_posix {
 
 namespace {
+
+// posix_spawn_file_actions_addchdir_np, or ENOSYS where the C library lacks it.
+int add_spawn_chdir(posix_spawn_file_actions_t* actions, const char* dir) {
+#if defined(__GLIBC__)
+#if !__GLIBC_PREREQ(2, 29)
+  if (&::posix_spawn_file_actions_addchdir_np == nullptr) {
+    return ENOSYS;
+  }
+#endif
+#endif
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+  return ::posix_spawn_file_actions_addchdir_np(actions, dir);
+#pragma GCC diagnostic pop
+}
 
 using platform::ProcessOutput;
 using platform::ProcessRequest;
@@ -98,12 +122,7 @@ class FileActions {
   void dup_to(int fd, int target) { ::posix_spawn_file_actions_adddup2(&actions_, fd, target); }
   // The _np spelling exists on every supported host (glibc >= 2.29, macOS
   // >= 10.15); macOS 26 deprecates it in favour of a name older hosts lack.
-  void chdir(const std::string& dir) {
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-    ::posix_spawn_file_actions_addchdir_np(&actions_, dir.c_str());
-#pragma GCC diagnostic pop
-  }
+  [[nodiscard]] int chdir(const std::string& dir) { return add_spawn_chdir(&actions_, dir.c_str()); }
   [[nodiscard]] const posix_spawn_file_actions_t* get() const noexcept { return &actions_; }
 
  private:
@@ -117,14 +136,16 @@ struct ChildPipes {
   [[nodiscard]] bool valid() const noexcept { return in.valid() && out.valid() && err.valid(); }
 };
 
-void configure_actions(FileActions& actions, const ChildPipes& pipes, const ProcessRequest& request) {
+// Returns 0, or the errno of a working directory the spawn cannot set.
+int configure_actions(FileActions& actions, const ChildPipes& pipes, const ProcessRequest& request) {
   actions.dup_to(pipes.in.read_end(), STDIN_FILENO);
   actions.dup_to(pipes.out.write_end(), STDOUT_FILENO);
   actions.dup_to(pipes.err.write_end(), STDERR_FILENO);
   // Every pipe fd is close-on-exec, so the child keeps only 0, 1 and 2.
   if (request.working_directory) {
-    actions.chdir(request.working_directory->string());
+    return actions.chdir(request.working_directory->string());
   }
+  return 0;
 }
 
 std::vector<char*> make_argv(const ProcessRequest& request, std::vector<std::string>& storage) {
@@ -224,7 +245,9 @@ diag::Outcome<ProcessOutput> PosixProcessRunner::run(const ProcessRequest& reque
     return process_error(request, "create pipes for", errno);
   }
   FileActions actions;
-  configure_actions(actions, pipes, request);
+  if (const int chdir_error = configure_actions(actions, pipes, request); chdir_error != 0) {
+    return process_error(request, "set the working directory of", chdir_error);
+  }
 
   pid_t pid = 0;
   const int rc = ::posix_spawnp(&pid, request.program.c_str(), actions.get(), nullptr, argv.data(), environ);

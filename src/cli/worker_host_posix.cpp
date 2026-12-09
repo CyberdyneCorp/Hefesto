@@ -8,6 +8,15 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+// Linux packages build against glibc 2.28 (Q-TAPEOUT-140), whose headers lack
+// posix_spawn_file_actions_addchdir_np (glibc 2.29). It is declared weak there
+// and checked before use, so a host without it reports ENOSYS instead of
+// crashing.
+#if defined(__GLIBC__)
+#if !__GLIBC_PREREQ(2, 29)
+extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*, const char*) __attribute__((weak));
+#endif
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -47,6 +56,21 @@ std::string resolve_worker_program(const std::string& program, const std::string
 }
 
 namespace {
+
+// posix_spawn_file_actions_addchdir_np, or ENOSYS where the C library lacks it.
+int add_spawn_chdir(posix_spawn_file_actions_t* actions, const char* dir) {
+#if defined(__GLIBC__)
+#if !__GLIBC_PREREQ(2, 29)
+  if (&::posix_spawn_file_actions_addchdir_np == nullptr) {
+    return ENOSYS;
+  }
+#endif
+#endif
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+  return ::posix_spawn_file_actions_addchdir_np(actions, dir);
+#pragma GCC diagnostic pop
+}
 
 using platform::WorkerChannel;
 using platform::WorkerExit;
@@ -313,7 +337,8 @@ class SpawnSetup {
     ::posix_spawnattr_destroy(&attr_);
   }
 
-  void configure(int child_stdin, int child_stdout, const std::string& job_dir) {
+  // Returns 0, or the errno of a job folder the spawn cannot change to.
+  [[nodiscard]] int configure(int child_stdin, int child_stdout, const std::string& job_dir) {
     ::posix_spawn_file_actions_adddup2(&actions_, child_stdin, STDIN_FILENO);
     ::posix_spawn_file_actions_adddup2(&actions_, child_stdout, STDOUT_FILENO);
     short flags = POSIX_SPAWN_SETSIGDEF;
@@ -329,12 +354,7 @@ class SpawnSetup {
     sigemptyset(&defaults);
     sigaddset(&defaults, SIGPIPE);
     ::posix_spawnattr_setsigdefault(&attr_, &defaults);
-    if (!job_dir.empty()) {
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-      ::posix_spawn_file_actions_addchdir_np(&actions_, job_dir.c_str());
-#pragma GCC diagnostic pop
-    }
+    return job_dir.empty() ? 0 : add_spawn_chdir(&actions_, job_dir.c_str());
   }
 
   [[nodiscard]] const posix_spawn_file_actions_t* actions() const noexcept { return &actions_; }
@@ -385,7 +405,15 @@ diag::Outcome<std::unique_ptr<WorkerChannel>> PosixWorkerHost::start(const Worke
     return start_error(program, "create pipes for", error);
   }
   SpawnSetup setup;
-  setup.configure(in[0], out[1], spec.job_dir);
+  if (const int chdir_error = setup.configure(in[0], out[1], spec.job_dir); chdir_error != 0) {
+    for (int& fd : in) {
+      close_fd(fd);
+    }
+    for (int& fd : out) {
+      close_fd(fd);
+    }
+    return start_error(program, "set the job folder of", chdir_error);
+  }
   pid_t pid = 0;
   const int rc = ::posix_spawn(&pid, program.c_str(), setup.actions(), setup.attr(), argv.data(), envp.data());
   close_fd(in[0]);

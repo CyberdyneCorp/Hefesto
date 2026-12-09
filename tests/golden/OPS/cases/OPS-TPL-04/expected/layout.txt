@@ -1,0 +1,3 @@
+load demo 0
+drc demo 0
+ports demo 4

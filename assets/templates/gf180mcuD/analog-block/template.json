@@ -1,0 +1,44 @@
+{
+  "format": "hefesto-template/1",
+  "id": "analog-block",
+  "title": "Analog block",
+  "description": "A top schematic and symbol, a top layout cell with the matching ports, and a testbench with the gf180mcuD models and an .op/.tran block.",
+  "kind": "analog-block",
+  "pdk": {
+    "family": "gf180mcu",
+    "variants": [
+      "gf180mcuD"
+    ]
+  },
+  "top_cell": "{name}",
+  "files": [
+    {
+      "source": "README.md",
+      "dest": "README.md",
+      "substitute": true
+    },
+    {
+      "source": "top.mag",
+      "dest": "{name}.mag",
+      "substitute": false
+    },
+    {
+      "source": "top.sch",
+      "dest": "{name}.sch",
+      "substitute": false
+    },
+    {
+      "source": "top.sym",
+      "dest": "{name}.sym",
+      "substitute": false
+    },
+    {
+      "source": "tb_top.sch",
+      "dest": "tb_{name}.sch",
+      "substitute": true
+    }
+  ],
+  "settings": {
+    "magic-compat": "on"
+  }
+}

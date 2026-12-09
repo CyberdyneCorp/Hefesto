@@ -97,6 +97,16 @@ foreach(_mcp_fuzz IN ITEMS fuzz_mcp_arguments fuzz_mcp_uri)
   endif()
 endforeach()
 
+# M13 operations (openspec/changes/m13-operations design D20): each target
+# joins once its source exists, so the workstreams of rounds 1-3 add a
+# source and its corpus/<target>/ without editing this file.
+foreach(_ops_fuzz IN ITEMS fuzz_ops_manifest fuzz_ops_signature_line fuzz_ops_template fuzz_ops_crash_raw
+                           fuzz_ops_telemetry_queue fuzz_ops_sysreq_table fuzz_ops_crash_json fuzz_ops_tutorial)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_ops_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_ops_fuzz})
+  endif()
+endforeach()
+
 # The plugin area's readers (m13-plugins design D14): each target joins once
 # its source exists, seeds in corpus/fuzz_plugin_<name>/, so the round-1
 # workstreams (MANIFEST manifest/semver, CMD command_args/abi_desc, IO

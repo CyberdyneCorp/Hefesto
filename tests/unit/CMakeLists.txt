@@ -107,7 +107,7 @@ endfunction()
 
 foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui wiring drc hints
                       script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
-                      netlist extresist antenna lvs sim plot route tapeout digital mcp)
+                      netlist extresist antenna lvs sim plot route tapeout digital mcp ops)
   add_subdirectory(${_area})
 endforeach()
 add_subdirectory(plugin)  # m13-plugins (design D3): one executable from plugin/<module>/*_test.cpp
@@ -118,6 +118,10 @@ endif()
 
 if(TARGET hefesto_platform_net)
   add_subdirectory(net)  # INTEGRATION: the HTTPS Fetcher (URLSession, libcurl)
+endif()
+
+if(TARGET hefesto_platform_crypto)
+  add_subdirectory(platform/crypto)  # CRYPTO (m13-operations 3.3): Ed25519 and SHA-256
 endif()
 
 if(HEFESTO_BUILD_DESKTOP)

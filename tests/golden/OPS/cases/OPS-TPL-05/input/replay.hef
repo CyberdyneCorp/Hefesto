@@ -1,0 +1,6 @@
+file mkdir out
+if 1 {
+tech load input/tech/ihp-sg13g2.tech -noprompt
+source input/layout.tcl
+list
+}

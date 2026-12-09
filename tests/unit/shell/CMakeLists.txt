@@ -249,3 +249,11 @@ target_sources(hefesto_shell_tests PRIVATE
   sim_simulate_test.cpp
   waveform_model_test.cpp
   waveform_probe_test.cpp)
+# M13 operations: the first-launch sheet and network gate, Settings > Privacy &
+# Updates, the New Project wizard and the menu items (openspec/changes/m13-operations
+# tasks 15.1-15.3, SHELL). The view models live in src/shell/desktop/src.
+target_sources(hefesto_shell_tests PRIVATE
+  onboarding_wizard_model_test.cpp
+  ops_first_launch_model_test.cpp
+  ops_settings_model_test.cpp)
+target_include_directories(hefesto_shell_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/shell/desktop/src")
