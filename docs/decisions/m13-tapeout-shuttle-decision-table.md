@@ -9,7 +9,7 @@ The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-p
 | Entries raised by round 1 (Q-TAPEOUT-100 to -103) | 4 |
 | Entries raised by the round-1 review fix (Q-TAPEOUT-104 to -108) | 5 |
 | Entries raised by round 2 (Q-TAPEOUT-156 to -164) | 9 |
-| Entries raised by the round-2 review fix (Q-TAPEOUT-240, -241) | 2 |
+| Entries raised by the round-2 review fix (Q-TAPEOUT-245, -246) | 2 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02; the round-2 rows (Q-TAPEOUT-156 to -164) approved 2026-12-06.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
@@ -62,8 +62,8 @@ Rounds and workstreams are those of design D1 and D3: R1 = SCAFFOLD, PROFILE, ME
 | Q-TAPEOUT-162 | Dates in the package GDS | (a) every date 1970-01-01 00:00:00 UTC in both modes | approved 2026-12-06 (standing rule) | Byte-identical packages and archives. | R2 PACKAGE (task 7.2) | Final layout assembly |
 | Q-TAPEOUT-163 | Where a copied package file comes from | (a) `netlist` = `-netlist`, bundled templates, the project, then the target (a clone's own file kept); missing required stops (325), optional skipped (326) | approved 2026-12-06 (standing rule) | IHP TRL templates bundled at configure time. | R2 PACKAGE (task 8.5) | Package layout templates |
 | Q-TAPEOUT-164 | Which info.yaml a Tiny Tapeout export edits | (a) the target's, else the project's, else generated; only differing values set; the top defaults to its `top_module` | approved 2026-12-06 (standing rule) | Makes "Headless export in CI" work without `--top`. | R2 PACKAGE (task 8.5) | Tiny Tapeout metadata; Shuttle export command |
-| Q-TAPEOUT-240 | Forbidden layers of a profile without GDS numbers | (a) built-in profiles carry the numbers; no datatype = every datatype; a name-only entry is reported (330, warning) | approved 2026-12-06 (standing rule) | Tiny Tapeout met5/Metal5/TopMetal checked in the written GDS. | R2 review fix (`package/validate/validate.cpp`, profile data) | Built-in program profiles; Program profile format |
-| Q-TAPEOUT-241 | Limits of the package GDS scan | (a) streamed records; plain ≤ 4 GiB, `.gz` ≤ 1 GiB compressed and ≤ 4 GiB inflated, table ≤ 256 MiB (331) | approved 2026-12-06 (standing rule for crafted-input limits) | Both modes. | R2 review fix (`package/validate/gds_scan.cpp`) | Package input limits |
+| Q-TAPEOUT-245 | Forbidden layers of a profile without GDS numbers | (a) built-in profiles carry the numbers; no datatype = every datatype; a name-only entry is reported (330, warning) | approved 2026-12-06 (standing rule) | Tiny Tapeout met5/Metal5/TopMetal checked in the written GDS. | R2 review fix (`package/validate/validate.cpp`, profile data) | Built-in program profiles; Program profile format |
+| Q-TAPEOUT-246 | Limits of the package GDS scan | (a) streamed records; plain ≤ 4 GiB, `.gz` ≤ 1 GiB compressed and ≤ 4 GiB inflated, table ≤ 256 MiB (331) | approved 2026-12-06 (standing rule for crafted-input limits) | Both modes. | R2 review fix (`package/validate/gds_scan.cpp`) | Package input limits |
 
 Q-TAPEOUT-100 and -101 were first numbered -70 and -71 on the GOLDEN branch; INTEGRATION renumbered them because the parallel `m13-tapeout-fill` round-1 branch takes -70 to -73 and `m13-tapeout-signoff` takes -80 to -93. Q-TAPEOUT-100 to -103 leave room for both.
 
@@ -109,9 +109,9 @@ Added to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-06; "Packa
 | Tiny Tapeout metadata | Export from a project without a template clone | Q-TAPEOUT-164 |
 | Package input limits | Placeholder value with a slash | Q-TAPEOUT-159 |
 | Package input limits | Symbolic link on the package path | Q-TAPEOUT-161 |
-| Built-in program profiles | met5 in a Tiny Tapeout package | Q-TAPEOUT-240 |
-| Built-in program profiles | Forbidden layer without numbers | Q-TAPEOUT-240 |
-| Package input limits | Package GDS over a scan limit | Q-TAPEOUT-241 |
+| Built-in program profiles | met5 in a Tiny Tapeout package | Q-TAPEOUT-245 |
+| Built-in program profiles | Forbidden layer without numbers | Q-TAPEOUT-245 |
+| Package input limits | Package GDS over a scan limit | Q-TAPEOUT-246 |
 
 ## Personal items (pending; never marked approved here)
 

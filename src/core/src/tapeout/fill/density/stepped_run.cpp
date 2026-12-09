@@ -260,7 +260,7 @@ diag::Outcome<SteppedResult> grid_of(const SteppedRequest& request) {
   grid.fixed_bbox = fixed;
   const std::uint64_t cap = request.controls.limits.max_windows_per_rule;
   const diag::Status ok = check_stepped_shape(grid.shape, cap);
-  // Q-TAPEOUT-242: magic-compat ON measures a too-small layout's tiles
+  // Q-TAPEOUT-247: magic-compat ON measures a too-small layout's tiles
   // first, as check_density.py does; a grid without tiles fails at once in
   // both modes (Q-TAPEOUT-124).
   const bool measure_anyway = !ok.ok() && ok.error().code == codes::kLayoutTooSmall && request.magic_compat &&

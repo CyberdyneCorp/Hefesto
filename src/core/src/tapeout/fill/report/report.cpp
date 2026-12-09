@@ -363,7 +363,7 @@ std::string to_reference_text(const DensityReport& report) {
   }
   run_part(r, out);
   out += "Magic exited with status 0\n";
-  if (r.too_small) {  // the script's size check runs after Magic (Q-TAPEOUT-242)
+  if (r.too_small) {  // the script's size check runs after Magic (Q-TAPEOUT-247)
     return out + too_small_error().text + "\n";
   }
   out += "\n";

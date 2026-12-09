@@ -1829,6 +1829,6 @@ reason = "captured from the reference (m13-tapeout-fill design D16, gate G1); fi
 [TAPEOUT-FILL-DEN-07]
 deferred = "M13"
 outputs = ["chip1000.json", "chip1700.json"]
-reason = "captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) window while the native placement measures it (Q-TAPEOUT-243: follow the deck; round 3, with the deck source)"
+reason = "captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) window while the native placement measures it (Q-TAPEOUT-248: follow the deck; round 3, with the deck source)"
 
 # --- END M13 TAPEOUT fill deferrals ---

@@ -22,6 +22,7 @@ Mockups"), which is no longer updated.
 | M13 sign-off board | `Signoff.dc.html` | see below |
 | M13 seal ring board | `SealRing.dc.html` | see below |
 | M13 shuttle export board | `ShuttleExport.dc.html` | see below |
+| M13 operations and onboarding boards | `Operations.dc.html`, `Onboarding.dc.html` | see below |
 | M11 MCP server board | `AgentMCP.dc.html` | Agent menu; MCP Server sheet (off, enabled with clients and Disconnect, confidential acknowledgment, attach line); approval card (edit, run, 120 s countdown, queued calls); status-bar chip (off, listening, n clients, waiting for approval); MCP Activity panel (list, filter, one call's detail, export range); scratch review (changed cells, side by side, Apply, Discard); canvas highlight of a touched region; iPad-width note. Table and review in `docs/design/m11-mcp-ui-conformance.md`; signed off 2026-12-05 by the user (delegated; checked on the user's M3 Pro: the board rendered in a 1440 px WKWebView in both themes, 2600 px tall, nothing clipped, every D19 state drawn) |
 
 ## M2 boards (interactive editing)
@@ -155,3 +156,16 @@ M9 LVS board. `DigitalFlowRun.dc.html` (R2) and `DigitalResults.dc.html` (R3) fo
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | Digital blocks | `DigitalBlocks.dc.html` | Blocks side panel (representation chip, PDK, warnings, abstract-only and other-PDK rows); Block Inspector (views and attachments with size and hash, pins with direction and use, supply pins, checks, metrics); Import Block sheet (source picker run `final/` / `MACROS` entry / loose files, inferred views with correction, check results, abstract-only warning, progress with Cancel); Place Block dialog (µm position, the eight DEF orientations, instance name, grid refusal with nearest positions); Supply panel (per-instance map, check results, strap action); halo overlay; the Digital menu and the iPad-width note (import disabled, DIGITAL-BLOCK-011); console echo | none yet |
+
+## M13 operations and onboarding boards
+
+Design D16 of `openspec/changes/m13-operations` (tasks 14.1, 14.2). Drafted in round 1 in the M2–M4/M10 board format (shared
+token `<style>` block, numbered annotation pins, "Notes for SHELL"); each file has a second root that repeats every state in the
+light theme. Signed off 2026-12-06 by the user (delegated; checked on the user's M3 Pro: both boards rendered in a 1440 px
+WKWebView in both themes with every D16 state drawn and nothing clipped), recorded in `docs/design/m13-operations-ui-conformance.md`.
+`canvas.json` places them below the M10 digital-flow board. No PNG renders yet. iPadOS screens are M14 (Q-TAPEOUT-155).
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Operations | `Operations.dc.html` | first-launch "Privacy and updates" sheet over the main window; Settings > Privacy (crash-report mode, local crash report list with Show and Delete, Delete All, usage statistics with View Pending Data and Delete Queued Data, Preview) and its administrator-locked state; the preview sheet with the exact bytes (crash report, usage statistics, update check); next-launch "Hefesto quit unexpectedly" dialog; Settings > Updates; update available, downloading, ready to restart, tampered-update error, the `.deb` notice; system-requirement message with one and several items and the below-recommendation notice; the console echo | none yet |
+| Onboarding | `Onboarding.dc.html` | New Project wizard (Template cards per PDK, PDK with Install, Location with the invalid-name and folder-not-empty errors, Settings, Review with the command line, creating, failure); File > New Project… and the Welcome window entries (New Project…, Open Example…, Tutorials); Help > Command Reference browser; tutorial panel (step with hint, failed check explained, completed); the console echo | none yet |

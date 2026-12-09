@@ -857,7 +857,7 @@ DEV_REASON = ("captured from the reference (m13-tapeout-fill design D16, gate G1
 # Captured cases whose replay passes. The Tcl cases (FILL-03, -05, -06, DEN-01) replay since round 1;
 # the stepped-check cases DEN-02, -03, -05 (Q-TAPEOUT-138), the precheck case DEN-06 and the gf180mcu
 # rule list DEN-10 since round 2 (RULES, REPORT, COMMANDS); the too-small log DEN-04 since the round-2
-# review fix (Q-TAPEOUT-242, magic-compat ON).
+# review fix (Q-TAPEOUT-247, magic-compat ON).
 REPLAYED: set[str] = {"TAPEOUT-FILL-03", "TAPEOUT-FILL-05", "TAPEOUT-FILL-06", "TAPEOUT-FILL-DEN-01",
                       "TAPEOUT-FILL-DEN-02", "TAPEOUT-FILL-DEN-03", "TAPEOUT-FILL-DEN-04", "TAPEOUT-FILL-DEN-05",
                       "TAPEOUT-FILL-DEN-06", "TAPEOUT-FILL-DEN-10"}
@@ -876,7 +876,7 @@ CASE_REASONS = {
     "TAPEOUT-FILL-08": FILL_FLOWS,
     "TAPEOUT-FILL-DEN-07": ("captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the "
                             "spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) "
-                            "window while the native placement measures it (Q-TAPEOUT-243: follow the deck; "
+                            "window while the native placement measures it (Q-TAPEOUT-248: follow the deck; "
                             "round 3, with the deck source)"),
 }
 

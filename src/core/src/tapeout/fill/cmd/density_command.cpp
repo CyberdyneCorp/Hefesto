@@ -170,7 +170,7 @@ diag::Outcome<std::string> check_target(editor::EditorState& editor, const Targe
     return written.error();
   }
   if (shared->stepped != nullptr && shared->stepped->too_small) {
-    return too_small_error();  // after the log, as check_density.py (Q-TAPEOUT-242)
+    return too_small_error();  // after the log, as check_density.py (Q-TAPEOUT-247)
   }
   return std::string{shared->pass ? "pass" : "fail"};
 }

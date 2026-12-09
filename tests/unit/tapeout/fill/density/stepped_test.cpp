@@ -113,7 +113,7 @@ TEST_CASE("Too small", "[cap:tapeout-fill-and-density][req:sky130 stepped densit
   CHECK(st.error().code == "TAPEOUT-DENSITY-001");
   CHECK(st.error().text == "Layout is < 700um x 700um;  cannot run density checks.");
 
-  // Q-TAPEOUT-242: with magic-compat ON the tiles are measured first, as
+  // Q-TAPEOUT-247: with magic-compat ON the tiles are measured first, as
   // check_density.py prints them before its too-small line; OFF stops
   // before measuring.
   for (const bool on : {true, false}) {

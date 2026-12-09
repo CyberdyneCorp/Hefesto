@@ -8,7 +8,7 @@ The change `openspec/changes/m13-tapeout-fill` (capability `tapeout-fill-and-den
 | New entries raised by the plan (Q-TAPEOUT-44 to -52) | 9 |
 | Entries raised during round 1 (Q-TAPEOUT-75..79, -120..124) | 10 |
 | Entries raised during round 2 (Q-TAPEOUT-235..238) | 4 |
-| Entries raised by the round-2 review fix (Q-TAPEOUT-242, -243) | 2 |
+| Entries raised by the round-2 review fix (Q-TAPEOUT-247, -248) | 2 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-46 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`, and the living spec `openspec/specs/tapeout-fill-and-density/spec.md` carries the answers (six requirements modified, five added at plan time).
@@ -68,8 +68,8 @@ Raised by the round-2 workstream (RECIPE 4.5, RULES, REPORT, COMMANDS) and appro
 | Q-TAPEOUT-236 | What a GDS layer term measures | (a) the layers the current output style writes to that GDS pair, generated flat over the boundary | approved 2026-12-06 | R2 RULES (`density/rules.cpp`, `density/check.cpp`) | Density rule sets |
 | Q-TAPEOUT-237 | `density check` on named layouts; reports without a project | (a) `density check [<layout>...]`, top named after the file, reports to `-o` or `tapeout/density/` beside the layout, file name in the reference text; `density rules ... -json`; `--density`, `--rules` | approved 2026-12-06 | R2 COMMANDS (`cmd/density_command.cpp`, `src/cli/`) | Fill and density commands |
 | Q-TAPEOUT-238 | Magic's console lines in the reference text | (a) compare the first line, the data lines, the exit line and the report part; console lines not compared | approved 2026-12-06 | R2 REPORT (`report/report.cpp`); GOLDEN (`tools/golden/compare/density_text.py`) | Density report |
-| Q-TAPEOUT-242 | `density check` of a layout under 700 µm | (a) ON: measure and print every tile, then the too-small line and TAPEOUT-DENSITY-001 (log only); OFF: fail before measuring | approved 2026-12-06 (standing rule: ON copies the reference) | R2 review fix (`density/stepped_run.cpp`, `density/check.cpp`, `report/report.cpp`, `cmd/density_command.cpp`); TAPEOUT-FILL-DEN-04 replays | sky130 stepped density check |
-| Q-TAPEOUT-243 | IHP deck results the native rules do not produce (DEN-07) | (a) follow the deck in both modes (`LBE.i`, `Slt.i_*`, window placement) once its source is read in CI | approved 2026-12-06 (standing rule) | R3 RULES; DEN-07 stays deferred naming the row | Density rule sets |
+| Q-TAPEOUT-247 | `density check` of a layout under 700 µm | (a) ON: measure and print every tile, then the too-small line and TAPEOUT-DENSITY-001 (log only); OFF: fail before measuring | approved 2026-12-06 (standing rule: ON copies the reference) | R2 review fix (`density/stepped_run.cpp`, `density/check.cpp`, `report/report.cpp`, `cmd/density_command.cpp`); TAPEOUT-FILL-DEN-04 replays | sky130 stepped density check |
+| Q-TAPEOUT-248 | IHP deck results the native rules do not produce (DEN-07) | (a) follow the deck in both modes (`LBE.i`, `Slt.i_*`, window placement) once its source is read in CI | approved 2026-12-06 (standing rule) | R3 RULES; DEN-07 stays deferred naming the row | Density rule sets |
 
 Q-TAPEOUT-236's note was corrected by the review fix: a split tile's triangle is clipped exactly to each window (`AreaGrid::add_triangle`); before, each grid cell got half of the clipped rectangle, so only the total was right.
 

@@ -19,6 +19,7 @@
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 #include "signoff_mode.hpp"
+#include "hefesto/ops/cmd/project.hpp"
 #include "plugin_mode.hpp"
 
 namespace hefesto::cli {
@@ -115,6 +116,15 @@ struct Options {
   bool show_version = false;
   bool show_codes = false;
   std::string codes_area = "core";  // --diagnostic-codes[=<area>]
+  /// Operations flags (m13-operations design D3; hefesto/ops/cmd/cli.hpp):
+  /// each takes no scripts or layout files, the words after it are its
+  /// arguments, and only one may be given; --template and --pdk need
+  /// --new-project (--pdk otherwise belongs to --netlist).
+  std::optional<ops::cmd::CliNewProjectOptions> new_project;  // --new-project <folder>
+  std::optional<std::vector<std::string>> crash_reports;      // --crash-reports <subcommand> [args]
+  std::optional<std::vector<std::string>> telemetry;          // --telemetry <subcommand> [args]
+  bool check_system = false;                                  // --check-system
+  std::optional<std::vector<std::string>> check_updates;      // --check-updates [<manifest file>]
 };
 
 struct ParsedArgs {

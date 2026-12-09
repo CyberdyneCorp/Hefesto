@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CyberdyneCorp/Hefesto/assets/ops/schemas/crash-report-1.json",
+  "title": "hefesto-crash/1",
+  "description": "A Hefesto crash report (capability hefesto-product-operations \"Crash report storage and preview\"; Q-TAPEOUT-128). These fields only: no paths, environment, arguments, file, cell, net or label names, and diagnostic codes without their messages.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "time", "app", "os", "gpu", "process", "signal", "uptime_ms", "peak_memory_bytes", "frames", "codes"],
+  "properties": {
+    "format": {"type": "string", "enum": ["hefesto-crash/1"]},
+    "id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "time": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commit", "build_type"],
+      "properties": {
+        "version": {"type": "string"},
+        "commit": {"type": "string"},
+        "build_type": {"type": "string"}
+      }
+    },
+    "os": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "arch"],
+      "properties": {
+        "name": {"type": "string"},
+        "version": {"type": "string"},
+        "arch": {"type": "string"}
+      }
+    },
+    "gpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device", "driver"],
+      "properties": {
+        "device": {"type": "string"},
+        "driver": {"type": "string"}
+      }
+    },
+    "process": {"type": "string", "enum": ["hefesto", "hefesto-cli", "hefesto-simd"]},
+    "signal": {"type": "string", "enum": ["SIGSEGV", "SIGBUS", "SIGILL", "SIGFPE", "SIGABRT", "SIGTRAP", "uncaught-exception", "unknown"]},
+    "uptime_ms": {"type": "integer"},
+    "peak_memory_bytes": {"type": "integer"},
+    "frames": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["module", "offset", "symbol"],
+        "properties": {
+          "module": {"type": "string", "pattern": "^[A-Za-z0-9._+-]+$"},
+          "offset": {"type": "string", "pattern": "^0x[0-9a-f]+$"},
+          "symbol": {"type": "string"}
+        }
+      }
+    },
+    "codes": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "severity"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^([A-Z0-9]+-[A-Z0-9]+-[0-9]{3}|unknown)$"},
+          "severity": {"type": "string", "enum": ["error", "warning", "info", "debug", "unknown"]}
+        }
+      }
+    }
+  }
+}

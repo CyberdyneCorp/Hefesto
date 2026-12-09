@@ -245,7 +245,7 @@ TEST_CASE("write_reports writes the JSON, the table and, for exact rule sets, th
 }
 
 TEST_CASE("TAPEOUT-FILL-DEN-04 replay: a too-small layout's log", kReport) {
-  // Q-TAPEOUT-242 (magic-compat ON): every tile's coverage, Magic's exit
+  // Q-TAPEOUT-247 (magic-compat ON): every tile's coverage, Magic's exit
   // line, then the script's too-small line; only the log is written.
   const std::string expected = read_case("TAPEOUT-FILL-DEN-04");
   fill::SteppedResult r;

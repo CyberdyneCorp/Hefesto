@@ -1,0 +1,6 @@
+file mkdir out
+if 1 {
+tech load input/tech/gf180mcuD.tech -noprompt
+source input/layout.tcl
+list
+}

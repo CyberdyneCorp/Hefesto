@@ -1698,9 +1698,64 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: (a) (`place::find_seal_ring` matches the technology's recipes' top cell names; gf180mcu's is `sealring`).
 - Resolution: approved 2026-12-06 with (a): a gf180mcu ring is recognised by its `sealring` instance; "Seal ring recognition" amended with scenario "gf180mcu ring read from GDS"; unit tests "no ring is found in a cell without one" and "gf180mcu ring read from GDS" (both modes, `tests/unit/tapeout/sealring/place/wrap_test.cpp`).
 
-<!-- Q-TAPEOUT-240..244: raised by the M13 tapeout round-2 review fix (2026-12-06). Numbered from 240 to stay clear of the fill rows 235..238 and of the ranges the parallel m13-operations and m13-plugins plans may take. -->
+### Q-TAPEOUT-239: Who may change operations consent from a command
+- Kind: behaviour
+- Status: proposed 2026-12-06 (raised by the review of the m13-operations round-1 pull request; implemented with the recommendation, awaiting the user)
+- Question: The desktop's first-launch sheet and Settings > Privacy & Updates issue `preferences set <key> <value>`, `preferences firstlaunch done` and `updates channel <name>`. No row decided the `preferences` command, and as an ordinary script command any sourced script, project or PDK startup file, plugin or agent could turn sending on and mark the sheet answered, bypassing Q-TAPEOUT-126 and -127.
+- Options:
+  - (a) Both modes: the `preferences` command exists (`set` for the four consent keys only, `firstlaunch done`, `preview crash-report|telemetry|update-check`). The three consent changes run only from the user's own action, origin `gui` (desktop controls and the console) or `cli` (a line typed at `hefesto-cli`); any other origin (a script file, a plugin, an agent, internal) gets OPS-CONSENT-006 and nothing is saved. Reading (`preview`, `updates channel` with no name, `updates status`) works from every origin.
+  - (b) Only `gui`.
+  - (c) No restriction.
+- Recommendation: (a). The `cli` origin is a person typing at the prompt; command-line flags never prompt (Q-TAPEOUT-131).
 
-### Q-TAPEOUT-240: Forbidden layers of a shuttle profile without GDS numbers
+### Q-TAPEOUT-240: Tcl names of the operations commands in both modes
+- Kind: compat
+- Status: proposed 2026-12-06 (raised by the review of the m13-operations round-1 pull request; round 1 ships option (b), awaiting the user)
+- Question: `project`, `crashreport`, `telemetry`, `updates` and `preferences` are exact-name `*script` procedures (Magic's abbreviations unchanged). Round 1 also makes them global Tcl commands in both modes, so with `magic-compat` ON they appear in `info commands` and clash with a user `proc project` or `proc preferences`, which Magic 8.3.694 does not have.
+- Options:
+  - (a) `magic-compat` ON: only `magic::<name>` (and `*script`), as Magic has none of them; OFF: also global. Scripts that must run in both modes call `magic::project`.
+  - (b) Global in both modes (round 1).
+- Recommendation: (a), per the standing rule (ON copies Magic, OFF the intended thing). It needs a mode-aware global-name hook in the script binding (`src/core/src/script/binding/bind.cpp`, owned by the script area).
+
+### Q-TAPEOUT-241: Name of the update command
+- Kind: compat
+- Status: proposed 2026-12-06 (implemented with the recommendation in round 1, awaiting the user)
+- Question: The specs name an update check but no command. In Magic `update` abbreviates `updatedisplay`.
+- Options:
+  - (a) `updates check|status|channel`; `update` keeps Magic's meaning in both modes.
+  - (b) `update ...`, shadowing Magic's abbreviation.
+- Recommendation: (a).
+
+### Q-TAPEOUT-242: Site layer values, malformed site file and other layers
+- Kind: behaviour
+- Status: proposed 2026-12-06 (implemented with the recommendation in round 1, awaiting the user)
+- Question: The spec says the site (administrator) layer "MAY force `never` or `off`". It does not say whether it may force `ask` or `stable`, what a malformed site file does, or what happens to a consent value found in a project, PDK or session layer.
+- Options:
+  - (a) The site file is `/Library/Application Support/Hefesto/site.json` (macOS) or `/etc/hefesto/site.json`. A site value applies only when it is more restrictive than the user's, in the order never < ask < always, off < on, and stable < beta (so it may force `ask` and `stable` too). A malformed or over-64-KiB site file restricts every setting (never, off, off, stable) with OPS-CONSENT-004 until fixed. Values in the project, PDK or session layers are ignored with the Hefesto-only warning OPS-CONSENT-001.
+  - (b) Only `never`/`off`; a malformed site file is ignored.
+- Recommendation: (a): fail closed, and the administrator can keep the beta channel and automatic sending away. Once approved the spec "Operations settings and consent" gets the wording and a scenario.
+
+### Q-TAPEOUT-243: State folder override
+- Kind: platform
+- Status: proposed 2026-12-06 (implemented with the recommendation in round 1, awaiting the user)
+- Question: Tests and portable installs need another app state folder than D-8's. Round 1 reads `HEFESTO_STATE_DIR` in every build, release included.
+- Options:
+  - (a) `HEFESTO_STATE_DIR`, when set and non-empty, replaces the D-8 folder in every build (portable installs).
+  - (b) Test builds only (`HEFESTO_OPS_TEST=ON`).
+- Recommendation: (a). It only moves files the user already owns; the site file stays at its fixed path, so the override cannot lift an administrator restriction.
+
+### Q-TAPEOUT-244: Agent provider option of `project new`
+- Kind: behaviour
+- Status: proposed 2026-12-06 (implemented with the recommendation, awaiting the user)
+- Question: Q-TAPEOUT-147's Settings step chooses an agent provider (default `none`), but the decided command `project new ... [-units] [-magic-compat] <folder>` has no option for it, so the wizard's command failed for any other provider.
+- Options:
+  - (a) `project new ... [-agent <provider>] <folder>`: a name `[a-z][a-z0-9-]{0,31}` recorded as the project setting `agent-provider`; `none` adds no option and writes nothing; a bad name fails with OPS-PROJECT-007 before anything is written. `hefesto-cli --new-project` has no flag for it yet (as for `-units`).
+  - (b) Drop the provider from the wizard until M11 defines providers.
+- Recommendation: (a). The spec "New-project command and atomic creation" carries the option and the scenario "Agent provider from the Settings step".
+
+<!-- Q-TAPEOUT-245..249: raised by the M13 tapeout round-2 review fix (2026-12-06). First numbered 240..244; renumbered to 245..249 when merging origin/main, where m13-operations round 1 took Q-TAPEOUT-239..244. -->
+
+### Q-TAPEOUT-245: Forbidden layers of a shuttle profile without GDS numbers
 - Kind: ambiguity
 - Status: approved 2026-12-06 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-2 review fix (`m13-tapeout-shuttle`, PACKAGE). Same in both modes (no Magic behaviour).
 - Finding: every built-in Tiny Tapeout profile listed its forbidden layers by name only (`met5.drawing`, `Metal5`, `TopMetal2.drawing`, ...), and `validate_package` checked an entry only when it had a layer number, so a package with met5 validated clean against design D8 ("forbidden layers absent from the written GDS") and "met5 SHALL be forbidden". An entry with a layer number and no datatype was checked for datatype 0 only.
@@ -1712,7 +1767,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: (a) (`assets/tapeout/shuttle/profiles/tinytapeout-*.json`, `package/validate/validate.cpp` `check_forbidden`).
 - Resolution: approved 2026-12-06 with (a): "Program profile format" states the forbidden-layer form; scenarios "met5 in a Tiny Tapeout package" and "Forbidden layer without numbers"; tests `tests/unit/tapeout/shuttle/package/validate_test.cpp` "Tiny Tapeout forbidden layers are checked in the written GDS".
 
-### Q-TAPEOUT-241: Limits of the package GDS scan
+### Q-TAPEOUT-246: Limits of the package GDS scan
 - Kind: input-limit
 - Status: approved 2026-12-06 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by the round-2 review fix (`m13-tapeout-shuttle`, PACKAGE).
 - Finding: `shuttle validate` read a package GDS of up to 4 GiB whole, copied it again, inflated a `.gds.gz` up to another 4 GiB and stored every SNAME as a string, so a small gzip bomb or an SNAME flood in a folder needed well over 10 GiB.
@@ -1723,7 +1778,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: (a) (`package/validate/gds_scan.cpp` `scan_gds_file`, `scan_gds(ByteSource&)`).
 - Resolution: approved 2026-12-06 with (a): "Package input limits" lists the scan limits; scenario "Package GDS over a scan limit"; tests `validate_test.cpp` "the package GDS scan counts references and stops at its table limit" and "a gzip package GDS over 1 GiB is refused before it is read".
 
-### Q-TAPEOUT-242: `density check` of a layout under 700 µm
+### Q-TAPEOUT-247: `density check` of a layout under 700 µm
 - Kind: magic-difference
 - Status: approved 2026-12-06 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by the round-2 review fix (`m13-tapeout-fill`, COVERAGE/REPORT), from TAPEOUT-FILL-DEN-04.
 - Finding: `check_density.py` measures every 70 µm tile in Magic and prints its coverage, and only after Magic exits does it check the grid size and print `Layout is < 700um x 700um;  cannot run density checks.` (exit 1). `density check` stopped with TAPEOUT-DENSITY-001 before measuring and wrote no log, so TAPEOUT-FILL-DEN-04 could not replay.
@@ -1734,7 +1789,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: (a) (`density/stepped_run.cpp` `grid_of`, `stepped_check`; `density/check.cpp`; `report/report.cpp`; `cmd/density_command.cpp`).
 - Resolution: approved 2026-12-06 with (a): scenario "Too small" amended for both modes; tests `tests/unit/tapeout/fill/density/stepped_test.cpp` "Too small" and `check_test.cpp` "Too small, end to end" (both modes), `report/report_test.cpp` "TAPEOUT-FILL-DEN-04 replay: a too-small layout's log"; TAPEOUT-FILL-DEN-04 leaves the deferral list (replayed in CI).
 
-### Q-TAPEOUT-243: IHP density deck results that the native rules do not produce
+### Q-TAPEOUT-248: IHP density deck results that the native rules do not produce
 - Kind: divergence
 - Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Raised by the round-2 review fix (`m13-tapeout-fill`, RULES), from TAPEOUT-FILL-DEN-07.
 - Finding: the captured IHP KLayout density deck reports rules `LBE.i` and `Slt.i_*` that the spec's IHP rule table does not list, and on the 1000 µm chip it reports no (0, 0) window where the native placement measures one. The reference is a KLayout deck, not Magic, so the magic-compat setting does not choose; the deck source is only read in CI (P-18).
@@ -1745,7 +1800,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: not yet (round 3); `tests/golden/deviations.toml` TAPEOUT-FILL-DEN-07 names this row.
 - Resolution: approved 2026-12-06 with (a); implementation in round 3 (fill design D1).
 
-### Q-TAPEOUT-244: Limits of the sign-off pin reader
+### Q-TAPEOUT-249: Limits of the sign-off pin reader
 - Kind: input-limit
 - Status: approved 2026-12-06 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by the round-2 review fix (`m13-tapeout-signoff`, PINS).
 - Finding: the `-lef` and pin-template DEF files were tokenised whole into memory with no size cap and no fuzz target.
@@ -1755,4 +1810,3 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). Memory no longer grows with the tokens outside the pins, and the limits are far above a Tiny Tapeout or Caravel LEF.
 - Implemented: (a) (`pins/pins.cpp` `Cursor`, `parse_file`; `tests/fuzz/fuzz_signoff_pins.cpp`).
 - Resolution: approved 2026-12-06 with (a): "Sign-off input safety and limits" lists the pin limits; scenario "Pin input over a limit"; tests `tests/unit/tapeout/signoff/pins/pins_test.cpp` "pin inputs over a limit are refused" and "a LEF RECT with a MASK number reads its four coordinates".
-

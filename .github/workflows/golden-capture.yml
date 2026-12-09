@@ -125,6 +125,9 @@ env:
   # On since round 2 (task 2.5): goldenlib/external.py PDK_SETS lists both sets and TAPEOUT-SEAL-07, -08, -16, -18
   # stage them (the digests were first verified with "true" in run 46914302611).
   FETCH_SEALRING_SETS: "true"
+  # The OPS template cases (openspec/changes/m13-operations design D19, task 17.1; tests/golden/OPS, written by
+  # tools/golden/authoring/ops_cases.py) run in `capture` like the SCHEM cases: Magic and xschem through
+  # input/run.sh, the PDK tech files as [[external]] inputs and the restored *-xschem sets; no data set of their own.
 
 jobs:
   # Splits the selected cases: the MASK-RT-* round trips go to capture-gds-rt (a matrix of the shards

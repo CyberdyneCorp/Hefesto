@@ -167,7 +167,7 @@ TEST_CASE("a LEF RECT with a MASK number reads its four coordinates",
 }
 
 TEST_CASE("pin inputs over a limit are refused", "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
-  // Q-TAPEOUT-244: more pins and pin shapes than kMaxPinRecords.
+  // Q-TAPEOUT-249: more pins and pin shapes than kMaxPinRecords.
   std::string def = "UNITS DISTANCE MICRONS 1000 ;\nPINS 1 ;\n";
   def.reserve(def.size() + (so::kMaxPinRecords + 1) * 6);
   for (std::size_t i = 0; i <= so::kMaxPinRecords; ++i) {

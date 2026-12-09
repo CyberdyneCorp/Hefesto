@@ -75,7 +75,7 @@ there).
 - `TAPEOUT-DENSITY-001`: the layout is smaller than the stepped check's
   window; the text is the reference's `Layout is < 700um x 700um;  cannot
   run density checks.` With magic-compat ON it follows the log's per-tile
-  lines, as the reference prints them first (Q-TAPEOUT-242).
+  lines, as the reference prints them first (Q-TAPEOUT-247).
 - `TAPEOUT-DENSITY-002`: a rule-set file is invalid (as
   `TAPEOUT-FILLGEN-002`, for a path under `/rule_sets`).
 - `TAPEOUT-DENSITY-003` (info): no boundary layer was found; global density
@@ -339,7 +339,7 @@ Pin and power-pin items (`pins/`).
 | `TAPEOUT-SIGNOFF-457` | A required power or ground pin is not a port of the Verilog top module. |
 | `TAPEOUT-SIGNOFF-458` | A required power or ground pin is not a pin of the LEF. |
 | `TAPEOUT-SIGNOFF-459` | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
-| `TAPEOUT-SIGNOFF-460` | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-244). |
+| `TAPEOUT-SIGNOFF-460` | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-249). |
 
 ### WAIVE
 
@@ -646,10 +646,10 @@ file.
 - `TAPEOUT-SHUTTLE-329`: `layout format "<f>" is not gds, gds.gz or oas`, or
   the profile has no layout entry for it (Q-TAPEOUT-107).
 - `TAPEOUT-SHUTTLE-330` (warning): `forbidden layer <name> of <profile> has no
-  GDS layer number; <path> is not checked for it` (Q-TAPEOUT-240).
+  GDS layer number; <path> is not checked for it` (Q-TAPEOUT-245).
 - `TAPEOUT-SHUTTLE-331`: `the package GDS <file> is larger than <n> MiB` or
   `the package GDS structure table needs more than 256 MiB at byte <offset>`
-  (Q-TAPEOUT-241).
+  (Q-TAPEOUT-246).
 
 ### Command
 
@@ -788,8 +788,8 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-327` | error | The export was cancelled; no MANIFEST.sha256 and no temporary file are left. |
 | `TAPEOUT-SHUTTLE-328` | error | A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top. |
 | `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
-| `TAPEOUT-SHUTTLE-330` | warning | A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-240). |
-| `TAPEOUT-SHUTTLE-331` | error | The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-241). |
+| `TAPEOUT-SHUTTLE-330` | warning | A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-245). |
+| `TAPEOUT-SHUTTLE-331` | error | The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-246). |
 | `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
 | `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
 | `TAPEOUT-SHUTTLE-402` | error | `shuttle metadata`: the profile has no metadata file, the package folder has none, or the key is not there. |
@@ -892,7 +892,7 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-457` | error | A required power or ground pin is not a port of the Verilog top module. |
 | `TAPEOUT-SIGNOFF-458` | error | A required power or ground pin is not a pin of the LEF. |
 | `TAPEOUT-SIGNOFF-459` | error | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
-| `TAPEOUT-SIGNOFF-460` | error | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-244). |
+| `TAPEOUT-SIGNOFF-460` | error | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-249). |
 | `TAPEOUT-SIGNOFF-501` | error | signoff/waivers.json is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-502` | error | signoff/waivers.json has more than 100 000 entries, or a new waiver would pass that limit (Q-TAPEOUT-63). |
 | `TAPEOUT-SIGNOFF-503` | error | A waiver has an empty reason or one longer than 4 096 bytes; it is refused. |

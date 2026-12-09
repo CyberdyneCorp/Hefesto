@@ -8,7 +8,7 @@
 // The template DEF and the submitted LEF are tokenized with Hefesto's
 // LEF/DEF lexer (lef/lex/lexer.hpp), token by token as they are parsed,
 // and their PINS / PIN statements read into PinRecords (a LEF `RECT MASK n`
-// skips the mask number). Limits (Q-TAPEOUT-244, TAPEOUT-SIGNOFF-460): a
+// skips the mask number). Limits (Q-TAPEOUT-249, TAPEOUT-SIGNOFF-460): a
 // file of at most kMaxPinFileBytes as read (a gzip file inflates within
 // the gds reader's cap), and at most kMaxPinRecords pins and pin shapes.
 // PinRecords (rectangles in integer nm; DEF shapes moved by their

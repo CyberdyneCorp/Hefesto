@@ -37,7 +37,7 @@ A program profile SHALL be a JSON document with these fields:
   - each form MAY carry `"default": NAME`, the name proposed when the user names no top (Q-TAPEOUT-107)
 - `layers`:
   - `valid`, a list of layer/datatype pairs or names resolved through the PDK `.lyp`
-  - `forbidden`: each entry a layer name with its GDS layer and datatype numbers; a layer number without a datatype forbids every datatype of that layer. An entry with a name only cannot be checked in the written GDS and SHALL be reported when a package is validated (TAPEOUT-SHUTTLE-330, Q-TAPEOUT-240).
+  - `forbidden`: each entry a layer name with its GDS layer and datatype numbers; a layer number without a datatype forbids every datatype of that layer. An entry with a name only cannot be checked in the written GDS and SHALL be reported when a package is validated (TAPEOUT-SHUTTLE-330, Q-TAPEOUT-245).
   - `boundary` (layer name)
   - `pin_layers`
 - `requires`: flags `seal_ring`, `fill`, `lvs`, `origin_zero`, `dbu_0_001`
@@ -91,7 +91,7 @@ Compatibility: behavioral
 #### Scenario: met5 in a Tiny Tapeout package
 - **GIVEN** a Tiny Tapeout sky130A package whose GDS holds a shape on 72/20 (`met5.drawing`) or 72/16 (`met5.pin`)
 - **WHEN** the package is validated
-- **THEN** validation SHALL report the forbidden layer with its name and numbers (TAPEOUT-SHUTTLE-322), as every built-in Tiny Tapeout profile gives its forbidden layers with GDS numbers (Q-TAPEOUT-240)
+- **THEN** validation SHALL report the forbidden layer with its name and numbers (TAPEOUT-SHUTTLE-322), as every built-in Tiny Tapeout profile gives its forbidden layers with GDS numbers (Q-TAPEOUT-245)
 
 #### Scenario: Forbidden layer without numbers
 - **GIVEN** a project profile whose `forbidden` list names `met5.drawing` with no layer number
@@ -425,7 +425,7 @@ Hefesto SHALL bound every file and value that shuttle export reads, in both `mag
 - a `MANIFEST.sha256` read back: at most 1 MiB and 16 384 lines, each path listed once
 - a package path: relative, `/`-separated, with no `..`, `.` or empty segment, no NUL or other control character (0x01-0x1F, 0x7F), backslash or colon, at most 255 bytes per segment and 1 024 bytes in all. A profile lists at most 256 package entries.
 - a `.zip` archive: at most 65 535 entries, each path once, and less than 4 GiB
-- a package GDS read back by validation: a plain file of at most 4 GiB, read from disk record by record; a `.gz` file of at most 1 GiB compressed, inflated as it is read to at most 4 GiB; a structure table (structure names, the distinct names each structure references, layer/datatype pairs) of at most 256 MiB. References to one name are counted, not stored once per reference (Q-TAPEOUT-241).
+- a package GDS read back by validation: a plain file of at most 4 GiB, read from disk record by record; a `.gz` file of at most 1 GiB compressed, inflated as it is read to at most 4 GiB; a structure table (structure names, the distinct names each structure references, layer/datatype pairs) of at most 256 MiB. References to one name are counted, not stored once per reference (Q-TAPEOUT-246).
 
 Export SHALL NOT write through a symbolic link, and SHALL refuse a target whose path to a listed file passes through one. A limit that is exceeded SHALL stop the read or the export with a `TAPEOUT-SHUTTLE` diagnostic that names the limit, and nothing SHALL be written.
 

@@ -5,7 +5,7 @@
 // names, references, the layer/datatype pairs each structure uses, the
 // database unit, and the top structures (never referenced). It reads the
 // record framing only, streamed record by record; geometry is the
-// checklist's. Limits (crafted input, Q-TAPEOUT-241): a plain file of at
+// checklist's. Limits (crafted input, Q-TAPEOUT-246): a plain file of at
 // most 4 GiB is read from disk as it is scanned; a `.gds.gz` file of at most
 // 1 GiB is held compressed and inflated as it is scanned, at most 4 GiB; the
 // structure table (structure names, distinct reference names per structure,

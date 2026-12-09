@@ -4,7 +4,7 @@
 // Fuzz target of the sign-off pin reader: a LEF and a DEF read for their
 // PIN / PINS statements, then compared (tapeout-signoff-checklist "Pin and
 // power-pin checks", "Sign-off input safety and limits"; m13-tapeout-signoff
-// design D13, Q-TAPEOUT-244). The input is split in two at the first NUL:
+// design D13, Q-TAPEOUT-249). The input is split in two at the first NUL:
 // the LEF before it, the template DEF after it.
 //
 // Owner: PINS.

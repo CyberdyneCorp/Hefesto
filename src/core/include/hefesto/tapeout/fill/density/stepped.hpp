@@ -203,7 +203,7 @@ struct SteppedResult {
   /// The grid has fewer than 10 tiles in x or y (but at least one in each).
   /// With magic-compat ON stepped_check() still measures and keeps the
   /// tiles, as check_density.py prints every tile before its too-small line
-  /// (Q-TAPEOUT-242); nothing is aggregated and `pass` is false.
+  /// (Q-TAPEOUT-247); nothing is aggregated and `pass` is false.
   bool too_small = false;
 };
 

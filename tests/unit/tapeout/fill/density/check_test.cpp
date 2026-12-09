@@ -277,7 +277,7 @@ TEST_CASE("a check-density rule set runs the stepped check", "[cap:tapeout-fill-
 }
 
 TEST_CASE("Too small, end to end", "[cap:tapeout-fill-and-density][req:sky130 stepped density check]") {
-  // Q-TAPEOUT-242: ON reports the measured tiles and the too-small note
+  // Q-TAPEOUT-247: ON reports the measured tiles and the too-small note
   // (the command writes the log, then fails); OFF fails before measuring.
   for (const bool on : {true, false}) {
     INFO("magic-compat " << on);
