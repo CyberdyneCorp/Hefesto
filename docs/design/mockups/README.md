@@ -156,6 +156,8 @@ M9 LVS board. `DigitalFlowRun.dc.html` (R2) and `DigitalResults.dc.html` (R3) fo
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | Digital blocks | `DigitalBlocks.dc.html` | Blocks side panel (representation chip, PDK, warnings, abstract-only and other-PDK rows); Block Inspector (views and attachments with size and hash, pins with direction and use, supply pins, checks, metrics); Import Block sheet (source picker run `final/` / `MACROS` entry / loose files, inferred views with correction, check results, abstract-only warning, progress with Cancel); Place Block dialog (µm position, the eight DEF orientations, instance name, grid refusal with nearest positions); Supply panel (per-instance map, check results, strap action); halo overlay; the Digital menu and the iPad-width note (import disabled, DIGITAL-BLOCK-011); console echo | none yet |
+| Digital flow runs | `DigitalFlowRun.dc.html` | Flow Designs list (configuration file, last status, active run, configuration picker) and New flow design; configuration editor (key table with value text, type, default, documentation, ■ wrong type with Save disabled, ▲ unknown key, filter, all-variables toggle, key detail); read-only banners (Tcl, DIGITAL-CONFIG-028); LibreLane installations sheet (mode, location, version, tested / untested / unusable, DIGITAL-RUN-002); launch sheet (installation, PDK and library, step range, jobs, argument vector, run folder, DIGITAL-RUN-025); untested-version warning and consent dialog; progress view (step, fraction, log tail, counts, live metrics) and the indeterminate state; cancel escalation; close-with-active-run dialog; the Digital menu's run items and the iPad-width note | none yet |
+| Digital flow results | `DigitalResults.dc.html` | Runs window: run list and the Summary (facts, argument vector, sign-off table with pass / fail / missing), Metrics (grouped, dimension columns, history), Logs (filters, paged mode), Violations (by category, next and previous, show on layout, DIGITAL-RESULT-002) and Compare (baseline, changes with direction, configuration and environment, DIGITAL-RESULT-029 notice) tabs; Export Macro dialog with pre-export findings | none yet |
 
 ## M13 operations and onboarding boards
 
@@ -163,7 +165,7 @@ Design D16 of `openspec/changes/m13-operations` (tasks 14.1, 14.2). Drafted in r
 token `<style>` block, numbered annotation pins, "Notes for SHELL"); each file has a second root that repeats every state in the
 light theme. Signed off 2026-12-06 by the user (delegated; checked on the user's M3 Pro: both boards rendered in a 1440 px
 WKWebView in both themes with every D16 state drawn and nothing clipped), recorded in `docs/design/m13-operations-ui-conformance.md`.
-`canvas.json` places them below the M10 digital-flow board. No PNG renders yet. iPadOS screens are M14 (Q-TAPEOUT-155).
+`canvas.json` places them below the M10 digital-flow boards. No PNG renders yet. iPadOS screens are M14 (Q-TAPEOUT-155).
 
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|

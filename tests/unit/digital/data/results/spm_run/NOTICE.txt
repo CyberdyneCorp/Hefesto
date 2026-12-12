@@ -1,0 +1,6 @@
+Files under runs/fixture/ are a subset of the pruned LibreLane 3.0.17 run of the
+bundled spm example committed under tests/golden/DIGITAL/fixtures/librelane-3.0.17/
+(captured in CI by the librelane-fixtures job; openspec/changes/m10-digital-flow task 6.3).
+LibreLane is licensed under the Apache License 2.0: see
+tests/golden/DIGITAL/fixtures/librelane-3.0.17/LICENSE. Copied unchanged for the unit
+tests of tests/unit/digital/results/ (unit tests never read tests/golden).

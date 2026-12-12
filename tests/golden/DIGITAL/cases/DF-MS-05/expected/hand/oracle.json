@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "DF-MS-05",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "pin swap at a block",
+      "mode": "unit",
+      "operation": {
+        "layout": "DF-MS-13 input/layout.spice with u_spm/a on out1 and u_spm/y on in1",
+        "schematic": "top + LEF-pin stub of spm",
+        "command": "lvs layout.spice schematic.spice setup.tcl comp.out -blackbox"
+      },
+      "expect": {
+        "comp.out": [
+          "Circuit 1 cell spm and Circuit 2 cell spm are black boxes.",
+          "Final result: Top level cell failed pin matching."
+        ]
+      }
+    },
+    {
+      "name": "no sign-off evidence",
+      "mode": "unit",
+      "operation": {
+        "block": "spm without a metrics attachment"
+      },
+      "expect": {
+        "line": "spm: no sign-off evidence"
+      }
+    }
+  ],
+  "facts": {
+    "stub": ".subckt spm VPWR VGND a b y / .ends from the LEF pins in index order",
+    "netgen": "the texts are netgen's (DF-MS-13 capture)",
+    "unit_test": "blackbox_lvs_test.cpp 'Pin swap at a block', 'No sign-off evidence'"
+  }
+}

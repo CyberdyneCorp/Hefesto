@@ -7,7 +7,9 @@ The M10 digital-flow change (`openspec/changes/m10-digital-flow`: `digital-flow-
 | Entries cited by the four specs before this plan (Q-DIGITAL-2 to -10; Q-DIGITAL-1 was resolved on 2026-11-07) | 9 |
 | New entries raised by this plan (Q-DIGITAL-11 to -35) | 25 |
 | New entries raised by round 1 (Q-DIGITAL-36 to -54; approved 2026-12-04) | 19 |
-| Total rows below | 53 |
+| New entries raised by the round 1 review fix pass (Q-DIGITAL-55, -56; approved 2026-12-04) | 2 |
+| New entries raised by round 2 CONFIG (Q-DIGITAL-57 to -64; approved 2026-12-05) | 8 |
+| Total rows below | 63 |
 
 **Status: approved 2026-12-03.** Every row was approved with its recommended option on 2026-12-03 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-DIGITAL-18 is also an input-limit row, which the user's standing rule for crafted-input resource limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/DIGITAL.md`; the living specs carry the answers (G0, design D1). `python3 scripts/check_milestone_readiness.py --milestone M10` reports no `digital-flow-*` entry.
 
@@ -80,6 +82,39 @@ The **Implemented by** column names the round of design D1 and the workstream of
 | Q-DIGITAL-54 | Cancelling an import plan | A cancel restores the sheet exactly, including undoing the view correction that started the plan; nothing is committed. | approved 2026-12-04 | R1 shell |
 | Q-DIGITAL-55 | Updating a block imported from loose files | Refuse the update with `DIGITAL-BLOCK-014` (no source path is recorded per file); recording one is a later manifest-grammar change. | approved 2026-12-04 | R1 core (fix pass) |
 | Q-DIGITAL-56 | Detaching a block whose full representation has subcells | Flatten the subcells' geometry into the one editable copy. | approved 2026-12-04 | R1 core (fix pass) |
+| Q-DIGITAL-57 | Which configuration `flow config` and `flow macro` act on | `-design <dir>` (default the current folder) or `-config <file>`; several files need `-config` (`DIGITAL-CONFIG-002`); a missing key is `DIGITAL-CONFIG-057`; Tcl results. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-58 | Defaults of a new flow design, and a folder that already has a configuration | Folder name, `dir::src/<name>.v`, `clk`, 10 ns, JSON unless `-yaml`; refused with `DIGITAL-CONFIG-058` when a configuration exists; nothing written on a refusal. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-59 | How `flow config set` reads its value and which catalogue checks it | The word is read by the key's catalogue type (numbers, booleans, Tcl lists, strings); catalogue of `-version`, by default the newest tested version, flow from `meta.flow` or `Classic`. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-60 | A `MACROS` entry in a configuration that opens read-only | Block import refuses it with `DIGITAL-CONFIG-001` naming the line and the construct. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-61 | `config.tcl` next to a JSON or YAML configuration | It counts as a configuration: the user picks (`DIGITAL-CONFIG-002`). | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-62 | Resolution of YAML scalars and repeated keys | As LibreLane reads them: PyYAML (YAML 1.1) resolution; a repeated key is read and edited at its last occurrence. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-63 | Where an edit goes in a YAML file | New keys after the last line of the mapping's last entry; collections in block style, lists of scalars inline; a flow mapping that receives a collection is rewritten in block style. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-64 | `MACROS` entries written by `flow macro add` | LibreLane orientation names only (`DIGITAL-PLACE-002`); numeric locations (`DIGITAL-CONFIG-003`); same-name entry replaced in place; lexical "inside" test; uncornered timing views under `*`. | approved 2026-12-05 | R2 CONFIG |
+| Q-DIGITAL-65 | How scripts, key macros, plug-ins and the agent start a run | Per-invocation approval for script, macro, plug-in and agent process starts; headless refusal `DIGITAL-RUN-007`. | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-66 | Steps gated off by a false flag in the progress fraction | Gated-off steps count as skipped. | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-67 | Status of a re-attached run that ended while Hefesto was closed | Status of a detached run from its directory; exit status null. | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-68 | Warnings in a headless `--flow-run` | Headless warnings printed as `DIGITAL-RUN-012`, not stored. | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-69 | A requested `-tag` that names an existing run | Suffix rule for requested tags too. | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-70 | Input limits of the run files not in the spec table | Crafted-input run limits (depth 64, 64 KiB records, 1 MiB hashes file, 8 GiB hashed input, 256 installations, ...). | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-71 | How scripts confirm `flow delete` and `flow cleanup` | `-yes` or the prompt confirms delete and cleanup. | approved 2026-12-05 | R2 RUN |
+| Q-DIGITAL-72 | How `flow config get|set` names a key inside a `pdk::` or `scl::` section | A dot separates the path (`pdk::sky130*.FP_CORE_UTIL`); checked against the last name's type; a missing element is `DIGITAL-CONFIG-057`. | approved 2026-12-05 | R2 integration |
+| Q-DIGITAL-73 | Status shown in the run list for a run started outside Hefesto | `lost` until its summary is read; then the status from its folder (Q-DIGITAL-67). | approved 2026-12-05 | R2 integration |
+| Q-DIGITAL-74 | Largest age `flow cleanup` takes | 0 to 36,500 days, whole word; larger fails with `DIGITAL-RUN-018`. | approved 2026-12-05 | R2 review fix |
+| Q-DIGITAL-77 | LibreLane version of a run without `hefesto-run.json` | `resolved.json` `meta.librelane_version`, else unknown. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-78 | Results limits not in Q-DIGITAL-18 | 256 MiB / depth 64 netgen JSON; depth 64 run JSON; 64 MiB log line counts. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-79 | Form of per-design gates in `digital.json` | `gates` array replacing the defaults. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-80 | Python's NaN, Infinity and -Infinity in `metrics.json` and `state_out.json` | Numbers without a value, text kept, gate not available. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-81 | Step status and run duration without `hefesto-run.json` | From the step's files; duration the sum of runtimes. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-82 | A KLayout report database with a DOCTYPE | Refused, no entity expansion. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-83 | Macro export into a folder that already holds `<cell>/` | Refused with `DIGITAL-EXPORT-005`; atomic write. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-84 | Sign-off evidence with some metrics missing | Per-metric 'not available'. | approved 2026-12-05 | R2 RESULTS-MIXED |
+| Q-DIGITAL-85 | Number of per-design gates read from `digital.json` | 10,000; the first kept with `DIGITAL-RESULT-018`. | approved 2026-12-05 | R2 review fix |
+| Q-DIGITAL-89 | Which folder the desktop indexes for blocks at startup | The startup's project folder, hash check on the job host. | approved 2026-12-05 | R2 SHELL |
+| Q-DIGITAL-90 | Order of the untested-version warning and the consent dialog | Warning, then consent, then start. | approved 2026-12-05 | R2 SHELL |
+| Q-DIGITAL-91 | Answers of the close-with-active-run dialog | Keep running, Cancel run, Don't close. | approved 2026-12-05 | R2 SHELL |
+| Q-DIGITAL-92 | When configuration edits are written | Staged edits written on Save, all or nothing. | approved 2026-12-05 | R2 SHELL |
+| Q-DIGITAL-93 | Import Block commit and the command log | Commit the off-thread plan; echo the command, not logged. | approved 2026-12-05 | R2 SHELL |
+| Q-DIGITAL-94 | Unavailable blocks in the Blocks panel | Listed with a warning and their diagnostic. | approved 2026-12-05 | R2 SHELL |
 
 ## Round 1 summary
 
@@ -91,3 +126,12 @@ The **Implemented by** column names the round of design D1 and the workstream of
 - **Deferred to R3:** Q-DIGITAL-3, -4, -10, -27 (its run status lands with R2 RUN), -29, -30.
 - **Raised by round 1 (Q-DIGITAL-36 to -54):** behaviours no earlier row covered, approved 2026-12-04 under the standing rule and implemented in round 1 (Q-DIGITAL-36's install offer lands with R2 RUN task 9.2).
 - **Raised by the round 1 review fix pass (Q-DIGITAL-55, -56):** approved 2026-12-04 under the standing rule and implemented; Q-DIGITAL-18 gained two block-side input limits (inflated LEF text 1 GiB, GDS references 20,000,000) under the input-limit pre-approval.
+
+## Round 2 summary
+
+- **R2 implements:** Q-DIGITAL-2, -8, -22, -23, -24, -25, -26, -28, -35 and the configuration and run limits of -18 (configuration file 16 MiB, nesting depth 64, 100,000 keys, `DIGITAL-RUN-018`; run JSON files, step directories, runs listed, hashed inputs and login-environment output). CONFIG (tasks.md 8) lands Q-DIGITAL-8, -20's editor side, -28 and the configuration limits; RUN (tasks.md 9) lands Q-DIGITAL-2, -22 to -26, -35, -36's install offer and the run limits.
+- **Raised by round 2 CONFIG (Q-DIGITAL-57 to -64):** behaviours no earlier row covered, approved 2026-12-05 under the standing rule and implemented by the CONFIG workstream (codes DIGITAL-CONFIG-057 and -058).
+- **Raised by round 2 RUN (Q-DIGITAL-65 to -71):** approved 2026-12-05 under the standing rule (-70 under the input-limit pre-approval) and implemented (code DIGITAL-RUN-012). Q-DIGITAL-72 (dotted key paths in `flow config`) and -73 (run-list status of an outside run) were raised by the integration step and implemented; Q-DIGITAL-74 (cleanup age limit) was raised by the review fix pass under the input-limit pre-approval and implemented; -75 and -76 unused.
+- **Raised by round 2 RESULTS-MIXED (Q-DIGITAL-77 to -84):** approved 2026-12-05 under the standing rule (-78 under the input-limit pre-approval) and implemented. Q-DIGITAL-85 (gate count limit) was raised by the review fix pass under the input-limit pre-approval and implemented; -86 to -88 unused.
+- **Raised by round 2 SHELL (Q-DIGITAL-89 to -94):** approved 2026-12-05 under the standing rule and implemented in the desktop view models. Q-DIGITAL-95 and -96 unused.
+- None of the round-2 rows has a magic-compat branch: the digital flow is a native capability (design D5).

@@ -1,0 +1,15 @@
+magic
+tech mextest
+timestamp 0
+<< metal1 >>
+rect 0 0 400 200
+<< labels >>
+rlabel metal1 s 0 160 40 200 0 vdd
+port 1 nsew power bidirectional
+rlabel metal1 s 0 0 40 40 0 vss
+port 2 nsew ground bidirectional
+rlabel metal1 s 0 80 40 120 0 en
+port 3 nsew signal input
+rlabel metal1 s 360 80 400 120 0 vout
+port 4 nsew signal output
+<< end >>

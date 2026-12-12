@@ -15,6 +15,7 @@
 #include "hefesto/view/highlights.hpp"
 #include "hefesto/view/tile_overlay.hpp"
 #include "hefesto/ui/tools.hpp"
+#include "digital_halo_paint.hpp"  // M10 task 7.3: the halo overlay's paint call
 
 namespace hefesto::shell {
 
@@ -573,6 +574,7 @@ void LayoutCanvas::paint_overlay(ui::Painter& p, float w, float h) {
   fitted.fit(bounds_);
   overlay_state_.fit_pixels_per_unit = fitted.pixels_per_unit();
   paint::canvas_overlay(p, w, h, overlay_state_, ctx_.mode);
+  digital::paint_halo_overlay(p, camera_, overlay_state_.pixel_ratio, ctx_.tokens().accent);  // M10 task 7.3
   if (dim_) p.fill(0.0F, 0.0F, w, h, 0.0F, *dim_);
 }
 

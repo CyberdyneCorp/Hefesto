@@ -24,6 +24,7 @@ add_library(hefesto::platform_posix ALIAS hefesto_platform_posix)
 target_include_directories(hefesto_platform_posix PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_link_libraries(hefesto_platform_posix PUBLIC hefesto::core)
 hefesto_set_warnings(hefesto_platform_posix)
+target_sources(hefesto_platform_posix PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/flow_process_host.cpp)  # RUN (m10-digital-flow D9)
 
 # ENDPOINT (m11-agent-mcp-server task 11.1, design D14): the per-user Unix
 # socket of the desktop MCP endpoint and its descriptor files.

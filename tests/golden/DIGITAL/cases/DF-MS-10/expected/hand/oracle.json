@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "DF-MS-10",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "LVS with a block on iPad",
+      "mode": "unit",
+      "operation": {
+        "platform": "ipados flag",
+        "block": "spm (LEF view only)"
+      },
+      "expect": {
+        "blackboxes": ".subckt spm VPWR VGND a b y\n.ends\n",
+        "same_as_desktop": true
+      }
+    }
+  ],
+  "facts": {
+    "platform": "the black boxes come from stored views only (Q-DIGITAL-1)",
+    "unit_test": "blackbox_lvs_test.cpp 'LVS with a block on iPad (DF-MS-10)'"
+  }
+}

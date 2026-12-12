@@ -14,7 +14,9 @@ For each run, Hefesto SHALL show a summary with:
 - a sign-off table of the gating metrics of Requirement "Metric evaluation", each marked pass, fail or not available;
 - the number of lines in `warning.log` and `error.log`, each opening the log viewer filtered to that file.
 
-A run directory without `hefesto-run.json` (for example a run started outside Hefesto) SHALL still be summarized from the files that exist, with missing fields shown as unknown.
+A run directory without `hefesto-run.json` (for example a run started outside Hefesto) SHALL still be summarized from the files that exist, with missing fields shown as unknown. Its LibreLane version SHALL be read from `meta.librelane_version` of `resolved.json` when that member is a string, and shown as unknown otherwise (Q-DIGITAL-77). Its status SHALL be decided from its folder: succeeded with `final/metrics.json` and an empty `error.log`, completed with errors with `final/metrics.json` and a non-empty `error.log`, failed without `final/metrics.json` (Q-DIGITAL-73, -67).
+
+A step directory (`<ordinal>-<slug>`) SHALL be shown as finished when it holds `state_out.json`, started when it holds `state_in.json` or `config.json` without `state_out.json`, and skipped otherwise; its runtime is `runtime.txt` (`h:mm:ss.fff`). When the start and end times are unknown, the duration SHALL be the sum of the step runtimes found (Q-DIGITAL-81).
 
 Compatibility: native
 
@@ -25,7 +27,17 @@ Compatibility: native
 #### Scenario: Run started from the command line
 - **GIVEN** a run directory created by running `librelane config.yaml` outside Hefesto, with `resolved.json`, step directories and `final/metrics.json`
 - **WHEN** the user opens the design's run list
-- **THEN** the run SHALL be listed and summarized, and its LibreLane version SHALL be shown as unknown
+- **THEN** the run SHALL be listed and summarized, and when `resolved.json` has no `meta.librelane_version` its LibreLane version SHALL be shown as unknown
+
+#### Scenario: Status of a summarized outside run
+- **GIVEN** a run directory without `hefesto-run.json` whose `final/metrics.json` exists and whose `error.log` holds one line
+- **WHEN** its summary is read
+- **THEN** its status SHALL be "completed with errors" (Q-DIGITAL-73)
+
+#### Scenario: LibreLane version from resolved.json
+- **GIVEN** the captured `spm` run of LibreLane 3.0.17, without `hefesto-run.json`, whose `resolved.json` has `"meta": {..., "librelane_version": "3.0.17"}`
+- **WHEN** the summary is shown
+- **THEN** the LibreLane version SHALL be `3.0.17`, read from `resolved.json`, and the duration SHALL be the sum of the step runtimes
 
 ### Requirement: Metrics model
 Hefesto SHALL read metrics from `final/metrics.json`, a JSON object whose keys are metric names and whose values are numbers, strings, booleans or null. For a run without `final/`, metrics SHALL be read from the `metrics` object of the newest step `state_out.json`.
@@ -35,6 +47,8 @@ Metric names SHALL be interpreted as `<category>__<name>[__<modifier>]*`, split 
 - show numbers with the precision found in the file, without rounding;
 - show names that do not follow the pattern under the category `other`;
 - show a per-step history of any metric, read from each step's `state_out.json` in ordinal order.
+
+LibreLane writes Python's non-JSON constants `NaN`, `Infinity` and `-Infinity` for undefined values. They SHALL be read as numbers without a value: the source text is shown, and a gate on such a metric is "not available" (Q-DIGITAL-80).
 
 Compatibility: native
 
@@ -46,6 +60,11 @@ Compatibility: native
 - **GIVEN** `metrics.json` containing `"timing__setup__ws": 2.1`, `"timing__setup__ws__corner:nom_tt_025C_1v80": 3.4` and `"timing__setup__ws__corner:max_ss_100C_1v60": 2.1`
 - **WHEN** the metrics browser shows category `timing`
 - **THEN** `setup__ws` SHALL be shown with value 2.1 and with columns `nom_tt_025C_1v80` = 3.4 and `max_ss_100C_1v60` = 2.1
+
+#### Scenario: Non-finite metric value
+- **GIVEN** `metrics.json` containing `"timing__setup__ws": NaN` and `"power__total": Infinity`
+- **WHEN** the metrics are read
+- **THEN** both SHALL be listed with their text `NaN` and `Infinity`, the rest of the file SHALL be read, and the `timing__setup__ws` gate SHALL be "not available"
 
 ### Requirement: Metric evaluation
 Hefesto SHALL evaluate these gating metrics, using the aggregate value without dimensions:
@@ -68,7 +87,7 @@ Hefesto SHALL evaluate these gating metrics, using the aggregate value without d
 | `timing__setup__ws` | < 0 |
 | `timing__hold__ws` | < 0 |
 
-A metric absent from the file SHALL be "not available", not pass. The user MAY add, remove or change gates per design; the gate set SHALL be stored with the design in `<design dir>/.hefesto/digital.json` (capability `digital-flow-run`, Requirement "Hefesto data of a design"), not in the run directory.
+A metric absent from the file SHALL be "not available", not pass. The user MAY add, remove or change gates per design; the gate set SHALL be stored with the design in `<design dir>/.hefesto/digital.json` (capability `digital-flow-run`, Requirement "Hefesto data of a design"), not in the run directory. It is the member `gates`, an array of `{"metric": <name>, "fails_when": ">" | "<", "threshold": <number>}` that replaces the default table; without `gates` the default table applies. An entry that does not have this form, whatever its JSON kind, SHALL be skipped with a `DIGITAL-RESULT-001` warning, and a `gates` member that is not an array SHALL give the default table with that warning (Q-DIGITAL-79). At most 10,000 entries are read; past that, the first 10,000 SHALL be used with a `DIGITAL-RESULT-018` warning (Q-DIGITAL-85).
 
 For comparisons, Hefesto SHALL know the preferred direction of these metrics: lower is better for every count above and for `design__instance__area`, `design__instance__count`, `design__die__area`, `route__wirelength__max`, `ir__drop__worst` and `ir__drop__avg`; higher is better for `timing__setup__ws` and `timing__hold__ws`. Other metrics have no direction.
 
@@ -87,6 +106,11 @@ Compatibility: native
 - **GIVEN** a run that skipped KLayout DRC, so `klayout__drc_error__count` is absent
 - **WHEN** the summary is shown
 - **THEN** that gate SHALL be marked "not available"
+
+#### Scenario: Per-design gate
+- **GIVEN** a design whose `.hefesto/digital.json` has `"gates": [{"metric": "timing__setup__ws", "fails_when": "<", "threshold": 0.5}]`, and a run with `"timing__setup__ws": 0.3`
+- **WHEN** the summary is shown
+- **THEN** the sign-off table SHALL have that one gate, marked fail
 
 ### Requirement: Log viewer
 Hefesto SHALL show `flow.log`, `warning.log`, `error.log` and each step's `<slug>.log` in a log viewer that:
@@ -152,7 +176,7 @@ Compatibility: native
 - **THEN** there SHALL be one violation in cell `spm`, rule id `met1.2`, description `Metal1 spacing < 0.14um (met1.2)`, at (10.000, 20.000)–(10.140, 21.000) µm
 
 ### Requirement: OpenROAD routing DRC report
-Hefesto SHALL parse the detailed-routing DRC report `<design>.drc` written by the `OpenROAD.DetailedRouting` step. After trimming each line and skipping empty lines, the report is a sequence of three-line records:
+Hefesto SHALL parse the detailed-routing DRC report `<design>.drc` written by the `OpenROAD.DetailedRouting` step in its step directory (not under `reports/`). After trimming each line and skipping empty lines, the report is a sequence of three-line records:
 
 ```ebnf
 record    = "violation type: " , text , NL ,
@@ -275,6 +299,11 @@ Reading run results SHALL enforce these limits in both `magic-compat` modes (Q-D
 | OpenROAD routing `.drc` | 1 GiB and 10,000,000 records |
 | `antenna.rpt` | 256 MiB and 1,000,000 violations |
 | KLayout report databases | the limits of the `tapeout-signoff-checklist` reader: 512 MiB, 2,000,000 items, 100,000 categories, depth 64 |
+| `resolved.json`, `state_out.json`, `hefesto-run.json`, `digital.json` | 64 MiB each and nesting depth 64 (Q-DIGITAL-78) |
+| `lvs.netgen.json` of a run | 256 MiB and nesting depth 64 (Q-DIGITAL-78) |
+| `warning.log` and `error.log`, when counting their lines | 64 MiB each (Q-DIGITAL-78) |
+| entries of the `gates` array of `digital.json` | 10,000 (Q-DIGITAL-85) |
+| step directories per run | 10,000 |
 
 Compatibility: native
 
@@ -288,6 +317,8 @@ Compatibility: native
 ### Requirement: Untrusted results and platform availability
 All run files SHALL be read as untrusted input (capability `hefesto-security`). A malformed report SHALL produce a diagnostic and SHALL NOT prevent the rest of the run from being shown. Browsing results SHALL never start a process. On iPadOS, results of runs stored in a project SHALL be browsable read-only, including mapping onto the final layout; actions that run or delete runs SHALL be unavailable (capability `hefesto-ipad-feature-scope`). See Q-DIGITAL-1.
 
+A KLayout report database that declares a DOCTYPE SHALL be refused as malformed (`DIGITAL-RESULT-001`); entities are never expanded (Q-DIGITAL-82).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-17)
@@ -296,3 +327,8 @@ Compatibility: native
 - **GIVEN** a project with a run directory, opened on iPadOS
 - **WHEN** the user opens the run's DRC report
 - **THEN** the violations SHALL be listed and mapped onto the final layout, and the delete and rerun actions SHALL be unavailable
+
+#### Scenario: KLayout database with a DOCTYPE
+- **GIVEN** a `drc.klayout.lyrdb` whose prolog declares `<!DOCTYPE report-database [<!ENTITY x "...">]>`
+- **WHEN** the run's results are opened
+- **THEN** that database SHALL be shown as unavailable with `DIGITAL-RESULT-001`, no entity SHALL be expanded, and the other reports SHALL be shown

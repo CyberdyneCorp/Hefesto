@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "id": "DF-RES-06",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "two rules, duplicates, [INFO] lines",
+      "mode": "unit",
+      "operation": {
+        "report": "spm\n----------------------------------------\n[INFO] interleaved\nMetal1 spacing < 0.14um (met1.2)\n----------------------------------------\n 1.000um 2.000um 1.140um 3.000um\n\n 1.000um 2.000um 1.140um 3.000um\n[INFO] x\n 5.000um 5.000um 5.500um 5.500um\n----------------------------------------\nLocal interconnect width < 0.17um\n----------------------------------------\n 0.000um 0.000um 0.100um 0.100um\n----------------------------------------\n[INFO] COUNT: 4\n[INFO] Should be divided by 3 or 4\n\n"
+      },
+      "expect": {
+        "violations": [
+          {
+            "category": "met1.2",
+            "box_um": [
+              "1.000",
+              "2.000",
+              "1.140",
+              "3.000"
+            ],
+            "multiplicity": 2
+          },
+          {
+            "category": "met1.2",
+            "box_um": [
+              "5.000",
+              "5.000",
+              "5.500",
+              "5.500"
+            ],
+            "multiplicity": 1
+          },
+          {
+            "category": "Local interconnect width < 0.17um",
+            "box_um": [
+              "0.000",
+              "0.000",
+              "0.100",
+              "0.100"
+            ],
+            "multiplicity": 1
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "captured spm report",
+      "mode": "unit",
+      "operation": {
+        "report": "64-magic-drc/reports/drc.magic.rpt"
+      },
+      "expect": {
+        "cell": "spm",
+        "violations": []
+      }
+    }
+  ],
+  "facts": {
+    "duplicates": "identical boxes of one rule are shown once with a count (Q-DIGITAL-4)",
+    "rule id": "the '(layer.rule)' group, else the why-text",
+    "unit_test": "reports_test.cpp 'Parse one rule block', 'Magic DRC report: two rules, duplicate boxes and interleaved [INFO] lines (DF-RES-06)'"
+  }
+}

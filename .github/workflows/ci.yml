@@ -1255,7 +1255,8 @@ jobs:
   fuzz:
     name: fuzz (libFuzzer, 60 s per target)
     runs-on: ubuntu-24.04
-    timeout-minutes: 180  # every fuzz_* target x about 61 s plus a cold build of up to 75 min (2026-12-07)
+    # About 70 targets x 60 s since M10 digital-flow round 2 (71 min), plus a build of up to 75 min on a slow runner.
+    timeout-minutes: 180
     env:
       FUZZ_SECONDS: "60"
     steps:

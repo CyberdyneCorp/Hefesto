@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-16",
+  "steps": [
+    {
+      "name": "Login environment from env -0, fallback with DIGITAL-RUN-024",
+      "mode": "unit",
+      "operation": {
+        "test": "Login environment from env -0, fallback with DIGITAL-RUN-024"
+      },
+      "expect": {
+        "PATH": "/nix/var/nix/profiles/default/bin:/usr/bin",
+        "hang": "DIGITAL-RUN-024 after 10 s (injected pacer)"
+      }
+    }
+  ],
+  "facts": {
+    "shell": "<shell> -l -c 'env -0', empty standard input, 10 s (Q-DIGITAL-24)"
+  }
+}

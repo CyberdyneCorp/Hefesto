@@ -1,0 +1,1 @@
+tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture is read in place (read-only).

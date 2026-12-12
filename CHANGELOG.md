@@ -33,6 +33,16 @@ release notices.
 - **Detach view no longer opens the "· 3D" window behind the main window** on the first press after the menu bar or panel drags were used.
 - **macOS: no memory growth per rendered frame** from Raven's wake-up event (a backport of Raven's fix).
 
+## Unreleased (M10: digital flow, round 2)
+
+### Added
+
+- **LibreLane configuration editing.** `flow design new <dir>` writes a minimal `config.json` (or `-yaml`), refusing a folder that already has a configuration; `flow config get|set <key> [<value>]` reads and edits a JSON or YAML configuration (a dot names a key in a section: `pdk::sky130*.FP_CORE_UTIL`), checking the value against the bundled variable catalogue of the tested LibreLane version and keeping every byte it does not edit, including `dir::` expressions and YAML comments; `flow macro add <block> [<instance> <x> <y> <orientation>]` writes a stored block's `MACROS` entry. YAML outside the supported subset, and legacy `config.tcl`, open read-only.
+- **Running your own LibreLane.** `flow install add|remove|list|check` registers an installation (native, Nix or container; never bundled), records its version and warns once for an untested version; `flow run <design dir>` launches it as an external process after a per-design consent, with the PDK from the PDK manager, a tag that never resumes a run silently, live progress (`flow status`), cancellation (interrupt, terminate, kill to the process group; `flow cancel`), `flow resume`, a reproducibility record `hefesto-run.json` with input hashes, and `flow runs|keep|label|delete|cleanup`. Scripts and the agent need the user's approval for each start. `hefesto-cli --flow-run <design dir> --allow-external-flow` runs headless (exit 0 succeeded, 10 failed or completed with errors, 1 other errors).
+- **Run results.** `flow results <run dir>` summarizes a LibreLane run (status, duration, version, PDK, sign-off gates from the metrics, per-design gates in `.hefesto/digital.json`), `flow report` reads Magic and KLayout DRC, OpenROAD routing DRC, antenna and Netgen LVS reports and maps their violations to the layout, `flow compare` puts runs side by side and `flow open` opens the final layout. `hefesto-cli --flow-results <run dir> [--json]` prints the summary.
+- **Mixed-signal sign-off with digital blocks.** LVS treats placed blocks as black boxes through the M9 `lvs -blackbox` command, with a sign-off evidence line from the block's metrics; `block symbol` draws a block's schematic symbol and `block export` (and `hefesto-cli --macro-export <cell> <dir>`) writes an analog cell as a LibreLane macro package (LEF, GDS, Verilog black box, `macro.json`) after pin checks, refusing an existing output folder.
+- **Digital windows (desktop).** The Digital menu opens the Blocks panel and inspector, the Import Block sheet, the Place Block dialog and the Supply panel; the block halo is drawn on the canvas; attachments are re-hashed off the UI thread when a project opens.
+
 ## Unreleased (M10: digital flow, round 1)
 
 ### Added
