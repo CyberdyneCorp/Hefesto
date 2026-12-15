@@ -58,6 +58,8 @@ constexpr CodeInfo kRows[] = {
     CodeInfo{"DIGITAL-CONFIG-003", error, "A configuration value has the wrong type for its variable."},
     CodeInfo{"DIGITAL-CONFIG-004", warning, "A configuration key is not a variable of the tested LibreLane version."},
     CodeInfo{"DIGITAL-CONFIG-028", warning, "The configuration uses a construct outside the supported YAML subset (or is Tcl); it opens read-only and stays launchable."},
+    CodeInfo{"DIGITAL-CONFIG-057", error, "The configuration has no such key (`flow config get`, or a missing parent of an edited key)."},
+    CodeInfo{"DIGITAL-CONFIG-058", error, "A new flow design was refused: the folder already holds a configuration file."},
     // RUN (capability digital-flow-run).
     CodeInfo{"DIGITAL-RUN-001", error, "Running the flow is available only in the desktop app on Linux and macOS."},
     CodeInfo{"DIGITAL-RUN-002", error, "The LibreLane installation is unusable (not found, not executable, or its version query failed)."},
@@ -73,6 +75,7 @@ constexpr CodeInfo kRows[] = {
     CodeInfo{"DIGITAL-RUN-018", error, "A flow input limit was reached; the operation stopped."},
     CodeInfo{"DIGITAL-RUN-024", warning, "The login environment could not be captured; the app's environment is used."},
     CodeInfo{"DIGITAL-RUN-025", error, "The chosen PDK version is not the enabled version in the PDK store."},
+    CodeInfo{"DIGITAL-RUN-012", info, "A note about a flow run: its tag and directory at launch, its steps and status in a headless run, or a warning confirmed by `--allow-external-flow`."},
     // RESULT (capability digital-flow-results).
     CodeInfo{"DIGITAL-RESULT-001", error, "A run report is malformed; it is shown as unavailable and the other reports still load."},
     CodeInfo{"DIGITAL-RESULT-002", warning, "A report coordinate is off the manufacturing grid; it was rounded (one warning per report)."},

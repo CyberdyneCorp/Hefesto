@@ -6,10 +6,16 @@ id = "DF-MS-07"
 area = "DIGITAL"
 capability = "digital-flow-mixed-signal"
 requirements = ["Export for top-level digital flows", "Verilog black-box module"]
-status = "pending-r3"
+status = "hand-r3"
 round = "R3"
 gate = ""
 reference = "hand oracle (.vh text of the spec, package tree, macro.json)"
 comparators = ["package_tree", "text equality (version masked)"]
-replay = "none"
+replay = "cli"
 requires_commands = []
+note = "Hand oracle derived from the committed LibreLane 3.0.17 spm fixture and the spec grammars (R3 in R2)."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

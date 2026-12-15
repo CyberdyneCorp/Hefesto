@@ -33,6 +33,8 @@ class ArgParser {
     check_netlist();
     check_block_import();
     check_signoff();
+    check_flow_run();
+    check_digital_results();
     return std::move(result_);
   }
 
@@ -94,7 +96,8 @@ class ArgParser {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
     } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
-               !parse_fill_option(arg) && !parse_ops_option(arg) && !parse_plugin_flag(arg)) {
+               !parse_fill_option(arg) && !parse_flow_run_option(arg) && !parse_digital_results_option(arg) &&
+               !parse_ops_option(arg) && !parse_plugin_flag(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -161,8 +164,10 @@ class ArgParser {
       }
       return;
     }
-    if (!o.sources.empty() || !o.files.empty() || o.magic_mode || o.netlist || o.shuttle || o.block_import) {
-      fail("--signoff takes no scripts, layout files, --magic, --netlist, --shuttle or --block-import");
+    if (!o.sources.empty() || !o.files.empty() || o.magic_mode || o.netlist || o.shuttle || o.block_import ||
+        density_given_ || fill_given_ || flow_mode()) {
+      fail("--signoff takes no scripts, layout files, --magic, --netlist, --shuttle, --block-import, --density, "
+           "--fill, --flow-run, --flow-results or --macro-export");
       return;
     }
     result_.options.signoff = signoff_;
@@ -340,6 +345,91 @@ class ArgParser {
     return true;
   }
 
+  // --flow-run <design dir>, --allow-external-flow and the run options
+  // (m10-digital-flow task 9.10); false when `arg` is none of them.
+  bool parse_flow_run_option(std::string_view arg) {
+    if (is_option(arg, "--flow-run")) {
+      set_value(arg, "--flow-run", [this](std::string_view v) { flow_run_.design = std::string{v}; });
+      flow_run_given_ = true;
+      return true;
+    }
+    if (arg == "--allow-external-flow") {
+      flow_run_.allow_external_flow = true;
+      flow_run_words_ = true;
+      return true;
+    }
+    static constexpr std::string_view kRunOptions[] = {"-tag", "-flow", "-from", "-to",      "-skip", "-only",
+                                                       "-j",   "-pdk",  "-scl",  "-install", "-rerun", "-resume"};
+    for (const std::string_view name : kRunOptions) {
+      if (arg == name) {
+        if (const auto value = value_of(arg, name)) {
+          flow_run_words_ = true;
+          flow_run_args_.emplace_back(name);
+          flow_run_args_.emplace_back(*value);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The run options need --flow-run, which takes no scripts, layout files or
+  // other modes; they are parsed as `flow run` parses them.
+  void check_flow_run() {
+    if (result_.error) {
+      return;
+    }
+    const auto& o = result_.options;
+    if (!flow_run_given_) {
+      if (flow_run_words_) {
+        fail("--allow-external-flow and the run options need --flow-run");
+      }
+      return;
+    }
+    if (netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode() || !o.sources.empty() ||
+        !o.files.empty() || o.magic_mode) {
+      fail("--flow-run takes no scripts, layout files, --magic, --netlist, --shuttle, --block-import, --density, "
+           "--fill or --signoff");
+      return;
+    }
+    if (parse_run_words()) {
+      result_.options.flow_run = flow_run_;
+    }
+  }
+
+  // The run options, as `flow run` reads them (-resume <tag> resumes that run).
+  bool parse_run_words() {
+    for (std::size_t i = 0; i + 1 < flow_run_args_.size(); i += 2) {
+      if (!digital::run::set_run_option(flow_run_.options, flow_run_args_[i], flow_run_args_[i + 1])) {
+        fail(flow_run_args_[i] + ": bad value '" + flow_run_args_[i + 1] + "'");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // --flow-results <run dir>, --json and --macro-export <cell> <dir>
+  // (m10-digital-flow tasks 11.9, 12.7); false when `arg` is none of them.
+  bool parse_digital_results_option(std::string_view arg) {
+    if (is_option(arg, "--flow-results")) {
+      set_value(arg, "--flow-results", [this](std::string_view v) { flow_results_.run_dir = std::string{v}; });
+      flow_results_given_ = true;
+    } else if (arg == "--json") {
+      flow_results_.json = true;
+    } else if (is_option(arg, "--macro-export")) {
+      set_value(arg, "--macro-export", [this](std::string_view v) { macro_export_.cell = std::string{v}; });
+      if (index_ < args_.size()) {
+        macro_export_.dir = std::string{args_[index_++]};
+      } else {
+        fail("--macro-export expects <cell> <dir>");
+      }
+      macro_export_given_ = true;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   // The operations flags (m13-operations design D3): --new-project,
   // --template, --crash-reports, --telemetry, --check-system and
   // --check-updates; false when `arg` is none of them (--pdk is read by
@@ -384,9 +474,10 @@ class ArgParser {
       return;
     }
     const auto& o = result_.options;
-    if ((density_given_ && fill_given_) || netlist_given_ || shuttle_given_ || !o.sources.empty() ||
+    if ((density_given_ && fill_given_) || netlist_given_ || shuttle_given_ || flow_mode() || !o.sources.empty() ||
         !o.files.empty() || o.magic_mode) {
-      fail("--density and --fill take no scripts, layout files, --magic, --netlist, --shuttle or each other");
+      fail("--density and --fill take no scripts, layout files, --magic, --netlist, --shuttle, a flow mode "
+           "(--flow-run, --flow-results, --macro-export) or each other");
       return;
     }
     const std::optional<std::filesystem::path> out =
@@ -406,9 +497,48 @@ class ArgParser {
   bool fill_given_ = false;
   tapeout::fill::CliFillOptions fill_;
 
+  bool flow_run_given_ = false;
+  bool flow_run_words_ = false;
+  std::vector<std::string> flow_run_args_;
+  digital::run::CliFlowRunOptions flow_run_;
+  // Each takes no scripts, layout files, --magic or other run modes; --json needs --flow-results.
+  void check_digital_results() {
+    if (result_.error) {
+      return;
+    }
+    const auto& o = result_.options;
+    if (flow_results_.json && !flow_results_given_) {
+      fail("--json needs --flow-results");
+      return;
+    }
+    const bool other_mode = netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode() ||
+                            !o.sources.empty() || !o.files.empty() || o.magic_mode;
+    if ((flow_results_given_ || macro_export_given_) && (other_mode || (flow_results_given_ && macro_export_given_))) {
+      fail("--flow-results and --macro-export take no scripts, layout files, --magic or other run modes "
+           "(--density, --fill and --signoff included)");
+      return;
+    }
+    if (flow_results_given_) {
+      result_.options.flow_results = flow_results_;
+    }
+    if (macro_export_given_) {
+      result_.options.macro_export = macro_export_;
+    }
+  }
+
+  bool flow_results_given_ = false;
+  digital::results::CliFlowResultsOptions flow_results_;
+  bool macro_export_given_ = false;
+  digital::macro::CliMacroExportOptions macro_export_;
+
+  // The tapeout modes (--density, --fill, --signoff) and the flow modes
+  // (--flow-run, --flow-results, --macro-export) exclude one another.
+  [[nodiscard]] bool tapeout_mode() const { return density_given_ || fill_given_ || signoff_given_; }
+  [[nodiscard]] bool flow_mode() const { return flow_run_given_ || flow_results_given_ || macro_export_given_; }
+
   // One operations flag at most, with no scripts, layout files, --magic,
-  // --netlist, --shuttle, --block-import, --density, --fill or --signoff;
-  // the script words after it are its arguments.
+  // --netlist, --shuttle, --block-import, a tapeout mode or a flow mode; the
+  // script words after it are its arguments.
   void check_ops() {
     if (result_.error) {
       return;
@@ -420,12 +550,11 @@ class ArgParser {
       return;
     }
     auto& o = result_.options;
-    const bool tapeout_mode = density_given_ || fill_given_ || signoff_given_;
-    if (ops_groups_ > 1 || netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode ||
-        o.magic_mode || !o.files.empty()) {
+    if (ops_groups_ > 1 || netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode() ||
+        flow_mode() || o.magic_mode || !o.files.empty()) {
       fail("--new-project, --crash-reports, --telemetry, --check-system and --check-updates exclude one another "
-           "and take no layout files, --magic, --netlist, --shuttle, --block-import, --density, --fill or "
-           "--signoff");
+           "and take no layout files, --magic, --netlist, --shuttle, --block-import, --density, --fill, "
+           "--signoff, --flow-run, --flow-results or --macro-export");
       return;
     }
     std::vector<std::string> words;
@@ -518,6 +647,7 @@ std::string usage_text() {
          "       hefesto-cli [options] --signoff <file> [--profile <id|file>] [--out <dir>]\n"
          "       hefesto-cli [options] --density <layout> [--rules <id>] [-o <dir>]\n"
          "       hefesto-cli [options] --fill <layout> [-keep] [-gds_layers x99|x28] [-o <dir>]\n"
+         "       hefesto-cli [options] --flow-run <design dir> --allow-external-flow [run options]\n"
          "       hefesto-cli mcp [enable|disable|status] --project <dir> ...\n"
          "                   MCP server for external agents ('hefesto-cli mcp --help')\n"
          "\n"
@@ -565,6 +695,12 @@ std::string usage_text() {
          "                            or tapeout/density/; exits 0 pass, 10 a rule fails, 1 error\n"
          "  --fill <layout>           generate fill as `fillgen run` (-keep, -gds_layers x99|x28,\n"
          "                            -o <dir>); exits 0, 10 a window stays below its minimum, 1\n"
+         "  --flow-run <design dir>   run the user's LibreLane installation on a flow design\n"
+         "                            headless; needs --allow-external-flow; run options\n"
+         "                            as `flow run` (-tag, -flow, -from, -to, -skip, -only,\n"
+         "                            -j, -pdk, -scl, -install, -rerun, -resume <tag>); exits\n"
+         "                            0 succeeded,\n"
+         "                            10 failed or completed with errors, 1 other errors\n"
          "  --new-project <folder>    create a project from a template: --template <id>,\n"
          "                            --pdk <name>[@<version>] (as `project new`)\n"
          "  --crash-reports <sub>     list | show <id> | send <id> | delete <id>|all the\n"

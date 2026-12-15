@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-03",
+  "steps": [
+    {
+      "name": "edit one key",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow config set pdk::sky130*.FP_CORE_UTIL 40 -config {work}/spm/config.yaml"
+      ],
+      "expect": {
+        "exit": 0,
+        "files": {
+          "spm/config.yaml": {
+            "sha256": "165330593661ee14c5d5cf6519d3fc62fb48e2dcb6fe8dbaea2377a10688aebe",
+            "bytes": 612
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "diff": "one value 45 -> 40; dir:: values, the pdk::/scl:: sections and comments unchanged"
+  }
+}

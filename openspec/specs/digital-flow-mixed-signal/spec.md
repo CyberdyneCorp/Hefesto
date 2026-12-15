@@ -97,7 +97,7 @@ Compatibility: native
 ### Requirement: LVS with black-boxed blocks
 LVS of a layout containing blocks (capability `lvs-command`) SHALL, by default, compare each block as a black box (capability `lvs-hierarchy`, Requirement "Black boxes and flattening prohibitions"): the layout side uses the empty subcircuit of Requirement "Extraction with blocks", and the schematic side SHALL use an empty subcircuit with the same name. Hefesto SHALL build the schematic-side port list, in this order of preference, from the block's `spice` or `cdl` view (top `.subckt` ports), its `pnl` view (module ports), or its LEF pins in index order. When only the `nl` view (unpowered netlist) is available, supply pins SHALL be taken from the LEF and a warning SHALL state that the netlist has no supply pins.
 
-Black-box comparison checks only pin connections. Hefesto SHALL therefore show, next to the LVS result, the block's own sign-off evidence: the `design__lvs_error__count`, `magic__drc_error__count` and `klayout__drc_error__count` values from the block's `metrics` attachment, or "no sign-off evidence" when it has none.
+Black-box comparison checks only pin connections. Hefesto SHALL therefore show, next to the LVS result, the block's own sign-off evidence: the `design__lvs_error__count`, `magic__drc_error__count` and `klayout__drc_error__count` values from the block's `metrics` attachment, or "no sign-off evidence" when it has none. When the attachment lacks one of the three metrics, or its value is not a number, that metric SHALL be shown as "not available" and the others with their values (Q-DIGITAL-84).
 
 The user MAY instead request hierarchical LVS of a block, which compares the block's full-representation extraction against its `spice`, `cdl` or `pnl` view; Verilog views SHALL be read as specified by capability `lvs-netlist-input`.
 
@@ -116,6 +116,11 @@ Compatibility: native
 - **GIVEN** a block imported from loose files without `metrics.json`
 - **WHEN** LVS of the parent completes
 - **THEN** the result SHALL show "no sign-off evidence" for that block
+
+#### Scenario: Partial sign-off evidence
+- **GIVEN** block `spm` whose `metrics` attachment has `design__lvs_error__count` 0 and `magic__drc_error__count` 2 and no `klayout__drc_error__count`
+- **WHEN** LVS of the parent completes
+- **THEN** the result SHALL show `spm: design__lvs_error__count 0, magic__drc_error__count 2, klayout__drc_error__count not available`
 
 ### Requirement: Schematic symbols for blocks
 Hefesto SHALL generate a schematic symbol for a block for the built-in schematic editor (decision P-12), with one pin per block port: inputs on the left, outputs on the right, inouts and analog pins on the right below the outputs, power pins on top and ground pins at the bottom, each group in port index order. Bus ports SHALL become one bus pin `name[msb:lsb]` when their indices are contiguous, and individual pins otherwise. The symbol's netlist template SHALL produce a subcircuit call whose port order matches Requirement "LVS with black-boxed blocks".
@@ -138,7 +143,7 @@ Hefesto SHALL export a cell of the user's layout as a macro package for LibreLan
 - `macro.json`: a `MACROS` entry for the cell, `{"<cell>": {"gds": ["dir::gds/<cell>.gds"], "lef": ["dir::lef/<cell>.lef"], "vh": ["dir::vh/<cell>.vh"], "spice": ["dir::spice/<cell>.spice"]}}`, omitting `spice` when it is not exported, written with four-space indentation and one trailing LF;
 - the attachments of any blocks inside the cell are not re-exported; the package refers only to the exported cell.
 
-Export SHALL fail, writing nothing, when any block inside the cell lacks a GDS view (see Q-DIGITAL-5), or when the pre-export checks of Requirement "Pre-export pin checks" report an error.
+Export SHALL fail, writing nothing, when any block inside the cell lacks a GDS view (see Q-DIGITAL-5), or when the pre-export checks of Requirement "Pre-export pin checks" report an error. The package SHALL be written into a temporary folder next to the destination and renamed to `<cell>/` at the end, so a failed export leaves nothing behind; when `<cell>/` already exists in the chosen folder, export SHALL fail with `DIGITAL-EXPORT-005` and SHALL NOT change it (Q-DIGITAL-83).
 
 Compatibility: native
 
@@ -150,6 +155,11 @@ Compatibility: native
 - **GIVEN** cell `ldo` with ports `vin`, `vout`, `en` and supply pins `vdd`, `vss`
 - **WHEN** the user exports it without SPICE
 - **THEN** the folder `ldo/` SHALL contain `gds/ldo.gds`, `lef/ldo.lef`, `vh/ldo.vh` and `macro.json`, and `macro.json` SHALL have no `spice` field
+
+#### Scenario: Export folder already exists
+- **GIVEN** a folder `out/` that already holds `ldo/`
+- **WHEN** the user exports cell `ldo` into `out/`
+- **THEN** export SHALL fail with `DIGITAL-EXPORT-005`, and `out/ldo/` SHALL be unchanged
 
 ### Requirement: Verilog black-box module
 The exported `.vh` file SHALL have this exact form, with LF line endings:

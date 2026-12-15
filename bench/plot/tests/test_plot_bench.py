@@ -15,6 +15,8 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -214,6 +216,37 @@ class Gate(unittest.TestCase):
     def test_the_committed_baseline_file_parses(self):
         data = json.loads((REPO / "bench" / "plot" / "baseline.json").read_text())
         self.assertTrue(set(data["workloads"]) <= set(bench.WORKLOADS))
+
+
+class CallgrindRuns(unittest.TestCase):
+    """callgrind_runs.sh: each Hefesto run has its own empty state folder (PR #190, LEG-MZ-07)."""
+
+    def test_each_hefesto_run_gets_a_private_empty_state_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "profile" / "w").mkdir(parents=True)
+            # A stand-in for valgrind: records the state folder the run sees, whether it is empty,
+            # and leaves a record in it as a live hefesto-cli leaves its crash record.
+            fake = root / "valgrind"
+            fake.write_text('#!/usr/bin/env bash\n'
+                            'ls -A "$HEFESTO_STATE_DIR" | wc -l | tr -d " " > "$OUT_DIR/seen.$$"\n'
+                            'echo "$HEFESTO_STATE_DIR" >> "$OUT_DIR/seen.$$"\n'
+                            'touch "$HEFESTO_STATE_DIR/record.raw"\n')
+            fake.chmod(0o755)
+            (root / "list.txt").write_text("w a hefesto\nw b hefesto\n")
+            out = root / "out"
+            env = {**os.environ, "VALGRIND": str(fake), "HEFESTO_CLI": "hefesto-cli", "OUT_DIR": str(out),
+                   "HEFESTO_STATE_DIR": str(root / "shared")}
+            subprocess.run(["bash", str(REPO / "bench" / "plot" / "callgrind_runs.sh"), "hefesto",
+                            str(root / "profile"), str(out), str(root / "list.txt"), "4"],
+                           check=True, env=env, capture_output=True)
+            seen = [p.read_text().split() for p in sorted(out.glob("seen.*"))]
+            self.assertEqual(len(seen), 4)  # base and op of two workloads
+            self.assertEqual({count for count, _ in seen}, {"0"})
+            folders = {folder for _, folder in seen}
+            self.assertEqual(len(folders), 4)
+            self.assertNotIn(str(root / "shared"), folders)
+            self.assertFalse(any(Path(folder).exists() for folder in folders))
 
 
 if __name__ == "__main__":

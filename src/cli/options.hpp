@@ -19,6 +19,9 @@
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 #include "signoff_mode.hpp"
+#include "hefesto/digital/run/cli.hpp"
+#include "hefesto/digital/export/cli.hpp"
+#include "hefesto/digital/results/cli.hpp"
 #include "hefesto/ops/cmd/project.hpp"
 #include "plugin_mode.hpp"
 
@@ -106,6 +109,20 @@ struct Options {
   /// (tapeout-fill-and-density "Fill and density commands").
   std::optional<tapeout::fill::CliDensityOptions> density;
   std::optional<tapeout::fill::CliFillOptions> fill;
+  /// --flow-run <design dir> --allow-external-flow [-tag <tag>] [-flow <name>]
+  /// [-from <step>] [-to <step>] [-skip <step>]... [-only <step>] [-j <n>]
+  /// [-pdk <variant>] [-scl <library>] [-install <name>] [-rerun <tag>] [-resume <tag>]: run
+  /// the user's LibreLane installation headless and exit 0 (succeeded), 10
+  /// (failed or completed with errors) or 1 (digital-flow-run "Flow commands").
+  std::optional<digital::run::CliFlowRunOptions> flow_run;
+  /// --flow-results <run dir> [--json]: print a LibreLane run's summary and
+  /// sign-off table and exit 0, or 1 when the folder is not a readable run
+  /// directory (digital-flow-results; m10-digital-flow task 11.9).
+  std::optional<digital::results::CliFlowResultsOptions> flow_results;
+  /// --macro-export <cell> <dir>: export <cell> as a LibreLane macro package
+  /// <dir>/<cell>/ and exit 0, or 1 when refused (digital-flow-mixed-signal
+  /// "Export for top-level digital flows"; m10-digital-flow task 12.7).
+  std::optional<digital::macro::CliMacroExportOptions> macro_export;
   /// Plugin flags (--no-plugins, --plugin, --plugin-path, --developer-mode,
   /// --safe-mode, --yes-permissions; m13-plugins task 6.6, plugin_mode.hpp).
   PluginCliOptions plugins;

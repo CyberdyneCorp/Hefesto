@@ -15,8 +15,12 @@
 # $VALGRIND  the valgrind executable (default: valgrind on the PATH).
 #
 # Each run gets its own copy of the workload's directory, because scripts write files (plots, saved
-# cells). magic is a wrapper script: callgrind traces into the Tcl interpreter it starts and the
-# largest profile is kept (as the extract-bench job does). Exit status: non-zero when a run failed.
+# cells), and its own empty Hefesto state folder (HEFESTO_STATE_DIR, outside that copy): at start-up
+# hefesto-cli lists the crash-report folder of its state folder (m13-operations design D6), and a
+# shared folder holds the crash records of the other runs alive at that moment, so the start-up cost
+# of a run, and op minus base, would depend on which runs overlap (LEG-MZ-07 on PR #190: +22,784).
+# magic is a wrapper script: callgrind traces into the Tcl interpreter it starts and the largest
+# profile is kept (as the extract-bench job does). Exit status: non-zero when a run failed.
 set -euo pipefail
 
 tool=$1
@@ -33,10 +37,12 @@ one() {
   local run script log
   run=$(mktemp -d)
   cp -r "$profile/$dir/." "$run/"
+  mkdir "$run.state"
   script="$workload-$tool-$kind.tcl"
   log="$out/$tool.$workload.$kind.log"
   if [ "$tool" = hefesto ]; then
-    (cd "$run" && "$valgrind" --tool=callgrind --callgrind-out-file="$out/callgrind.hefesto.$workload.$kind" \
+    (cd "$run" && HEFESTO_STATE_DIR="$run.state" \
+      "$valgrind" --tool=callgrind --callgrind-out-file="$out/callgrind.hefesto.$workload.$kind" \
       "$HEFESTO_CLI" --no-log --magic -dnull -noconsole -norc "$script") > "$log" 2>&1
   else
     mkdir -p "$run.cg"
@@ -45,7 +51,7 @@ one() {
     cp "$(ls -S "$run.cg"/out.* | head -1)" "$out/callgrind.magic.$workload.$kind"
     rm -rf "$run.cg"
   fi
-  rm -rf "$run"
+  rm -rf "$run" "$run.state"
 }
 export -f one
 
