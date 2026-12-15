@@ -1,0 +1,31 @@
+{
+  "argv": [],
+  "config": {
+    "path": "{work}/design/config.json",
+    "sha256": "800ba3d5d1def155f050fb6770502b49a8348645e23f0caca1e40246a6015a6c"
+  },
+  "ended": "2026-11-06T14:10:00+00:00",
+  "exit_status": 0,
+  "hefesto_run": 1,
+  "hefesto_version": "0.0.1",
+  "inputs": {
+    "src/spm.v": "a100000000000000000000000000000000000000000000000000000000000000"
+  },
+  "installation": {
+    "executable": "fake",
+    "mode": "native",
+    "version": "3.0.17"
+  },
+  "pdk": {
+    "expected_commit": null,
+    "family": "sky130",
+    "root": "pdks",
+    "scl": "",
+    "store_commit": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+    "variant": "sky130A"
+  },
+  "skipped": [],
+  "started": "2026-11-06T14:03:09+00:00",
+  "status": "succeeded",
+  "tag": "RUN_OLD"
+}

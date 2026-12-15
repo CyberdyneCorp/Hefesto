@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "DF-RES-09",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "two violations sorted",
+      "mode": "unit",
+      "operation": {
+        "violations": [
+          {
+            "net": "n1",
+            "partial": 300,
+            "required": 100
+          },
+          {
+            "net": "n2",
+            "partial": 500,
+            "required": 400
+          }
+        ]
+      },
+      "expect": {
+        "order": [
+          "n1",
+          "n2"
+        ],
+        "ratios": [
+          "3.00",
+          "1.25"
+        ]
+      }
+    },
+    {
+      "name": "captured clean report",
+      "mode": "unit",
+      "operation": {
+        "report": "40-openroad-checkantennas/reports/antenna.rpt"
+      },
+      "expect": {
+        "violations": []
+      }
+    }
+  ],
+  "facts": {
+    "order": "decreasing partial / required: 300/100 = 3.00 before 500/400 = 1.25",
+    "unit_test": "reports_test.cpp 'Antenna violations sorted', 'antenna.rpt with three violations, and the captured clean report (DF-RES-09)'"
+  }
+}

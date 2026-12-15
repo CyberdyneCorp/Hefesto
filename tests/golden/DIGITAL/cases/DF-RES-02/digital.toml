@@ -6,10 +6,16 @@ id = "DF-RES-02"
 area = "DIGITAL"
 capability = "digital-flow-results"
 requirements = ["Metrics model"]
-status = "pending-r3"
+status = "hand-r3"
 round = "R3"
 gate = "G1-LL"
-reference = "the captured LibreLane spm runs (final/metrics.json, lvs.netgen.json)"
+reference = "spec scenario values and the captured metrics.json member names"
 comparators = ["digital-json"]
-replay = "none"
+replay = "unit"
 requires_commands = []
+note = "Hand oracle derived from the committed LibreLane 3.0.17 spm fixture and the spec grammars (R3 in R2)."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

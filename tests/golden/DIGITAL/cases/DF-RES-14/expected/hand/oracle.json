@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "DF-RES-14",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "sign-off table",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--flow-results",
+        "{repo}/tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture"
+      ],
+      "expect": {
+        "exit": 0,
+        "output": [
+          "design: spm",
+          "librelane: 3.0.17",
+          "pdk: sky130A / sky130_fd_sc_hd",
+          "warnings: 32",
+          "errors: 0",
+          "duration: 0:00:00.000",
+          "signoff magic__drc_error__count pass (0)",
+          "signoff klayout__drc_error__count pass (0)",
+          "signoff route__drc_errors pass (0)",
+          "signoff magic__illegal_overlap__count pass (0)",
+          "signoff design__lvs_error__count pass (0)",
+          "signoff route__antenna_violation__count pass (0)",
+          "signoff design__xor_difference__count pass (0)",
+          "signoff design__power_grid_violation__count pass (0)",
+          "signoff design__critical_disconnected_pin__count pass (0)",
+          "signoff timing__setup_vio__count pass (0)",
+          "signoff timing__hold_vio__count pass (0)",
+          "signoff design__max_slew_violation__count pass (0)",
+          "signoff design__max_cap_violation__count pass (0)",
+          "signoff timing__setup__ws pass (3.590931209580248)",
+          "signoff timing__hold__ws pass (0.2531265546592231)"
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "values": "final/metrics.json: the 13 counts are 0, timing__setup__ws 3.590931209580248 (< 0 fails), timing__hold__ws 0.2531265546592231; all 15 default gates pass",
+    "duration": "no start and end time: the sum of the step runtime.txt files (normalized to 0:00:00.000 by the fixture job; Q-DIGITAL-81)",
+    "unit_test": "summary_test.cpp 'Sign-off table of the captured spm run (DF-RES-14)'"
+  }
+}

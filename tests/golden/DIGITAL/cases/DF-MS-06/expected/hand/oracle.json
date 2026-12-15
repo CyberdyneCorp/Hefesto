@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "id": "DF-MS-06",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "bus pin on a symbol",
+      "mode": "unit",
+      "operation": {
+        "block": "blk",
+        "ports": [
+          {
+            "name": "data[0]",
+            "index": 1,
+            "direction": "input"
+          },
+          {
+            "name": "data[1]",
+            "index": 2,
+            "direction": "input"
+          },
+          {
+            "name": "data[2]",
+            "index": 3,
+            "direction": "input"
+          },
+          {
+            "name": "data[3]",
+            "index": 4,
+            "direction": "input"
+          },
+          {
+            "name": "data[4]",
+            "index": 5,
+            "direction": "input"
+          },
+          {
+            "name": "data[5]",
+            "index": 6,
+            "direction": "input"
+          },
+          {
+            "name": "data[6]",
+            "index": 7,
+            "direction": "input"
+          },
+          {
+            "name": "data[7]",
+            "index": 8,
+            "direction": "input"
+          },
+          {
+            "name": "y",
+            "index": 9,
+            "direction": "output"
+          }
+        ]
+      },
+      "expect": {
+        "pins": [
+          {
+            "name": "data[7:0]",
+            "side": "left",
+            "bus": true
+          },
+          {
+            "name": "y",
+            "side": "right",
+            "bus": false
+          }
+        ],
+        "template": "X@name @data[0] @data[1] @data[2] @data[3] @data[4] @data[5] @data[6] @data[7] @y blk"
+      }
+    }
+  ],
+  "facts": {
+    "sides": "inputs left; outputs right, then inouts and analog; power top; ground bottom; each group in port index order",
+    "bus": "data[0..7] contiguous, one direction: one bus pin data[7:0] at the place of index 1",
+    "template": "the call in black-box port order (port index order when no view gives one)",
+    "unit_test": "symbol_test.cpp 'Bus pin on a symbol', 'Symbol pin sides, group order, split buses and the black-box call order (DF-MS-06)'"
+  }
+}

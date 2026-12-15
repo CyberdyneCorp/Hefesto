@@ -11,6 +11,11 @@ round = "R1"
 gate = "G1-LL"
 reference = "hand oracle on the spm run fixture (manifest, stored views and corner folders)"
 comparators = ["digital-json", "file hashes"]
-replay = "none"
-requires_commands = []
-note = "Reads tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/ once the librelane-fixtures capture PR is merged; the oracle is then derived from the fixture's final/ listing."
+replay = "cli"
+requires_commands = ["block"]
+note = "Reads tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture/final ({repo} in the step arguments)."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []
