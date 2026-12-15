@@ -2,9 +2,11 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The hefesto-crash/1 builder (design D2, D6; Q-TAPEOUT-128, -132). Every
-// field below is typed; the only strings are the BuildInfo strings, module
-// basenames (sanitized to [A-Za-z0-9._+-]), Hefesto's own symbols and code
-// names looked up in the code table by index. Nothing else is reachable.
+// field below is typed; the only strings are the BuildInfo strings, the
+// crashed build's version and module basenames (both sanitized to
+// [A-Za-z0-9._+-], so a record never puts a path in the report), Hefesto's
+// own symbols and code names looked up in the code table by index. Nothing
+// else is reachable.
 //
 // Owner: CRASH.
 
@@ -38,18 +40,24 @@ using Json = nlohmann::ordered_json;
 /// Longest symbol kept (a demangled template name can be long).
 constexpr std::size_t kMaxSymbol = 256;
 
-std::string safe_basename(const std::array<char, kModuleNameSize>& name) {
-  std::string_view text{name.data()};
-  const auto slash = text.rfind('/');
-  if (slash != std::string_view::npos) {
-    text.remove_prefix(slash + 1);
-  }
+/// `text` with every character outside [A-Za-z0-9._+-] replaced by '_'.
+std::string safe_token(std::string_view text) {
   std::string out{text};
   for (char& c : out) {
     const bool keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
                       c == '_' || c == '+' || c == '-';
     c = keep ? c : '_';
   }
+  return out;
+}
+
+std::string safe_basename(const std::array<char, kModuleNameSize>& name) {
+  std::string_view text{name.data()};
+  const auto slash = text.rfind('/');
+  if (slash != std::string_view::npos) {
+    text.remove_prefix(slash + 1);
+  }
+  std::string out = safe_token(text);
   return out.empty() ? std::string{"unknown"} : out;
 }
 
@@ -102,13 +110,14 @@ Json frames_json(const RawRecord& record, const BuildInfo& build, const Symboliz
   return frames;
 }
 
-/// The crashed build: its version from the record; commit and build type
-/// only when the reporting build is the same version (they are not in the
-/// record), else empty.
+/// The crashed build: its version from the record, sanitized like a module
+/// basename (the record is untrusted bytes: a '/' in it would put a path in
+/// the report); commit and build type only when the reporting build is the
+/// same version (they are not in the record), else empty.
 Json app_json(const RawHeader& h, const BuildInfo& build) {
-  const std::string crashed{h.app_version.data()};
+  const std::string_view crashed{h.app_version.data()};
   const bool same_build = crashed == build.app_version;
-  return Json{{"version", crashed},
+  return Json{{"version", safe_token(crashed)},
               {"commit", same_build ? build.commit : std::string{}},
               {"build_type", same_build ? build.build_type : std::string{}}};
 }
