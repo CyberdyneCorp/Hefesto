@@ -52,7 +52,9 @@ inline constexpr std::chrono::milliseconds kDataInterval{10};
 
 class Server {
  public:
-  Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat);
+  /// `live_data` false (hefesto-simd --no-live-data): the engine gets no
+  /// on_data callback, so no `data` event is sent (M9 R10, sim-bench).
+  Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat, bool live_data = true);
   Server(const Server&) = delete;
   Server& operator=(const Server&) = delete;
   ~Server();
@@ -85,6 +87,7 @@ class Server {
   const hefesto_engine_api& api_;
   FrameWriter& out_;
   std::chrono::milliseconds heartbeat_;
+  bool live_data_;
   hefesto_engine* engine_ = nullptr;
 
   std::mutex mutex_;

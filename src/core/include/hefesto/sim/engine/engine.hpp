@@ -94,6 +94,11 @@ struct WorkerEngineOptions {
   std::string program = "hefesto-simd";
   std::string job_dir;                      // the only writable directory (design D9)
   std::vector<std::string> readonly_roots;  // the PDK store and the installed libraries
+  /// Added in M9 R10 (sim-bench): false starts the worker with
+  /// --no-live-data: ngspice gets no per-point data callback and
+  /// EngineCallbacks::on_data is never called (no live viewer; the final
+  /// vectors, progress statuses and stored results are unchanged).
+  bool live_data = true;
 };
 
 /// A WorkerEngine over `host` (not owned; it outlives the engine); fails

@@ -263,7 +263,14 @@ hefesto_engine* api_create(const hefesto_engine_callbacks* callbacks) {
   }
   ngSpice_nospinit();
   ngSpice_nospiceinit();
-  if (ngSpice_Init(ng_char, ng_stat, ng_exit, ng_data, ng_init_data, ng_background, engine) != 0) {
+  // M9 R10 (sim-bench): ngspice gathers every vector's last value and calls
+  // the data callback at every point only when one is registered
+  // (sh_ExecutePerLoop); without an on_data (no live viewer) neither the
+  // data nor the init-data callback is registered, so that work is skipped.
+  // The final vectors, `.meas` and the stored results do not depend on it.
+  const bool live = engine->callbacks.on_data != nullptr;
+  if (ngSpice_Init(ng_char, ng_stat, ng_exit, live ? ng_data : nullptr, live ? ng_init_data : nullptr, ng_background,
+                   engine) != 0) {
     delete engine;  // NOLINT(cppcoreguidelines-owning-memory)
     return nullptr;
   }

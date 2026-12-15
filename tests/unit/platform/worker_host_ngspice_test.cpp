@@ -9,6 +9,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <memory>
 #include <cmath>
 #include <fstream>
 #include <mutex>
@@ -120,6 +122,53 @@ TEST_CASE("Live stream: a transient in the real adapter streams scale-first poin
       CHECK(value <= 20e-6);
       last = value;
     }
+  }
+}
+
+// M9 R10 (sim-bench): hefesto-simd --no-live-data registers no data callback
+// with ngspice: no point is streamed, `.meas` still prints, and the final
+// vectors are those of a worker that streams.
+TEST_CASE("Live stream: without live data no point is streamed and the vectors are unchanged",
+          "[cap:simulation-engine-embedding][req:Callback contract]") {
+  const auto run = [](bool live, std::size_t& streamed, bool& measured) {
+    const TempDir job{live ? "ng-live" : "ng-quiet"};
+    hefesto::cli::PosixWorkerHost host;
+    Recorder recorder;
+    sim::WorkerEngineOptions options;
+    options.program = HEFESTO_SIMD;
+    options.job_dir = job.path().string();
+    options.live_data = live;
+    auto made = sim::worker::make(&host, options, {});
+    REQUIRE(made.ok());
+    std::unique_ptr<sim::Engine> engine = std::move(made).value();
+    auto counter = std::make_shared<std::atomic<std::size_t>>(0);
+    sim::EngineCallbacks callbacks = recorder.callbacks();
+    callbacks.on_data = [counter](std::string_view, double) { counter->fetch_add(1); };
+    engine->set_callbacks(callbacks);
+    std::vector<sim::Vector> vectors =
+        hefesto::test::run_job(*engine, recorder,
+                               {"* rc", "V1 in 0 PULSE(0 1 0 1n 1n 1u 2u)", "R1 in out 1k", "C1 out 0 1n",
+                                ".tran 0.1n 20u", ".meas tran vmax MAX v(out)", ".end"});
+    streamed = counter->load();
+    const std::vector<std::string> output = recorder.output();
+    measured = std::any_of(output.begin(), output.end(),
+                           [](const std::string& line) { return line.find("vmax") != std::string::npos; });
+    return vectors;
+  };
+  std::size_t streamed_live = 0;
+  std::size_t streamed_quiet = 0;
+  bool measured_live = false;
+  bool measured_quiet = false;
+  const std::vector<sim::Vector> live = run(true, streamed_live, measured_live);
+  const std::vector<sim::Vector> quiet = run(false, streamed_quiet, measured_quiet);
+  CHECK(streamed_live > 0);
+  CHECK(streamed_quiet == 0);
+  CHECK(measured_live);
+  CHECK(measured_quiet);
+  REQUIRE(quiet.size() == live.size());
+  for (std::size_t i = 0; i < live.size(); ++i) {
+    CHECK(quiet[i].name == live[i].name);
+    CHECK(quiet[i].real == live[i].real);
   }
 }
 

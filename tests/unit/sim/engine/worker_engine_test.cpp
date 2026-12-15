@@ -220,6 +220,21 @@ TEST_CASE("the worker spec carries the program, job directory and read-only root
   CHECK(host.spec_.env.empty());
 }
 
+// M9 R10 (sim-bench): without a live viewer the worker is started with
+// --no-live-data, so its engine registers no per-point data callback.
+TEST_CASE("the worker spec asks for no live data when live_data is off",
+          "[cap:simulation-engine-embedding][req:Callback contract]") {
+  FakeHost live{healthy};
+  const auto with = start(live);
+  CHECK(live.spec_.args.empty());
+  FakeHost quiet{healthy};
+  sim::WorkerEngineOptions options;
+  options.live_data = false;
+  const auto without = sim::worker::make(&quiet, options, {}, {"--heartbeat-ms=100"});
+  REQUIRE(without.ok());
+  CHECK(quiet.spec_.args == std::vector<std::string>{"--heartbeat-ms=100", "--no-live-data"});
+}
+
 TEST_CASE("an unsupported host makes the engine unavailable with the platform diagnostic",
           "[cap:hefesto-architecture][req:Long-lived worker processes]") {
   platform::UnsupportedWorkerHost host;

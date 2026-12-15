@@ -53,8 +53,8 @@ frames::State to_state(int state) {
 
 }  // namespace
 
-Server::Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat)
-    : api_(api), out_(out), heartbeat_(heartbeat) {}
+Server::Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat, bool live_data)
+    : api_(api), out_(out), heartbeat_(heartbeat), live_data_(live_data) {}
 
 Server::~Server() {
   if (engine_ != nullptr) {
@@ -152,7 +152,7 @@ void Server::heartbeat_loop() {
 }
 
 int Server::run(int in_fd, const std::vector<std::string>& notes) {
-  const hefesto_engine_callbacks callbacks{this, on_output, on_progress, on_state, on_data};
+  const hefesto_engine_callbacks callbacks{this, on_output, on_progress, on_state, live_data_ ? on_data : nullptr};
   engine_ = api_.create(&callbacks);
   if (engine_ == nullptr) {
     out_.write(frames::Output{frames::Stream::error, "the simulation engine could not be initialised"});

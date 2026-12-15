@@ -87,6 +87,21 @@ inline constexpr std::size_t kMaxListItems = 100'000;
 /// `schematic simulate` share it.
 [[nodiscard]] JobManager& job_manager(cmd::CommandContext& ctx, Session& session);
 
+/// Added in M9 R10 (sim-bench; simulation-engine-embedding "Callback
+/// contract"): a live waveform viewer subscribes while it wants a running
+/// job's streamed points, and unsubscribes when it closes; subscriptions
+/// nest. A worker started while there is no subscriber runs without
+/// ngspice's per-point data callback (WorkerEngineOptions::live_data), as in
+/// headless and batch use; the final vectors, `.meas` output and stored
+/// results do not change. When the first subscriber arrives or the last
+/// leaves, the session's engines are replaced (JobManager::reset_engines)
+/// so the next job runs in the new mode; while a job is active that waits
+/// for the next job_manager() call with none active.
+void subscribe_live_data(Session& session);
+void unsubscribe_live_data(Session& session);
+/// Whether a viewer is subscribed (workers then stream live points).
+[[nodiscard]] bool live_data_wanted(const Session& session);
+
 /// Added in M9 R7 (SIMCORE): the session's result store, rooted at `sim/` of
 /// the project on first use.
 [[nodiscard]] ResultStore& result_store(cmd::CommandContext& ctx, Session& session);

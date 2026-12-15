@@ -109,7 +109,39 @@ std::string log_of(const JobRecord& rec) {
 
 }  // namespace
 
+namespace {
+
+// Replaces the engines so the next job's worker starts in the current live
+// mode; deferred (live_reset_pending) while a job loads, runs or is paused.
+void apply_live_mode(Session& session) {
+  session.live_reset_pending = session.engine == EngineStatus::available && !session.jobs.reset_engines().ok();
+}
+
+}  // namespace
+
+void subscribe_live_data(Session& session) {
+  if (session.live_subscribers->fetch_add(1) == 0) {
+    apply_live_mode(session);
+  }
+}
+
+void unsubscribe_live_data(Session& session) {
+  std::uint32_t held = session.live_subscribers->load();
+  while (held > 0 && !session.live_subscribers->compare_exchange_weak(held, held - 1)) {
+  }
+  if (held == 1) {
+    apply_live_mode(session);
+  }
+}
+
+bool live_data_wanted(const Session& session) {
+  return session.live_subscribers->load() > 0;
+}
+
 JobManager& job_manager(cmd::CommandContext& ctx, Session& session) {
+  if (session.live_reset_pending) {
+    apply_live_mode(session);
+  }
   if (session.engine != EngineStatus::unknown) {
     return session.jobs;
   }
@@ -121,9 +153,10 @@ JobManager& job_manager(cmd::CommandContext& ctx, Session& session) {
     for (const auto& root : ctx.services().pdks.roots()) {
       roots.push_back(root.string());
     }
-    options.make_engine = [&host, roots]() {
+    options.make_engine = [&host, roots, live = session.live_subscribers]() {
       WorkerEngineOptions worker;
       worker.readonly_roots = roots;
+      worker.live_data = live->load() > 0;  // M9 R10: no per-point callback without a viewer
       return make_worker_engine(&host, worker);
     };
     session.engine = EngineStatus::available;

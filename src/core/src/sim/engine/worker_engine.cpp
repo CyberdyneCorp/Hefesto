@@ -507,6 +507,9 @@ diag::Outcome<std::unique_ptr<Engine>> make(platform::WorkerHost* host, const Wo
   platform::WorkerSpec spec;
   spec.program = options.program;
   spec.args = args;
+  if (!options.live_data) {
+    spec.args.emplace_back("--no-live-data");
+  }
   spec.job_dir = options.job_dir;
   spec.readonly_roots = options.readonly_roots;
   spec.max_frame_bytes = bounded.max_frame_bytes;
