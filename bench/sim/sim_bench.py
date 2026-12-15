@@ -26,6 +26,13 @@ the ngspice wall-time reference, and for inv and rc1000 the wall time of ngspice
 memory and writing the raw file after the run (`run` + `write`, as the shared library holds them), so a
 platform-specific overhead shows whether it is kernel time, page faults or the in-memory result.
 
+Long workloads (PR #190, perf job 148396987512): a deck whose first ngspice wall-time run takes longer
+than --long-run seconds (default 120; the sweep, ~850 s on the Linux runner) is gated on the minimum of
+two runs per side instead of the median of --repeat, and its information-only extra runs (the `rusage`
+analysis run and the in-memory run) are skipped and reported as "skipped (long workload)". The gate
+(10 %) and its reference (ngspice's batch wall time) are unchanged; the resource-usage table still
+covers the gate's own runs.
+
 Monte Carlo scaling: 1 000 samples of the RC deck (`sim mc set -mode process -runs 1000`, a user
 `agauss` parameter on the resistor) with w = 1 and w = 2..W workers (`sim engine workers`), W = min(4,
 physical cores - 1); each speed-up must be at least 0.6 x w.
@@ -34,10 +41,10 @@ physical cores - 1); each speed-up must be at least 0.6 x w.
 (D-24 default decision), reported to the user.
 
   python3 bench/sim/sim_bench.py --cli <hefesto-cli beside hefesto-simd> --ngspice <ngspice> --work <dir>
-         [--host <name>] [--workers W] [--timeout S] [--json <report>] [--summary <file>]
+         [--host <name>] [--workers W] [--repeat N] [--long-run S] [--timeout S] [--json <report>] [--summary <file>]
 
 Every hefesto-cli and ngspice run is bounded by --timeout seconds (default 1800; the 1 000-run jobs take
-about 560 s on the 4-vCPU Linux runner): a run past it is killed with its whole process group (the
+about 850-880 s on the 4-vCPU Linux runner): a run past it is killed with its whole process group (the
 hefesto-simd workers too) and counts as a failed measurement, so a stuck tool ends the bench with
 verdict 2 instead of running into the CI job timeout. Each run prints a progress line on stderr.
 
@@ -62,6 +69,9 @@ SCALING_FACTOR = 0.6
 POINTS = 1000
 SAMPLES = 1000
 RUN_TIMEOUT = 1800.0  # seconds per tool run; --timeout overrides it
+LONG_RUN = 120.0  # seconds; a deck whose first ngspice wall run is longer is a long workload (--long-run)
+LONG_REPEAT = 2  # gate runs per side on a long workload, the minimum taken
+SKIPPED = "skipped (long workload)"
 
 INV = """* sim-bench inverter
 .model nch nmos level=1 vto=0.5 kp=200u
@@ -290,15 +300,43 @@ def median_or_none(times) -> float | None:
     return statistics.median(done) if done else None
 
 
+def min_or_none(times) -> float | None:
+    """The minimum of the runs that finished; None when none did."""
+    done = [t for t in times if t is not None]
+    return min(done) if done else None
+
+
+def is_long(first_wall: float | None, bound: float) -> bool:
+    """A long workload: its first ngspice wall-time run took longer than `bound` seconds."""
+    return first_wall is not None and first_wall > bound
+
+
+def gate_plan(repeat: int, long: bool) -> tuple[int, str]:
+    """The gate runs per side and their statistic: the median of `repeat` runs, or on a long workload
+    the minimum of LONG_REPEAT (fewer when --repeat asks for fewer)."""
+    if long:
+        return min(repeat, LONG_REPEAT), "min"
+    return repeat, "median"
+
+
+def measure_deck(args: argparse.Namespace, name: str) -> dict:
+    """One deck's gate (Q-SIM-32) and its information-only extras, bounded on a long workload."""
+    walls = [ngspice_wall_time(args.ngspice, args.work, name)]
+    long = is_long(walls[0], args.long_run)
+    runs, statistic = gate_plan(args.repeat, long)
+    walls += [ngspice_wall_time(args.ngspice, args.work, name) for _ in range(runs - 1)]
+    jobs = [hefesto_time(args.cli, args.work, name) for _ in range(runs)]
+    pick = min_or_none if long else median_or_none
+    job, wall = pick(jobs), pick(walls)
+    # Reported only (Q-SIM-32); skipped on a long workload, where one more run costs as much as the gate.
+    analysis = SKIPPED if long else ngspice_time(args.ngspice, args.work, name)
+    return {"job_s": job, "ngspice_wall_s": wall, "analysis_s": analysis, "overhead": overhead(job, wall),
+            "runs": runs, "statistic": statistic, "long_workload": long,
+            "diagnostics": diagnostics(args, name, long)}
+
+
 def measure_overheads(args: argparse.Namespace) -> dict:
-    results = {}
-    for name in DECKS:
-        job = median_or_none(hefesto_time(args.cli, args.work, name) for _ in range(args.repeat))
-        wall = median_or_none(ngspice_wall_time(args.ngspice, args.work, name) for _ in range(args.repeat))
-        analysis = ngspice_time(args.ngspice, args.work, name)  # reported only (Q-SIM-32)
-        results[name] = {"job_s": job, "ngspice_wall_s": wall, "analysis_s": analysis,
-                         "overhead": overhead(job, wall), "diagnostics": diagnostics(args, name)}
-    return results
+    return {name: measure_deck(args, name) for name in DECKS}
 
 
 def median_usage(label: str) -> dict[str, float] | None:
@@ -314,13 +352,16 @@ def usage_difference(op: dict | None, base: dict | None) -> dict | None:
     return {field: op[field] - base[field] for field in op}
 
 
-def diagnostics(args: argparse.Namespace, name: str) -> dict:
+def diagnostics(args: argparse.Namespace, name: str, long: bool = False) -> dict:
     """Information only (PR #190): the median resource usage of Hefesto's job (op run minus base run)
     and of the ngspice wall-time reference, and for the single-run decks the wall time of ngspice keeping
-    its vectors in memory (the shared library's way) before writing the raw file."""
+    its vectors in memory (the shared library's way) before writing the raw file (skipped on a long
+    workload)."""
     hefesto = usage_difference(median_usage(f"hefesto run_{name}_1_op"), median_usage(f"hefesto run_{name}_1_base"))
     result = {"hefesto_job": hefesto, "ngspice_wall": median_usage(f"ngspice wall {name}")}
-    if name != "sweep":
+    if long:
+        result["ngspice_memory_s"] = SKIPPED
+    elif name != "sweep":
         result["ngspice_memory_s"] = median_or_none(ngspice_memory_time(args.ngspice, args.work, name)
                                                     for _ in range(args.repeat))
     return result
@@ -356,11 +397,14 @@ def verdict(report: dict) -> int:
 
 def summary(report: dict) -> str:
     lines = [f"## sim-bench ({report['host']}, w up to {report['workers']})", "",
-             "| Deck | Hefesto job (s) | ngspice wall (s) | Overhead | Gate | ngspice analysis (s), information |",
-             "|---|---|---|---|---|---|"]
+             "| Deck | Hefesto job (s) | ngspice wall (s) | Overhead | Gate | Runs per side | "
+             "ngspice analysis (s), information |",
+             "|---|---|---|---|---|---|---|"]
     for name, r in report["overhead"].items():
         value = f"{r['overhead']:.1%}" if r["overhead"] is not None else "-"
-        lines.append(f"| {name} | {r['job_s']} | {r['ngspice_wall_s']} | {value} | <= 10 % | {r['analysis_s']} |")
+        runs = f"{r.get('statistic', 'median')} of {r.get('runs', '-')}"
+        lines.append(f"| {name} | {r['job_s']} | {r['ngspice_wall_s']} | {value} | <= 10 % | {runs} | "
+                     f"{r['analysis_s']} |")
     lines += ["", "| Workers | MC 1 000 samples (s) | Speed-up | Required |", "|---|---|---|---|"]
     for w, r in report["scaling"].items():
         speed = f"{r['speedup']:.2f}" if r["speedup"] else "-"
@@ -381,7 +425,8 @@ def usage_cells(usage: dict | None) -> str:
 
 def diagnostics_lines(report: dict) -> list[str]:
     """The diagnostics table (information only, no gate)."""
-    lines = ["", "Diagnostics, information only (median per run; Hefesto = op script minus base script):", "",
+    lines = ["", "Diagnostics, information only (median of the gate's runs; Hefesto = op script minus base "
+             "script):", "",
              "| Deck | Side | user s | sys s | minor faults | voluntary cs | involuntary cs |",
              "|---|---|---|---|---|---|---|"]
     memory = []
@@ -433,6 +478,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--host", default="local")
     parser.add_argument("--workers", type=int, default=default_workers())
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--long-run", type=float, default=LONG_RUN,
+                        help="seconds; a deck whose first ngspice wall run is longer is gated on the minimum "
+                        "of 2 runs per side and skips its information-only extra runs")
     parser.add_argument("--timeout", type=float, default=RUN_TIMEOUT,
                         help="seconds one hefesto-cli or ngspice run may take before it is killed")
     parser.add_argument("--json", type=Path)

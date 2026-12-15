@@ -2538,8 +2538,11 @@ jobs:
   # Hefesto's overhead on the inverter, 1 000-element RC and 1 000-point sweep decks against the pinned ngspice
   # executable's batch wall time (Q-SIM-32; gate 10 %), Monte Carlo scaling for w up to min(4, physical cores - 1)
   # (the 4-vCPU Linux runner checks w up to 3; gate 0.6 x w) and the `measured` storage cost (reported). Artifact
-  # "sim-bench". Budget: ~25 min cold build plus ~100 min of bench (3 x 560 s Hefesto sweeps, 3 x 530 s ngspice
-  # wall sweeps, one 530 s rusage sweep, ~17 min MC scaling, ~19 min storage); 120 min cut run 47812300406 off.
+  # "sim-bench". Budget (job 148396987512 timings): ~28 min cold build plus ~114 min of bench: the sweep is a long
+  # workload (one ngspice run ~850 s > --long-run 120 s), gated on the minimum of 2 runs per side (2 x 875 s
+  # Hefesto, 2 x 850 s ngspice) with its information-only rusage run skipped (~58 min); ~27 min MC scaling
+  # (877 + 437 + 329 s); ~29 min storage (2 x ~870 s); inv and rc1000 ~20 s. 150 min cut job 148396987512 off
+  # (3 + 3 gate sweeps plus the rusage sweep).
   # Each tool run is bounded by sim_bench.py --timeout and logged on stderr.
   sim-bench:
     name: Simulation overhead and Monte Carlo scaling (bench/sim)

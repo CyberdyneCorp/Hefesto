@@ -80,7 +80,8 @@ class WallReference(unittest.TestCase):
             BENCH.hefesto_time = lambda *a, **k: 0.22
             BENCH.ngspice_wall_time = lambda *a, **k: next(calls)
             BENCH.ngspice_time = lambda *a, **k: 0.05
-            args = type("Args", (), {"cli": "cli", "ngspice": "ng", "work": Path("/w"), "repeat": 4})()
+            args = type("Args", (), {"cli": "cli", "ngspice": "ng", "work": Path("/w"), "repeat": 4,
+                                     "long_run": 120.0})()
             result = BENCH.measure_overheads(args)["inv"]
         finally:
             (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.DECKS,
@@ -89,6 +90,78 @@ class WallReference(unittest.TestCase):
         self.assertAlmostEqual(result["ngspice_wall_s"], 0.20)  # median of the runs that finished
         self.assertAlmostEqual(result["overhead"], 0.10)        # (0.22 - 0.20) / 0.20, not against 0.05
         self.assertAlmostEqual(result["analysis_s"], 0.05)      # reported only
+        self.assertEqual((result["runs"], result["statistic"], result["long_workload"]), (4, "median", False))
+
+
+class LongWorkload(unittest.TestCase):
+    """Regression (PR #190, perf job 148396987512): the sweep (~850 s per ngspice run on the Linux runner)
+    with three gate runs per side plus the information-only analysis run pushed the step past 150 min.
+    A long workload is gated on the minimum of two runs per side and skips its extra runs; the 10 % gate
+    and the ngspice wall-time reference are unchanged."""
+
+    def measure(self, walls, repeat=3, name="sweep"):
+        calls = {"wall": iter(walls), "hefesto": 0, "analysis": 0, "memory": 0}
+
+        def hefesto(*a, **k):
+            calls["hefesto"] += 1
+            return 880.0 - calls["hefesto"]  # 879, 878, ...
+
+        def counted(key, value):
+            def run(*a, **k):
+                calls[key] += 1
+                return value
+            return run
+        saved = (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time, BENCH.ngspice_memory_time)
+        try:
+            BENCH.hefesto_time = hefesto
+            BENCH.ngspice_wall_time = lambda *a, **k: next(calls["wall"])
+            BENCH.ngspice_time = counted("analysis", 850.0)
+            BENCH.ngspice_memory_time = counted("memory", 1.0)
+            args = type("Args", (), {"cli": "cli", "ngspice": "ng", "work": Path("/w"), "repeat": repeat,
+                                     "long_run": 120.0})()
+            return BENCH.measure_deck(args, name), calls
+        finally:
+            (BENCH.hefesto_time, BENCH.ngspice_wall_time, BENCH.ngspice_time,
+             BENCH.ngspice_memory_time) = saved
+
+    def test_long_workload_is_gated_on_the_minimum_of_two_runs(self):
+        result, calls = self.measure([850.0, 845.0])
+        self.assertTrue(result["long_workload"])
+        self.assertEqual((result["runs"], result["statistic"]), (2, "min"))
+        self.assertEqual(calls["hefesto"], 2)
+        self.assertAlmostEqual(result["ngspice_wall_s"], 845.0)
+        self.assertAlmostEqual(result["job_s"], 878.0)
+        self.assertAlmostEqual(result["overhead"], (878.0 - 845.0) / 845.0)  # same 10 % gate, same reference
+
+    def test_long_workload_skips_the_information_only_runs(self):
+        result, calls = self.measure([850.0, 845.0], name="rc1000")
+        self.assertEqual((calls["analysis"], calls["memory"]), (0, 0))
+        self.assertEqual(result["analysis_s"], BENCH.SKIPPED)
+        self.assertEqual(result["diagnostics"]["ngspice_memory_s"], BENCH.SKIPPED)
+        report = {"host": "h", "workers": 1, "overhead": {"rc1000": result},
+                  "scaling": {"1": {"s": 1.0, "speedup": 1.0, "required": 0.6}},
+                  "storage": {"measured_bytes": 1, "all_bytes": 2, "ratio": 0.5}}
+        text = BENCH.summary(report)
+        self.assertIn("| min of 2 | skipped (long workload) |", text)
+        self.assertIn("rc1000 skipped (long workload)", text)
+        self.assertEqual(BENCH.verdict(report), 0)
+
+    def test_short_workload_keeps_the_median_and_its_diagnostics(self):
+        result, calls = self.measure([0.9, 0.95, 0.92], name="rc1000")
+        self.assertFalse(result["long_workload"])
+        self.assertEqual((result["runs"], result["statistic"]), (3, "median"))
+        self.assertAlmostEqual(result["ngspice_wall_s"], 0.92)
+        self.assertEqual((calls["hefesto"], calls["analysis"], calls["memory"]), (3, 1, 3))
+
+    def test_plan_and_option(self):
+        self.assertEqual(BENCH.gate_plan(3, True), (2, "min"))
+        self.assertEqual(BENCH.gate_plan(1, True), (1, "min"))
+        self.assertEqual(BENCH.gate_plan(5, False), (5, "median"))
+        self.assertFalse(BENCH.is_long(None, 120.0))  # a failed first run is not a long workload
+        self.assertFalse(BENCH.is_long(120.0, 120.0))
+        self.assertTrue(BENCH.is_long(120.5, 120.0))
+        self.assertEqual(BENCH.parse_args(["--ngspice", "n", "--work", "w"]).long_run, 120.0)
+        self.assertEqual(BENCH.parse_args(["--ngspice", "n", "--work", "w", "--long-run", "60"]).long_run, 60.0)
 
     def test_ngspice_wall_time_measures_a_batch_run(self):
         import tempfile
