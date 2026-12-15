@@ -6,10 +6,16 @@ id = "DF-RUN-02"
 area = "DIGITAL"
 capability = "digital-flow-run"
 requirements = ["Design directory and configuration file"]
-status = "pending-r2"
+status = "fake-r2"
 round = "R2"
 gate = ""
 reference = "fake librelane (tools/golden/fake_librelane/, task 6.4)"
 comparators = ["digital-json", "diagnostics"]
-replay = "none"
-requires_commands = []
+replay = "cli"
+requires_commands = ["flow"]
+note = "Configuration case: replays the CONFIG workstream's `flow design|config|macro` commands."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

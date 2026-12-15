@@ -1,0 +1,35 @@
+tech
+ format 35
+ mextest
+end
+planes
+ metal1,m1
+end
+types
+ metal1 metal1,m1
+end
+contact
+end
+styles
+ styletype mos
+end
+compose
+end
+connect
+end
+cifoutput
+style gds
+ scalefactor 5 nanometers
+ gridlimit 5
+ layer M1 metal1
+  calma 68 20
+end
+cifinput
+end
+drc
+end
+lef
+ routing metal1 met1
+end
+extract
+end

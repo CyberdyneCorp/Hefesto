@@ -72,6 +72,8 @@ the area-contract functions report `CORE-NOTIMPL-012`
 | `DIGITAL-CONFIG-003` | error | A configuration value has the wrong type for its variable. |
 | `DIGITAL-CONFIG-004` | warning | A configuration key is not a variable of the tested LibreLane version. |
 | `DIGITAL-CONFIG-028` | warning | The configuration uses a construct outside the supported YAML subset (or is Tcl); it opens read-only and stays launchable. |
+| `DIGITAL-CONFIG-057` | error | The configuration has no such key (`flow config get`, or a missing parent of an edited key). |
+| `DIGITAL-CONFIG-058` | error | A new flow design was refused: the folder already holds a configuration file. |
 | `DIGITAL-EXPORT-001` | error | The cell contains a block without a GDS view; macro export is refused. |
 | `DIGITAL-EXPORT-002` | error | A pre-export pin check failed; nothing was exported. |
 | `DIGITAL-EXPORT-003` | error | The cell has no non-supply ports; a macro needs at least one. |
@@ -103,6 +105,7 @@ the area-contract functions report `CORE-NOTIMPL-012`
 | `DIGITAL-RUN-009` | error | A headless flow run needs `--allow-external-flow`; no process was started. |
 | `DIGITAL-RUN-010` | error | A run cannot be resumed with another LibreLane version or PDK than it started with. |
 | `DIGITAL-RUN-011` | warning | A rerun differs from the recorded run (inputs, configuration, version or PDK); the differences are listed. |
+| `DIGITAL-RUN-012` | info | A note about a flow run: its tag and directory at launch, its steps and status in a headless run, or a warning confirmed by `--allow-external-flow`. |
 | `DIGITAL-RUN-018` | error | A flow input limit was reached; the operation stopped. |
 | `DIGITAL-RUN-024` | warning | The login environment could not be captured; the app's environment is used. |
 | `DIGITAL-RUN-025` | error | The chosen PDK version is not the enabled version in the PDK store. |

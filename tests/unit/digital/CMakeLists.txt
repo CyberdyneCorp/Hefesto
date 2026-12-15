@@ -36,7 +36,7 @@ if(TARGET hefesto_digital_tests)
   target_include_directories(hefesto_digital_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
-foreach(_digital_sub IN ITEMS block cmd hooks place supply attach hooks_place shell)
+foreach(_digital_sub IN ITEMS block cmd hooks place supply attach hooks_place shell config run results mixed)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_digital_sub}/CMakeLists.txt")
     add_subdirectory(${_digital_sub})
   endif()

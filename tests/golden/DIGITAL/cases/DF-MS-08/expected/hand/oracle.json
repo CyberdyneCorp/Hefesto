@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "id": "DF-MS-08",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "port off the manufacturing grid",
+      "mode": "unit",
+      "operation": {
+        "grid_um": "0.010",
+        "port": "en",
+        "x0_um": "0.005"
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-EXPORT-002",
+            "contains": [
+              "Port en has the coordinate 0.005 um"
+            ]
+          }
+        ],
+        "absent": [
+          "ldo",
+          ".ldo.export-tmp"
+        ]
+      }
+    },
+    {
+      "name": "zero-area port and duplicates",
+      "mode": "unit",
+      "operation": {
+        "en": "zero width",
+        "vin": "two indices"
+      },
+      "expect": {
+        "diagnostics": [
+          {
+            "code": "DIGITAL-EXPORT-002",
+            "contains": [
+              "Port en has a zero-area label"
+            ]
+          },
+          {
+            "code": "DIGITAL-EXPORT-002",
+            "contains": [
+              "both named vin"
+            ]
+          },
+          {
+            "code": "DIGITAL-EXPORT-004",
+            "contains": [
+              "Port en does not touch the cell bounding box"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "grid": "1.0025 um at 0.005 um is 200.5 grid steps; the unit test raises the grid to 10 nm so the same arithmetic is representable",
+    "unit_test": "macro_export_test.cpp 'Port off the manufacturing grid', 'Zero-area port, duplicate names, unselected supply and boundary warnings (DF-MS-08)'"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "DF-RES-08",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "polygon item",
+      "mode": "unit",
+      "operation": {
+        "category": "'met1.2'",
+        "value": "polygon: (10,20;10.14,20;10.14,21;10,21)"
+      },
+      "expect": {
+        "category": "met1.2",
+        "points_um": [
+          [
+            "10",
+            "20"
+          ],
+          [
+            "10.14",
+            "20"
+          ],
+          [
+            "10.14",
+            "21"
+          ],
+          [
+            "10",
+            "21"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "box, edge-pair and text values",
+      "mode": "unit",
+      "operation": {
+        "values": [
+          "box: (1,2;3,4)",
+          "edge-pair: (0,0;1,0)/(0,1;1,1)",
+          "text: 'note'"
+        ]
+      },
+      "expect": {
+        "located": [
+          "box",
+          "edge-pair"
+        ],
+        "description": "note"
+      }
+    },
+    {
+      "name": "DOCTYPE",
+      "mode": "unit",
+      "operation": {
+        "prolog": "<!DOCTYPE x [<!ENTITY a \"aaaa\">]>"
+      },
+      "expect": {
+        "violations": [],
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-001",
+            "contains": []
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "adapter": "Q-DIGITAL-30 adapter; tapeout read_lyrdb is still a stub, the adapter carries a minimal reader that refuses a DOCTYPE (Q-DIGITAL-82)",
+    "unit_test": "reports_test.cpp 'Polygon item', 'KLayout database: box, edge-pair, text and nested categories (DF-RES-08)', 'KLayout database with a DOCTYPE is refused, not expanded'"
+  }
+}

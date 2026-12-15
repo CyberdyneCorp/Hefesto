@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "DF-RES-13",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "malformed files",
+      "mode": "unit",
+      "operation": {
+        "resolved.json": "{ not json",
+        "final/metrics.json": "{\"a__b\": 1, \"c__d\": tru"
+      },
+      "expect": {
+        "design": "unknown",
+        "metrics_read": 1,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-001",
+            "contains": []
+          },
+          {
+            "code": "DIGITAL-RESULT-001",
+            "contains": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "iPadOS",
+      "mode": "unit",
+      "operation": {
+        "platform": "ipados"
+      },
+      "expect": {
+        "browse": true,
+        "map_to_layout": true,
+        "rerun": false,
+        "remove": false
+      }
+    }
+  ],
+  "facts": {
+    "isolation": "each malformed file gives one diagnostic; the rest of the run is shown",
+    "unit_test": "summary_test.cpp 'Malformed run files are isolated (DF-RES-13)', 'Results on iPad'"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-07",
+  "steps": [
+    {
+      "name": "register the fake installation",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario.json"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "first run stops at step 3",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-tag",
+        "RUN_R"
+      ],
+      "expect": {
+        "exit": 10
+      }
+    },
+    {
+      "name": "switch the fake to a scenario that completes",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "-c",
+        "flow install add fake native {fake} -env FAKE_LIBRELANE_SCENARIO={work}/scenario-resume.json"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "resume with the existing tag",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--pdk-root={work}/pdks",
+        "--flow-run",
+        "design",
+        "--allow-external-flow",
+        "-resume",
+        "RUN_R"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RUN-012",
+            "contains": [
+              "run RUN_R succeeded"
+            ]
+          }
+        ],
+        "absent": [
+          "design/runs/RUN_R_2"
+        ],
+        "json_subset": {
+          "design/runs/RUN_R/fake-argv.json": {
+            "argv": [
+              "--manual-pdk",
+              "--pdk-root",
+              "{work}/pdks",
+              "--pdk",
+              "sky130A",
+              "--run-tag",
+              "RUN_R",
+              "{work}/design/config.json"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "resume": "--run-tag <existing tag>; LibreLane continues after the last step with state_out.json",
+    "no new directory": "runs/ keeps RUN_R only"
+  }
+}

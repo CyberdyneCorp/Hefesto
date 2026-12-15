@@ -21,6 +21,14 @@ inline constexpr std::uint64_t kKiB = 1024;
 inline constexpr std::uint64_t kMiB = 1024 * kKiB;
 inline constexpr std::uint64_t kGiB = 1024 * kMiB;
 
+/// A byte count or offset as a size, without a cast: std::uint64_t is
+/// std::size_t on LP64 Linux (a cast trips GCC's -Wuseless-cast) and has the
+/// same width on macOS and Windows; Hefesto targets 64-bit hosts only.
+[[nodiscard]] constexpr std::size_t to_size(std::uint64_t value) noexcept {
+  static_assert(sizeof(std::size_t) == sizeof(std::uint64_t), "64-bit hosts only");
+  return value;
+}
+
 /// The limits of one manifest read ("Block import input limits").
 struct ManifestLimits {
   std::uint64_t manifest_bytes = 1 * kMiB;  // block.json

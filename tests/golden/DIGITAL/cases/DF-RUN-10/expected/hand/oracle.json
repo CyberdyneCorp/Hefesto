@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-10",
+  "steps": [
+    {
+      "name": "cancel a run that ignores interrupt and termination",
+      "mode": "unit",
+      "operation": {
+        "test": "Cancel during routing"
+      },
+      "expect": {
+        "signals": [
+          [
+            "interrupt",
+            0
+          ],
+          [
+            "terminate",
+            10000
+          ],
+          [
+            "kill",
+            20000
+          ]
+        ],
+        "status": "cancelled",
+        "run directory": "kept"
+      }
+    },
+    {
+      "name": "the same sequence on a real process group",
+      "mode": "unit",
+      "operation": {
+        "test": "POSIX host: the cancellation sequence on a real group"
+      },
+      "expect": {
+        "signals": [
+          "interrupt",
+          "terminate"
+        ],
+        "exit": 143
+      }
+    }
+  ],
+  "facts": {
+    "schedule": "interrupt, 10 s, terminate, 10 s, kill, to the process group (Q-DIGITAL-26)",
+    "fake": "scenario {\"hang_at\": n, \"signals\": {\"SIGINT\": \"ignore\", \"SIGTERM\": \"ignore\"}} logs each signal with a timestamp in fake-events.jsonl"
+  }
+}

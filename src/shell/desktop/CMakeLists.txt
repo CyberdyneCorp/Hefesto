@@ -230,6 +230,30 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/digital_place_model.cpp
   src/digital_supply_model.cpp)
 
+# M10 R2 (openspec/changes/m10-digital-flow tasks 4.8, 7.2, 7.3, SHELL): the core
+# adapter of the block service, the block screens and their main-window wiring.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/digital_core_service.cpp
+  src/digital_halo_paint.cpp
+  src/digital_screens.cpp
+  src/digital_window.cpp)
+
+# M10 R2 (openspec/changes/m10-digital-flow tasks 10.2-10.4, 13.2, SHELL): the flow
+# screens' view models over the CONFIG, RUN and RESULTS service interfaces
+# (Flow Designs list, configuration editor, installations and launch sheets,
+# consent, the run watcher and progress view, the Runs window's Summary and
+# Metrics tabs).
+target_sources(hefesto_shell_desktop PRIVATE
+  src/digital_flow_config_model.cpp
+  src/digital_flow_launch_model.cpp
+  src/digital_flow_progress_model.cpp
+  src/digital_flow_service.cpp
+  src/digital_runs_model.cpp)
+
+# M10 R2 integration (openspec/changes/m10-digital-flow tasks 10.2, 13.2): the
+# core adapters of the configuration and results services.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/digital_flow_core_service.cpp)
 # M13 operations (openspec/changes/m13-operations tasks 15.1-15.3, SHELL): the
 # first-launch Privacy and updates sheet and the network gate, Settings >
 # Privacy & Updates with the preview sheet, the New Project wizard, and their
