@@ -1196,8 +1196,16 @@ jobs:
           path: .cache/deps
           key: deps-linux-asan-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
           restore-keys: deps-linux-asan-
-      - run: cmake --preset linux-asan
-      - run: cmake --build --preset linux-asan
+      # Line tables are all the ASan and UBSan reports need (file:line in every
+      # frame). With full DWARF the ~3,000 Debug objects and test executables
+      # outgrew the runner's ~118 GB once M10 digital flow round 2 merged
+      # (2026-12-15: "No space left on device" at link, or the runner dropping
+      # off); the local presets keep full debug info.
+      - run: >-
+          cmake --preset linux-asan
+          -DCMAKE_C_FLAGS_DEBUG=-gline-tables-only
+          -DCMAKE_CXX_FLAGS_DEBUG=-gline-tables-only
+      - run: cmake --build --preset linux-asan && df -h / && du -sh build/linux-asan
       - run: ctest --preset linux-asan -LE 'golden-slow|golden-gds-rt'
 
   # m3-drc design D8 (Q-DRC-12): the background DRC worker reads the database under the shared lock while
