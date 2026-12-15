@@ -164,17 +164,18 @@ void MainWindow::load_latest_job() {
   }
   const sim::JobRecord* record = session.jobs.record(*id);
   const bool running = record->job.state == sim::JobState::running || record->job.state == sim::JobState::paused;
+  const std::vector<sim::Vector>& vectors = sim::result_vectors(*record);
   if (*id == waveform_job_) {
-    if (waveform_viewer_->update_job(*id, record->vectors, !running) > 0) waveform_notice_ = running ? "Running" : "";
+    if (waveform_viewer_->update_job(*id, vectors, !running) > 0) waveform_notice_ = running ? "Running" : "";
     return;
   }
   waveform_job_ = *id;
   waveform_viewer_->clear();
   waveform_notice_ = running ? "Running: live traces" : "";
-  for (std::size_t i = 1; i < record->vectors.size() && waveform_viewer_->size() < kAutoTraces; ++i) {
-    (void)waveform_viewer_->add(*id, record->options.corner, record->vectors, record->vectors[i].name);
+  for (std::size_t i = 1; i < vectors.size() && waveform_viewer_->size() < kAutoTraces; ++i) {
+    (void)waveform_viewer_->add(*id, record->options.corner, vectors, vectors[i].name);
   }
-  (void)waveform_viewer_->update_job(*id, record->vectors, !running);
+  (void)waveform_viewer_->update_job(*id, vectors, !running);
 }
 
 void MainWindow::refresh_waveforms() {
@@ -220,7 +221,7 @@ void MainWindow::select_waveform_trace(std::size_t trace) {
 
 void MainWindow::add_probed_vectors(const std::vector<std::string>& vectors) {
   const sim::JobRecord* record = ctx_.editor().sim.jobs.record(waveform_job_);
-  const std::vector<sim::Vector>& plot = record != nullptr ? record->vectors : waveform_stored_;
+  const std::vector<sim::Vector>& plot = record != nullptr ? sim::result_vectors(*record) : waveform_stored_;
   const std::string corner = record != nullptr ? record->options.corner : std::string{};
   for (const std::string& v : vectors) {
     const WaveformViewer::Added added = waveform_viewer_->add(waveform_job_, corner, plot, v);

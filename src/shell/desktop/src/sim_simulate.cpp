@@ -63,7 +63,7 @@ bool shown(const sim::JobRecord& record) {
     case sim::JobState::completed:
     case sim::JobState::cancelled:
     case sim::JobState::failed:
-      return !record.vectors.empty();
+      return !sim::result_vectors(record).empty();
     default:
       return false;
   }

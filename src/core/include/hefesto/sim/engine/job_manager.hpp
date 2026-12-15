@@ -84,6 +84,9 @@
 // run-set point's deck copies from its run set's), submit reads the
 // deck's resistor edges into Job::resistors (sim::read_resistor_edges) and
 // a completed job keeps a shared copy of its vectors in Job::vectors.
+// Since M9 R10 (sim-bench) the completed job's vectors are moved there, not
+// copied: read them with result_vectors(), which also gives the vectors of
+// a job that did not complete (JobRecord::vectors).
 //
 // Owner: SIMENG.
 
@@ -191,7 +194,9 @@ struct JobRecord {
   std::vector<std::string> errors;             // the error-stream lines (prefix removed), the last 50
   std::optional<std::string> first_error;      // the first error-stream line that starts with `Error`
   std::vector<diag::Diagnostic> diagnostics;   // set when the job failed
-  std::vector<Vector> vectors;                 // the final (or partial) vectors
+  /// The partial vectors of a job that did not complete; a completed job's
+  /// final vectors are in job.vectors (M9 R10). Read through result_vectors().
+  std::vector<Vector> vectors;
   std::uint64_t engine = 0;                    // which engine ran it (1 = the first engine started)
   double progress = 0.0;                       // M9 R2: "Progress reporting", 0..1
   std::string status;                          // M9 R2: the last status string of the engine
@@ -206,6 +211,13 @@ struct JobRecord {
   std::optional<std::chrono::system_clock::time_point> started;
   std::optional<std::chrono::system_clock::time_point> finished;
 };
+
+/// Added in M9 R10 (sim-bench): a job's final vectors, Job::vectors once it
+/// completed (shared, never copied: a 1 000-node `tran` result is ~40 MB),
+/// else JobRecord::vectors (partial or none).
+[[nodiscard]] inline const std::vector<Vector>& result_vectors(const JobRecord& rec) noexcept {
+  return rec.job.vectors != nullptr ? *rec.job.vectors : rec.vectors;
+}
 
 class JobManager {
  public:

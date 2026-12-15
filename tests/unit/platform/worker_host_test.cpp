@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <fcntl.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -306,4 +307,23 @@ TEST_CASE("Worker program found beside the host, else in the build tree's simd f
     CHECK(hefesto::cli::resolve_worker_program("/opt/x/hefesto-simd", cli_dir, exists) == "/opt/x/hefesto-simd");
     CHECK(hefesto::cli::resolve_worker_program("hefesto-simd", "", exists) == "hefesto-simd");
   }
+}
+
+// M9 R10 (sim-bench, PR #190): the worker's result pipe had Linux's 64 KiB
+// default, so a 40 MB rc1000 result took ~1 600 voluntary context switches.
+// The host now asks for 1 MiB where the system allows it.
+TEST_CASE("The worker's frame pipe is widened where the system allows it",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  int fds[2] = {-1, -1};
+  REQUIRE(::pipe(fds) == 0);
+  const int size = hefesto::cli::widen_pipe(fds[0]);
+#if defined(F_GETPIPE_SZ)
+  CHECK(size >= hefesto::cli::kWorkerPipeBytes);
+  CHECK(::fcntl(fds[1], F_GETPIPE_SZ) == size);
+#else
+  CHECK(size == 0);  // no F_SETPIPE_SZ: the pipe keeps its default
+#endif
+  ::close(fds[0]);
+  ::close(fds[1]);
+  CHECK(hefesto::cli::widen_pipe(-1) == 0);
 }

@@ -409,8 +409,8 @@ TEST_CASE("Cancel a transient run: a running or paused worker job ends as cancel
   REQUIRE(poll_until(jobs, running, sim::JobState::running));
   REQUIRE(jobs.cancel(running).ok());
   REQUIRE(poll_until(jobs, running, sim::JobState::cancelled));
-  REQUIRE(jobs.record(running)->vectors.size() == 2);
-  CHECK(jobs.record(running)->vectors[1].real.size() == 5);
+  REQUIRE(sim::result_vectors(*jobs.record(running)).size() == 2);
+  CHECK(sim::result_vectors(*jobs.record(running))[1].real.size() == 5);
 
   const sim::JobId paused = submit_hold(jobs);
   REQUIRE(poll_until(jobs, paused, sim::JobState::running));
@@ -418,7 +418,7 @@ TEST_CASE("Cancel a transient run: a running or paused worker job ends as cancel
   REQUIRE(poll_until(jobs, paused, sim::JobState::paused));
   REQUIRE(jobs.cancel(paused).ok());
   CHECK(jobs.state(paused) == sim::JobState::cancelled);
-  CHECK(jobs.record(paused)->vectors.size() == 2);
+  CHECK(sim::result_vectors(*jobs.record(paused)).size() == 2);
   CHECK(jobs.active() == 0);
   CHECK(jobs.engines_started() == 1);  // the worker stayed healthy
 }

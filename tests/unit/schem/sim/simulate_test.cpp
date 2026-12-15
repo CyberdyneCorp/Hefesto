@@ -134,8 +134,8 @@ TEST_CASE("schematic simulate runs the active testbench as a job", TABLE SOURCE)
     const sim::JobRecord* rec = b.record(id);
     REQUIRE(rec != nullptr);
     CHECK(rec->job.state == sim::JobState::completed);
-    REQUIRE(rec->vectors.size() == 1);
-    CHECK(rec->vectors[0].real == std::vector<double>{1.2});
+    REQUIRE(sim::result_vectors(*rec).size() == 1);
+    CHECK(sim::result_vectors(*rec)[0].real == std::vector<double>{1.2});
     CHECK(b.host.loads == 1);
     // The deck is the schematic's netlist, stored like `sim run -wait`'s.
     const std::string deck = b.s.folder().read("sim/" + id + "/deck.spice");
@@ -375,7 +375,7 @@ TEST_CASE("Simulate an IHP testbench", SOURCE) {
     (void)jobs.poll_for(std::chrono::milliseconds(5));
   }
   CHECK(jobs.state(id.value()) == sim::JobState::completed);
-  CHECK_FALSE(jobs.record(id.value())->vectors.empty());
+  CHECK_FALSE(sim::result_vectors(*jobs.record(id.value())).empty());
 }
 
 // R5-4 (c) interim, kept for xschem-compat OFF: Hefesto's formats (a

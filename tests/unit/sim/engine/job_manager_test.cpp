@@ -331,6 +331,29 @@ const sim::PoolInputs kThreeWorkers{8, 32 * kGiB, 4 * kGiB + kMiB, std::nullopt}
 
 }  // namespace
 
+// Regression (M9 R10 sim-bench, PR #190): a completed job's vectors were
+// copied into Job::vectors (~40 MB and ~10 000 fresh pages for rc1000).
+// They are moved there; result_vectors() reads them, JobRecord::vectors
+// keeps only a job's partial vectors.
+TEST_CASE("A completed job's vectors are shared with Job::vectors, not copied",
+          "[cap:simulation-analyses-and-results][req:Job lifecycle]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* ok");
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(rec != nullptr);
+  REQUIRE(rec->job.state == sim::JobState::completed);
+  REQUIRE(rec->job.vectors != nullptr);
+  CHECK(rec->vectors.empty());
+  CHECK(&sim::result_vectors(*rec) == rec->job.vectors.get());
+  REQUIRE(sim::result_vectors(*rec).size() == 1);
+  CHECK(sim::result_vectors(*rec)[0].name == "v(out)");
+  sim::JobRecord partial;
+  partial.vectors = {sim::Vector{"time", "time", false, {0.0}, {}}};
+  CHECK(&sim::result_vectors(partial) == &partial.vectors);
+}
+
 TEST_CASE("A job goes queued, loading, running, completed and keeps its vectors",
           "[cap:simulation-analyses-and-results][req:Job lifecycle]") {
   FakeHost host;
@@ -341,8 +364,8 @@ TEST_CASE("A job goes queued, loading, running, completed and keeps its vectors"
   const sim::JobRecord* rec = jobs.record(id);
   REQUIRE(rec != nullptr);
   CHECK(rec->job.state == sim::JobState::completed);
-  REQUIRE(rec->vectors.size() == 1);
-  CHECK(rec->vectors[0].name == "v(out)");
+  REQUIRE(sim::result_vectors(*rec).size() == 1);
+  CHECK(sim::result_vectors(*rec)[0].name == "v(out)");
   CHECK(rec->log == std::vector<sim::LogLine>{{false, "Note: no compatibility mode selected"}});
   CHECK(rec->diagnostics.empty());
 }
@@ -376,7 +399,7 @@ TEST_CASE("Convergence failure: an Error line fails the job and keeps the partia
   const sim::JobRecord* rec = jobs.record(id);
   CHECK(rec->job.state == sim::JobState::failed);
   CHECK(has_code(*rec, "SIM-ENGINE-032", "Error: Timestep too small"));
-  CHECK(rec->vectors.size() == 1);
+  CHECK(sim::result_vectors(*rec).size() == 1);
   // Not a fault: the engine is healthy and reused.
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
@@ -606,7 +629,7 @@ TEST_CASE("Cancel, pause and resume follow the job states",
   REQUIRE(jobs.cancel(running).ok());
   settle(jobs);
   CHECK(jobs.state(running) == sim::JobState::cancelled);
-  CHECK(jobs.record(running)->vectors.size() == 1);  // the partial result
+  CHECK(sim::result_vectors(*jobs.record(running)).size() == 1);  // the partial result
   CHECK(jobs.cancel(running).error().code == "SIM-ENGINE-035");
   CHECK(jobs.cancel("nope").error().code == "SIM-ENGINE-034");
   CHECK(host.loads.size() == 1);  // the cancelled queued job never reached the engine
@@ -625,7 +648,7 @@ TEST_CASE("Cancel a transient run: the halt ends the job as cancelled and frees 
   REQUIRE(jobs.cancel(id).ok());
   settle(jobs);
   CHECK(jobs.state(id) == sim::JobState::cancelled);
-  CHECK(jobs.record(id)->vectors.size() == 1);
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
 }
@@ -643,7 +666,7 @@ TEST_CASE("Cancel a paused job: it ends at once as cancelled with the vectors of
   REQUIRE(jobs.state(id) == sim::JobState::paused);
   REQUIRE(jobs.cancel(id).ok());
   CHECK(jobs.state(id) == sim::JobState::cancelled);
-  CHECK(jobs.record(id)->vectors.size() == 1);
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);
   settle(jobs);
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
@@ -763,7 +786,7 @@ TEST_CASE("A worker flooding state frames cannot grow the event queue and the jo
   settle(jobs);
   CHECK(jobs.peak_queued_events() <= sim::kMaxQueuedStateEvents + 8);
   CHECK(jobs.state(id) == sim::JobState::completed);
-  CHECK(jobs.record(id)->vectors.size() == 1);
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
 }
@@ -909,7 +932,7 @@ TEST_CASE("Cancel after the run started but before the loader returned cancels t
   host.open_gate();
   settle(jobs);
   CHECK(jobs.state(id) == sim::JobState::cancelled);
-  CHECK(jobs.record(id)->vectors.size() == 1);  // the partial result
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);  // the partial result
   CHECK(host.cancels == 1);
   CHECK(jobs.active() == 0);
 }
@@ -1038,7 +1061,7 @@ TEST_CASE("A run whose streamed data passes the result budget fails and keeps it
   CHECK(has_code(*rec, "SIM-RESULT-011", "result memory budget exceeded (8000 > 4000)"));
   CHECK(rec->budget_exceeded == 8000);
   CHECK(rec->partial);
-  CHECK_FALSE(rec->vectors.empty());
+  CHECK_FALSE(sim::result_vectors(*rec).empty());
   CHECK(host.cancels == 1);
   CHECK(jobs.engines_started() == 1);
   // The engine is healthy: the next job reuses it.
@@ -1082,7 +1105,7 @@ TEST_CASE("Final vectors above the result budget fail the job with the budget di
     CHECK(rec->partial == (state == sim::JobState::failed));
     CHECK(has_code(*rec, "SIM-RESULT-011", "result memory budget exceeded (16000 > 15999)") ==
           (state == sim::JobState::failed));
-    CHECK(rec->vectors.size() == 1);
+    CHECK(sim::result_vectors(*rec).size() == 1);
   }
 }
 

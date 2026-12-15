@@ -57,8 +57,8 @@ PointData job_data(Call& call, const JobId& job) {
     for (const LogLine& l : rec->log) {
       d.log.push_back(l.text);
     }
-    if (!rec->vectors.empty()) {
-      d.vectors = rec->vectors;
+    if (!result_vectors(*rec).empty()) {
+      d.vectors = result_vectors(*rec);
       return d;
     }
   }
@@ -598,7 +598,7 @@ bool store_point(Call& call, const RunSet& rs, std::size_t i, const RunSetEvalua
   const PreparedDeck point_deck = deck.ok() ? std::move(deck.value()) : rs.context.base;
   const bool failed = rec->job.state != JobState::completed;
   const bool failed_spec = !e.points.rows[i].pass && !failed;
-  const std::vector<Vector> kept = retained_vectors(keep, rec->vectors, referenced);
+  const std::vector<Vector> kept = retained_vectors(keep, result_vectors(*rec), referenced);
   const bool raw = keeps_raw(keep, rs.points[i], failed, failed_spec);
   return store_point_files(call.ctx.services().files, folder / ("p" + std::to_string(i)), *rec, point_deck,
                            raw ? &kept : nullptr);

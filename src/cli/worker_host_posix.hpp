@@ -31,6 +31,17 @@ namespace hefesto::cli {
 [[nodiscard]] std::string resolve_worker_program(const std::string& program, const std::string& exe_dir,
                                                  const std::function<bool(const std::string&)>& exists);
 
+/// Added in M9 R10 (sim-bench): the capacity asked for the pipe a worker
+/// writes its frames to. Linux's default of 64 KiB made a 40 MB result
+/// (rc1000) cost ~600 writer/reader round trips and ~1 200 context switches;
+/// 1 MiB is the default `fs.pipe-max-size` an unprivileged process may set.
+inline constexpr int kWorkerPipeBytes = 1 << 20;
+
+/// Raises the capacity of the pipe `fd` to kWorkerPipeBytes where the
+/// system allows it (Linux F_SETPIPE_SZ). Returns the capacity now set, or
+/// 0 where the call is unavailable or refused (the pipe keeps its default).
+int widen_pipe(int fd) noexcept;
+
 class PosixWorkerHost final : public platform::WorkerHost {
  public:
   /// Ignores SIGPIPE for the process.

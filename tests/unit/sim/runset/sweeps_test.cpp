@@ -470,7 +470,7 @@ TEST_CASE("runset.json, base.spice and points.csv are written in point order",
   REQUIRE(runner.start().ok());
   run_to_end(jobs, runner);
   const auto rows = sim::point_results(rs, jobs, [](const sim::JobRecord& r) {
-    return std::vector<std::optional<double>>{r.vectors.at(1).real.at(0)};
+    return std::vector<std::optional<double>>{sim::result_vectors(r).at(1).real.at(0)};
   });
   platform::MemoryFileSystem fs;
   const platform::Path folder{"/p/simulations/tb/20261127-120000-tb-rs"};
@@ -568,7 +568,7 @@ TEST_CASE("Out-of-order completion", "[cap:simulation-sweeps][req:Results in poi
     REQUIRE(runner.start().ok());
     run_to_end(jobs, runner);
     const auto rows = sim::point_results(rs, jobs, [](const sim::JobRecord& r) {
-      return std::vector<std::optional<double>>{r.vectors.at(1).real.at(0)};
+      return std::vector<std::optional<double>>{sim::result_vectors(r).at(1).real.at(0)};
     });
     for (std::size_t i = 0; i < rows.size(); ++i) {
       CHECK(rows[i].index == i);

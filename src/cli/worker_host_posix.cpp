@@ -101,6 +101,20 @@ bool make_pipe(std::array<int, 2>& fds) {
 #endif
 }
 
+}  // namespace
+
+int widen_pipe(int fd) noexcept {
+#if defined(F_SETPIPE_SZ)
+  const int size = ::fcntl(fd, F_SETPIPE_SZ, kWorkerPipeBytes);
+  return size > 0 ? size : 0;
+#else
+  (void)fd;
+  return 0;
+#endif
+}
+
+namespace {
+
 // Reads exactly `size` bytes; false on end of file or error.
 bool read_exact(int fd, std::byte* data, std::size_t size) {
   while (size > 0) {
@@ -404,6 +418,7 @@ diag::Outcome<std::unique_ptr<WorkerChannel>> PosixWorkerHost::start(const Worke
     }
     return start_error(program, "create pipes for", error);
   }
+  (void)widen_pipe(out[0]);  // the worker's frames, results included
   SpawnSetup setup;
   if (const int chdir_error = setup.configure(in[0], out[1], spec.job_dir); chdir_error != 0) {
     for (int& fd : in) {

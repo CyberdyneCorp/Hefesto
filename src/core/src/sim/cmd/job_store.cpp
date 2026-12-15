@@ -60,11 +60,12 @@ std::string deck_title(const PreparedDeck& deck) {
 
 /// The job's plot as job.json lists it: names and types, no data.
 std::vector<Plot> plot_headers(const JobRecord& rec) {
-  if (rec.vectors.empty()) {
+  const std::vector<Vector>& vectors = result_vectors(rec);
+  if (vectors.empty()) {
     return {};
   }
-  Plot plot{cmdimpl::plot_name(rec.vectors), {}};
-  for (const Vector& v : rec.vectors) {
+  Plot plot{cmdimpl::plot_name(vectors), {}};
+  for (const Vector& v : vectors) {
     plot.vectors.push_back(Vector{v.name, v.type, v.complex, {}, {}});
   }
   return {std::move(plot)};
@@ -192,8 +193,9 @@ bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDec
   (void)store.files->create_directories(folder);
   bool ok = store.files->write_atomic(folder / "log.txt", log_of(rec)).ok();
   ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
-  const bool has_vectors = !rec.vectors.empty();
-  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(rec.vectors), rec.vectors).ok();
+  const std::vector<Vector>& vectors = result_vectors(rec);
+  const bool has_vectors = !vectors.empty();
+  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(vectors), vectors).ok();
   ok = (!has_vectors || raw_ok) && ok;
   ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
   raw = raw_ok ? folder / "result.raw" : platform::Path{};

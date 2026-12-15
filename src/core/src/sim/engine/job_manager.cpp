@@ -638,7 +638,9 @@ struct JobManager::Impl {
     rec.partial = rec.job.state != JobState::completed && !rec.vectors.empty();
     if (rec.job.state == JobState::completed) {
       rec.progress = 1.0;
-      rec.job.vectors = std::make_shared<const std::vector<Vector>>(rec.vectors);  // M9 R5
+      // M9 R5; since M9 R10 moved, not copied (result_vectors reads it).
+      rec.job.vectors = std::make_shared<const std::vector<Vector>>(std::move(rec.vectors));
+      rec.vectors.clear();
     }
     slot.job.reset();  // a healthy engine is reused
   }
