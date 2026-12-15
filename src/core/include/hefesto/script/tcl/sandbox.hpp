@@ -167,6 +167,8 @@ class SandboxedFileSystem final : public platform::FileSystem {
   [[nodiscard]] diag::Outcome<std::string> read(const platform::Path& path) override;
   [[nodiscard]] diag::Outcome<std::string> read_at_most(const platform::Path& path, std::size_t max_bytes) override;
   [[nodiscard]] diag::Status write_atomic(const platform::Path& path, std::string_view data) override;
+  [[nodiscard]] diag::Status write_atomic_stream(const platform::Path& path,
+                                                 const platform::ChunkProducer& produce) override;
   [[nodiscard]] diag::Status append(const platform::Path& path, std::string_view data) override;
   [[nodiscard]] bool exists(const platform::Path& path) override;
   [[nodiscard]] diag::Outcome<std::uint64_t> size(const platform::Path& path) override;

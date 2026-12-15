@@ -233,8 +233,12 @@ bool store_point_files(platform::FileSystem& files, const platform::Path& folder
   if (raw_vectors != nullptr && !raw_vectors->empty()) {
     RawWriteOptions options;
     options.title = rec.job.id;
-    auto text = render_raw(plot_name(*raw_vectors), *raw_vectors, options);
-    ok = text.ok() && files.write_atomic(folder / "result.raw", text.value()).ok() && ok;
+    const std::string name = plot_name(*raw_vectors);
+    const bool valid = check_raw_plot(name, *raw_vectors).ok();
+    const auto produce = [&](const platform::ChunkSink& sink) {
+      return stream_raw(name, *raw_vectors, options, sink).ok();
+    };
+    ok = valid && files.write_atomic_stream(folder / "result.raw", produce).ok() && ok;
   }
   return files.write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
 }

@@ -48,6 +48,18 @@ struct RawWriteOptions {
 [[nodiscard]] diag::Outcome<std::string> render_raw(std::string_view name, const std::vector<Vector>& vectors,
                                                     const RawWriteOptions& options);
 
+/// SIM-RESULT-004 when render_raw(name, vectors, ...) would fail; nothing
+/// is rendered.
+[[nodiscard]] diag::Status check_raw_plot(std::string_view name, const std::vector<Vector>& vectors);
+
+/// Added in M9 R10 (sim-bench): the same bytes as render_raw(name, vectors,
+/// options), streamed into `sink` as the header and then pieces of at most
+/// ~1 MiB of data from one reused buffer, so a large result (~40 MB for a
+/// 1 000-node `tran`) is never built as one string. SIM-RESULT-004 as
+/// render_raw (before any piece); SIM-RESULT-009 when the sink refuses one.
+[[nodiscard]] diag::Status stream_raw(std::string_view name, const std::vector<Vector>& vectors,
+                                      const RawWriteOptions& options, const platform::ChunkSink& sink);
+
 /// Parses a raw file of one or more plots, binary or ASCII. `name` prefixes
 /// the diagnostics (`<name>:<line>: expected "No. Points:"`, `<name>: binary
 /// data ends after point K of N`). A file whose data would take more than

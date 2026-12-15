@@ -10,8 +10,10 @@
 //
 // This is the only Hefesto file that includes sharedspice.h
 // (scripts/check_engine_boundary.py, rule 3). Every string and array that
-// ngspice hands over is copied before the callback or call returns; nothing
-// allocated by ngspice is freed here and ngspice frees nothing of ours.
+// ngspice hands over is copied before the callback or call returns (the
+// final vectors by the sink, which encodes them while ngspice's
+// reallocation lock is held); nothing allocated by ngspice is freed here and
+// ngspice frees nothing of ours.
 //
 // Owner: SIMD.
 
@@ -358,48 +360,52 @@ int api_clear(hefesto_engine* engine) {
   return HEFESTO_ENGINE_OK;
 }
 
-// One vector, copied out of ngspice.
-struct VectorCopy {
-  std::string name;
-  std::string type;
-  bool complex = false;
+// The complex parts of one vector, split into real and imaginary arrays;
+// reused across the vectors of one api_vectors call.
+struct ComplexSplit {
   std::vector<double> real;
   std::vector<double> imag;
 };
 
-// Copies the data of `info` (called while reallocation is locked).
-void copy_data(const vector_info& info, VectorCopy& out) {
+// Hands `info` to the sink (called while reallocation is locked). A real
+// vector is passed straight from ngspice's array, which the sink encodes
+// into its frames before it returns (M9 R10 sim-bench: a 1 000-node `tran`
+// result is ~40 MB, and the copy into a fresh buffer per vector came before
+// the frame's own copy); a complex one is split into `split` first.
+void send_data(const vector_info& info, ComplexSplit& split, void* user, hefesto_engine_vector_sink sink) {
   const auto length = static_cast<std::size_t>(info.v_length);
-  out.name = info.v_name != nullptr ? info.v_name : "";
-  out.type = type_name(info.v_type);
-  out.complex = (info.v_flags & kComplexFlag) != 0 && info.v_compdata != nullptr;
-  if (out.complex) {
-    out.real.resize(length);
-    out.imag.resize(length);
+  hefesto_engine_vector out{info.v_name != nullptr ? info.v_name : "", type_name(info.v_type), 0, length, nullptr,
+                            nullptr};
+  if ((info.v_flags & kComplexFlag) != 0 && info.v_compdata != nullptr) {
+    split.real.resize(length);
+    split.imag.resize(length);
     for (std::size_t i = 0; i < length; ++i) {
-      out.real[i] = info.v_compdata[i].cx_real;
-      out.imag[i] = info.v_compdata[i].cx_imag;
+      split.real[i] = info.v_compdata[i].cx_real;
+      split.imag[i] = info.v_compdata[i].cx_imag;
     }
+    out.complex = 1;
+    out.real = split.real.data();
+    out.imag = split.imag.data();
   } else if (info.v_realdata != nullptr) {
-    out.real.assign(info.v_realdata, info.v_realdata + length);
+    out.real = info.v_realdata;
   } else {
-    out.real.assign(length, 0.0);
+    split.real.assign(length, 0.0);
+    out.real = split.real.data();
   }
+  sink(user, &out);
 }
 
-// Copies one vector while reallocation is locked (simulation-engine-embedding
-// "Reading vectors during a run"): ngGet_Vec_Info's pointers are read only
-// inside the lock.
-bool copy_vector(const std::string& full_name, VectorCopy& out) {
+// Sends one vector while reallocation is locked (simulation-engine-embedding
+// "Reading vectors during a run"): ngGet_Vec_Info's pointers are read, and
+// the sink runs, only inside the lock.
+void send_vector(const std::string& full_name, ComplexSplit& split, void* user, hefesto_engine_vector_sink sink) {
   std::string query = full_name;
   ngSpice_LockRealloc();
   const pvector_info info = ngGet_Vec_Info(query.data());
-  const bool found = info != nullptr && info->v_length >= 0;
-  if (found) {
-    copy_data(*info, out);
+  if (info != nullptr && info->v_length >= 0) {
+    send_data(*info, split, user, sink);
   }
   ngSpice_UnlockRealloc();
-  return found;
 }
 
 // The current plot's vector names, copied ("const" has none of the job's).
@@ -423,14 +429,9 @@ int api_vectors(hefesto_engine* engine, void* user, hefesto_engine_vector_sink s
     return fail(engine, "the engine is faulted");
   }
   std::string plot;
+  ComplexSplit split;
   for (const std::string& vector : vector_names(plot)) {
-    VectorCopy copy;
-    if (!copy_vector(plot + "." + vector, copy)) {
-      continue;
-    }
-    const hefesto_engine_vector out{copy.name.c_str(), copy.type.c_str(), copy.complex ? 1 : 0, copy.real.size(),
-                                    copy.real.data(),   copy.complex ? copy.imag.data() : nullptr};
-    sink(user, &out);
+    send_vector(plot + "." + vector, split, user, sink);
   }
   return HEFESTO_ENGINE_OK;
 }

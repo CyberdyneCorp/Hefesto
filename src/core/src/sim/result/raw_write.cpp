@@ -54,7 +54,8 @@ bool any_complex(const PlotView& plot) {
 
 double imag_at(const Vector& v, std::size_t i) { return v.complex && i < v.imag.size() ? v.imag[i] : 0.0; }
 
-void header(std::string& out, const PlotView& plot, const RawWriteOptions& options, bool complex) {
+std::string header(const PlotView& plot, const RawWriteOptions& options, bool complex) {
+  std::string out;
   out += "Title: " + options.title + "\n";
   out += "Date: " + (options.date.empty() ? now_asctime() : options.date) + "\n";
   if (!options.command.empty()) {
@@ -69,6 +70,7 @@ void header(std::string& out, const PlotView& plot, const RawWriteOptions& optio
     const Vector& v = plot.vectors[i];
     out += "\t" + std::to_string(i) + "\t" + display_name(v) + "\t" + (v.type.empty() ? "notype" : v.type) + "\n";
   }
+  return out;
 }
 
 // Stores `value` as 8 little-endian bytes at `at`.
@@ -79,38 +81,54 @@ void store_le(char* at, double value) {
   }
 }
 
-// sim-bench overhead: a 1 000-node `tran` result is ~40 MB, written point by
-// point from one array per vector. The block is sized once and filled in
-// runs of kPointBlock points per vector, so the reads stay sequential and the
-// strided writes stay within a cache-sized window.
-void binary_data(std::string& out, const PlotView& plot, bool complex) {
-  constexpr std::size_t kPointBlock = 256;
-  const std::size_t points = plot.vectors.front().real.size();
+// The largest piece handed to a sink: the result is streamed in blocks of
+// about this size, never built whole (M9 R10 sim-bench: a 1 000-node `tran`
+// result is ~40 MB, and a fresh 40 MB buffer costs ~10 000 page faults).
+constexpr std::size_t kBlockBytes = std::size_t{1} << 20U;
+
+// Points [first, last) of the binary block, point-major, into `data`. Each
+// vector's column is filled in turn, so the reads stay sequential and the
+// strided writes stay within the block.
+void fill_block(char* data, const PlotView& plot, bool complex, std::size_t first, std::size_t last) {
   const std::size_t width = complex ? 16U : 8U;
   const std::size_t stride = plot.vectors.size() * width;
-  out += "Binary:\n";
-  const std::size_t start = out.size();
-  out.resize(start + points * stride);
-  char* data = out.data() + start;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-  for (std::size_t first = 0; first < points; first += kPointBlock) {
-    const std::size_t last = std::min(points, first + kPointBlock);
-    for (std::size_t k = 0; k < plot.vectors.size(); ++k) {
-      const Vector& v = plot.vectors[k];
-      char* column = data + k * width;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-      for (std::size_t p = first; p < last; ++p) {
-        char* at = column + p * stride;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-        store_le(at, v.real[p]);
-        if (complex) {
-          store_le(at + 8, imag_at(v, p));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-        }
+  for (std::size_t k = 0; k < plot.vectors.size(); ++k) {
+    const Vector& v = plot.vectors[k];
+    char* column = data + k * width;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    for (std::size_t p = first; p < last; ++p) {
+      char* at = column + (p - first) * stride;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+      store_le(at, v.real[p]);
+      if (complex) {
+        store_le(at + 8, imag_at(v, p));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
       }
     }
   }
 }
 
-void ascii_data(std::string& out, const PlotView& plot, bool complex) {
+// The binary block in pieces of at most kBlockBytes (at least one point),
+// one reused buffer.
+bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
   const std::size_t points = plot.vectors.front().real.size();
-  out += "Values:\n";
+  const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
+  const std::size_t block_points = std::max<std::size_t>(1, kBlockBytes / stride);
+  if (!sink("Binary:\n")) {
+    return false;
+  }
+  std::string block;
+  for (std::size_t first = 0; first < points; first += block_points) {
+    const std::size_t last = std::min(points, first + block_points);
+    block.resize((last - first) * stride);
+    fill_block(block.data(), plot, complex, first, last);
+    if (!sink(block)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool ascii_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
+  const std::size_t points = plot.vectors.front().real.size();
+  std::string out = "Values:\n";
   for (std::size_t p = 0; p < points; ++p) {
     out += " " + std::to_string(p);
     for (const Vector& v : plot.vectors) {
@@ -121,7 +139,14 @@ void ascii_data(std::string& out, const PlotView& plot, bool complex) {
       out += "\n";
     }
     out += "\n";
+    if (out.size() >= kBlockBytes) {
+      if (!sink(out)) {
+        return false;
+      }
+      out.clear();
+    }
   }
+  return sink(out);
 }
 
 diag::Status check_plot(const PlotView& plot) {
@@ -139,6 +164,15 @@ diag::Status check_plot(const PlotView& plot) {
   return diag::Done{};
 }
 
+// A checked plot into the sink; false when the sink refused a piece.
+bool stream_plot(const PlotView& plot, const RawWriteOptions& options, const platform::ChunkSink& sink) {
+  const bool complex = any_complex(plot);
+  if (!sink(header(plot, options, complex))) {
+    return false;
+  }
+  return options.binary ? binary_data(plot, complex, sink) : ascii_data(plot, complex, sink);
+}
+
 }  // namespace
 
 std::string display_name(const Vector& vector) {
@@ -154,17 +188,22 @@ std::string display_name(const Vector& vector) {
 
 namespace {
 
+// The binary size of a checked plot (no header), to size a rendered string once.
+std::size_t data_bytes(const PlotView& plot) {
+  return plot.vectors.front().real.size() * plot.vectors.size() * (any_complex(plot) ? 16U : 8U);
+}
+
 diag::Status append_plot(std::string& out, const PlotView& plot, const RawWriteOptions& options) {
   if (diag::Status ok = check_plot(plot); !ok.ok()) {
     return ok;
   }
-  const bool complex = any_complex(plot);
-  header(out, plot, options, complex);
   if (options.binary) {
-    binary_data(out, plot, complex);
-  } else {
-    ascii_data(out, plot, complex);
+    out.reserve(out.size() + data_bytes(plot) + 4096U);
   }
+  (void)stream_plot(plot, options, [&out](std::string_view piece) {
+    out.append(piece);
+    return true;
+  });
   return diag::Done{};
 }
 
@@ -187,6 +226,22 @@ diag::Outcome<std::string> render_raw(std::string_view name, const std::vector<V
     return ok.error();
   }
   return out;
+}
+
+diag::Status check_raw_plot(std::string_view name, const std::vector<Vector>& vectors) {
+  return check_plot(PlotView{name, vectors});
+}
+
+diag::Status stream_raw(std::string_view name, const std::vector<Vector>& vectors, const RawWriteOptions& options,
+                        const platform::ChunkSink& sink) {
+  const PlotView plot{name, vectors};
+  if (diag::Status ok = check_plot(plot); !ok.ok()) {
+    return ok;
+  }
+  if (!stream_plot(plot, options, sink)) {
+    return diag::make("SIM-RESULT-009", "the raw file of plot " + std::string{name} + " could not be written");
+  }
+  return diag::Done{};
 }
 
 }  // namespace hefesto::sim
