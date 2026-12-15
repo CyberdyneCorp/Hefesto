@@ -1180,18 +1180,6 @@ jobs:
             /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/node \
             /opt/microsoft /opt/google /usr/lib/jvm
           df -h /
-      # Since M13 tapeout round 2 the ASan compile of the tapeout tests starves the
-      # 16 GB runner and it drops off ("lost communication", twice on 2026-12-14/15):
-      # give it 8 GB of swap.
-      - name: Add swap
-        run: |
-          sudo swapoff -a || true
-          sudo rm -f /mnt/swapfile
-          sudo fallocate -l 8G /mnt/swapfile
-          sudo chmod 600 /mnt/swapfile
-          sudo mkswap /mnt/swapfile
-          sudo swapon /mnt/swapfile
-          free -h
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
