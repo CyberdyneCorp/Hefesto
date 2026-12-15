@@ -1208,7 +1208,10 @@ jobs:
           path: .cache/deps
           key: deps-linux-asan-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
           restore-keys: deps-linux-asan-
-      - run: cmake --preset linux-asan
+      # The ASan Debug test executables are large and GNU ld links several at
+      # once: since M13 tapeout round 2 that starves the runner even with swap
+      # (lost communication three times on 2026-12-14/15). Link two at a time.
+      - run: cmake --preset linux-asan -DCMAKE_JOB_POOLS=link=2 -DCMAKE_JOB_POOL_LINK=link
       - run: cmake --build --preset linux-asan
       - run: ctest --preset linux-asan -LE 'golden-slow|golden-gds-rt'
 
