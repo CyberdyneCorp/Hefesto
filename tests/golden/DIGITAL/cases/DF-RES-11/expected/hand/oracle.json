@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "id": "DF-RES-11",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "zoom to a DRC violation",
+      "mode": "unit",
+      "operation": {
+        "scale_um": "0.005",
+        "box_um": [
+          "10.000",
+          "20.000",
+          "10.140",
+          "21.000"
+        ]
+      },
+      "expect": {
+        "area": [
+          2000,
+          4000,
+          2028,
+          4200
+        ],
+        "center": [
+          2014,
+          4100
+        ]
+      }
+    },
+    {
+      "name": "antenna net without DEF",
+      "mode": "unit",
+      "operation": {
+        "nets": [
+          "n1",
+          "n2"
+        ],
+        "def": null
+      },
+      "expect": {
+        "located": [],
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-003",
+            "contains": [
+              "final DEF is needed to locate nets"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "off-grid coordinate",
+      "mode": "unit",
+      "operation": {
+        "scale_um": "0.005",
+        "x_um": [
+          "0.0125",
+          "-0.0125",
+          "0.0175"
+        ]
+      },
+      "expect": {
+        "internal": [
+          3,
+          -3,
+          4
+        ],
+        "diagnostics": [
+          {
+            "code": "DIGITAL-RESULT-002",
+            "contains": []
+          }
+        ]
+      }
+    }
+  ],
+  "facts": {
+    "rounding": "0.0125 / 0.005 = 2.5 -> 3, -2.5 -> -3, 3.5 -> 4 (round half away from zero); one warning per report",
+    "unit_test": "mapping_test.cpp 'Zoom to a DRC violation', 'Antenna net without DEF', 'Off-grid coordinates round half away from zero, warned once per report'"
+  }
+}

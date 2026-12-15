@@ -1,0 +1,5 @@
+DESIGN_NAME: spm
+VERILOG_FILES: dir::src/*.v
+PNR_SDC_FILE: "dir::src/[ab].v"
+X: [dir::../out.v, pdk_dir::y]
+Y: dir::src/sub/*
