@@ -10,9 +10,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 
@@ -126,6 +130,28 @@ TEST_CASE("a module path is reduced to a sanitized basename", STORE_TAGS) {
   const crash::NullSymbolizer none;
   const auto report = report_of(record, none);
   CHECK(report["frames"][0]["module"] == "lib_odd_.so");
+}
+
+// Regression (fuzz_ops_crash_raw): the crashed build's version is free text
+// in the record and was copied verbatim, so a record with "/.0.1" as its
+// version put a '/' (a path fragment) in the report.
+TEST_CASE("the crashed build's version is sanitized like a basename", STORE_TAGS) {
+  auto record = crash::empty_record();
+  record.body.header.kind = static_cast<std::int32_t>(crash::CrashKind::segv);
+  std::snprintf(record.body.header.app_version.data(), record.body.header.app_version.size(), "/.0.1");
+  const auto checked = crash::validate_raw(std::as_bytes(std::span{&record, 1}));
+  REQUIRE(checked.ok());
+  const crash::NullSymbolizer none;
+  const auto text = crash::build_report(checked.value(), build_info(), none, kId);
+  REQUIRE(text.ok());
+  CHECK(std::count(text.value().begin(), text.value().end(), '/') == 1);  // only "hefesto-crash/1"
+  CHECK(text.value().find('\n') == std::string::npos);
+  const auto report = nlohmann::json::parse(text.value());
+  CHECK(report["app"]["version"] == "_.0.1");
+  CHECK(report["app"]["commit"] == "");
+  // A version with a newline, a quote and a path stays one token.
+  std::snprintf(record.body.header.app_version.data(), record.body.header.app_version.size(), "1.0\n\"/usr/lib\"");
+  CHECK(report_of(record, none)["app"]["version"] == "1.0___usr_lib_");
 }
 
 TEST_CASE("codes are reported without their messages", STORE_TAGS) {
