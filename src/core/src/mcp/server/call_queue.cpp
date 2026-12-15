@@ -36,23 +36,34 @@ CallQueue::~CallQueue() {
 
 std::size_t CallQueue::pending(std::uint64_t connection) const {
   const std::lock_guard lock{mutex_};
+  return pending_locked(connection);
+}
+
+std::size_t CallQueue::pending_locked(std::uint64_t connection) const {
   const auto queued = std::count_if(queue_.begin(), queue_.end(),
                                     [&](const Job& job) { return job.connection == connection; });
   const bool running = running_ && running_->connection == connection;
   return static_cast<std::size_t>(queued) + (running ? 1U : 0U);
 }
 
+void CallQueue::on_call_start(std::function<void()> hook) {
+  const std::lock_guard lock{mutex_};
+  on_start_ = std::move(hook);
+}
+
 diag::Status CallQueue::push(Job job) {
-  if (pending(job.connection) >= limits_.max_pending_per_connection) {
-    return diag::make(codes::kQueueLimit, "Too many requests queued or running on this connection (" +
-                                              std::to_string(limits_.max_pending_per_connection) + ").");
-  }
-  if (mode_ == Mode::immediate) {
-    run_job(std::move(job));
-    return diag::Done{};
-  }
   {
-    const std::lock_guard lock{mutex_};
+    std::unique_lock lock{mutex_};
+    if (pending_locked(job.connection) >= limits_.max_pending_per_connection) {
+      return diag::make(codes::kQueueLimit, "Too many requests queued or running on this connection (" +
+                                                std::to_string(limits_.max_pending_per_connection) + ").");
+    }
+    if (mode_ == Mode::immediate) {
+      start_locked(job);
+      lock.unlock();
+      run_job(std::move(job));
+      return diag::Done{};
+    }
     if (stopping_) {
       return diag::make(codes::kQueueLimit, "The session is shutting down.");
     }
@@ -96,10 +107,20 @@ void CallQueue::check_deadlines() {
   }
 }
 
+void CallQueue::start_locked(const Job& job) {
+  running_ = Running{job.connection, job.id_key, job.cancel, std::nullopt};
+}
+
+// The job is already the running call (start_locked, under the same lock
+// that took it off the queue).
 void CallQueue::run_job(Job job) {
+  std::function<void()> hook;
   {
     const std::lock_guard lock{mutex_};
-    running_ = Running{job.connection, job.id_key, job.cancel, std::nullopt};
+    hook = on_start_;
+  }
+  if (hook) {
+    hook();
   }
   job.run();
   {
@@ -113,12 +134,16 @@ void CallQueue::run_job(Job job) {
   idle_.notify_all();
 }
 
-std::optional<CallQueue::Job> CallQueue::pop_locked() {
+// Takes the oldest queued job and makes it the running call in one step:
+// between leaving the queue and running, a call is never invisible to
+// pending() and cancel().
+std::optional<CallQueue::Job> CallQueue::take_locked() {
   if (queue_.empty()) {
     return std::nullopt;
   }
   Job job = std::move(queue_.front());
   queue_.pop_front();
+  start_locked(job);
   return job;
 }
 
@@ -129,7 +154,7 @@ bool CallQueue::run_next() {
     if (running_) {
       return false;  // a call is running (re-entered from inside a call)
     }
-    job = pop_locked();
+    job = take_locked();
   }
   if (!job) {
     return false;
@@ -147,7 +172,7 @@ void CallQueue::worker_loop() {
       if (stopping_) {
         return;
       }
-      job = pop_locked();
+      job = take_locked();
     }
     if (job) {
       run_job(std::move(*job));
