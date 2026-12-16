@@ -12,7 +12,11 @@
 //     appeared (a sampler thread lists the run directory every 5 ms; the
 //     fake replays fixture files whose modification times are old) to the
 //     poll that counted the step finished (D18: <= 500 ms from
-//     state_out.json to the UI; the UI update itself is the shell's).
+//     state_out.json to the UI; the UI update itself is the shell's). A poll
+//     that counts k more steps takes the k oldest steps the sampler saw,
+//     after a scan of its own: a step the poll saw before the sampler did is
+//     not left for a later poll (perf.yml run 49700008282 reported one at
+//     two poll periods, 500.36 ms, for that reason).
 //
 // Owner: PERF.
 
@@ -26,6 +30,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "hefesto/digital/run/host.hpp"
@@ -64,14 +69,23 @@ class Sampler {
     thread_.join();
   }
 
-  /// The steps that appeared and were not taken yet.
-  std::map<std::string, Clock::time_point> take_new() {
+  /// The appearance times of the `count` oldest steps not taken yet, after a
+  /// scan on the calling thread (a step a poll just counted is seen).
+  std::vector<Clock::time_point> take_oldest(std::size_t count) {
+    scan();
     std::lock_guard lock{mutex_};
-    std::map<std::string, Clock::time_point> out;
+    std::vector<std::pair<Clock::time_point, std::string>> pending;
     for (const auto& [name, at] : seen_) {
-      if (taken_.insert(name).second) {
-        out.emplace(name, at);
+      if (taken_.count(name) == 0) {
+        pending.emplace_back(at, name);
       }
+    }
+    std::sort(pending.begin(), pending.end());
+    pending.resize(std::min(pending.size(), count));
+    std::vector<Clock::time_point> out;
+    for (const auto& [at, name] : pending) {
+      taken_.insert(name);
+      out.push_back(at);
     }
     return out;
   }
@@ -113,10 +127,9 @@ json latency_report(std::vector<double> ms) {
   return j;
 }
 
-/// The latencies of the steps the sampler saw before this poll counted them.
-void add_latencies(Sampler& sampler, Clock::time_point counted, std::vector<double>& out) {
-  for (const auto& [name, appeared] : sampler.take_new()) {
-    (void)name;
+/// The latencies of the `count` steps this poll counted finished.
+void add_latencies(Sampler& sampler, std::size_t count, Clock::time_point counted, std::vector<double>& out) {
+  for (const Clock::time_point appeared : sampler.take_oldest(count)) {
     out.push_back(std::max(0.0, std::chrono::duration<double, std::milli>(counted - appeared).count()));
   }
 }
@@ -143,9 +156,10 @@ json watch_run(const Options& o) {
     const digital::run::WatchUpdate update = watcher.poll();
     poll_cpu += thread_cpu_seconds() - before;
     ++polls;
-    if (update.progress.finished != finished) {
+    if (update.progress.finished > finished) {
+      const Clock::time_point counted = Clock::now();
+      add_latencies(sampler, update.progress.finished - finished, counted, latencies);
       finished = update.progress.finished;
-      add_latencies(sampler, Clock::now(), latencies);
     }
     if (!last) {
       std::this_thread::sleep_for(std::chrono::milliseconds{o.poll_ms});

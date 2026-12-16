@@ -100,6 +100,15 @@ class TimerTest(unittest.TestCase):
         with self.assertRaises(digital_bench.WorkloadError):
             digital_bench.bench_times("BENCH-ERROR import DIGITAL-BLOCK-001: no LEF\n")
 
+    def test_scripts_trust_the_project_pdk(self):
+        # Regression (perf.yml run 49700008282): without --trust-pdk the sky130A startup script is not run
+        # (SCRIPT-TRUST-001), the minimum technology loads and every block import fails (DIGITAL-BLOCK-017).
+        args = digital_bench.parse_args(["--hefesto-cli", "cli", "--bench", "bench", "--pdk-root", "pdks"])
+        argv = digital_bench.Runner(args, Path("work")).script_argv(Path("p"), "puts x\n")
+        trust = argv.index("--trust-pdk")
+        self.assertEqual(argv[trust + 1], "sky130A")
+        self.assertLess(trust, argv.index("-c"))
+
     def test_placements_are_on_a_clear_grid(self):
         lines = digital_bench.placements().splitlines()
         self.assertEqual(len(lines), 50)

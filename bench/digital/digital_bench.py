@@ -120,10 +120,15 @@ class Runner:
         self.pdk_root = str(Path(args.pdk_root).resolve())
         self.work = work
 
+    def script_argv(self, project: Path, body: str) -> list[str]:
+        """hefesto-cli with the project open and the PDK's startup script trusted: without consent the layout
+        opens with the minimum technology and no block of the sky130A project can be imported (DIGITAL-BLOCK-017)."""
+        return [self.cli, "--no-log", f"--pdk-root={self.pdk_root}", "--trust-pdk", PROJECT["pdk"]["variant"],
+                f"--project={project}", "-c", TCL_TIMER + body]
+
     def script(self, project: Path, body: str) -> tuple[dict[str, float], int]:
         """Runs a Tcl script with the project open; its BENCH times and the process's peak resident set."""
-        text, peak, _ = run_measured([self.cli, "--no-log", f"--pdk-root={self.pdk_root}", f"--project={project}",
-                                      "-c", TCL_TIMER + body], self.work)
+        text, peak, _ = run_measured(self.script_argv(project, body), self.work)
         return bench_times(text), peak
 
     def core(self, workload: str, path: Path, *extra: str) -> dict:
