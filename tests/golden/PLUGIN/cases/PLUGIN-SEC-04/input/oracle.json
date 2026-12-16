@@ -6,7 +6,7 @@
     "the command fails after 10 s with `plugin time limit exceeded`",
     "the host stays responsive (the next command runs)"
   ],
-  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.4 merges",
+  "replayed_by": "tests/unit/plugin/script/script_limits_test.cpp 'Runaway loop'",
   "requirements": [
     "Script plugin sandbox"
   ]

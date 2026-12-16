@@ -9,7 +9,7 @@
     "one warning PLUGIN-FAULT-001 naming the plugin",
     "its commands become unknown"
   ],
-  "replayed_by": "pending: replayed at R2 integration once FAULT 12.3 (fixture bad_status) merges",
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'PLUGIN-FLT-02: five consecutive HF_E_INTERNAL disable the plugin for the session'",
   "requirements": [
     "Fault handling"
   ]

@@ -7,7 +7,7 @@
     "the host stays responsive",
     "the plugin's next command runs in a fresh interpreter"
   ],
-  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.3 merges",
+  "replayed_by": "tests/unit/plugin/script/script_limits_test.cpp 'Runaway allocation'",
   "requirements": [
     "Script plugin memory accounting"
   ]

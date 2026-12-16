@@ -416,8 +416,8 @@ def magic_cases_r2() -> list[MagicCase]:
                   ["top.mag"], [DENSITY], perms="layout.read", requires=["density::overlay"],
                   oracle=["top.mag equals Magic's save of the same built-in layout (no overlay exists in Magic)",
                           "the overlay adds no line to top.mag: no property, label or paint (Overlays: never saved)",
-                          f"the plugin side runs `{DENSITY_ON}` (sample 10.6, prefix `density`); replay at "
-                          "integration once OVERLAY and SAMPLES R2 merge"]),
+                          f"the plugin side runs `{DENSITY_ON}` (sample 10.6, prefix `density`); replay in round 3 "
+                          "once SAMPLES 10.6 lands (deferred at R2 integration)"]),
     ]
 
 
@@ -425,7 +425,7 @@ def all_magic_cases() -> list[MagicCase]:
     return [*magic_cases(), *magic_cases_r2()]
 
 
-PENDING = "pending: replayed at R2 integration once {} merges"
+NEXT_ROUND = "pending: replayed in round 3 once {} lands (deferred at R2 integration)"
 
 
 def hand_cases_r2() -> list[HandCase]:  # noqa: PLR0915 (a table)
@@ -437,77 +437,88 @@ def hand_cases_r2() -> list[HandCase]:  # noqa: PLR0915 (a table)
                  ["viafix::stitch fails as an unknown command (CMD-DISPATCH-001)", "the plugin's panels are closed",
                   "the library stays mapped until exit (`/proc/self/maps` on Linux, `vmmap` on macOS)"],
                  f"{unit}/cli/fixture_host_tests.cpp 'Plugin command is one undo step through the runtime' "
-                 "(disable part); panel part " + PENDING.format("PANEL 14.2"),
+                 "(disable part); panel part " + NEXT_ROUND.format("the desktop panel host (PANEL 14.2)"),
                  ["viafix::stitch -layer metal1", "plugin disable org.example.viafix",
                   "catch {viafix::stitch -layer metal1}"]),
         HandCase("PLUGIN-DB-01", api, ["Layout access"],
                  "A background check holds a snapshot of inv; metal1 is painted in inv on the command thread", SPEC,
                  ["the check's rectangle list equals the paint before the edit",
                   "the command thread's edit is visible to a snapshot taken after it"],
-                 f"{unit}/snapshot isolation test (task 9.4); background part " + PENDING.format("THREAD 12.2")),
+                 f"{unit}/snapshot/snapshot_test.cpp 'Snapshot isolation'; background part {unit}/thread/threads_test.cpp "
+                 "'A worker keeps reading its snapshot while the command thread edits'"),
         HandCase("PLUGIN-UI-01", api, ["Panels and views"],
                  "panel-demo on macOS (desktop part): number-field bound to pitch, a button running "
                  "viafix::stitch -pitch $pitch", SPEC,
                  ["the dock panel shows the number field and the button",
                   "pressing the button logs `viafix::stitch -pitch 0.34 -layer metal1` (pitch 0.34)",
                   "the iPadOS simulator part is R4 (task 11.6)"],
-                 PENDING.format("PANEL 14.2 and SAMPLES 10.5 (panel-demo)")),
+                 NEXT_ROUND.format("PANEL 14.2 and SAMPLES 10.5 (panel-demo)")),
         HandCase("PLUGIN-THR-01", api, ["Threading rules"],
                  "posted-mutation: a worker calls run_command(\"paint m1\"), then post_command(\"paint m1\")", SPEC,
                  ["run_command returns HF_E_WRONG_THREAD (-6) and the layout is unchanged",
                   "the posted paint runs later on the command thread as its own undo group",
                   "the posted paint is logged with origin plugin:org.hefesto.samples.posted-mutation"],
-                 PENDING.format("THREAD 12.1 and SAMPLES 10.7 (posted-mutation)")),
+                 f"{unit}/cli/runtime_host_tests.cpp 'Posted command (PLUGIN-THR-01) with posted-mutation'; "
+                 "CTest plugin.sample.posted-mutation"),
         HandCase("PLUGIN-THR-02", api, ["Threading rules"],
                  "A command handler sleeping 3 s on the command thread", SPEC,
                  ["one warning PLUGIN-PERF-001 naming the plugin and the command",
-                  "the command completes with its own result"], PENDING.format("THREAD 12.2")),
+                  "the command completes with its own result"],
+                 f"{unit}/cli/runtime_host_tests.cpp 'PLUGIN-THR-02: a 3 s command handler warns with PLUGIN-PERF-001'"),
         HandCase("PLUGIN-THR-03", api, ["Threading rules"],
                  "viafix::recurse runs itself through run_command 17 levels deep", SPEC,
                  ["levels 1-16 run", "the 17th run_command returns HF_E_RECURSION",
                   "the outer command fails and its undo group is rolled back"],
-                 f"{unit}/bridge nesting test (task 8.4); end to end " + PENDING.format("THREAD 12.1"),
+                 f"{unit}/bridge/run_command_test.cpp 'Nesting is limited to 16 levels'; end to end {unit}/cli/"
+                 "fixture_host_tests.cpp 'Nesting through run_command stops at 16 levels through the runtime "
+                 "(PLUGIN-THR-03)'",
                  ["catch {viafix::recurse -depth 17}"]),
         HandCase("PLUGIN-FLT-01", api, ["Fault handling", "Fault counter and breadcrumbs"],
                  "A native plugin dereferences NULL in viafix::stitch in a child hefesto-cli; the next run reports it",
                  SPEC, ["the child ends abnormally with the breadcrumb open",
                         "the next run names org.example.viafix 1.2.0 and offers to start with it disabled",
                         "plugin::last_breadcrumb() gives the id and version for the crash report"],
-                 PENDING.format("FAULT 12.4")),
+                 f"{unit}/cli/crash_attribution_tests.cpp 'Crash attribution (PLUGIN-FLT-01)'"),
         HandCase("PLUGIN-FLT-02", api, ["Fault handling"],
                  "A plugin returning HF_E_INTERNAL from 5 consecutive callbacks", SPEC,
                  ["the plugin is disabled for the session", "one warning PLUGIN-FAULT-001 naming the plugin",
-                  "its commands become unknown"], PENDING.format("FAULT 12.3 (fixture bad_status)"),
+                  "its commands become unknown"],
+                 f"{unit}/cli/runtime_host_tests.cpp 'PLUGIN-FLT-02: five consecutive HF_E_INTERNAL disable the "
+                 "plugin for the session'",
                  ["badstatus::ret -value -1  (five times)"]),
         HandCase("PLUGIN-FLT-03", api, ["Fault counter and breadcrumbs"],
                  "Callbacks returning HF_E_INTERNAL x4, HF_OK, HF_E_INTERNAL x4", SPEC,
                  ["the plugin is still active", "no PLUGIN-FAULT-001 is emitted"],
-                 PENDING.format("FAULT 12.3 (fixture bad_status)")),
+                 f"{unit}/cli/runtime_host_tests.cpp 'Success resets the counter (PLUGIN-FLT-03)'"),
         HandCase("PLUGIN-FLT-04", api, ["Fault counter and breadcrumbs"],
                  "A plugin disabled by PLUGIN-FAULT-001; `plugin enable <id>` in the same session", SPEC,
                  ["init runs again", "the plugin is active", "its fault counter is 0"],
-                 PENDING.format("FAULT 12.3 (fixture bad_status)")),
+                 f"{unit}/cli/runtime_host_tests.cpp 'Re-enable after faults (PLUGIN-FLT-04)'"),
         HandCase("PLUGIN-SCR-01", api, ["Script plugins"],
                  "Script plugin hello: `hefesto::plugin::register_command greet {name string required} "
                  "{return \"hi $name\"}`; `hello::greet -name ada` (Linux and macOS; iPadOS is R4)", SPEC,
                  ["the result is the string `hi ada`", "the result equals PLUGIN-ABI-01's native result"],
-                 PENDING.format("SCRIPT 13.2"), ["hello::greet -name ada"]),
+                 f"{unit}/script/script_plugin_test.cpp 'Script command' and 'A script command gives the native "
+                 "command's result through the same bridge'", ["hello::greet -name ada"]),
         HandCase("PLUGIN-SEC-01", sec, ["Permissions"],
                  "A script plugin granted only layout.read runs `hefesto::plugin::run_command \"paint m1\"`", SPEC,
                  ["a Tcl error", "PLUGIN-SEC-001 names `layout.write`", "the layout is unchanged"],
-                 PENDING.format("SCRIPT 13.2")),
+                 f"{unit}/script/script_plugin_test.cpp 'Missing permission (script plugin)'"),
         HandCase("PLUGIN-SEC-04", sec, ["Script plugin sandbox"],
                  "A script plugin command containing `while 1 {}` with the default limit", SPEC,
                  ["the command fails after 10 s with `plugin time limit exceeded`",
-                  "the host stays responsive (the next command runs)"], PENDING.format("SCRIPT 13.4")),
+                  "the host stays responsive (the next command runs)"],
+                 f"{unit}/script/script_limits_test.cpp 'Runaway loop'"),
         HandCase("PLUGIN-SEC-10", sec, ["Script plugin memory accounting"],
                  "A script plugin with a 64 MiB limit appends to a string in a loop", SPEC,
                  ["the command fails with `plugin memory limit exceeded`", "the host stays responsive",
-                  "the plugin's next command runs in a fresh interpreter"], PENDING.format("SCRIPT 13.3")),
+                  "the plugin's next command runs in a fresh interpreter"],
+                 f"{unit}/script/script_limits_test.cpp 'Runaway allocation'"),
         HandCase("PLUGIN-VER-03", api, ["Deprecation policy"],
                  "A plugin calls the test-only deprecated function 10 000 times in a session", SPEC,
                  ["exactly one PLUGIN-DEPR-001 for that plugin and function"],
-                 PENDING.format("the test-only deprecated function (ABI)")),
+                 f"{unit}/cli/runtime_host_tests.cpp 'PLUGIN-VER-03: a deprecated function is reported once per "
+                 "plugin, function and session'"),
         HandCase("PLUGIN-IO-03", sdk, ["Test harness"],
                  "hefesto-plugin-test --fuzz-importer example.rect-csv for 10 minutes", SPEC,
                  ["exit status 0: no crash, no sanitizer report, no hang",

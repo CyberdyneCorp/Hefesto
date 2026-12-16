@@ -8,7 +8,7 @@
     "the result is the string `hi ada`",
     "the result equals PLUGIN-ABI-01's native result"
   ],
-  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.2 merges",
+  "replayed_by": "tests/unit/plugin/script/script_plugin_test.cpp 'Script command' and 'A script command gives the native command's result through the same bridge'",
   "requirements": [
     "Script plugins"
   ]

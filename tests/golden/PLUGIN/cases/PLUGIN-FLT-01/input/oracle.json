@@ -7,7 +7,7 @@
     "the next run names org.example.viafix 1.2.0 and offers to start with it disabled",
     "plugin::last_breadcrumb() gives the id and version for the crash report"
   ],
-  "replayed_by": "pending: replayed at R2 integration once FAULT 12.4 merges",
+  "replayed_by": "tests/unit/plugin/cli/crash_attribution_tests.cpp 'Crash attribution (PLUGIN-FLT-01)'",
   "requirements": [
     "Fault handling",
     "Fault counter and breadcrumbs"

@@ -7,7 +7,7 @@
     "the posted paint runs later on the command thread as its own undo group",
     "the posted paint is logged with origin plugin:org.hefesto.samples.posted-mutation"
   ],
-  "replayed_by": "pending: replayed at R2 integration once THREAD 12.1 and SAMPLES 10.7 (posted-mutation) merges",
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'Posted command (PLUGIN-THR-01) with posted-mutation'; CTest plugin.sample.posted-mutation",
   "requirements": [
     "Threading rules"
   ]

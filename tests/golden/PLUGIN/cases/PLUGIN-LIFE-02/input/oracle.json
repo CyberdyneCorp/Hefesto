@@ -11,7 +11,7 @@
     "the plugin's panels are closed",
     "the library stays mapped until exit (`/proc/self/maps` on Linux, `vmmap` on macOS)"
   ],
-  "replayed_by": "tests/unit/plugin/cli/fixture_host_tests.cpp 'Plugin command is one undo step through the runtime' (disable part); panel part pending: replayed at R2 integration once PANEL 14.2 merges",
+  "replayed_by": "tests/unit/plugin/cli/fixture_host_tests.cpp 'Plugin command is one undo step through the runtime' (disable part); panel part pending: replayed in round 3 once the desktop panel host (PANEL 14.2) lands (deferred at R2 integration)",
   "requirements": [
     "Plugin lifecycle"
   ]

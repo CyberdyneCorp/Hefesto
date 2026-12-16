@@ -6,7 +6,7 @@
     "the check's rectangle list equals the paint before the edit",
     "the command thread's edit is visible to a snapshot taken after it"
   ],
-  "replayed_by": "tests/unit/plugin/snapshot isolation test (task 9.4); background part pending: replayed at R2 integration once THREAD 12.2 merges",
+  "replayed_by": "tests/unit/plugin/snapshot/snapshot_test.cpp 'Snapshot isolation'; background part tests/unit/plugin/thread/threads_test.cpp 'A worker keeps reading its snapshot while the command thread edits'",
   "requirements": [
     "Layout access"
   ]

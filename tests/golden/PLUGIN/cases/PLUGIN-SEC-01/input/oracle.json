@@ -7,7 +7,7 @@
     "PLUGIN-SEC-001 names `layout.write`",
     "the layout is unchanged"
   ],
-  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.2 merges",
+  "replayed_by": "tests/unit/plugin/script/script_plugin_test.cpp 'Missing permission (script plugin)'",
   "requirements": [
     "Permissions"
   ]

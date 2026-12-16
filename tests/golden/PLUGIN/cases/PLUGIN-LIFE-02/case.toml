@@ -17,7 +17,7 @@ capture_blocked = "hand oracle from the spec text (design D22); no Magic referen
 [reference]
 
 [hefesto]
-replayed_by = "tests/unit/plugin/cli/fixture_host_tests.cpp 'Plugin command is one undo step through the runtime' (disable part); panel part pending: replayed at R2 integration once PANEL 14.2 merges"
+replayed_by = "tests/unit/plugin/cli/fixture_host_tests.cpp 'Plugin command is one undo step through the runtime' (disable part); panel part pending: replayed in round 3 once the desktop panel host (PANEL 14.2) lands (deferred at R2 integration)"
 
 [[outputs]]
 name = "oracle.json"

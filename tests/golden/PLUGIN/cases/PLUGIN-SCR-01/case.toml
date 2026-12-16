@@ -17,7 +17,7 @@ capture_blocked = "hand oracle from the spec text (design D22); no Magic referen
 [reference]
 
 [hefesto]
-replayed_by = "pending: replayed at R2 integration once SCRIPT 13.2 merges"
+replayed_by = "tests/unit/plugin/script/script_plugin_test.cpp 'Script command' and 'A script command gives the native command's result through the same bridge'"
 
 [[outputs]]
 name = "oracle.json"

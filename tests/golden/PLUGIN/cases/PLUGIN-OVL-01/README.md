@@ -8,7 +8,7 @@ Expected (the oracle):
 
 - top.mag equals Magic's save of the same built-in layout (no overlay exists in Magic)
 - the overlay adds no line to top.mag: no property, label or paint (Overlays: never saved)
-- the plugin side runs `density::overlay -cell top -window 10` (sample 10.6, prefix `density`); replay at integration once OVERLAY and SAMPLES R2 merge
+- the plugin side runs `density::overlay -cell top -window 10` (sample 10.6, prefix `density`); replay in round 3 once SAMPLES 10.6 lands (deferred at R2 integration)
 
 Checked by: golden replay (replay.py) after `plugin_cases.py --stage`.
 

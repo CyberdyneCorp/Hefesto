@@ -153,3 +153,20 @@ TEST_CASE("Plugin command is one undo step through the runtime",
   REQUIRE(host.runtime().enable("org.example.viafix").ok());
   CHECK(s.run("viafix::calls").ok());
 }
+
+// PLUGIN-THR-03 end to end (golden case replay, m13-plugins round 2
+// integration): a plugin command nests itself through run_command; 16 nested
+// levels run, the 17th returns HF_E_RECURSION and the outer command fails.
+TEST_CASE("Nesting through run_command stops at 16 levels through the runtime (PLUGIN-THR-03)",
+          "[cap:plugin-api][req:Threading rules]") {
+  const bool compat = GENERATE(true, false);
+  PluginSession s{compat};
+  FixtureHost host{s, {{"viafix", &hf_plugin_entry_viafix}}};
+  REQUIRE(host.runtime().state("org.example.viafix") == plugin::State::active);
+  s.edit_new("top");
+  const std::string before = s.paint("top");
+  CHECK(s.run("viafix::recurse -depth 16").ok());
+  const auto deep = s.run("viafix::recurse -depth 17");
+  CHECK_FALSE(deep.ok());
+  CHECK(s.paint("top") == before);
+}

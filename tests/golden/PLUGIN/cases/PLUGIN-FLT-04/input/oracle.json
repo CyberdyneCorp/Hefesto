@@ -7,7 +7,7 @@
     "the plugin is active",
     "its fault counter is 0"
   ],
-  "replayed_by": "pending: replayed at R2 integration once FAULT 12.3 (fixture bad_status) merges",
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'Re-enable after faults (PLUGIN-FLT-04)'",
   "requirements": [
     "Fault counter and breadcrumbs"
   ]

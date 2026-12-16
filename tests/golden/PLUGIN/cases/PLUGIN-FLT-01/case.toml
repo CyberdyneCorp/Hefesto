@@ -17,7 +17,7 @@ capture_blocked = "hand oracle from the spec text (design D22); no Magic referen
 [reference]
 
 [hefesto]
-replayed_by = "pending: replayed at R2 integration once FAULT 12.4 merges"
+replayed_by = "tests/unit/plugin/cli/crash_attribution_tests.cpp 'Crash attribution (PLUGIN-FLT-01)'"
 
 [[outputs]]
 name = "oracle.json"

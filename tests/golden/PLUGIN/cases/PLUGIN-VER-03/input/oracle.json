@@ -5,7 +5,7 @@
   "expected": [
     "exactly one PLUGIN-DEPR-001 for that plugin and function"
   ],
-  "replayed_by": "pending: replayed at R2 integration once the test-only deprecated function (ABI) merges",
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'PLUGIN-VER-03: a deprecated function is reported once per plugin, function and session'",
   "requirements": [
     "Deprecation policy"
   ]

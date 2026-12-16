@@ -17,7 +17,7 @@ capture_blocked = "hand oracle from the spec text (design D22); no Magic referen
 [reference]
 
 [hefesto]
-replayed_by = "pending: replayed at R2 integration once SCRIPT 13.3 merges"
+replayed_by = "tests/unit/plugin/script/script_limits_test.cpp 'Runaway allocation'"
 
 [[outputs]]
 name = "oracle.json"

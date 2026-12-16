@@ -17,7 +17,7 @@ capture_blocked = "hand oracle from the spec text (design D22); no Magic referen
 [reference]
 
 [hefesto]
-replayed_by = "tests/unit/plugin/bridge nesting test (task 8.4); end to end pending: replayed at R2 integration once THREAD 12.1 merges"
+replayed_by = "tests/unit/plugin/bridge/run_command_test.cpp 'Nesting is limited to 16 levels'; end to end tests/unit/plugin/cli/fixture_host_tests.cpp 'Nesting through run_command stops at 16 levels through the runtime (PLUGIN-THR-03)'"
 
 [[outputs]]
 name = "oracle.json"

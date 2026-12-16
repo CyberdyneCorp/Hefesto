@@ -17,7 +17,7 @@ capture_blocked = "hand oracle from the spec text (design D22); no Magic referen
 [reference]
 
 [hefesto]
-replayed_by = "pending: replayed at R2 integration once FAULT 12.3 (fixture bad_status) merges"
+replayed_by = "tests/unit/plugin/cli/runtime_host_tests.cpp 'Success resets the counter (PLUGIN-FLT-03)'"
 
 [[outputs]]
 name = "oracle.json"

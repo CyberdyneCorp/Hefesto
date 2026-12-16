@@ -43,10 +43,12 @@ class GeneratedCases(unittest.TestCase):
         self.assertIn("mag-timestamp", plugin_cases.magic_toml(case))
 
     def test_r2_cases_waiting_for_other_branches_say_so(self):
+        # After the R2 integration only the desktop panel host's parts wait (round 3).
         pending = [c.id for c in plugin_cases.hand_cases_r2() if c.replayed_by.count("pending")]
-        self.assertIn("PLUGIN-THR-01", pending)
-        self.assertIn("PLUGIN-SCR-01", pending)
-        self.assertNotIn("PLUGIN-IO-03", pending)
+        self.assertEqual(pending, ["PLUGIN-LIFE-02", "PLUGIN-UI-01"])
+        for case in plugin_cases.hand_cases_r2():
+            if case.id in pending:
+                self.assertIn("round 3", case.replayed_by)
 
     def test_magic_cases_are_the_g1_references(self):
         self.assertEqual([c.id for c in plugin_cases.magic_cases()],
