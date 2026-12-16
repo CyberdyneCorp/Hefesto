@@ -37,7 +37,7 @@ inline constexpr std::string_view kPreferences = "/prefs/preferences.json";
 
 class WiringHost {
  public:
-  WiringHost() {
+  explicit WiringHost(std::chrono::milliseconds drain_slice = kDrainSlice) {
     hefesto::mcp::test::initialize_tcl_process(session_.editor());
     REQUIRE(session_.files().create_directories("/prefs").ok());
     McpWiringHost host;
@@ -60,6 +60,7 @@ class WiringHost {
     host.open_sheet = [this] { ++sheets_; };
     host.toggle_activity = [this] { ++panels_; };
     host.clock = &clock_;
+    host.drain_slice = drain_slice;
     wiring_ = std::make_unique<McpWindowWiring>(std::move(host));
     session_.ok("cellname create top");
     session_.ok("load top");

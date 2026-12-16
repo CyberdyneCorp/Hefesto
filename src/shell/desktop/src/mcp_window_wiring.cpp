@@ -16,6 +16,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mcp/safety/optin.hpp"
 #include "hefesto/mcp/safety/paths.hpp"
+#include "hefesto/shell/gui_script.hpp"
 
 namespace hefesto::shell::mcp {
 
@@ -174,10 +175,13 @@ std::shared_ptr<McpConnectionApprover> McpWindowWiring::approver_for(std::uint64
   return slot;
 }
 
-// The UI thread draws a frame (the card is drawn and takes its clicks);
+// The UI thread draws a frame (the card is drawn and takes its clicks)
+// with the layout's input blocked, as for a running script's Interrupt
+// card, so no user command starts inside the agent's call (Q-AGENT-74);
 // another thread only waits a slice (the model's answer ends the wait).
 void McpWindowWiring::pump_or_wait() const {
   if (std::this_thread::get_id() == ui_thread_ && host_.pump) {
+    const ScriptInputBlock no_input;
     host_.pump();
     return;
   }

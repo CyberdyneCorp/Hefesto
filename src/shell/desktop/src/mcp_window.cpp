@@ -49,8 +49,7 @@ void MainWindow::build_mcp() {
   host.session.project = ctx_.core.project();
   host.project = project_folder();
   host.preferences = platform::default_storage_dir() / "preferences.json";
-  host.pump = [this] {
-    const ScriptInputBlock no_input;  // only the card takes clicks while the agent's call waits
+  host.pump = [this] {  // the wiring blocks the layout's input around it (Q-AGENT-74)
     if (mcp_screens_) mcp_screens_->sync_card();
     refresh_status();
     ui::pump_frame();

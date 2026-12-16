@@ -21,6 +21,7 @@
 
 #include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/tools/grant.hpp"
+#include "hefesto/shell/gui_script.hpp"
 #include "hefesto/shell/mcp_activity_model.hpp"
 #include "hefesto/shell/mcp_agent_menu.hpp"
 #include "hefesto/shell/mcp_scratch_model.hpp"
@@ -37,6 +38,7 @@ using namespace std::chrono_literals;
 
 #define APPROVAL_TAGS "[cap:agent-mcp-server][req:Desktop approval and activity]"
 #define ENDPOINT_TAGS "[cap:agent-mcp-server][req:Desktop endpoint]"
+#define ORDERING_TAGS "[cap:agent-mcp-server][req:Call ordering and concurrency]"
 
 const JsonValue kThreeRects = {{"layer", "metal1"}, {"rects", {{0, 0, 1, 1}, {2, 0, 3, 1}, {4, 0, 5, 1}}}};
 
@@ -105,6 +107,52 @@ TEST_CASE("a frame pumped inside an agent call drains nothing", ENDPOINT_TAGS) {
   for (const std::size_t n : nested) CHECK(n == 0);
   CHECK_FALSE(read_ran_inside);
   CHECK(h.await(*other, 7));  // the read call runs in a later drain
+}
+
+// Q-AGENT-75: the command loop runs agent calls for at most the drain
+// slice per frame (at least one call), so a burst keeps the frame time.
+TEST_CASE("A burst of calls keeps the frame: the slice spreads them over frames", ORDERING_TAGS) {
+  WiringHost h{0ms};  // a slice that ends after the first call
+  h.enable({}, false);
+  auto c = h.client();
+  REQUIRE(h.wait_clients(1));
+  for (int id = 1; id <= 3; ++id) {
+    c->send({{"jsonrpc", "2.0"}, {"id", id}, {"method", "tools/call"},
+             {"params", {{"name", "list_cells"}, {"arguments", JsonValue::object()}}}});
+  }
+  for (int i = 0; i < 400 && h.wiring().endpoint().pending() < 3; ++i) std::this_thread::sleep_for(5ms);
+  REQUIRE(h.wiring().endpoint().pending() == 3);
+  CHECK(h.wiring().drain(false) == 1);  // one frame: one call
+  CHECK(h.wiring().endpoint().pending() == 2);
+  CHECK(h.wiring().drain(false) == 1);
+  CHECK(h.wiring().drain(false) == 1);
+  CHECK(h.wiring().endpoint().pending() == 0);
+  for (int id = 1; id <= 3; ++id) CHECK(c->response(id));
+}
+
+// Q-AGENT-74: while an approval card waits, the frames are drawn with the
+// layout's input blocked, so no user command starts inside the agent's call.
+TEST_CASE("User input while a card waits starts no command", APPROVAL_TAGS) {
+  WiringHost h;
+  h.enable({ToolClass::edit});
+  auto c = h.client();
+  REQUIRE(h.wait_clients(1));
+  bool blocked_in_every_frame = true;
+  bool user_command_refused = true;
+  h.on_pump([&] {
+    blocked_in_every_frame = blocked_in_every_frame && hefesto::shell::ScriptInputBlock::active();
+    const auto typed = hefesto::shell::run_gui_script(h.session().editor(), h.session().dispatcher(), "set ::ran 1");
+    user_command_refused = user_command_refused && !typed.ok() && !typed.diagnostics.empty() &&
+                           typed.diagnostics.front().code == "SCRIPT-TCL-004";
+    (void)h.wiring().approvals().choose(ApprovalChoice::allow_once, h.clock().now());
+  });
+  const auto r = h.call(*c, 1, "paint", kThreeRects);
+  REQUIRE(r);
+  CHECK_FALSE(is_error(*r));
+  REQUIRE(h.frames() > 0);
+  CHECK(blocked_in_every_frame);
+  CHECK(user_command_refused);
+  CHECK_FALSE(hefesto::shell::ScriptInputBlock::active());  // input is back once the call ends
 }
 
 TEST_CASE("the status chip follows the endpoint state", APPROVAL_TAGS) {
