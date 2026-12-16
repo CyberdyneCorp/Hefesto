@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -283,7 +284,10 @@ diag::Status remove_use(CellUse& use) {
   CellDef* parent = use.parent;
   if (use.def != nullptr) {
     auto& inst = use.def->instances();
-    inst.erase(std::remove(inst.begin(), inst.end(), &use), inst.end());
+    const auto it = std::find(inst.rbegin(), inst.rend(), &use);  // from the back, as erase_indexed_use
+    if (it != inst.rend()) {
+      inst.erase(std::next(it).base());
+    }
   }
   if (parent == nullptr) {
     return diag::make(codes::kUseNotFound, "instance \"" + use.id + "\" has no parent");

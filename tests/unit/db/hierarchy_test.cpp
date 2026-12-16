@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -153,6 +154,38 @@ TEST_CASE("security fix M5-S3: place and remove do not make the use index rescan
   CHECK_FALSE(top->take_uses_touched());
   CHECK(top->use_index().size() == 1);
   CHECK(top->uses().size() == 1);
+}
+
+TEST_CASE("removing uses from the back keeps the lists in order and is not quadratic",
+          HI "[req:Cell instances]") {
+  // Regression (m10-digital-flow D18 rep-to-abstract): CellDef::erase_indexed_use
+  // and the child's instance list were scanned from the front, so clearing a
+  // cell by removing its last use each time was O(n^2) (133 s for 1 M uses).
+  db::CellLibrary lib;
+  auto* top = make(lib, "top");
+  auto* inv = make(lib, "inv");
+  constexpr std::size_t kUses = 200000;
+  db::PlaceOptions o;
+  o.link_id = false;
+  for (std::size_t i = 0; i < kUses; ++i) {
+    (void)db::place(*top, *inv, o);
+  }
+  REQUIRE(top->uses().size() == kUses);
+  db::CellUse* middle = top->uses()[1].get();
+  db::CellUse* last = top->uses()[2].get();
+  REQUIRE(db::remove_use(*middle).ok());
+  CHECK(top->uses()[1].get() == last);
+  CHECK(inv->instances()[1] == last);
+  const auto start = std::chrono::steady_clock::now();
+  bool removed = true;
+  while (top->uses().size() > 1) {
+    removed = db::remove_use(*top->uses().back()).ok() && removed;
+  }
+  const auto took = std::chrono::steady_clock::now() - start;
+  CHECK(removed);
+  CHECK(inv->instances().size() == 1);
+  CHECK(inv->instances().front() == top->uses().front().get());
+  CHECK(took < std::chrono::seconds(20));
 }
 
 TEST_CASE("library path stripped from base", HI "[req:Instance identifier assignment]") {
