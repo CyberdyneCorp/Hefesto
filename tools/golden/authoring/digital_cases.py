@@ -1647,7 +1647,7 @@ LIVE_FLOW_RUN = ["hefesto-cli", "--no-log", "--pdk-root=<.librelane/pdk>", "--fl
 LIVE_INSTALL = ("flow install add live native tools/golden/librelane_fixtures/librelane_in_image.sh "
                 "-env LIBRELANE_IMAGE=<[tools.librelane] image@image_digest>")
 # The green librelane-fixtures runs of each live case (golden-capture.yml dispatches; task 6.5).
-LIVE_RUNS: dict[str, list[str]] = {"DF-RUN-15": [], "DF-MS-09": []}
+LIVE_RUNS: dict[str, list[str]] = {"DF-RUN-15": ["49732149068"], "DF-MS-09": []}
 
 
 def live_case(case_id: str, reference: str, comparators: list[str], steps: list[dict], facts: dict) -> DigitalCase:
@@ -1683,6 +1683,7 @@ def df_ms_09() -> DigitalCase:
              {"name": "SPM_example of spm-user_project_wrapper with the package", "mode": "live",
               "operation": {"macros": {"ldo": {"from": "pkg/ldo/macro.json", "below": "ldo/",
                                                "instances": {"u_ldo": {"location": [400, 400], "orientation": "N"}}}},
+                            "IGNORE_DISCONNECTED_MODULES": ["ldo"],
                             "verilog": "SPM_example gets output ldo_vout and ldo u_ldo (.en(wb_rst_i), .vout(ldo_vout))"}},
              {"name": "Classic flow through hefesto-cli", "mode": "live",
               "args": [a.replace("<design>", "<the SPM_example variant>") for a in LIVE_FLOW_RUN],

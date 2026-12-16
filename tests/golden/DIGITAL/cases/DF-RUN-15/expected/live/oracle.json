@@ -53,7 +53,9 @@
   ],
   "facts": {
     "job": "golden-capture.yml librelane-fixtures (tools/golden/librelane_fixtures/live.py)",
-    "runs": [],
+    "runs": [
+      "49732149068"
+    ],
     "check": "live.py check-run15",
     "tolerance": "digital-json:tol=1e-6/1e-9 (Q-DIGITAL-113): the fixture comes from the same image and PDK"
   }

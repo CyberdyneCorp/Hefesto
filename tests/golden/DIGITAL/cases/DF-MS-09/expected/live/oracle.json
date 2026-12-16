@@ -48,6 +48,9 @@
             }
           }
         },
+        "IGNORE_DISCONNECTED_MODULES": [
+          "ldo"
+        ],
         "verilog": "SPM_example gets output ldo_vout and ldo u_ldo (.en(wb_rst_i), .vout(ldo_vout))"
       }
     },

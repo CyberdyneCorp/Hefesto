@@ -107,6 +107,11 @@ class LiveTest(unittest.TestCase):
             self.assertEqual(config["MACROS"]["ldo"]["gds"], ["dir::ldo/gds/ldo.gds"])
             self.assertEqual(config["MACROS"]["ldo"]["instances"],
                              {"u_ldo": {"location": [400, 400], "orientation": "N"}})
+            # Regression (golden-capture run 49732149068): Checker.DisconnectedPins stopped the flow on the ldo
+            # instance, which has no power pins.
+            self.assertEqual(config["IGNORE_DISCONNECTED_MODULES"], ["ldo"])
+            live.ms09_variant(design, package)
+            self.assertEqual(json.loads((design / "config.json").read_text())["IGNORE_DISCONNECTED_MODULES"], ["ldo"])
             verilog = (design / "SPM_example.v").read_text()
             self.assertIn("output ldo_vout,\n    input wb_clk_i,", verilog)
             self.assertLess(verilog.index("\n);"), verilog.index("ldo u_ldo (.en(wb_rst_i), .vout(ldo_vout));"))

@@ -126,11 +126,17 @@ def macro_entry(package: Path) -> dict:
 
 
 def ms09_variant(design: Path, package: Path) -> dict:
-    """Copy the package into ``design/ldo`` and add it to config.json's MACROS and to SPM_example.v."""
+    """Copy the package into ``design/ldo``, add it to config.json's MACROS (and ``IGNORE_DISCONNECTED_MODULES``:
+    it has no power pins) and to SPM_example.v."""
     shutil.copytree(package, design / "ldo", dirs_exist_ok=True)
     config_path = design / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     config.setdefault("MACROS", {})["ldo"] = macro_entry(package)
+    # The ldo cell has signal pins only: without this Checker.DisconnectedPins stops the flow ("u_ldo has no
+    # power pins", golden-capture run 49732149068).
+    ignored = config.setdefault("IGNORE_DISCONNECTED_MODULES", [])
+    if "ldo" not in ignored:
+        ignored.append("ldo")
     config_path.write_text(json.dumps(config, indent=4) + "\n", encoding="utf-8")
     verilog = design / "SPM_example.v"
     verilog.write_text(add_port_and_instance(verilog.read_text(encoding="utf-8")), encoding="utf-8")
