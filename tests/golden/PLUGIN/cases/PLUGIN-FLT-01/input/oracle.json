@@ -1,0 +1,15 @@
+{
+  "case": "PLUGIN-FLT-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the child ends abnormally with the breadcrumb open",
+    "the next run names org.example.viafix 1.2.0 and offers to start with it disabled",
+    "plugin::last_breadcrumb() gives the id and version for the crash report"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once FAULT 12.4 merges",
+  "requirements": [
+    "Fault handling",
+    "Fault counter and breadcrumbs"
+  ]
+}

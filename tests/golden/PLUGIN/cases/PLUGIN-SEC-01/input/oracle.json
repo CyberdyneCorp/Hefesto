@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-SEC-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "a Tcl error",
+    "PLUGIN-SEC-001 names `layout.write`",
+    "the layout is unchanged"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.2 merges",
+  "requirements": [
+    "Permissions"
+  ]
+}

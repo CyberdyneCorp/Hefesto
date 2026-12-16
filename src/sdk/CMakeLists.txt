@@ -25,3 +25,6 @@ target_include_directories(hefesto_plugin_abi INTERFACE
 
 # SDK workstream: the build-tree CMake package, pkg-config and the PluginSDK install component.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/HefestoPluginSDKBuild.cmake")
+
+# HARNESS (m13-plugins tasks 16.1-16.3): hefesto-plugin-test.
+add_subdirectory(harness)

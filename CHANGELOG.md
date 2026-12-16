@@ -4,6 +4,13 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M13: plugins, round 2)
+
+### Added
+
+- **Plugin test harness.** `hefesto-plugin-test --plugin <root>/<id>/<version> [--tech <file>] <test.tcl | dir>...` loads one plugin with its dependencies and runs each Tcl test file in its own headless session, with `expect_ok`, `expect_error <code>`, `expect_result <value>`, `expect_layout_equal <cell> <golden.mag>` (the first differing line is printed; the `timestamp` line is ignored) and `expect_diagnostics <golden.jsonl>`. `--junit <file>` writes JUnit XML, `--fuzz-importer <format-id> --seconds <n>` fuzzes an importer through `import`, and `--sanitize` runs under AddressSanitizer and UndefinedBehaviorSanitizer in a sanitizer build. Exit status 0, 1 (a test failed), 2 (usage) or 3 (a session hung).
+- **Plugins board.** `docs/design/mockups/Plugins.dc.html` draws the Plugin Manager, the consent sheets, the crash prompt, developer and safe mode, and plugin panels; the screens are built in later rounds.
+
 ## Unreleased (M13: plugins, round 1)
 
 ### Added

@@ -1,0 +1,15 @@
+{
+  "case": "PLUGIN-SCR-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "hello::greet -name ada"
+  ],
+  "expected": [
+    "the result is the string `hi ada`",
+    "the result equals PLUGIN-ABI-01's native result"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.2 merges",
+  "requirements": [
+    "Script plugins"
+  ]
+}

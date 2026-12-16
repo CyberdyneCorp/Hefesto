@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-UI-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the dock panel shows the number field and the button",
+    "pressing the button logs `viafix::stitch -pitch 0.34 -layer metal1` (pitch 0.34)",
+    "the iPadOS simulator part is R4 (task 11.6)"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once PANEL 14.2 and SAMPLES 10.5 (panel-demo) merges",
+  "requirements": [
+    "Panels and views"
+  ]
+}

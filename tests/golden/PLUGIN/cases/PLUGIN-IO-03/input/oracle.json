@@ -1,0 +1,15 @@
+{
+  "case": "PLUGIN-IO-03",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "hefesto-plugin-test --plugin <rect-csv-io> --fuzz-importer example.rect-csv --seconds 600"
+  ],
+  "expected": [
+    "exit status 0: no crash, no sanitizer report, no hang",
+    "the run prints its statistics (`runs`, `accepted`, `refused`, `corpus`)"
+  ],
+  "replayed_by": "CTest plugin.harness.fuzz_importer (10 s smoke); the 10-minute run is a CI dispatch",
+  "requirements": [
+    "Test harness"
+  ]
+}

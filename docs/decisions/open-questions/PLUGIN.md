@@ -572,3 +572,52 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
   - (b) Keep 1 000 000 and paint each row with one command.
 - Recommendation: (a). Pre-approved under the input-limit rule; it needs no new command form, and an exported file always imports again.
 - Resolution: approved 2026-12-06 with (a): `rectcsv::kMaxRows` in `plugins/samples/rect-csv-io/src/rect_csv.hpp`; tests "rect-csv-io: the row cap fits the host's per-callback command budget" and the reader and exporter bound tests in `tests/sdk/rect_csv_test.cpp`.
+
+### Q-PLUGIN-65: How the test harness hosts a test file
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-sdk/spec.md (Requirement "Test harness": "a headless host built from the same core as `hefesto-cli`", "load one plugin, from a directory or a `.hfplugin`, plus its dependencies"); task 16.1
+- Question: The spec names the assertion commands but not the session a test file runs in: one session for all files or one per file, which folder is the project, how the plugin's dependencies are found and which permissions are granted.
+- Options:
+  - (a) One `hefesto-cli` session per test file, run in process through `hefesto::cli::run`, in a fresh copy of the test file's folder (working directory and sandbox root; nothing is written next to the sources); the plugin is given in installed form (`<root>/<id>/<version>/`), its root and any `--plugin-path` roots are searched for dependencies, the enabled set is the plugin plus its dependencies (`--plugin <id>`), and the grants are the permissions the plugin and its dependencies declare unless `--yes-permissions` is given.
+  - (b) One session for every test file of a run (faster, but a test leaks state into the next).
+  - (c) A child `hefesto-cli` process per test file (isolation from crashes, but sanitizer runs and fuzzing then need the child built the same way).
+- Recommendation: (a). Each test starts from a known state, the plugin runs exactly as in a user's headless run, and a sanitizer build of the harness covers host and plugin in one process.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/runner.cpp`, `plugin_dir.cpp`; tests "The plugin under test must be in installed form" and `plugin.harness.junit` (two files in one process; it also guards the regression that a second session resolved relative Tcl paths against the first one's folder, fixed by the prelude's `cd`). Spec: plugin-sdk ADDED Requirement "Test harness sessions".
+
+### Q-PLUGIN-66: What expect_layout_equal and expect_diagnostics compare
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: Magic writes `timestamp <seconds>` into every saved `.mag` (`DBWriteCell`); the golden cases mask that line (`mag-timestamp`).
+- Evidence: openspec/specs/plugin-sdk/spec.md (Scenario "Golden layout test": "equals the golden file byte for byte"); tools/golden masks; `hefesto-cli --diagnostics=json`
+- Question: A saved cell can never equal a golden file byte for byte while it carries its save time, and the format of `<golden.jsonl>` is not given.
+- Options:
+  - (a) The `.mag` is compared byte for byte except the `timestamp` line; the first differing line is printed as `line N: expected `...`, got `...``. A golden JSON Lines file lists the diagnostics emitted since the previous `expect_diagnostics` (or the start of the test file), in order: each golden object's members (any of severity, code, text, location, related) must equal the same members of the emitted diagnostic at that position, and the counts must be equal. `expect_error <code>` passes when the script raises a Tcl error naming the code or emits a diagnostic with the code (a failed Magic command reports and returns without a Tcl error).
+  - (b) Compare whole files and whole diagnostic objects.
+- Recommendation: (a). It is the golden pipeline's own mask, and golden diagnostics stay valid when a text that does not matter to the test changes.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/compare.cpp`, `results.cpp`; tests "Golden layout test: the first differing line is reported", "Expected diagnostics compare the members the golden line names", "Assertion records are judged after the session", `plugin.harness.golden_layout`, `plugin.harness.first_difference`. Spec: plugin-sdk ADDED Requirement "Test harness sessions".
+
+### Q-PLUGIN-67: The engine of --fuzz-importer
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-sdk/spec.md ("a libFuzzer entry point `--fuzz-importer <format-id>`"); Apple Clang ships no libFuzzer runtime; `tests/fuzz/fuzz_plugin_rect_csv` already fuzzes the sample's reader in process with libFuzzer
+- Question: A libFuzzer entry point needs a libFuzzer build of the whole host, which the SDK's users on macOS cannot make, and which skips the host path (`import`, streams, undo) that a plugin author wants exercised.
+- Options:
+  - (a) A built-in, time-bounded mutation loop run through the harness's own session (`import -format <id> <file>`): seed corpus from `--corpus`, byte and token mutations, inputs with a new outcome kept, batches of at most 20 000 inputs or 30 s in fresh sessions, deterministic for a `--seed`; a failure is a crash, a sanitizer report, a hang past the watchdog or a batch that stops; refused inputs are counted, not failures. libFuzzer stays for in-tree fuzz targets.
+  - (b) A real libFuzzer entry point, only in `-fsanitize=fuzzer` builds of the harness on Linux.
+- Recommendation: (a). It runs everywhere the harness runs, under `--sanitize` too, and through the same code path as a user's import.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/fuzz.cpp`, `tcl_scripts.cpp`; CTest `plugin.harness.fuzz_importer` (10 s smoke); PLUGIN-IO-03's 10-minute run is a CI dispatch. Spec: plugin-sdk ADDED Requirement "Test harness sessions".
+
+### Q-PLUGIN-68: What --sanitize does in a build without sanitizers
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-sdk/spec.md ("run every test under AddressSanitizer and UndefinedBehaviorSanitizer builds of the harness when given `--sanitize`"); CI preset `linux-asan` (`HEFESTO_SANITIZERS=address,undefined`)
+- Question: The sanitizers are a property of the build, not a run-time switch.
+- Options:
+  - (a) A sanitizer build of the harness runs the tests in place and says so; any other build re-executes `hefesto-plugin-test-sanitize` installed next to it, or exits 2 naming how to get a sanitizer build. CI runs the harness's own tests in the linux-asan job, where the positive case is checked.
+  - (b) Ignore `--sanitize` outside sanitizer builds.
+- Recommendation: (a). A test run that claims sanitizer coverage must have it.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/sanitize.cpp`; CTest `plugin.harness.sanitize` (status 2 in plain builds, a sanitized run in the linux-asan job). Shipping a `hefesto-plugin-test-sanitize` in the SDK archive is DOCS 26.2. Spec: plugin-sdk ADDED Requirement "Test harness sessions".
