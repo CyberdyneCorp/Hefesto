@@ -41,9 +41,9 @@ Every case has a ``digital.toml``::
   hefesto-cli has it, ``digital_replay.py`` reports the case as skipped (77).
 * ``magic-g1``: captured from Magic 8.3.694 or netgen by the regular capture job of ``golden-capture.yml`` (gate
   G1-MAGIC). The directory also has a ``case.toml`` and ``input/commands.tcl`` (or ``input/run.tcl``) written
-  through ``authoring/tclcase.py``; ``expected/`` comes from CI only. Until the captured spm fixture exists
-  (G1-LL), the inputs are small hand-made equivalents of the ``spm`` LEF and GDS (``input/spm.lef``,
-  ``input/spm.gds``); the case is re-authored on the fixture once the capture PR of G1-LL is merged.
+  through ``authoring/tclcase.py``; ``expected/`` comes from CI only. DF-IMP-16 and -17 read the real ``spm``
+  LEF and GDS of the committed fixture (``final/lef/spm.lef``, ``final/gds/spm.gds``), staged as ``[[external]]``
+  ``golden`` inputs (re-authored in round 3, after G1-LL); DF-MS-12..14 keep small hand-made inputs.
 * ``fixture-g1-ll``: reads a pruned LibreLane run under ``tests/golden/DIGITAL/fixtures/`` written by the
   ``librelane-fixtures`` job (gate G1-LL). Manifest only until that capture PR lands.
 * ``fake-r2``: round 2 DF-RUN cases. ``input/`` holds a flow design, a PDK store in the ciel layout and the
@@ -845,20 +845,35 @@ MAGIC_NOTE = ("Inputs are hand-made equivalents of the spm fixture's LEF and GDS
 
 
 def _magic(case_id: str, row: Row, body: str, files: dict, outputs: list[str], comparators: dict[str, str],
-           masks: dict[str, list[str]]) -> TclCase:
+           masks: dict[str, list[str]], external: list[dict] | None = None,
+           notes: list[str] | None = None) -> TclCase:
     return TclCase(id=case_id, capability=row.capability, requirements=row.requirements,
                    description=f"{row.inputs}: {row.captures}".replace("(magic) ", ""), body=body, files=files,
                    outputs=outputs, output_comparators=comparators, output_masks=masks, pdk="sky130A", fonts=FONTS,
-                   driver=DRIVER, golden_area=AREA, notes=[MAGIC_NOTE],
+                   driver=DRIVER, golden_area=AREA, notes=notes if notes is not None else [MAGIC_NOTE],
+                   external=external or [],
                    # `lef read` prints "This action cannot be undone."; Hefesto's read is undoable (Q-LEFDEF-22).
                    stream_masks=["magic-undo-note"] if "lef read" in body else [])
+
+
+# DF-IMP-16 and -17 read the committed spm fixture's final/ views (m10-digital-flow round 3, task 4.1 note).
+SPM_FIXTURE_FINAL = "DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture/final"
+FIXTURE_NOTE = (f"Inputs are the spm fixture's LEF and GDS (tests/golden/{SPM_FIXTURE_FINAL}), staged as golden "
+                "externals; re-authored on the fixture in round 3 (authoring/digital_cases.py).")
+# A standard cell of the fixture's GDS (its subcells; the read-only flag of a subcell is probed).
+SPM_SUBCELL = "sky130_fd_sc_hd__decap_3"
+
+
+def fixture_view(view: str) -> dict:
+    """The fixture's final/<view>/spm.<view> as an input file (input/spm.<view>)."""
+    return {"source": "golden", "path": f"{SPM_FIXTURE_FINAL}/{view}/spm.{view}", "to": f"spm.{view}"}
 
 
 def df_imp_16(row: Row) -> DigitalCase:
     body = "\n".join([p("drc off", "lef datestamp 100", "lef read input/spm.lef", "cellname list writeable spm",
                         "cellname list property spm LEFview", "archive writeall abstract.mag")])
-    tcl = _magic("DF-IMP-16", row, body, {"spm.lef": lef_text("spm")}, ["abstract.mag"],
-                 {"abstract.mag": "mag-backup"}, {"abstract.mag": ["mag-timestamp"]})
+    tcl = _magic("DF-IMP-16", row, body, {}, ["abstract.mag"], {"abstract.mag": "mag-backup"},
+                 {"abstract.mag": ["mag-timestamp"]}, external=[fixture_view("lef")], notes=[FIXTURE_NOTE])
     return DigitalCase("DF-IMP-16", "magic-g1", "R1", "Magic `lef read spm.lef`",
                        ["mag_backup (ports, paint, properties)"], "capture", gate="G1-MAGIC", tcl=tcl,
                        outputs=[("expected/abstract.mag", "mag-backup", ["mag-timestamp"])])
@@ -867,10 +882,11 @@ def df_imp_16(row: Row) -> DigitalCase:
 def df_imp_17(row: Row) -> DigitalCase:
     body = "\n".join([p("drc off", "lef datestamp 100", "gds readonly true", "gds read input/spm.gds",
                         "lef read input/spm.lef -annotate", "cellname list writeable spm",
-                        f"cellname list writeable {INV}", "cellname list property spm",
+                        f"cellname list writeable {SPM_SUBCELL}", "cellname list property spm",
                         "archive writeall full.mag")])
-    tcl = _magic("DF-IMP-17", row, body, {"spm.lef": lef_text("spm"), "spm.gds": block_gds("spm")}, ["full.mag"],
-                 {"full.mag": "mag-backup"}, {"full.mag": ["mag-timestamp"]})
+    tcl = _magic("DF-IMP-17", row, body, {}, ["full.mag"], {"full.mag": "mag-backup"},
+                 {"full.mag": ["mag-timestamp"]}, external=[fixture_view("gds"), fixture_view("lef")],
+                 notes=[FIXTURE_NOTE])
     return DigitalCase("DF-IMP-17", "magic-g1", "R1", "Magic `gds readonly true; gds read; lef read -annotate`",
                        ["mag_backup (ports, order, properties, read-only)"], "capture", gate="G1-MAGIC", tcl=tcl,
                        outputs=[("expected/full.mag", "mag-backup", ["mag-timestamp"])])
