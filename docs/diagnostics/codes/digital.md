@@ -16,9 +16,9 @@ numbered from 001. Every group's `-018` is its input-limit code
 (Q-DIGITAL-18): the operation stops, names the limit and the value, and
 writes nothing.
 
-Until a workstream lands its part, the `block` and `flow` subcommands and
-the area-contract functions report `CORE-NOTIMPL-012`
-([../codes.md](../codes.md)), retired at the change's exit.
+Every `block` and `flow` subcommand is implemented; the scaffold's
+`CORE-NOTIMPL-012` ([../codes.md](../codes.md)) is retired (round 3,
+tasks.md 16.3), its row kept and never reused.
 
 ## Groups
 
@@ -39,6 +39,12 @@ the area-contract functions report `CORE-NOTIMPL-012`
 - `DIGITAL-BLOCK-004`, `-012`, `-015` and `-016` are warnings: the block
   still loads (abstract-only, shadowing a cell file, ports from LEF geometry,
   abstract after a subcell clash).
+- `DIGITAL-BLOCK-004` is raised as an error when `block extraction <name>
+  transistor` is refused for a block without a GDS view (Q-DIGITAL-99):
+  transistor-level extraction needs the full representation.
+- A `.mag` read drops the `HEFESTO_BLOCK_SUPPLY` entries of instances the
+  cell no longer has with an information note `DIGITAL-PLACE-007`
+  (Q-DIGITAL-15; hook H6).
 - `DIGITAL-BLOCK-010` is a warning on the skipped view; the import then
   fails with `DIGITAL-BLOCK-001` when no LEF view remains.
 - A malformed `HEFESTO_BLOCK_SUPPLY` or `HEFESTO_BLOCK_STALE` property value

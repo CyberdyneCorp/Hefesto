@@ -104,6 +104,7 @@ Tests live in `tests/unit/digital/` (owned by the workstream of the module teste
 | H3 edit refusal text | the `no_edit` refusal in `db`/`editor` | when the cell has `HEFESTO_BLOCK`, name the block in the diagnostic |
 | H4 GDS write check | `gds/write` prepare | a pre-write validator list; the digital validator refuses while an abstract-only block is in the written hierarchy (Q-DIGITAL-5) |
 | H5 DRC supplementary findings | `drc` results | a supplementary-finding provider list merged into DRC results as warnings; the digital provider reports halo intrusions |
+| H6 instance rename/delete observer (round 3) | `db/hierarchy` (`rename_use`, `remove_use`), `cell/mag_reader` (end of a `.mag` read); list in `db/use_observer` | an observer list (empty by default) called after a use is renamed or removed and after a cell's `.mag` read; the digital supply observer moves or drops the `HEFESTO_BLOCK_SUPPLY` entry in the same undo group (through the parent's undo recorder, both magic-compat modes) and prunes stale entries at load with an information note (Q-DIGITAL-15, -102) |
 
 **Parallel efforts and shared files.** Running at the same time: the M13 fill round (PR #168, `src/core/**/tapeout/**`), and the other M13 tapeout changes. This change touches none of `tapeout/`; it only includes `hefesto/tapeout/signoff/klayout/klayout.hpp` for `read_lyrdb` (Q-DIGITAL-30).
 
