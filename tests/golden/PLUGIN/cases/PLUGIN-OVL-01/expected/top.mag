@@ -1,0 +1,10 @@
+magic
+tech drctest
+timestamp 1797389215
+<< metal1 >>
+rect 0 0 120 120
+rect 300 0 420 120
+rect 900 0 1020 120
+<< metal2 >>
+rect 0 -10 1400 14
+<< end >>
