@@ -211,8 +211,9 @@ How this plan runs:
 
 - [x] 18.1 (R2) `docs/guides/mcp.md` draft: enabling a project, connecting Claude Code (`claude mcp add hefesto -- hefesto-cli mcp --project <dir>`) and other stdio clients, attaching to the desktop, classes and approval, scratch mode, audit log, confidential projects, limits and errors, troubleshooting. Verify the docs link check.
   - As landed (round 2, DOCS): `docs/guides/mcp.md` with every 18.1 and 18.2 section; round-2 and round-3 parts marked. Relative links and anchors checked locally (the repository has no CI link checker). Connecting Claude Code is documented only.
-- [ ] 18.2 (R3) Guide complete with the R3 tools, image results and a worked example (fix the DRC errors of a cell); README link. Verify the docs link check.
+- [x] 18.2 (R3) Guide complete with the R3 tools, image results and a worked example (fix the DRC errors of a cell); README link. Verify the docs link check.
   - Round 2 (DOCS): the R3 tools, image results and the worked example are in the guide per the spec and design D9; to be checked against the landed tools in round 3; the README link is INTEGRATION's at exit.
+  - As landed (round 3, EXIT): checked against `tools/run/`, `tools/image/`, the catalogue schemas and the code table. Fixed: `plot_image` defaults to 1,000 px (`plot pnm`'s default) and `view3d_image` to 1,024 x 768; the 16 MiB PNG limit, the image text line, `path` needing `edit`; new tables of the `lvs`, `simulate`, `route` and `place_block` arguments and results; the worked example names the `drc_check` default region of Q-AGENT-47 and a real `lvs` call; the round markers and the "Not yet available" section (CORE-NOTIMPL-013) removed. README feature line links the guide. Relative links and anchors of the guide, `docs/diagnostics/codes/mcp.md`, the decision table and the change README checked with a local script: 0 broken (the repository has no link checker).
 
 ## 19. PERF (R4)
 
@@ -224,9 +225,11 @@ How this plan runs:
 
 ## 20. INTEGRATION and exit (R4)
 
-- [ ] 20.1 Retire `CORE-NOTIMPL-013` (row reads "Retired in M11, never reused"). Verify grep finds no use.
+- [x] 20.1 Retire `CORE-NOTIMPL-013` (row reads "Retired in M11, never reused"). Verify grep finds no use.
+  - As landed (round 3, EXIT): `git grep NOTIMPL-013` found only the definition (`hefesto/mcp/not_implemented.hpp`, `mcp::codes::kNotImplemented`), the smoke test, the code table, the docs and a CLI test asserting its absence; no mcp path reported it. Header and constant removed; the row (array size unchanged) and `docs/diagnostics/codes.md` read "Retired in M11, never reused. Was: an M11 MCP server function declared before its workstream landed it."; `docs/diagnostics/codes/mcp.md` and the guide updated. New test "CORE-NOTIMPL-013 is retired at the M11 exit" (fails on the old row text). macOS arm64 Debug, `-Werror`, desktop OFF: `hefesto_mcp_tests` 199 passed, 1 skipped (5,934 assertions); `hefesto_core_tests` (diag code-table tests) 158 passed.
 - [ ] 20.2 Exit table of design D21 in `docs/roadmap.md` (M11 MCP lines), CHANGELOG, README feature line, `docs/specs-index.md` regenerated; requirement coverage of `agent-mcp-server`. Verify every D21 row is met or marked as the user's item.
 - [ ] 20.3 Archive the change after the exit table is met and the user's items (design sign-off, manual Claude Code sessions on Linux and macOS, M3 Pro numbers) are done. Verify `openspec validate --all --strict`.
+  - Round 3 (EXIT): not archived. It waits for the exit table's pending rows (round-3 integration: goldens and captures, PERF gates, desktop screens, the merged branch's CI) and the user's items (manual Claude Code sessions, headless and attached, on Linux and macOS; the M3 Pro desktop frame-time row). The design sign-off is done (2026-12-05, delegated); M1 numbers wait for the hardware. `openspec validate m11-agent-mcp-server --strict` valid; `openspec validate --all --strict` 179 passed, 0 failed (2026-12-15).
 
 ## Parallel workstreams per round
 

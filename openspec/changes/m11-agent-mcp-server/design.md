@@ -329,6 +329,8 @@ Unimplemented paths answer `CORE-NOTIMPL-013` (the next free code after the digi
 - `MCP-SAFETY-`: 001 not enabled for the project; 002 confidential without acknowledgment; 003 disabled or restricted by the project; 004 audit log not writable.
 - `MCP-ENDPOINT-`: 001 socket directory unsafe or not creatable; 002 token mismatch; 003 peer user mismatch; 004 too many connections; 005 no running session to attach to; 006 not available on this platform.
 
+As landed (round 3, EXIT; task 20.1): `CORE-NOTIMPL-013` is retired. No path reported it any more (`git grep` finds only the table row, the docs and the smoke test); `hefesto/mcp/not_implemented.hpp` and `mcp::codes::kNotImplemented` are removed; the row in `src/core/src/diag/codes.cpp` and `docs/diagnostics/codes.md` stays and reads "Retired in M11, never reused. Was: an M11 MCP server function declared before its workstream landed it."; `tests/unit/mcp/smoke_test.cpp` asserts it.
+
 ### D19. Desktop (DESIGN, SHELL)
 
 Boards first in the forge design system (Q-AGENT-31): `docs/design/mockups/AgentMCP.dc.html` with the `Agent` menu, the MCP Server sheet (off, enabled, confidential acknowledgment state, connected clients), the approval card (edit, run, timeout countdown, several queued), the MCP Activity panel (list, filter, detail of one call with arguments and diagnostics, export), the status chip (off, listening, n clients, waiting for approval), the scratch review (changed cells list, side by side, Apply, Discard), and an iPad-width note (not available). View models `mcp_sheet_model`, `mcp_approval_model`, `mcp_activity_model`, `mcp_scratch_model`, tested headless in `tests/unit/mcp/shell/`; conformance table in `docs/design/m11-mcp-ui-conformance.md`. The design review sign-off is the user's.
@@ -394,6 +396,8 @@ As landed (round 2, second fix): the next runner run (`perf.yml` 47757863744) me
 | Desktop screens, board conformance, design review sign-off; manual sessions with Claude Code (headless and attached) on Linux and macOS | conformance doc, view-model tests, the user's manual runs |
 | `docs/guides/mcp.md` (connecting Claude Code and other clients, classes, approval, scratch, audit, troubleshooting) | docs link check |
 | `openspec validate --all --strict`; roadmap, CHANGELOG, README | CI |
+
+As landed (round 3, EXIT; task 20.2): the exit table with each item's status and evidence is in `docs/roadmap.md` (M11, "MCP server exit table"). Met on the exit branch: requirement coverage (23 of 23), the fuzz row, the retired `CORE-NOTIMPL-013`, the guide and `openspec validate`. Pending the round-3 integration: the golden replay and capture runs (DRCHALO's MCP-MAGIC-06 and edge-marker case), the PERF gates (Q-AGENT-72, -73), the desktop screens and the merged branch's CI. The user's items: the manual Claude Code sessions (headless and attached) on Linux and macOS, the M3 Pro desktop frame-time row; M1 numbers wait for the hardware.
 
 ## Area contracts
 
