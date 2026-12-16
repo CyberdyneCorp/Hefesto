@@ -324,9 +324,10 @@ void remove_all_uses(CellDef& parent) {
     }
     unlink_from_parent(parent, use);
   }
-  for (const auto& [child, uses] : gone) {
-    auto& inst = child->instances();
-    inst.erase(std::remove_if(inst.begin(), inst.end(), [&](const CellUse* u) { return uses.contains(u); }),
+  for (const auto& entry : gone) {  // no structured binding: clang 14 cannot capture one
+    const auto& uses = entry.second;
+    auto& inst = entry.first->instances();
+    inst.erase(std::remove_if(inst.begin(), inst.end(), [&uses](const CellUse* u) { return uses.contains(u); }),
                inst.end());
   }
 }
