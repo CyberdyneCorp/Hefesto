@@ -10,3 +10,8 @@ Round 1 needs no LibreLane: block import (GDS and LEF, the manifest, abstract an
 - `check_milestone_readiness.py --milestone M10` lists no `digital-flow-*` entry.
 
 Round 1 (tasks sections 2, 3, 4, 5, 6.1–6.3, 7 and 14.1) may start.
+
+**Status (2026-12-15): rounds 1 and 2 integrated (PR #186 for round 2); round 3 in progress.**
+- Round 3 runs four workstreams toward the exit list of design D20: **core** (supply maps on instance rename and delete through hook H6, extraction with blocks, `fuzz_digital_commands`, the retirement of `CORE-NOTIMPL-012`), **shell** (the run progress view, the Logs, Violations and Compare tabs, the Export Macro dialog), **perflive** (the live cases DF-RUN-15 and DF-MS-09, `digital-bench`) and **docs** (decisions, `THIRD_PARTY_NOTICES.md`, `docs/contributing/digital-flow.md`, the D20 exit table in `docs/roadmap.md`).
+- DECIDE: the user decided on 2026-12-15 to approve every row still proposed with its recommended option; none was left. Q-DIGITAL-97..104 (core), -105..112 (shell) and -113..118 (perflive) are reserved for the rows round 3 raises.
+- Archiving (task 16.5) waits for the exit table to be met and for the user's items: manual runs on Linux and macOS and the M3 Pro performance numbers (the design sign-off was done on 2026-12-05, delegated).

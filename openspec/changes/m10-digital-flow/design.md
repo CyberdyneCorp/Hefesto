@@ -48,6 +48,8 @@ What is particular to this change:
 
 R1 starts at once. Tasks whose verification replays a golden wait for its gate; their unit tests (on hand-made fixtures) do not. If G1-LL lands early, R3 may merge into R2.
 
+As landed: G1-LL landed in round 1, so the R2 and R3 core work (CONFIG, RUN, RESULTS, MIXED) landed together in round 2 (PR #186). Round 3 (2026-12-15) holds what remains of R3 and R4, in four workstreams: **core** (task 5.3's supply maps on instance rename and delete through a new hook H6, 12.1 extraction with blocks, 14.3 `fuzz_digital_commands`, 16.3 `CORE-NOTIMPL-012` retirement), **shell** (10.4 progress view, 13.3 Logs, Violations and Compare tabs, 13.4 Export Macro dialog and the LVS evidence line, the remaining Raven screens of 7.2 and 7.3), **perflive** (6.5 live cases DF-RUN-15 and DF-MS-09, 15.1 `digital-bench`, 14.4 fuzz runs) and **docs** (16.1, 16.2, 16.4, the 16.5 note). Rows raised by round 3 take Q-DIGITAL-97..104 (core), -105..112 (shell) and -113..118 (perflive). The manual runs on Linux and macOS and the M3 Pro rows of D18 stay the user's items.
+
 ### D2. Licence boundary
 
 - **LibreLane** (Apache-2.0): never bundled or linked. Hefesto ports nothing from it; the readers follow the formats as the specs describe them. The bundled variable catalogue and step lists (`assets/digital/`) are data extracted in CI from LibreLane's variable and flow definitions, with a `THIRD_PARTY_NOTICES.md` row naming LibreLane, its commit and Apache-2.0.
@@ -351,7 +353,7 @@ Additive: a new area, new commands, new properties (`HEFESTO_BLOCK`, `HEFESTO_BL
 
 ## Open Questions
 
-None. Every question these capabilities cite is resolved (Q-DIGITAL-1..35).
+None. Every question these capabilities cite is resolved (Q-DIGITAL-1..35). Later rounds raised and resolved Q-DIGITAL-36..94 (`docs/decisions/m10-digital-flow-decision-table.md`); the 2026-12-15 scan found no row left proposed.
 
 ## Decisions this design depends on
 
