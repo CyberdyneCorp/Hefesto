@@ -146,6 +146,7 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   build_m4();
   build_m4b();
   build_lvs_browser();  // M9 R9: after build_m4b (the Console panel's hold filter)
+  build_mcp();          // M11 MCP server tasks 17.2-17.4 (mcp_window.cpp)
   window_.install_key_hook([this](int key, std::uint8_t modifiers) { return on_shortcut(key, modifiers); });
   build_drop_band();  // CARRY: over root_, the window's content (after the key hook: the drop)
   // M6 (D16): a layout file dropped from the file manager opens by content.
@@ -175,6 +176,7 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
 
 MainWindow::~MainWindow() {
   save_panels();  // the panel layout as the user leaves it (not in a scripted capture)
+  teardown_mcp();  // M11: the endpoint closes before the session's state goes
   teardown_m4();
   teardown_m4b();
   label_popup_.reset();  // closes it (if open) while the window is whole
