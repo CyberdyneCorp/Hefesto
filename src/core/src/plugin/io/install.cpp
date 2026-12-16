@@ -145,7 +145,8 @@ hf_status register_format(hf_ctx ctx, const Desc* raw, abi::ExtensionKind kind, 
                                                    native_import(slot, desc->run, desc->user)));
   } else {
     return finish(slot, kind, formats.add_exporter(slot.prefix, std::move(info).value(),
-                                                   native_export(slot, desc->run, desc->user)));
+                                                   native_export(slot, desc->run, desc->user),
+                                                   slot.command_thread_only));
   }
 }
 

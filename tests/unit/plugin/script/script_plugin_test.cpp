@@ -318,8 +318,8 @@ hefesto::plugin::register_command try {{what string required}} {
     return $message
 }
 )tcl"});
-  for (const char* what : {"post_command", "register_panel", "panel_set", "overlay_publish", "register_overlay",
-                           "register_check", "register_pdk_item"}) {
+  for (const char* what : {"register_panel", "panel_set", "overlay_publish", "register_overlay", "register_check",
+                           "register_pdk_item"}) {
     INFO(what);
     CHECK(fx.session.run(std::string{"hello::try -what "} + what).value.to_string().find("not implemented") !=
           std::string::npos);

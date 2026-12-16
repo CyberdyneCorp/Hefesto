@@ -188,7 +188,8 @@ hefesto::diag::Outcome<const db::CellDef*> export_cell(const hefesto::cmd::Comma
 // The exporter call: its own command budget (Q-PLUGIN-16) and read-only
 // scope, so `run_command` from it admits only `read`-class commands; on a
 // worker of the session's executor when there is one (Q-PLUGIN-51), the
-// command thread serving its run_command calls meanwhile.
+// command thread serving its run_command calls meanwhile; a script plugin's
+// exporter stays on the command thread (its interpreter is bound to it).
 bridge::PluginReply run_exporter(const io::FormatRegistry::Exporter& exporter, const snapshot::Snapshot& snap,
                                  io::HostOStream& stream, const IoServices& services) {
   if (services.session == nullptr) {
@@ -196,7 +197,7 @@ bridge::PluginReply run_exporter(const io::FormatRegistry::Exporter& exporter, c
   }
   const bridge::Session::Callback callback{*services.session};
   const bridge::Session::ReadOnly read_only{*services.session};
-  if (services.executor == nullptr) {
+  if (services.executor == nullptr || exporter.command_thread) {
     return exporter.run(snap, *snap.data().root, stream);
   }
   bridge::PluginReply reply;

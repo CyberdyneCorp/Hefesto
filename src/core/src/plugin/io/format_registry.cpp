@@ -159,7 +159,8 @@ hefesto::diag::Status FormatRegistry::add_importer(std::string_view prefix, Form
   return hefesto::diag::Done{};
 }
 
-hefesto::diag::Status FormatRegistry::add_exporter(std::string_view prefix, FormatInfo info, ExportFn run) {
+hefesto::diag::Status FormatRegistry::add_exporter(std::string_view prefix, FormatInfo info, ExportFn run,
+                                                   bool command_thread) {
   if (count_of(prefix, Direction::export_) >= kMaxExportersPerPlugin) {
     return limit("plugin \"" + std::string{prefix} + "\" already registered 64 exporters");
   }
@@ -170,7 +171,7 @@ hefesto::diag::Status FormatRegistry::add_exporter(std::string_view prefix, Form
     return hefesto::diag::make(codes::kDuplicateFormat, "exporter \"" + info.id + "\" is already registered");
   }
   std::string id = info.id;
-  exporters_.emplace(std::move(id), Exporter{std::string{prefix}, std::move(info), std::move(run)});
+  exporters_.emplace(std::move(id), Exporter{std::string{prefix}, std::move(info), std::move(run), command_thread});
   return hefesto::diag::Done{};
 }
 

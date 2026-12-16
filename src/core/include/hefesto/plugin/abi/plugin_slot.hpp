@@ -125,6 +125,10 @@ struct PluginSlot {
   HostAllocations allocations;
   diag::Emitter emitter;
   bool in_init = false;  // registrations are accepted only while init runs
+  // Every callback must run on the command thread (a script plugin's
+  // interpreter belongs to the thread that created it): its exporters are
+  // not moved to a worker (Q-PLUGIN-51).
+  bool command_thread_only = false;
   RegistrationCounts registrations;
 
   // FAULT: consecutive faulting callbacks (Q-PLUGIN-20; bridge::invoke

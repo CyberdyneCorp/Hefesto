@@ -80,6 +80,7 @@ std::unique_ptr<abi::PluginSlot> make_slot(ScriptPlugin::Impl& impl, registry::R
   const auto& m = impl.plugin.manifest;
   auto slot = std::make_unique<abi::PluginSlot>();
   slot->id = m.id;
+  slot->command_thread_only = true;  // the interpreter is bound to this thread
   slot->version = m.version.to_string();
   slot->prefix = m.prefix;
   slot->api_major = static_cast<std::uint32_t>(m.api.major);

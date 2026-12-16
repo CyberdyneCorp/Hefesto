@@ -89,8 +89,10 @@ proc ::hefesto::plugin::register_pdk_item {args} { _stub register_pdk_item }
 proc ::hefesto::plugin::run_command {line} { _stub run_command }
 
 # post_command line
-#   Queues a command to run after the current one (C: post_command). Not
-#   available yet in this build (CORE-NOTIMPL-014).
+#   Queues a command to run on the command thread between two commands, as
+#   its own undo step (C: post_command). Its class is checked against the
+#   plugin's grants when it runs (PLUGIN-THR-001 if refused); at most 10 000
+#   lines wait per plugin (PLUGIN-THR-002).
 proc ::hefesto::plugin::post_command {line} { _stub post_command }
 
 # emit_diagnostic severity code text ?-cell name -x x -y y?

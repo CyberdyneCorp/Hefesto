@@ -433,6 +433,18 @@ CommandResult run_command(Impl& impl, const Invocation& invocation) {
   return CommandResult::success(Value{std::move(result)});
 }
 
+// post_command line: queued for the command thread, run between two
+// commands as its own undo step (THREAD, Q-PLUGIN-52).
+CommandResult post_command(Impl& impl, const Invocation& invocation) {
+  if (invocation.args.size() != 1) {
+    return wrong_words("post_command line");
+  }
+  const std::string& line = invocation.args.front();
+  const hf_status status =
+      host_call(impl, [&](const hf_host_api& api, hf_ctx ctx) { return api.post_command(ctx, str(line)); });
+  return status == HF_OK ? CommandResult::success() : impl.host_failure("post_command", status);
+}
+
 std::optional<std::int32_t> severity_of(std::string_view word) {
   if (word == "info") {
     return HF_SEVERITY_INFO;
@@ -775,10 +787,9 @@ CommandResult has_fn(Impl& impl, const Invocation& invocation) {
                          : impl.host_failure("has_fn", status);
 }
 
-// The commands other workstreams implement this round (CORE-NOTIMPL-014).
-constexpr std::array<std::string_view, 7> kNotImplemented = {
-    "post_command",  "register_check", "register_panel",   "register_overlay",
-    "register_pdk_item", "panel_set",  "overlay_publish"};
+// The commands whose Tcl form comes in a later round (CORE-NOTIMPL-014).
+constexpr std::array<std::string_view, 6> kNotImplemented = {"register_check", "register_panel",   "register_overlay",
+                                                             "register_pdk_item", "panel_set", "overlay_publish"};
 
 using Native = CommandResult (*)(Impl&, const Invocation&);
 
@@ -787,9 +798,10 @@ struct NativeRow {
   Native call;
 };
 
-const std::array<NativeRow, 18>& natives() {
-  static const std::array<NativeRow, 18> rows = {{
+const std::array<NativeRow, 19>& natives() {
+  static const std::array<NativeRow, 19> rows = {{
       {"run_command", &run_command},
+      {"post_command", &post_command},
       {"emit_diagnostic", &emit_diagnostic},
       {"snapshot_open", &snapshot_open},
       {"snapshot_tech", [](Impl& i, const Invocation& v) { return snapshot_tech(i, v, false); }},
