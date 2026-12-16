@@ -674,25 +674,25 @@ class CommandBuilder {
     mutates_ = value;
     return *this;
   }
-  CommandBuilder& arg_int(std::string name) { return add(HF_ARG_INT, std::move(name), {}); }
+  CommandBuilder& arg_int(std::string name) { return add(HF_ARG_INT, std::move(name)); }
   CommandBuilder& arg_int(std::string name, std::int64_t fallback) { return add(HF_ARG_INT, std::move(name), Value(fallback)); }
-  CommandBuilder& arg_double(std::string name) { return add(HF_ARG_DOUBLE, std::move(name), {}); }
+  CommandBuilder& arg_double(std::string name) { return add(HF_ARG_DOUBLE, std::move(name)); }
   CommandBuilder& arg_double(std::string name, double fallback) { return add(HF_ARG_DOUBLE, std::move(name), Value(fallback)); }
-  CommandBuilder& arg_bool(std::string name) { return add(HF_ARG_BOOL, std::move(name), {}); }
+  CommandBuilder& arg_bool(std::string name) { return add(HF_ARG_BOOL, std::move(name)); }
   CommandBuilder& arg_bool(std::string name, bool fallback) { return add(HF_ARG_BOOL, std::move(name), Value(fallback)); }
-  CommandBuilder& arg_string(std::string name) { return add(HF_ARG_STRING, std::move(name), {}); }
+  CommandBuilder& arg_string(std::string name) { return add(HF_ARG_STRING, std::move(name)); }
   CommandBuilder& arg_string(std::string name, std::string fallback) {
     return add(HF_ARG_STRING, std::move(name), Value(std::move(fallback)));
   }
-  CommandBuilder& arg_coord(std::string name) { return add(HF_ARG_COORD, std::move(name), {}); }
+  CommandBuilder& arg_coord(std::string name) { return add(HF_ARG_COORD, std::move(name)); }
   CommandBuilder& arg_coord(std::string name, std::int64_t fallback) { return add(HF_ARG_COORD, std::move(name), Value(fallback)); }
-  CommandBuilder& arg_layer(std::string name) { return add(HF_ARG_LAYER, std::move(name), {}); }
+  CommandBuilder& arg_layer(std::string name) { return add(HF_ARG_LAYER, std::move(name)); }
   CommandBuilder& arg_layer(std::string name, std::string fallback) {
     return add(HF_ARG_LAYER, std::move(name), Value(std::move(fallback)));
   }
-  CommandBuilder& arg_cell(std::string name) { return add(HF_ARG_CELL, std::move(name), {}); }
+  CommandBuilder& arg_cell(std::string name) { return add(HF_ARG_CELL, std::move(name)); }
   CommandBuilder& arg_enum(std::string name, std::vector<std::string> values) {
-    add(HF_ARG_ENUM, std::move(name), {});
+    add(HF_ARG_ENUM, std::move(name));
     args_.back().enum_values = std::move(values);
     return *this;
   }
@@ -721,6 +721,14 @@ class CommandBuilder {
   };
   CommandBuilder& set(std::string& field, std::string text) {
     field = std::move(text);
+    return *this;
+  }
+  // An argument without a default: built in place, with no disengaged std::optional<Value> temporary (GCC 13
+  // at -O2 reports a false -Wmaybe-uninitialized when one is destroyed inline).
+  CommandBuilder& add(std::int32_t type, std::string name) {
+    Arg& arg = args_.emplace_back();
+    arg.type = type;
+    arg.name = std::move(name);
     return *this;
   }
   CommandBuilder& add(std::int32_t type, std::string name, std::optional<Value> fallback) {
