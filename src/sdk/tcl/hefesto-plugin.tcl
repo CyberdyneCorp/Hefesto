@@ -144,6 +144,7 @@ proc ::hefesto::plugin::release {handle} { _stub release }
 proc ::hefesto::plugin::host_version {} { _stub host_version }
 # has_fn index -> 1 when the host implements the HF_FN_* function `index`
 proc ::hefesto::plugin::has_fn {index} { _stub has_fn }
-# panel_set, overlay_publish: not available yet in this build (CORE-NOTIMPL-014).
+# panel_set, overlay_publish, overlay_clear: not available yet in this build (CORE-NOTIMPL-014).
 proc ::hefesto::plugin::panel_set {args} { _stub panel_set }
 proc ::hefesto::plugin::overlay_publish {args} { _stub overlay_publish }
+proc ::hefesto::plugin::overlay_clear {args} { _stub overlay_clear }

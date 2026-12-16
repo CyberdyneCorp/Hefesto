@@ -193,4 +193,25 @@ FileResult run_test_file(const Options& options, const PluginUnderTest& plugin, 
   return result;
 }
 
+PrivateStateDir::PrivateStateDir() {
+  if (const char* previous = std::getenv("HEFESTO_STATE_DIR"); previous != nullptr) {  // NOLINT(concurrency-mt-unsafe)
+    previous_ = previous;
+  }
+  std::error_code ec;
+  path_ = fs::temp_directory_path(ec) / ("hefesto-plugin-test-state-" + std::to_string(::getpid()));
+  fs::remove_all(path_, ec);
+  fs::create_directories(path_, ec);
+  ::setenv("HEFESTO_STATE_DIR", path_.c_str(), 1);  // NOLINT(concurrency-mt-unsafe): before any session runs
+}
+
+PrivateStateDir::~PrivateStateDir() {
+  if (previous_) {
+    ::setenv("HEFESTO_STATE_DIR", previous_->c_str(), 1);  // NOLINT(concurrency-mt-unsafe)
+  } else {
+    ::unsetenv("HEFESTO_STATE_DIR");  // NOLINT(concurrency-mt-unsafe)
+  }
+  std::error_code ec;
+  fs::remove_all(path_, ec);
+}
+
 }  // namespace hefesto::plugin_test

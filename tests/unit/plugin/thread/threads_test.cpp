@@ -12,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <future>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -100,6 +101,23 @@ TEST_CASE("Posted command", THREADING_TAGS) {
   // Its own undo group: one undo removes exactly the paint.
   s.session.ok("undo");
   CHECK(s.session.paint("top") == before);
+}
+
+// Review of PR #198: a line taken for a drain whose plugin was disabled
+// before it ran was skipped without PLUGIN-THR-004.
+TEST_CASE("A posted line of a plugin disabled before it runs is dropped with PLUGIN-THR-004", THREADING_TAGS) {
+  const bool compat = GENERATE(true, false);
+  ThreadSession s{compat};
+  s.session.edit_new("top");
+  s.session.ok("box values 0 0 10 10");
+  const std::string before = s.session.paint("top");
+  REQUIRE(s.post("paint metal1") == HF_OK);
+  const auto state = s.slot->state;
+  s.slot->state = hefesto::plugin::abi::SlotState::disabled;  // as a line drained before it would leave it
+  s.threads.drain();
+  s.slot->state = state;
+  CHECK(s.session.paint("top") == before);
+  CHECK(s.slot.count("PLUGIN-THR-004") == 1);
 }
 
 TEST_CASE("A posted command waits while a plugin callback is open", THREADING_TAGS) {
@@ -347,7 +365,7 @@ TEST_CASE("An exporter runs on a worker while the command thread serves its run_
           THREADING_TAGS) {
   const bool compat = GENERATE(true, false);
   ThreadSession s{compat};
-  s.session.io().executor = &s.pool;
+  s.session.io().delegate_exporters = true;
   ExportProbe probe;
   probe.host = &s.host();
   const std::vector<hf_str> extensions{str(".csv")};
@@ -371,6 +389,69 @@ TEST_CASE("An exporter runs on a worker while the command thread serves its run_
   const auto text = s.session.files().read("/work/top.csv");
   REQUIRE(text.ok());
   CHECK(text.value() == "ok\n");
+}
+
+namespace {
+
+hf_status write_ok(hf_ctx ctx, void* user, hf_snapshot, hf_cell, hf_ostream out) {
+  const auto* host = static_cast<const hf_host_api*>(user);
+  return host->ostream_write(ctx, out, "ok\n", 3);
+}
+
+}  // namespace
+
+// Regression (review of PR #198): the exporter ran on the pool the plugin's
+// tasks use, behind them; tasks that never end until cancelled left the
+// command thread waiting for it forever (only that thread could cancel them).
+TEST_CASE("An export completes while the plugin's tasks fill every worker", THREADING_TAGS) {
+  const bool compat = GENERATE(true, false);
+  ThreadSession s{compat};
+  s.session.io().delegate_exporters = true;
+  Gate gate;
+  gate.host = &s.host();
+  for (int i = 0; i < 2; ++i) {  // the pool has 2 workers
+    REQUIRE(s.host().submit_task(s.ctx(), &gated_task, &gate, str("spins")) == HF_OK);
+  }
+  while (gate.started.load() < 2) {
+    std::this_thread::yield();
+  }
+  std::atomic<bool> finished{false};
+  std::thread watchdog{[&] {  // a regression fails instead of hanging the test run
+    for (int i = 0; i < 1000 && !finished.load(); ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    gate.open = true;
+  }};
+  const std::vector<hf_str> extensions{str(".csv")};
+  hf_exporter_desc desc{};
+  desc.struct_size = sizeof desc;
+  desc.format = hefesto::plugin::test::format("viafix.busy", extensions);
+  desc.run = &write_ok;
+  desc.user = const_cast<hf_host_api*>(&s.host());  // NOLINT(cppcoreguidelines-pro-type-const-cast): user pointer
+  REQUIRE(s.in_init([&] { return s.host().register_exporter(s.ctx(), &desc); }) == HF_OK);
+  s.session.edit_new("top");
+  s.session.ok("export -format viafix.busy /work/top.csv");
+  const bool tasks_still_running = !gate.open.load();
+  finished = true;
+  watchdog.join();
+  CHECK(tasks_still_running);
+  CHECK(s.session.files().read("/work/top.csv").value() == "ok\n");
+  s.threads.tasks().stop(*s.slot);
+  CHECK(s.threads.tasks().running(*s.slot) == 0);
+}
+
+TEST_CASE("A delegate's exception is rethrown on the command thread", THREADING_TAGS) {
+  const bool compat = GENERATE(true, false);
+  ThreadSession s{compat};
+  auto& session = s.session.session();
+  CHECK_THROWS_AS(session.run_delegated([] { throw std::runtime_error("bad_alloc in records_of"); }),
+                  std::runtime_error);
+  // The session is not left waiting: a call the delegate makes is still served.
+  std::thread::id served;
+  session.run_delegated([&] { session.call_on_command_thread([&] { served = std::this_thread::get_id(); }); });
+  CHECK(served == std::this_thread::get_id());
+  CHECK_THROWS_AS(session.run_delegated([&] { session.call_on_command_thread([] { throw std::logic_error("x"); }); }),
+                  std::logic_error);
 }
 
 TEST_CASE("A worker keeps reading its snapshot while the command thread edits", THREADING_TAGS) {

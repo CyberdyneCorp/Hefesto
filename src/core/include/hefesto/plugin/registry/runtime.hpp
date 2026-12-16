@@ -122,7 +122,9 @@ struct Services {
   /// Records an enable/disable decision; empty: kept for this session only.
   std::function<hefesto::diag::Status(std::string_view id, bool enabled)> store_enabled;
   /// Round 2 (design "As landed (R2): THREAD and FAULT"):
-  /// runs plugin tasks and exporters; null: a small pool of the runtime's own.
+  /// runs plugin tasks; null: a small pool of the runtime's own. Never pass
+  /// a pool the host uses for its own work: a plugin may keep 64 tasks
+  /// running on it. Exporters run on a delegate thread of their own.
   platform::TaskExecutor* tasks = nullptr;
   /// The crash breadcrumb span (desktop and hefesto-cli map
   /// `<app state>/plugins/breadcrumb`); null: kept in memory. Read the

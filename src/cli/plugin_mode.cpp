@@ -198,7 +198,9 @@ namespace {
 
 // The previous session's open breadcrumb is reported (PLUGIN-FAULT-002);
 // the store this session writes is returned (null with --no-plugins, or
-// when the file cannot be mapped: PLUGIN-FAULT-003, kept in memory).
+// when the file cannot be mapped: PLUGIN-FAULT-003, kept in memory; null
+// without a warning when another running session holds the file, whose
+// open records are no crash).
 std::unique_ptr<plugin::BreadcrumbStore> open_breadcrumbs(const PluginCliOptions& options,
                                                           hefesto::diag::DiagnosticSink& sink) {
   const std::filesystem::path path = breadcrumb_path();
@@ -206,12 +208,15 @@ std::unique_ptr<plugin::BreadcrumbStore> open_breadcrumbs(const PluginCliOptions
   if (options.no_plugins) {
     store = PosixBreadcrumbStore::read(path);  // read only: nothing loads, nothing is written
   } else {
-    std::string error;
-    store = PosixBreadcrumbStore::open(path, error);
-    if (!store) {
-      sink.emit(hefesto::diag::make(plugin::fault::codes::kNoBreadcrumbFile,
-                                    "plugin breadcrumbs are kept in memory only: " + error));
+    auto opened = PosixBreadcrumbStore::open(path);
+    if (opened.busy) {
+      return nullptr;  // another session writes the file: its open records are not this one's crash
     }
+    if (!opened.store) {
+      sink.emit(hefesto::diag::make(plugin::fault::codes::kNoBreadcrumbFile,
+                                    "plugin breadcrumbs are kept in memory only: " + opened.error));
+    }
+    store = std::move(opened.store);
   }
   if (store) {
     if (const auto previous = plugin::fault::check_previous_session(*store)) {

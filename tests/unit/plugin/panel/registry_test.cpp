@@ -90,6 +90,31 @@ TEST_CASE("Button command substitutes a string variable as one Tcl word (Q-PLUGI
   CHECK(f.events[0].command == "note {two words}; flag 1 $ $1");
 }
 
+// Regression (review of PR #198): cmd::Value's list quoting leaves vertical
+// tab and form feed bare, and Tcl splits words on them, so the button's
+// command got extra arguments.
+TEST_CASE("Button command keeps a value with a vertical tab or form feed as one Tcl word (Q-PLUGIN-63)",
+          PANEL_TAGS) {
+  PanelFixture f{GENERATE(true, false)};
+  REQUIRE(f.reg(panel_text("[column children [[text-field id field var note] "
+                           "[button id b title Go command \"note $note\"]]]",
+                           "[[note \"x\"]]")) == HF_OK);
+  struct Row {
+    std::string value;
+    std::string word;
+  };
+  for (const Row& row : {Row{"a\fb", "{a\fb}"}, Row{"x\v-flag", "{x\v-flag}"}, Row{"two\fwords here", "{two\fwords here}"},
+                         Row{"q\\\f", "q\\\\\\f"}, Row{"}\v", "\\}\\v"}}) {
+    INFO(row.value);
+    REQUIRE(f.registry.change(kPlugin, "main", "note", panel::Scalar{row.value}));
+    REQUIRE(f.registry.press(kPlugin, "main", "b"));
+    f.events.clear();
+    f.run_ui();
+    REQUIRE_FALSE(f.events.empty());
+    CHECK(f.events.back().command == "note " + row.word);
+  }
+}
+
 TEST_CASE("Panel set: variables updated all or nothing (Q-PLUGIN-64)", PANEL_TAGS) {
   PanelFixture f{GENERATE(true, false)};
   REQUIRE(f.reg(kViafixPanel) == HF_OK);

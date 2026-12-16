@@ -146,33 +146,48 @@ std::optional<std::string> check(const Options& o) {
   return std::nullopt;
 }
 
+// A word that names no option: a test file, or an unknown option.
+std::optional<UsageError> positional(Options& options, std::string_view word) {
+  if (word.starts_with("-")) {
+    return UsageError{"unknown option " + std::string{word}};
+  }
+  options.tests.emplace_back(word);
+  return std::nullopt;
+}
+
+// args[i] (and, for a value option written `--name value`, args[i + 1],
+// which advances i) into `options`; the usage error, if any (an empty one
+// for --help).
+std::optional<UsageError> take_word(Options& options, std::span<const std::string_view> args, std::size_t& i) {
+  const auto [name, inline_value] = split(args[i]);
+  if (name == "--help" || name == "-h") {
+    return UsageError{};
+  }
+  if (const auto flag = flag_options().find(name); flag != flag_options().end()) {
+    options.*(flag->second) = true;
+    return std::nullopt;
+  }
+  const auto setter = value_options().find(name);
+  if (setter == value_options().end()) {
+    return positional(options, name);
+  }
+  if (!inline_value && i + 1 >= args.size()) {
+    return UsageError{std::string{name} + " needs a value"};
+  }
+  const std::string_view value = inline_value ? *inline_value : args[++i];
+  if (auto error = setter->second(options, value)) {
+    return UsageError{std::move(*error)};
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 std::variant<Options, UsageError> parse_options(std::span<const std::string_view> args) {
   Options options;
   for (std::size_t i = 0; i < args.size(); ++i) {
-    const auto [name, inline_value] = split(args[i]);
-    if (name == "--help" || name == "-h") {
-      return UsageError{};
-    }
-    if (const auto flag = flag_options().find(name); flag != flag_options().end()) {
-      options.*(flag->second) = true;
-      continue;
-    }
-    const auto setter = value_options().find(name);
-    if (setter == value_options().end()) {
-      if (name.starts_with("-")) {
-        return UsageError{"unknown option " + std::string{name}};
-      }
-      options.tests.emplace_back(name);
-      continue;
-    }
-    if (!inline_value && i + 1 >= args.size()) {
-      return UsageError{std::string{name} + " needs a value"};
-    }
-    const std::string_view value = inline_value ? *inline_value : args[++i];
-    if (auto error = setter->second(options, value)) {
-      return UsageError{std::move(*error)};
+    if (auto error = take_word(options, args, i)) {
+      return std::move(*error);
     }
   }
   if (auto error = check(options)) {

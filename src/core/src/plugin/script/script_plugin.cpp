@@ -14,12 +14,14 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/plugin/abi/host_installers.hpp"
+#include "hefesto/plugin/bridge/invoke.hpp"
 #include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/bridge/values.hpp"
 #include "hefesto/plugin/io/format_registry.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
 #include "hefesto/plugin/script/codes.hpp"
 #include "hefesto/plugin/script/policy.hpp"
+#include "hefesto/plugin/thread/threads.hpp"
 #include "hefesto/script/tcl/tcl_interpreter.hpp"
 #include "plugin/script/script_internal.hpp"
 
@@ -351,7 +353,12 @@ hdiag::Status ScriptPlugin::Impl::create_interpreter() {
   return hdiag::Done{};
 }
 
-hdiag::Status ScriptPlugin::Impl::run_init() {
+thread::Threads* ScriptPlugin::Impl::threads() const {
+  const bridge::Services* services = bridge::services_of(*slot);
+  return services == nullptr ? nullptr : services->threads;
+}
+
+hdiag::Status ScriptPlugin::Impl::run_init(bool counted) {
   const platform::Path entry = entry_path();
   auto text = host.files->read(entry);
   if (!text.ok()) {
@@ -363,11 +370,12 @@ hdiag::Status ScriptPlugin::Impl::run_init() {
   (void)interp->evaluate("info script $::hefesto::plugin::_entry", hefesto::cmd::Origin::plugin);
   slot->in_init = true;
   slot->emitter.begin_callback();
-  const CallbackOutcome outcome = run_callback("init", text.value());
+  const auto call = [this, &text] { return run_callback("init", text.value()).status; };
+  const hf_status status = counted ? bridge::invoke(*slot, fault::CallbackKind::init, call) : call();
   (void)slot->emitter.end_callback();
   slot->in_init = false;
-  if (outcome.status != HF_OK) {
-    const std::string why = outcome.status == HF_E_LIMIT ? "a limit was exceeded" : last_failure;
+  if (status != HF_OK) {
+    const std::string why = status == HF_E_LIMIT ? "a limit was exceeded" : last_failure;
     return hdiag::make(registry::codes::kLoadInitFailed, "init of " + label(plugin) + " failed: " + why);
   }
   return hdiag::Done{};
@@ -375,6 +383,10 @@ hdiag::Status ScriptPlugin::Impl::run_init() {
 
 hdiag::Status ScriptPlugin::Impl::start() {
   slot->state = abi::SlotState::loaded;
+  slot->faults.reset();  // enabling again starts the fault counter at 0 (Q-PLUGIN-20)
+  if (thread::Threads* t = threads(); t != nullptr) {
+    t->resume(*slot);
+  }
   broken = false;
   reset_pending = false;
   auto created = create_interpreter();
@@ -382,7 +394,7 @@ hdiag::Status ScriptPlugin::Impl::start() {
     slot->state = abi::SlotState::failed;
     return created;
   }
-  auto ran = run_init();
+  auto ran = run_init(true);
   if (!ran) {
     slot->state = abi::SlotState::failed;
     return ran;
@@ -412,9 +424,13 @@ void ScriptPlugin::Impl::remove_registrations() {
 }
 
 void ScriptPlugin::Impl::stop() {
+  if (thread::Threads* t = threads(); t != nullptr) {
+    t->stop(*slot);  // its posted lines dropped (PLUGIN-THR-004) before its shutdown, as a native plugin's
+  }
   if (interp != nullptr && initialized && !broken) {
     slot->emitter.begin_callback();
-    (void)run_callback("shutdown", "::hefesto::plugin::_run_shutdown");
+    (void)bridge::invoke(*slot, fault::CallbackKind::shutdown,
+                         [this] { return run_callback("shutdown", "::hefesto::plugin::_run_shutdown").status; });
     (void)slot->emitter.end_callback();
   }
   remove_registrations();
@@ -437,7 +453,7 @@ void ScriptPlugin::Impl::reset() {
     return;
   }
   rebinding = true;
-  auto ran = run_init();
+  auto ran = run_init(false);
   rebinding = false;
   if (!ran) {
     broken = true;

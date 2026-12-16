@@ -318,8 +318,9 @@ hefesto::plugin::register_command try {{what string required}} {
     return $message
 }
 )tcl"});
-  for (const char* what : {"register_panel", "panel_set", "overlay_publish", "register_overlay", "register_check",
-                           "register_pdk_item"}) {
+  // overlay_clear: regression (review of PR #198), it had no stub and gave "invalid command name".
+  for (const char* what : {"register_panel", "panel_set", "overlay_publish", "overlay_clear", "register_overlay",
+                           "register_check", "register_pdk_item"}) {
     INFO(what);
     CHECK(fx.session.run(std::string{"hello::try -what "} + what).value.to_string().find("not implemented") !=
           std::string::npos);

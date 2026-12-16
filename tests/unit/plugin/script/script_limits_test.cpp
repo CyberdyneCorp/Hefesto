@@ -13,12 +13,17 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <span>
+#include <utility>
 #include <optional>
 #include <string>
 
 #include "hefesto/app/settings_stack.hpp"
 #include "hefesto/plugin/script/limits.hpp"
+#include "hefesto/plugin/script/paint_cap.hpp"
 #include "hefesto/plugin/script/policy.hpp"
 #include "hefesto/script/interp.hpp"
 
@@ -81,7 +86,9 @@ TEST_CASE("A per-plugin time limit applies to every callback",
   const auto elapsed = Clock::now() - start;
   REQUIRE_FALSE(r.ok());
   CHECK(first_text(r).find("plugin time limit exceeded") != std::string::npos);
-  CHECK(elapsed >= std::chrono::seconds{1});
+  // Tcl's limit reads the wall clock (Tcl_GetTime), this test the steady one:
+  // under load the limit was seen firing a few microseconds before 1 s here.
+  CHECK(elapsed >= std::chrono::milliseconds{900});
   CHECK(elapsed < std::chrono::seconds{10});
   CHECK(fx.session.run("hello::ping").value.to_string() == "pong");
   // `catch` in the plugin cannot absorb the limit.
@@ -105,8 +112,7 @@ TEST_CASE("A time limit in init fails the load", "[cap:plugin-security-and-platf
 
 TEST_CASE("Time limit setting: 1-600 s, clamped at and one past each bound",
           "[cap:plugin-security-and-platforms][req:Script plugin sandbox][Q-PLUGIN-55]") {
-  const bool compat = GENERATE(true, false);
-  INFO("magic-compat " << compat);  // native: one behaviour in both modes
+  // limit_value is a pure function of the setting text: no magic-compat input.
   struct Row {
     std::optional<std::string> text;
     std::int64_t used;
@@ -129,8 +135,7 @@ TEST_CASE("Time limit setting: 1-600 s, clamped at and one past each bound",
 
 TEST_CASE("Memory limit setting: 16-16384 MiB, clamped at and one past each bound",
           "[cap:plugin-security-and-platforms][req:Script plugin memory accounting][Q-PLUGIN-56]") {
-  const bool compat = GENERATE(true, false);
-  INFO("magic-compat " << compat);
+  // limit_value is a pure function of the setting text: no magic-compat input.
   struct Row {
     std::optional<std::string> text;
     std::int64_t used;
@@ -256,6 +261,78 @@ TEST_CASE("The policy of a script plugin follows its grants",
                                                          "/work/plugins/org.example.hello"});
   CHECK(all.read_only_roots == std::vector<platform::Path>{"/plugins/org.example.hello/1.0.0", "/home/u/picked.txt",
                                                            "/work"});
+}
+
+TEST_CASE("snapshot_paint cap: 1000000 rectangles at the cap, 1000001 refused",
+          "[cap:plugin-api][req:Plugin input limits][req:Script plugins][Q-PLUGIN-58]") {
+  // drain_paint is a pure function of what the iterator yields: no magic-compat input.
+  const auto run = [](std::size_t total) {
+    std::size_t yielded = 0;
+    std::size_t taken = 0;
+    const auto drained = script::drain_paint(
+        [&](std::span<hf_rect> batch, std::uint32_t& count) {
+          const std::size_t n = std::min(batch.size(), total - yielded);
+          yielded += n;
+          count = static_cast<std::uint32_t>(n);
+          return HF_OK;
+        },
+        script::kMaxPaintRects, [&taken](const hf_rect&) { ++taken; });
+    return std::pair{drained.end, taken};
+  };
+  const auto at = run(script::kMaxPaintRects);
+  CHECK(at.first == script::PaintEnd::done);
+  CHECK(at.second == script::kMaxPaintRects);
+  const auto past = run(script::kMaxPaintRects + 1);
+  CHECK(past.first == script::PaintEnd::too_many);
+  CHECK(past.second < script::kMaxPaintRects + 1);
+  const auto failed = script::drain_paint([](std::span<hf_rect>, std::uint32_t&) { return HF_E_STATE; },
+                                          script::kMaxPaintRects, [](const hf_rect&) {});
+  CHECK(failed.end == script::PaintEnd::failed);
+  CHECK(failed.status == HF_E_STATE);
+}
+
+// Regression (review of PR #198): with the 16 MiB minimum memory limit a
+// plugin could still make the host build a 1000000-rectangle list (hundreds
+// of MiB its Tcl account never sees).
+TEST_CASE("snapshot_paint cap follows the plugin's memory limit",
+          "[cap:plugin-api][req:Plugin input limits][req:Script plugin memory accounting][Q-PLUGIN-58]") {
+  CHECK(script::paint_rect_cap(std::uint64_t{16} << 20U) == (std::uint64_t{16} << 20U) / script::kPaintRectBytes);
+  CHECK(script::paint_rect_cap(std::uint64_t{16} << 20U) < script::kMaxPaintRects);
+  CHECK(script::paint_rect_cap(std::uint64_t{512} << 20U) == script::kMaxPaintRects);  // the default limit
+  CHECK(script::paint_rect_cap(std::uint64_t{16384} << 20U) == script::kMaxPaintRects);
+}
+
+// Native, one behaviour in both magic-compat modes (Q-PLUGIN-58); run once:
+// painting 32768 separate squares takes half a minute in a debug build.
+TEST_CASE("snapshot_paint past the memory-limit cap fails with PLUGIN-SCR-005",
+          "[cap:plugin-api][req:Plugin input limits][req:Script plugin memory accounting][Q-PLUGIN-58]") {
+  ScriptFixture fx;
+  set_user(fx, "plugins.script.memoryLimitMiB.org.example.hello", "16");
+  set_user(fx, "plugins.script.timeLimitSeconds.org.example.hello", "600");
+  fx.session.edit_new("top");
+  const std::size_t cap = script::paint_rect_cap(std::uint64_t{16} << 20U);
+  (void)fx.load({.script = R"tcl(
+# n unit squares of m1 in one row, one apart: no two merge into one tile.
+hefesto::plugin::register_command fill {{n int required}} {
+    for {set i 0} {$i < $n} {incr i} {
+        set x [expr {2 * $i}]
+        hefesto::plugin::run_command "box values $x 0 [expr {$x + 1}] 1"
+        hefesto::plugin::run_command "paint m1"
+    }
+} -mutates 1
+hefesto::plugin::register_command rects {} {
+    set s [hefesto::plugin::snapshot_open]
+    set c [hefesto::plugin::snapshot_cell_find $s top]
+    set r [catch {llength [hefesto::plugin::snapshot_paint $s $c m1]} message]
+    hefesto::plugin::release $s
+    return [list $r $message]
+}
+)tcl"});
+  REQUIRE(fx.session.run("hello::fill -n " + std::to_string(cap)).ok());
+  CHECK(fx.session.run("hello::rects").value.to_string() == "0 " + std::to_string(cap));  // at the cap
+  fx.session.ok("box values -2 0 -1 1; paint m1");
+  const std::string past = fx.session.run("hello::rects").value.to_string();  // one past it
+  CHECK(past.find("1 {snapshot_paint: more than " + std::to_string(cap) + " rectangles") == 0);
 }
 
 }  // namespace hefesto::plugin::test

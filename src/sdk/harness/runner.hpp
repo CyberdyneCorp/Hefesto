@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,28 @@ struct SessionOutcome {
 /// epilogue.
 [[nodiscard]] std::filesystem::path make_work_folder(const Options& options, const std::filesystem::path& source_dir,
                                                      const std::string& stem, std::size_t index);
+
+/// For its lifetime HEFESTO_STATE_DIR names a fresh folder of the harness's
+/// own (`<temp>/hefesto-plugin-test-state-<pid>`); the previous value is
+/// restored and the folder removed afterwards. The sessions then never touch
+/// the user's app state (the plugin breadcrumb file, state.json), so a test
+/// session that hangs or crashes leaves no record for the user's next real
+/// session to report as a crash.
+class PrivateStateDir {
+ public:
+  PrivateStateDir();
+  ~PrivateStateDir();
+  PrivateStateDir(const PrivateStateDir&) = delete;
+  PrivateStateDir& operator=(const PrivateStateDir&) = delete;
+  PrivateStateDir(PrivateStateDir&&) = delete;
+  PrivateStateDir& operator=(PrivateStateDir&&) = delete;
+
+  [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
+
+ private:
+  std::filesystem::path path_;
+  std::optional<std::string> previous_;
+};
 
 /// Runs one test file and judges its records.
 [[nodiscard]] FileResult run_test_file(const Options& options, const PluginUnderTest& plugin,

@@ -19,6 +19,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -34,10 +35,6 @@ class Dispatcher;
 
 namespace hefesto::editor {
 struct EditorState;
-}
-
-namespace hefesto::platform {
-class TaskExecutor;
 }
 
 namespace hefesto::plugin::bridge {
@@ -80,11 +77,14 @@ class Session {
   [[nodiscard]] bool on_delegate_thread() const noexcept;
   /// The command thread, or its current delegate.
   [[nodiscard]] bool acts_for_command_thread() const noexcept { return on_command_thread() || on_delegate_thread(); }
-  /// Command thread: runs `work` on a worker of `executor` as the delegate
-  /// and serves its call_on_command_thread() requests until it returns.
-  void run_delegated(platform::TaskExecutor& executor, const std::function<void()>& work);
+  /// Command thread: runs `work` on a thread of its own as the delegate and
+  /// serves its call_on_command_thread() requests until it returns. The
+  /// thread is never a worker plugin tasks share, so tasks that fill those
+  /// workers cannot keep `work` from starting (the command thread would wait
+  /// forever). An exception `work` throws is rethrown here.
+  void run_delegated(const std::function<void()>& work);
   /// Delegate: runs `fn` on the command thread (waiting in run_delegated)
-  /// and returns once it has run.
+  /// and returns once it has run; an exception `fn` throws is rethrown here.
   void call_on_command_thread(const std::function<void()>& fn);
 
   /// One plugin callback (a command handler, an importer or an exporter)
@@ -150,12 +150,15 @@ class Session {
   int read_only_ = 0;
   std::vector<std::uint64_t> budgets_;
 
+  void serve_delegate();
+
   std::atomic<std::thread::id> delegate_{};
   std::mutex delegate_mutex_;
   std::condition_variable delegate_cv_;
   const std::function<void()>* delegated_call_ = nullptr;  // waiting to run on the command thread
   bool delegated_done_ = false;                           // the delegate's work returned
   bool served_ = false;                                   // the last delegated call ran
+  std::exception_ptr served_failure_;                     // what the last delegated call threw
 };
 
 }  // namespace hefesto::plugin::bridge

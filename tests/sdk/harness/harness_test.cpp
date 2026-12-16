@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -21,6 +22,7 @@
 #include "options.hpp"
 #include "plugin_dir.hpp"
 #include "results.hpp"
+#include "runner.hpp"
 #include "tcl_scripts.hpp"
 
 namespace {
@@ -111,6 +113,11 @@ TEST_CASE("Expected diagnostics compare the members the golden line names", "[ca
   REQUIRE(count);
   CHECK(count->find("expected 1 diagnostics, got 2") != std::string::npos);
   CHECK(diagnostics_mismatch("oops\n", emitted)->find("golden line 1") != std::string::npos);
+  // Regression (review of PR #198): an indented golden line was accepted,
+  // then skipped by the comparison, which reported a confusing count.
+  const auto indented = diagnostics_mismatch("{\"code\":\"EXAMPLE-CSV-004\"}\n  {\"severity\":\"warning\"}\n", emitted);
+  REQUIRE(indented);
+  CHECK(indented->find("golden line 2 must start with '{'") != std::string::npos);
   CHECK_FALSE(diagnostics_mismatch("", ""));
   CHECK(emitted_code(emitted, "PLUGIN-DIAG-001"));
   CHECK_FALSE(emitted_code(emitted, "PLUGIN-DIAG-002"));
@@ -218,4 +225,26 @@ TEST_CASE("The plugin under test must be in installed form", "[cap:plugin-sdk][r
   REQUIRE(std::holds_alternative<PluginError>(flat));
   CHECK(std::get<PluginError>(flat).message.find("not in installed form") != std::string::npos);
   CHECK(std::holds_alternative<PluginError>(locate_plugin(root / "missing", {})));
+}
+
+// Regression (review of PR #198): the harness's sessions wrote the user's
+// app state, so a hung or crashed test session left an open breadcrumb that
+// the user's next real session reported as a plugin crash.
+TEST_CASE("Harness sessions use a private app state folder", "[cap:plugin-sdk][req:Test harness sessions]") {
+  const char* before = std::getenv("HEFESTO_STATE_DIR");  // NOLINT(concurrency-mt-unsafe)
+  const std::string previous = before != nullptr ? before : "";
+  fs::path used;
+  {
+    const PrivateStateDir state;
+    used = state.path();
+    const char* now = std::getenv("HEFESTO_STATE_DIR");  // NOLINT(concurrency-mt-unsafe)
+    REQUIRE(now != nullptr);
+    CHECK(fs::path{now} == used);
+    CHECK(fs::is_directory(used));
+    CHECK(used != fs::path{previous});
+  }
+  CHECK_FALSE(fs::exists(used));
+  const char* after = std::getenv("HEFESTO_STATE_DIR");  // NOLINT(concurrency-mt-unsafe)
+  CHECK((after != nullptr ? std::string{after} : std::string{}) == previous);
+  CHECK((after == nullptr) == (before == nullptr));
 }

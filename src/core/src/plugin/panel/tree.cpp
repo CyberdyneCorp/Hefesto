@@ -193,6 +193,33 @@ std::optional<NodeKind> parse_node_kind(std::string_view id) noexcept {
   return static_cast<NodeKind>(it - kKindIds.begin());
 }
 
+namespace {
+
+// A string as one Tcl word (Q-PLUGIN-63). cmd::Value's list quoting does
+// not treat vertical tab and form feed as separators, but Tcl's parser
+// does: a word holding one is brace-quoted when it was left bare, and the
+// characters are written as \v and \f when it was backslash-escaped.
+std::string string_word(const std::string& text) {
+  std::string word = hefesto::cmd::Value{hefesto::cmd::Value::List{hefesto::cmd::Value{text}}}.to_string();
+  constexpr std::string_view kMissedSpaces = "\v\f";
+  if (word.find_first_of(kMissedSpaces) == std::string::npos) {
+    return word;
+  }
+  if (word == text) {
+    return "{" + word + "}";  // bare: it holds no brace and no backslash
+  }
+  if (word.front() == '{' && word.size() == text.size() + 2) {
+    return word;  // braced: the characters are literal inside
+  }
+  std::string escaped;
+  for (const char c : word) {
+    escaped += c == '\v' ? std::string{"\\v"} : (c == '\f' ? std::string{"\\f"} : std::string{c});
+  }
+  return escaped;
+}
+
+}  // namespace
+
 std::string scalar_word(const Scalar& value) {
   return std::visit(
       [](const auto& v) -> std::string {
@@ -200,7 +227,7 @@ std::string scalar_word(const Scalar& value) {
         if constexpr (std::is_same_v<T, bool>) {
           return v ? "1" : "0";
         } else if constexpr (std::is_same_v<T, std::string>) {
-          return hefesto::cmd::Value{hefesto::cmd::Value::List{hefesto::cmd::Value{v}}}.to_string();
+          return string_word(v);
         } else {
           return hefesto::cmd::Value{v}.to_string();
         }

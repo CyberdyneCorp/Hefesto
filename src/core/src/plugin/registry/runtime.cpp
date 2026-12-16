@@ -120,7 +120,7 @@ Runtime::Runtime(Services services, Options options)
   };
   io_services_.formats = &formats_;
   io_services_.session = &bridge_session_;
-  io_services_.executor = &threads_.tasks().executor();
+  io_services_.delegate_exporters = true;  // on a thread of their own, never the tasks' workers
   if (!services_.factory) {
     services_.factory = default_factory();
   }

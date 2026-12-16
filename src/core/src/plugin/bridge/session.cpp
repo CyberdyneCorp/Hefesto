@@ -6,10 +6,11 @@
 
 #include "hefesto/plugin/bridge/session.hpp"
 
+#include <exception>
+#include <thread>
 #include <utility>
 
 #include "hefesto/cmd/dispatcher.hpp"
-#include "hefesto/platform/task_executor.hpp"
 
 namespace hefesto::plugin::bridge {
 
@@ -37,24 +38,32 @@ bool Session::on_delegate_thread() const noexcept {
   return delegate != std::thread::id{} && delegate == std::this_thread::get_id();
 }
 
-void Session::run_delegated(platform::TaskExecutor& executor, const std::function<void()>& work) {
+void Session::run_delegated(const std::function<void()>& work) {
   {
     const std::scoped_lock lock{delegate_mutex_};
     delegated_done_ = false;
   }
-  executor.submit([this, &work] {
-    const bool inline_run = on_command_thread();  // an inline executor: no delegate needed
-    if (!inline_run) {
-      delegate_.store(std::this_thread::get_id(), std::memory_order_release);
+  std::exception_ptr failure;
+  std::thread worker{[this, &work, &failure] {
+    delegate_.store(std::this_thread::get_id(), std::memory_order_release);
+    try {
+      work();
+    } catch (...) {
+      failure = std::current_exception();
     }
-    work();
-    if (!inline_run) {
-      delegate_.store(std::thread::id{}, std::memory_order_release);
-    }
+    delegate_.store(std::thread::id{}, std::memory_order_release);
     const std::scoped_lock lock{delegate_mutex_};
     delegated_done_ = true;
     delegate_cv_.notify_all();
-  });
+  }};
+  serve_delegate();
+  worker.join();
+  if (failure) {
+    std::rethrow_exception(failure);
+  }
+}
+
+void Session::serve_delegate() {
   std::unique_lock lock{delegate_mutex_};
   for (;;) {
     delegate_cv_.wait(lock, [this] { return delegated_done_ || delegated_call_ != nullptr; });
@@ -63,8 +72,14 @@ void Session::run_delegated(platform::TaskExecutor& executor, const std::functio
     }
     const std::function<void()>* call = std::exchange(delegated_call_, nullptr);
     lock.unlock();
-    (*call)();
+    std::exception_ptr failure;
+    try {
+      (*call)();
+    } catch (...) {
+      failure = std::current_exception();  // the delegate rethrows it; the command thread keeps serving
+    }
     lock.lock();
+    served_failure_ = std::move(failure);
     served_ = true;
     delegate_cv_.notify_all();
   }
@@ -76,6 +91,9 @@ void Session::call_on_command_thread(const std::function<void()>& fn) {
   delegated_call_ = &fn;
   delegate_cv_.notify_all();
   delegate_cv_.wait(lock, [this] { return served_; });
+  if (std::exception_ptr failure = std::exchange(served_failure_, nullptr)) {
+    std::rethrow_exception(failure);
+  }
 }
 
 bool Session::take_command() noexcept {

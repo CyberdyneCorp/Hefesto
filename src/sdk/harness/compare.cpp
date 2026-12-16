@@ -68,6 +68,9 @@ std::optional<std::string> golden_error(std::string_view golden) {
     if (!Json::parse(line, nullptr, false).is_object()) {
       return "golden line " + std::to_string(number) + " is not a JSON object";
     }
+    if (!line.starts_with('{')) {  // json_objects reads only lines that start with '{'
+      return "golden line " + std::to_string(number) + " must start with '{' (no indentation)";
+    }
   }
   return std::nullopt;
 }

@@ -22,7 +22,8 @@
 #include <string>
 #include <vector>
 
-#include "hefesto/platform/task_executor.hpp"
+#include "hefesto/plugin/thread/threads.hpp"
+
 
 namespace hefesto::plugin::test {
 
@@ -71,9 +72,8 @@ hefesto::plugin::register_command poke {} {
 TEST_CASE("A script exporter runs on the command thread when the session has an executor",
           "[cap:plugin-api][req:Script plugins][req:Threading rules]") {
   const bool compat = GENERATE(true, false);
-  hefesto::platform::ThreadPoolExecutor pool{2};
   ScriptFixture fx{compat};
-  fx.session.io().executor = &pool;
+  fx.session.io().delegate_exporters = true;
   fx.session.edit_new("top");
   fx.session.ok("box values 0 0 10 10");
   fx.session.ok("paint m1");
@@ -113,6 +113,73 @@ hefesto::plugin::register_importer hello.cap {.cap} {
   CHECK(value("::at_text") == "abc");
   CHECK(value("::past") == "1");
   CHECK(value("::past_text") == "istream_read: the count must be 0-16777216 bytes");  // PLUGIN-SCR-005
+}
+
+// Regression (review of PR #198): a script plugin's enable did not reset its
+// fault counter, so after a re-enable it went from 5 to 6..10 and was never
+// disabled again (the counter fires only when it reaches 5); its init and
+// shutdown were not counted callbacks (Q-PLUGIN-54).
+TEST_CASE("A script plugin re-enabled after its fault limit is disabled again by five more faults",
+          "[cap:plugin-api][req:Fault counter and breadcrumbs][req:Script plugins]") {
+  const bool compat = GENERATE(true, false);
+  ScriptFixture fx{compat};
+  int disables = 0;
+  fx.services.on_fault_limit = [&disables](abi::PluginSlot&) { ++disables; };
+  script::ScriptPlugin& plugin = fx.load({.script = "hefesto::plugin::register_command boom {} { error kaboom }"});
+  const auto fault_five_times = [&] {
+    for (int i = 0; i < 5; ++i) {
+      CHECK_FALSE(fx.session.run("hello::boom").ok());
+    }
+  };
+  fault_five_times();
+  CHECK(disables == 1);
+  plugin.shutdown();  // the runtime disables it between commands; `plugin enable` runs init again
+  REQUIRE(plugin.init().ok());
+  CHECK(plugin.slot().faults.value() == 0);
+  fault_five_times();
+  CHECK(disables == 2);
+}
+
+TEST_CASE("A script plugin's init and shutdown are counted callbacks",
+          "[cap:plugin-api][req:Fault counter and breadcrumbs][req:Script plugins]") {
+  const bool compat = GENERATE(true, false);
+  ScriptFixture fx{compat};
+  script::ScriptPlugin& plugin = fx.make({.script = "error {init fails}"});
+  CHECK_FALSE(plugin.init().ok());
+  CHECK(plugin.slot().faults.value() == 1);
+  script::ScriptPlugin& other = fx.load({.id = "org.example.other",
+                                         .prefix = "other",
+                                         .script = "hefesto::plugin::on_shutdown { error {shutdown fails} }"});
+  CHECK(other.slot().faults.value() == 0);  // init succeeded
+  other.shutdown();
+  CHECK(other.slot().faults.value() == 1);
+}
+
+// Regression (review of PR #198): disabling a script plugin did not drop its
+// posted lines (PLUGIN-THR-004); they ran later, even after a re-enable.
+TEST_CASE("A script plugin's posted lines are dropped when it is disabled",
+          "[cap:plugin-api][req:Threading rules][req:Script plugins]") {
+  const bool compat = GENERATE(true, false);
+  thread::Threads threads{nullptr};
+  ScriptFixture fx{compat};
+  fx.services.threads = &threads;
+  fx.session.edit_new("top");
+  fx.session.ok("box values 0 0 10 10");
+  const std::string before = fx.session.paint("top");
+  script::ScriptPlugin& plugin = fx.load({.script = R"tcl(
+hefesto::plugin::register_command poke {} {
+    hefesto::plugin::post_command "paint m1"
+    return queued
+} -mutates 1
+)tcl"});
+  CHECK(fx.session.run("hello::poke").ok());
+  CHECK(threads.posts().pending(plugin.slot()) == 1);
+  plugin.shutdown();
+  CHECK(threads.posts().size() == 0);
+  CHECK(fx.saw("PLUGIN-THR-004", "1 posted commands of org.example.hello were dropped"));
+  REQUIRE(plugin.init().ok());
+  threads.drain();
+  CHECK(fx.session.paint("top") == before);
 }
 
 }  // namespace hefesto::plugin::test

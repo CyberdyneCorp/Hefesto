@@ -936,8 +936,10 @@ class Session {
   std::unique_ptr<DispatcherSink> face_log_errors_;    // the face log's builds report through the dispatcher
   std::unique_ptr<view3d::FaceLogDisplay> face_log_;   // HEFESTO_GL_CAPTURE: the 3D window's face log
   // m13-plugins task 6.6: the session's plugin set (after the dispatcher, so
-  // plugin commands leave the registry before it is destroyed).
-  PluginSession plugins_{options_.plugins, services_.files(), registry_, console_sink(), &services_.view().tasks};
+  // plugin commands leave the registry before it is destroyed). Plugin tasks
+  // run on the runtime's own pool, not the session's shared one, which LVS
+  // and the 3D view use: a plugin may keep 64 tasks running.
+  PluginSession plugins_{options_.plugins, services_.files(), registry_, console_sink()};
 };
 
 int report_usage_error(const std::string& text, std::FILE* err) {

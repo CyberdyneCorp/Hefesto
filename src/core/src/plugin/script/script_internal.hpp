@@ -23,6 +23,10 @@
 #include "hefesto/script/interp.hpp"
 #include "plugin/script/accounting.hpp"
 
+namespace hefesto::plugin::thread {
+class Threads;
+}
+
 namespace hefesto::plugin::script {
 
 /// What a registration's C handler calls back into.
@@ -102,7 +106,13 @@ struct ScriptPlugin::Impl {
   /// the registrations it repeats (Q-PLUGIN-59).
   void reset();
   [[nodiscard]] hefesto::diag::Status create_interpreter();
-  [[nodiscard]] hefesto::diag::Status run_init();
+  /// The entry script. `counted`: as one plugin callback of kind init
+  /// (bridge::invoke: breadcrumb, fault counter; Q-PLUGIN-54). The re-init
+  /// after a memory reset is not counted: it runs inside the callback that
+  /// passed the limit, which is counted already.
+  [[nodiscard]] hefesto::diag::Status run_init(bool counted);
+  /// The session's THREAD services (posted lines), or null.
+  [[nodiscard]] thread::Threads* threads() const;
   void release_handles();
   void remove_registrations();
   [[nodiscard]] platform::Path entry_path() const;

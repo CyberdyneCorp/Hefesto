@@ -13,9 +13,9 @@
 // turns the script form into flat words for the natives `_register_command`
 // and `_register_format`, which build the C descriptors.
 //
-// post_command, the panel and overlay commands, register_check and
-// register_pdk_item belong to other workstreams this round and answer
-// CORE-NOTIMPL-014 (plugin::not_implemented).
+// post_command is wired to the host table (Q-PLUGIN-52). The panel and
+// overlay commands, register_check and register_pdk_item have no Tcl form
+// yet and answer CORE-NOTIMPL-014 (plugin::not_implemented).
 //
 // Owner: SCRIPT (m13-plugins design D3).
 
@@ -36,9 +36,33 @@
 #include "hefesto/plugin/bridge/values.hpp"
 #include "hefesto/plugin/not_implemented.hpp"
 #include "hefesto/plugin/script/codes.hpp"
+#include "hefesto/plugin/script/paint_cap.hpp"
 #include "plugin/script/script_internal.hpp"
 
 namespace hefesto::plugin::script {
+
+PaintDrained drain_paint(const PaintNext& next, std::size_t cap, const std::function<void(const hf_rect&)>& take) {
+  std::vector<hf_rect> batch(kPaintBatch, hf_rect{sizeof(hf_rect), 0, 0, 0, 0, 0});
+  std::size_t taken = 0;
+  for (;;) {
+    std::uint32_t count = 0;
+    const hf_status status = next(batch, count);
+    if (status != HF_OK) {
+      return {PaintEnd::failed, status};
+    }
+    if (count == 0) {
+      return {};
+    }
+    count = std::min(count, kPaintBatch);
+    if (taken + count > cap) {
+      return {PaintEnd::too_many, HF_OK};
+    }
+    for (std::uint32_t i = 0; i < count; ++i) {
+      take(batch[i]);
+    }
+    taken += count;
+  }
+}
 
 namespace {
 
@@ -48,11 +72,9 @@ using hefesto::cmd::Invocation;
 using hefesto::cmd::Value;
 using Impl = ScriptPlugin::Impl;
 
-/// Caps of the Tcl forms (Q-PLUGIN-58): bytes per istream_read and
-/// rectangles per snapshot_paint.
+/// Caps of the Tcl forms (Q-PLUGIN-58): bytes per istream_read; the
+/// rectangles per snapshot_paint are in paint_cap.hpp.
 constexpr std::uint64_t kMaxReadBytes = std::uint64_t{16} << 20U;
-constexpr std::size_t kMaxPaintRects = 1'000'000;
-constexpr std::uint32_t kPaintBatch = 4096;
 
 // The script form of the registrations (Q-PLUGIN-57). A command's body is a
 // procedure of one word, the argument values in schema order, which the
@@ -606,27 +628,29 @@ std::optional<hf_rect> clip_of(std::string_view word) {
 
 // Every rectangle of the iterator, or the failure.
 CommandResult drain(Impl& impl, hf_paint_iter iter) {
-  std::vector<hf_rect> batch(kPaintBatch, hf_rect{sizeof(hf_rect), 0, 0, 0, 0, 0});
   Value::List rects;
-  for (;;) {
-    std::uint32_t count = 0;
-    const hf_status status = host_call(impl, [&](const hf_host_api& api, hf_ctx ctx) {
-      return api.paint_iter_next(ctx, iter, batch.data(), kPaintBatch, &count);
-    });
-    if (status != HF_OK) {
-      return impl.host_failure("snapshot_paint", status);
-    }
-    if (count == 0) {
-      return CommandResult::success(Value{std::move(rects)});
-    }
-    if (rects.size() + count > kMaxPaintRects) {
-      return bad_call("snapshot_paint: more than 1000000 rectangles; pass a clip rectangle");
-    }
-    for (std::uint32_t i = 0; i < count; ++i) {
-      const hf_rect& r = batch[i];
-      rects.push_back(Value{Value::List{Value{r.x0}, Value{r.y0}, Value{r.x1}, Value{r.y1}}});
-    }
+  const std::size_t cap = paint_rect_cap(impl.limits.memory_bytes);
+  const PaintDrained drained = drain_paint(
+      [&impl, iter](std::span<hf_rect> batch, std::uint32_t& count) {
+        return host_call(impl, [&](const hf_host_api& api, hf_ctx ctx) {
+          return api.paint_iter_next(ctx, iter, batch.data(), static_cast<std::uint32_t>(batch.size()), &count);
+        });
+      },
+      cap,
+      [&rects](const hf_rect& r) {
+        rects.push_back(Value{Value::List{Value{r.x0}, Value{r.y0}, Value{r.x1}, Value{r.y1}}});
+      });
+  if (drained.end == PaintEnd::failed) {
+    return impl.host_failure("snapshot_paint", drained.status);
   }
+  if (drained.end == PaintEnd::too_many) {
+    return bad_call(cap == kMaxPaintRects
+                        ? std::string{"snapshot_paint: more than 1000000 rectangles; pass a clip rectangle"}
+                        : "snapshot_paint: more than " + std::to_string(cap) + " rectangles, what the plugin's " +
+                              std::to_string(impl.limits.memory_bytes >> 20U) +
+                              " MiB memory limit holds; pass a clip rectangle");
+  }
+  return CommandResult::success(Value{std::move(rects)});
 }
 
 // snapshot_paint snapshot cell layer ?{x0 y0 x1 y1}?
@@ -792,8 +816,9 @@ CommandResult has_fn(Impl& impl, const Invocation& invocation) {
 }
 
 // The commands whose Tcl form comes in a later round (CORE-NOTIMPL-014).
-constexpr std::array<std::string_view, 6> kNotImplemented = {"register_check", "register_panel",   "register_overlay",
-                                                             "register_pdk_item", "panel_set", "overlay_publish"};
+constexpr std::array<std::string_view, 7> kNotImplemented = {"register_check",    "register_panel", "register_overlay",
+                                                             "register_pdk_item", "panel_set",      "overlay_publish",
+                                                             "overlay_clear"};
 
 using Native = CommandResult (*)(Impl&, const Invocation&);
 

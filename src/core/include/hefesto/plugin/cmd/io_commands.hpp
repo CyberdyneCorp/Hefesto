@@ -38,10 +38,6 @@ namespace hefesto::plugin::bridge {
 class Session;
 }
 
-namespace hefesto::platform {
-class TaskExecutor;
-}
-
 namespace hefesto::plugin::io {
 class FormatRegistry;
 }
@@ -52,8 +48,9 @@ namespace hefesto::plugin::io_cmd {
 struct IoServices {
   io::FormatRegistry* formats = nullptr;
   bridge::Session* session = nullptr;
-  /// Runs exporters off the command thread; null: on the command thread.
-  platform::TaskExecutor* executor = nullptr;
+  /// Runs exporters on a delegate thread of their own (Session::run_delegated,
+  /// Q-PLUGIN-51); false: on the command thread.
+  bool delegate_exporters = false;
 };
 
 /// Attaches (or, with nullptr, detaches) `services` to `editor`; not

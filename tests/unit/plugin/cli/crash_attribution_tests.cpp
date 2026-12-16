@@ -60,9 +60,9 @@ TEST_CASE("The breadcrumb file keeps an open record after the store is gone", CO
   TempDir dir;
   const fs::path file = dir.path / "plugins" / "breadcrumb";
   {
-    std::string error;
-    auto store = hefesto::cli::PosixBreadcrumbStore::open(file, error);
-    REQUIRE(store != nullptr);
+    auto opened = hefesto::cli::PosixBreadcrumbStore::open(file);
+    REQUIRE(opened.store != nullptr);
+    auto& store = opened.store;
     fault::Breadcrumb crumb{store->bytes()};
     crumb.start_session();
     (void)crumb.open("org.example.viafix", "1.2.0", fault::CallbackKind::command);
@@ -74,9 +74,32 @@ TEST_CASE("The breadcrumb file keeps an open record after the store is gone", CO
   REQUIRE(record.has_value());
   CHECK(record->id == "org.example.viafix");
   CHECK_FALSE(hefesto::cli::PosixBreadcrumbStore::read(dir.path / "missing").operator bool());
-  std::string error;
-  CHECK(hefesto::cli::PosixBreadcrumbStore::open(file / "below-a-file", error) == nullptr);
-  CHECK_FALSE(error.empty());
+  const auto below = hefesto::cli::PosixBreadcrumbStore::open(file / "below-a-file");
+  CHECK(below.store == nullptr);
+  CHECK_FALSE(below.busy);
+  CHECK_FALSE(below.error.empty());
+}
+
+// Regression (review of PR #198): every session mapped the same file without
+// a lock; a second session read the first one's open record as a crash
+// (PLUGIN-FAULT-002), then wiped it, and both wrote the same slots.
+TEST_CASE("Two sessions at once: only the first writes the breadcrumb file", COUNTER_TAGS) {
+  TempDir dir;
+  const fs::path file = dir.path / "plugins" / "breadcrumb";
+  auto first = hefesto::cli::PosixBreadcrumbStore::open(file);
+  REQUIRE(first.store != nullptr);
+  fault::Breadcrumb crumb{first.store->bytes()};
+  crumb.start_session();
+  (void)crumb.open("org.example.viafix", "1.2.0", fault::CallbackKind::command);  // inside a callback now
+  const auto second = hefesto::cli::PosixBreadcrumbStore::open(file);
+  CHECK(second.store == nullptr);
+  CHECK(second.busy);
+  CHECK(hefesto::cli::PosixBreadcrumbStore::read(file) == nullptr);  // --no-plugins reports nothing either
+  REQUIRE(fault::Breadcrumb::read_open(first.store->bytes()).has_value());  // the first session's record is intact
+  first.store.reset();  // the session ends (or crashes): the lock goes with it
+  const auto later = hefesto::cli::PosixBreadcrumbStore::open(file);
+  REQUIRE(later.store != nullptr);
+  CHECK_FALSE(later.busy);
 }
 
 #if defined(HEFESTO_CLI_EXE) && defined(HEFESTO_CRASH_FIXTURE_ROOT)

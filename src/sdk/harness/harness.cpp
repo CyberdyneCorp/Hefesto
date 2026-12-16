@@ -117,6 +117,7 @@ int harness_main(int argc, char** argv, std::FILE* out, std::FILE* err) {
   if (options.sanitize) {
     std::fputs("hefesto-plugin-test: running under AddressSanitizer and UndefinedBehaviorSanitizer\n", out);
   }
+  const PrivateStateDir state;  // the sessions never write the user's app state
   if (options.fuzz) {
     return run_fuzz(options, plugin, out);
   }

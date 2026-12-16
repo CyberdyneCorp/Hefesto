@@ -268,7 +268,12 @@ bool between_commands(const bridge::Session& session) {
 void run_one(Posted& posted) {
   abi::PluginSlot& slot = *posted.slot;
   bridge::Services* services = bridge::services_of(slot);
-  if (services == nullptr || services->session == nullptr || !abi::may_call_host(slot.state)) {
+  if (services == nullptr || services->session == nullptr) {
+    return;
+  }
+  if (!abi::may_call_host(slot.state)) {  // disabled while the lines before it ran
+    slot.emitter.emit_host(hefesto::diag::make(codes::kDropped, "1 posted commands of " + slot.id +
+                                                                    " were dropped: the plugin stopped"));
     return;
   }
   bridge::RunOutcome outcome = bridge::run_posted(*services->session, posted.line, slot.origin(),
