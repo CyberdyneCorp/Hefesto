@@ -19,6 +19,7 @@ DF-MS-09   the ``ldo`` package written by ``hefesto-cli --macro-export`` (a 40 x
 Subcommands (run from the repository root):
 
     live.py hefesto-pdk --root DIR             # job.py's PDK folder in the ciel layout (versions/, current, link)
+    live.py copy-design SRC DST [--exclude F]  # a writable copy of an example design without runs/ and .hefesto/
     live.py ldo-cell OUT                       # ldo.mag and the sky130A technology files for --macro-export
     live.py ms09-variant DESIGN PACKAGE        # the SPM_example design with the ldo package and instance
     live.py check-run15 RUN_DIR FIXTURE_FINAL  # status and metrics against the fixture; JSON on stdout
@@ -86,6 +87,17 @@ def hefesto_pdk(root: Path, p: dict | None = None) -> Path:
         os.symlink(Path("ciel") / pdk["family"] / "versions" / commit / pdk["variant"], link)
     (family_dir / "current").write_text(commit + "\n", encoding="ascii")
     return target
+
+
+def copy_design(source: Path, target: Path, exclude: tuple[str, ...] = ()) -> None:
+    """``source`` copied to ``target`` without ``runs/``, ``.hefesto/`` and ``exclude``, every copy writable by its
+    owner: the examples come out of the image's read-only Nix store, and hefesto-cli (``.hefesto/``, ``runs/``) and
+    ``ms09-variant`` write into the design folder."""
+    shutil.copytree(source, target, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("runs", ".hefesto", *exclude))
+    for path in (target, *target.rglob("*")):
+        if not path.is_symlink():
+            path.chmod(path.stat().st_mode | 0o200)
 
 
 def ldo_cell(out: Path, variant_dir: Path) -> None:
@@ -164,6 +176,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("hefesto-pdk").add_argument("--root", type=Path, required=True)
+    copy = sub.add_parser("copy-design")
+    copy.add_argument("source", type=Path)
+    copy.add_argument("target", type=Path)
+    copy.add_argument("--exclude", action="append", default=[])
     cell = sub.add_parser("ldo-cell")
     cell.add_argument("out", type=Path)
     cell.add_argument("--variant-dir", type=Path, required=True)
@@ -181,6 +197,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.command == "hefesto-pdk":
         print(hefesto_pdk(args.root))
+        return 0
+    if args.command == "copy-design":
+        copy_design(args.source, args.target, tuple(args.exclude))
         return 0
     if args.command == "ldo-cell":
         ldo_cell(args.out, args.variant_dir)

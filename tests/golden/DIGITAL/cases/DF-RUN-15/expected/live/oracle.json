@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "DF-RUN-15",
+  "pdk": {
+    "name": "sky130A",
+    "version": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "register the image as a native installation",
+      "mode": "live",
+      "command": "flow install add live native tools/golden/librelane_fixtures/librelane_in_image.sh -env LIBRELANE_IMAGE=<[tools.librelane] image@image_digest>",
+      "expect": {
+        "exit": 0,
+        "output": [
+          "version 3.0.17 tested 1"
+        ]
+      }
+    },
+    {
+      "name": "Classic flow on spm through hefesto-cli",
+      "mode": "live",
+      "args": [
+        "hefesto-cli",
+        "--no-log",
+        "--pdk-root=<.librelane/pdk>",
+        "--flow-run",
+        "<the image's spm example>",
+        "--allow-external-flow",
+        "-tag",
+        "live",
+        "-pdk",
+        "sky130A",
+        "-scl",
+        "sky130_fd_sc_hd"
+      ],
+      "expect": {
+        "exit": 0,
+        "json_subset": {
+          "runs/live/hefesto-run.json": {
+            "status": "succeeded"
+          }
+        },
+        "compare": {
+          "runs/live/final/metrics.json": {
+            "with": "tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture/final/metrics.json",
+            "comparator": "digital-json:tol=1e-6/1e-9"
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "job": "golden-capture.yml librelane-fixtures (tools/golden/librelane_fixtures/live.py)",
+    "runs": [],
+    "check": "live.py check-run15",
+    "tolerance": "digital-json:tol=1e-6/1e-9 (Q-DIGITAL-113): the fixture comes from the same image and PDK"
+  }
+}

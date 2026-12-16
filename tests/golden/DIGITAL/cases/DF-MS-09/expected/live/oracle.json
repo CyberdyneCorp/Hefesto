@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "id": "DF-MS-09",
+  "pdk": {
+    "name": "sky130A",
+    "version": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "export the ldo package",
+      "mode": "live",
+      "args": [
+        "hefesto-cli",
+        "--no-log",
+        "-T",
+        "sky130A",
+        "--macro-export",
+        "ldo",
+        "pkg"
+      ],
+      "expect": {
+        "exit": 0,
+        "paths": [
+          "pkg/ldo/gds/ldo.gds",
+          "pkg/ldo/lef/ldo.lef",
+          "pkg/ldo/vh/ldo.vh",
+          "pkg/ldo/macro.json"
+        ]
+      }
+    },
+    {
+      "name": "SPM_example of spm-user_project_wrapper with the package",
+      "mode": "live",
+      "operation": {
+        "macros": {
+          "ldo": {
+            "from": "pkg/ldo/macro.json",
+            "below": "ldo/",
+            "instances": {
+              "u_ldo": {
+                "location": [
+                  400,
+                  400
+                ],
+                "orientation": "N"
+              }
+            }
+          }
+        },
+        "verilog": "SPM_example gets output ldo_vout and ldo u_ldo (.en(wb_rst_i), .vout(ldo_vout))"
+      }
+    },
+    {
+      "name": "Classic flow through hefesto-cli",
+      "mode": "live",
+      "args": [
+        "hefesto-cli",
+        "--no-log",
+        "--pdk-root=<.librelane/pdk>",
+        "--flow-run",
+        "<the SPM_example variant>",
+        "--allow-external-flow",
+        "-tag",
+        "live",
+        "-pdk",
+        "sky130A",
+        "-scl",
+        "sky130_fd_sc_hd"
+      ],
+      "expect": {
+        "exit": 0,
+        "json_subset": {
+          "runs/live/hefesto-run.json": {
+            "status": "succeeded"
+          },
+          "runs/live/final/metrics.json": {
+            "magic__drc_error__count": 0,
+            "design__lvs_error__count": 0
+          }
+        },
+        "def_contains": "u_ldo ldo"
+      }
+    }
+  ],
+  "facts": {
+    "job": "golden-capture.yml librelane-fixtures (tools/golden/librelane_fixtures/live.py)",
+    "runs": [],
+    "check": "live.py check-ms09",
+    "ldo": "a 40 x 40 um sky130A cell with en (input) and vout (output) on met2 (live.py LDO_MAG)"
+  }
+}

@@ -1573,9 +1573,10 @@ jobs:
           build/linux-release/src/cli/hefesto-cli --no-log -c "flow install add live native \
             $PWD/tools/golden/librelane_fixtures/librelane_in_image.sh -env LIBRELANE_IMAGE=$IMAGE_REF; \
             puts [flow install list]" 2>&1 | tee librelane-live/install.txt
-          rsync -a --exclude runs --exclude .hefesto .librelane/work/spm/ .librelane/live/spm/
-          rsync -a --exclude runs --exclude .hefesto --exclude config-tut.json \
-            .librelane/work/spm-user_project_wrapper/ .librelane/live/ms09/
+          # Writable copies: the examples come out of the image's read-only Nix store.
+          python3 tools/golden/librelane_fixtures/live.py copy-design .librelane/work/spm .librelane/live/spm
+          python3 tools/golden/librelane_fixtures/live.py copy-design .librelane/work/spm-user_project_wrapper \
+            .librelane/live/ms09 --exclude config-tut.json
       - name: DF-RUN-15 (Classic flow on spm through hefesto-cli --flow-run)
         if: ${{ !cancelled() && env.IMAGE_REF != '' }}
         env:

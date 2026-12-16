@@ -57,6 +57,31 @@ class LiveTest(unittest.TestCase):
             self.assertTrue((root / "sky130A" / "libs.ref" / "sky130_fd_sc_hd").is_dir())
             self.assertEqual((root / "ciel/sky130/current").read_text(), "8afc8346a57fe1ab7934ba5a6056ea8b43078e71\n")
 
+    def test_copy_design_of_a_read_only_example_is_writable(self):
+        # Regression (golden-capture run 49697798550): the examples copied out of the image's Nix store are
+        # read-only, so hefesto-cli could not create .hefesto/runs/live and ms09-variant could not add ldo/.
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp) / "spm", Path(tmp) / "live" / "spm"
+            (source / "src").mkdir(parents=True)
+            (source / "runs" / "fixture").mkdir(parents=True)
+            (source / ".hefesto").mkdir()
+            (source / "config.yaml").write_text("DESIGN_NAME: spm\n", encoding="ascii")
+            (source / "config-tut.json").write_text("{}\n", encoding="ascii")
+            (source / "src" / "spm.v").write_text("module spm; endmodule\n", encoding="ascii")
+            for path in (source / "src" / "spm.v", source / "config.yaml", source / "src", source):
+                path.chmod(0o555 if path.is_dir() else 0o444)
+            try:
+                self.assertEqual(live.main(["copy-design", str(source), str(target), "--exclude", "config-tut.json"]),
+                                 0)
+            finally:
+                for path in (source, source / "src"):
+                    path.chmod(0o755)
+            self.assertEqual(sorted(p.relative_to(target).as_posix() for p in target.rglob("*")),
+                             ["config.yaml", "src", "src/spm.v"])
+            (target / ".hefesto" / "runs" / "live").mkdir(parents=True)
+            (target / "src" / "spm.v").write_text("module spm(); endmodule\n", encoding="ascii")
+            (target / "ldo").mkdir()
+
     def test_ldo_cell_and_technology(self):
         with tempfile.TemporaryDirectory() as tmp:
             variant = Path(tmp) / "sky130A"
