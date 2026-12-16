@@ -240,6 +240,7 @@ StatusBarText MainWindow::status_text() {
   in.message = message_;
   in.problems = problems_.tally().chip();
   in.drc = drc_view_.status_bar;
+  in.mcp = mcp_chip();  // M11 hook H4: off, listening, n clients, waiting for approval
   return status_bar_text(in);
 }
 
