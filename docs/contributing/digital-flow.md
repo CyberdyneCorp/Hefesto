@@ -67,7 +67,7 @@ its own commit with tests under `tests/unit/digital/hooks/` and
 | H3 edit refusal text | `db/read_only_hook.hpp` (`ReadOnlyExplainer`) | an explainer that answers an edit of a block cell with `DIGITAL-BLOCK-008` naming the block |
 | H4 GDS write check | `gds/write/validators.hpp` (`register_pre_write_validator`) | a validator that refuses `gds write` while an abstract-only block is in the written hierarchy (Q-DIGITAL-5, -45) |
 | H5 DRC supplementary findings | `drc/commands/reporting.hpp` | a provider whose halo intrusions are merged into DRC results as warnings |
-| H6 instance rename and delete (planned, round 3) | the cell/db instance rename and delete path (the file is confirmed by the round 3 integration) | an observer that renames or drops the instance's `HEFESTO_BLOCK_SUPPLY` entries in the same undo group, so supply maps follow the instance (task 5.3, Q-DIGITAL-15) |
+| H6 instance rename, remove and `.mag` read | `src/core/include/hefesto/db/use_observer.hpp` (called from `db::rename_use` and `db::remove_use` in `db/hierarchy.cpp` and at the end of a `.mag` read in `cell/mag_reader.cpp`) | an observer list, empty by default; the digital supply observer renames or drops the instance's `HEFESTO_BLOCK_SUPPLY` entry in the parent's undo step and prunes stale entries at load (task 5.3, Q-DIGITAL-15, -102) |
 
 A new hook follows the same rules: a list with an empty default in the owning
 area, a test that the area behaves as before with nothing registered, and a

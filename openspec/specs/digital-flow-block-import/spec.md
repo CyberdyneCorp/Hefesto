@@ -242,7 +242,7 @@ Compatibility: native
 ### Requirement: Attached views
 Views that Hefesto does not interpret for layout (`lib`, `spef`, `sdf`, `sdc`, `odb`, `json_h`, `nl`, `vh`, `metrics` and secondary GDS variants) SHALL be kept as attachments of the block:
 - they SHALL be preserved byte for byte, and their SHA-256 SHALL be checked when the project is opened; a mismatch SHALL be reported as a warning naming the file; a file on the local disk SHALL be hashed in pieces of 64 KiB, so the check holds one piece in memory whatever the file's size (up to the view-file limit of Requirement "Block import input limits"; Q-DIGITAL-101);
-- the block inspector SHALL list each attachment with its view id, corner key, size and hash, and SHALL let the user reveal the file;
+- the block inspector SHALL list each attachment with its view id, corner key, size and hash, and SHALL let the user reveal the file by printing its absolute path in the console and copying it to the clipboard, without starting a process (Q-DIGITAL-106);
 - attachments SHALL be included when the block is exported again (capability `digital-flow-mixed-signal`, Requirement "Export for top-level digital flows");
 - `pnl`, `spice` and `cdl` SHALL additionally be available to LVS (capability `digital-flow-mixed-signal`);
 - the `metrics` attachment SHALL be shown in the inspector using the metric presentation of capability `digital-flow-results`.
@@ -262,6 +262,11 @@ Compatibility: native
 - **GIVEN** block `spm` with a `spef` attachment of 128 KiB and 3 bytes whose last byte was changed outside Hefesto
 - **WHEN** the attachments are checked
 - **THEN** the file SHALL be read in pieces of 64 KiB and the warning of "Modified attachment" SHALL name it
+
+#### Scenario: Reveal an attached file
+- **GIVEN** block `spm` with a `lib` attachment selected in the desktop block inspector
+- **WHEN** the user presses Reveal file
+- **THEN** the stored file's absolute path SHALL be printed in the console and copied to the clipboard, and no process SHALL be started (Q-DIGITAL-106)
 
 ### Requirement: DEF view inspection
 When a block has a `def` view, the user SHALL be able to open it as a separate, read-only inspection cell named `<name>__def`. The cell SHALL be read with capability `def-read` using the PDK's technology LEF and standard-cell LEFs from the PDK store, with net annotation so that routed nets carry their names. The inspection cell SHALL NOT replace either representation and SHALL NOT be used for GDS output.

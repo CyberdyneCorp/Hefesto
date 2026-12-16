@@ -917,3 +917,201 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
 - Recommendation: (1).
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; raised by m10-digital-flow round 2)
 - Resolution: option (1); `digital_core_service.cpp` `list_blocks`, `block_info`.
+
+### Q-DIGITAL-97: How the user enables transistor-level extraction of a block
+- Kind: ambiguity
+- Finding: `digital-flow-mixed-signal` says the user MAY enable transistor-level extraction per block (manifest `extraction`), but no command or UI set it.
+- Options:
+  1. A `block extraction <name> [abstract|transistor]` subcommand that answers the mode after setting it and writes the manifest before the record changes, as `block halo` does.
+  2. Only by editing `block.json` by hand.
+  3. An option of `block representation`.
+- Recommendation: (1). It matches `block halo`, can be scripted, and keeps representation and extraction separate.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 core)
+- Resolution: option (1). `block` has 14 subcommands, and the spec's "Block commands" requirement lists `extraction`.
+
+### Q-DIGITAL-98: Transistor extraction while the abstract representation is shown
+- Kind: ambiguity
+- Finding: with `extraction: transistor` the block "SHALL be extracted from the full representation", but the user can still switch the block to abstract.
+- Options:
+  1. Setting `transistor` switches a block shown abstract to full (one undo group); while abstract is shown, the block extracts as an abstract view (`LEFview` TRUE).
+  2. Refuse `block representation <b> abstract` while the extraction is transistor.
+  3. Switch to full silently at extraction time (needs an extract-area hook).
+- Recommendation: (1). The display stays free, extraction always matches what is loaded, and the extract area needs no change.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 core)
+- Resolution: option (1). Scenario "Transistor-level extraction of a block" in `digital-flow-mixed-signal`.
+
+### Q-DIGITAL-99: Diagnostic when transistor extraction is refused without GDS
+- Kind: ambiguity
+- Finding: the spec asks for "a diagnostic" when transistor extraction is enabled on a block with no GDS view; no code covered it.
+- Options:
+  1. Reuse `DIGITAL-BLOCK-004` (no GDS view, abstract only), raised as an error for this refusal.
+  2. A new code, `DIGITAL-BLOCK-019`.
+- Recommendation: (1). The cause and its text are the same; no new code is needed.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 core)
+- Resolution: option (1). The manifest stays unchanged and the block keeps `LEFview`. Scenario "Transistor-level extraction without a GDS view".
+
+### Q-DIGITAL-100: Naming the block when a subcell of a full block is edited
+- Kind: ambiguity
+- Finding: hook H3 named the block only for its top cell; edits to its subcells got the generic read-only text (task 4.6 open item).
+- Options:
+  1. A `HEFESTO_BLOCK_OF <block>` property on every subcell of a full representation; a subcell shared by identical blocks names the first block.
+  2. Look up the parents at refusal time.
+  3. Keep the generic text.
+- Recommendation: (1). It is cheap, deterministic and needs no hierarchy walk.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 core)
+- Resolution: option (1). The `DIGITAL-BLOCK-008` text is '<cell> is a read-only cell of imported block <b>; use "block detach <b> <new name>" for an editable copy.' Scenario "Paint into a subcell of a block".
+
+### Q-DIGITAL-101: Piece size of the attachment hash
+- Kind: limit (pre-approved hardening)
+- Finding: attachment hashing read each file whole.
+- Options:
+  1. 64 KiB pieces from the local disk, still under the view-file limit.
+  2. 1 MiB pieces, as `pdk::sha256_file_hex` uses.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (input-limit pre-approval and the user's decision of 2026-12-15; raised by m10-digital-flow round 3 core)
+- Resolution: option (1), `kAttachmentHashChunk` = 64 KiB. Scenario "Attachment larger than the hash piece".
+
+### Q-DIGITAL-102: Where supply maps follow instance renames and deletes, and when stale entries are pruned
+- Kind: ambiguity
+- Finding: Q-DIGITAL-15 asks for the update "in the same undo group" and for pruning "when the cell loads", but several commands rename or remove uses, and undo/redo replays them.
+- Options:
+  1. Hook H6 in `db::rename_use` / `db::remove_use`, plus a `.mag`-read notification. The observer records through the parent's undo recorder, so every command and undo/redo is covered in both modes. A stale entry is one with no use of that name; the read emits an information note and the cell is not marked modified.
+  2. Call the supply functions from each command (identify, delete, erase, instance delete).
+  3. Prune only when the map is read.
+- Recommendation: (1). One place covers every path; option 2 would miss future commands.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 core)
+- Resolution: option (1). Scenarios "Instance renamed", "Instance deleted" and "Stale supply map entry at load".
+
+### Q-DIGITAL-103: Input limits of fuzz_digital_commands
+- Kind: limit (pre-approved)
+- Finding: the D17 command fuzz target needs bounds so a run explores commands, not huge numbers or Tcl substitutions.
+- Options:
+  1. 16 command lines per input, 256 bytes per line, at most 6 consecutive digits, no Tcl substitution characters, only lines starting with `block` or `flow`.
+  2. No limits.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (input-limit pre-approval and the user's decision of 2026-12-15; raised by m10-digital-flow round 3 core)
+- Resolution: option (1); `tests/fuzz/fuzz_digital_commands.cpp`.
+
+### Q-DIGITAL-105: Opening the Digital windows from scripts
+- Kind: gap
+- Finding: the Digital menu items are window actions; scripts and the desktop window smoke test could not open the windows.
+- Options:
+  1. Register each window action as a desktop-only command of the same name (`hefesto::digital_blocks` … `hefesto::digital_export_macro`) that opens the window and returns "<window> window opened".
+  2. Reach the windows only through the menu.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 shell)
+- Resolution: option (1); `digital_window.cpp` `build_m10_digital`, `digital_menu` `digital_window_actions()`; `digital-flow-run` scenario "Digital windows opened by command".
+
+### Q-DIGITAL-106: What Reveal file does in the block inspector
+- Kind: gap
+- Finding: "SHALL let the user reveal the file" does not say how; opening a file manager starts an external process.
+- Options:
+  1. Print the stored file's absolute path in the console and copy it to the clipboard; start no process.
+  2. Open the folder in the system file manager (`open -R` / `xdg-open`) through the process runner.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 shell)
+- Resolution: option (1); `digital_screens.cpp` `reveal_view_file`, `DigitalBlockInspectorModel::reveal_path`; `digital-flow-block-import` scenario "Reveal an attached file".
+
+### Q-DIGITAL-107: Launch warnings on the desktop
+- Kind: gap
+- Finding: `prepare_run` asks to confirm warnings (`DIGITAL-RUN-005` PDK commit mismatch, rerun differences); the desktop launch sheet only had the untested-version and consent dialogs.
+- Options:
+  1. Show the preview's warnings in the sheet; pressing Run confirms the warnings it showed; any other question is declined and the run is refused with its code.
+  2. A separate dialog for each warning.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 shell)
+- Resolution: option (1); `CoreFlowRunService::preview`/`start`; `digital-flow-run` "Launch" scenario.
+
+### Q-DIGITAL-108: Paging a filtered log and follow mode
+- Kind: gap
+- Finding: the log viewer filters and follows, but paging under a filter was not defined.
+- Options:
+  1. Pages of 200 lines; a filtered page is the next 200 matches after the last one shown, and Previous returns to the earlier page; follow mode reads new lines and keeps the last page shown.
+  2. Filter only the current page.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 shell)
+- Resolution: option (1); `DigitalRunLogModel`; `digital-flow-results` "Log viewer" scenario.
+
+### Q-DIGITAL-109: Choosing runs and the baseline in the Compare tab
+- Kind: gap
+- Finding: the user must be able to choose the baseline; the board shows no control for it.
+- Options:
+  1. Clicking a run adds or removes it; the first run added is the baseline (★); "Changed only" hides rows whose values all equal the baseline's.
+  2. A separate baseline picker.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 shell)
+- Resolution: option (1); `DigitalCompareModel`; `digital-flow-results` "Comparing runs" scenario.
+
+### Q-DIGITAL-110: Canvas pick in the Supply panel
+- Kind: gap
+- Finding: the board's canvas pick of an instance and a rail point needs a pick mode the canvas does not offer to utility windows.
+- Options:
+  1. "Use selection" takes the selected block instance (first by name); "Use box centre" takes the box centre as the rail point in exact-decimal µm.
+  2. A click-to-pick canvas mode.
+- Recommendation: (1).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 shell)
+- Resolution: option (1); `DigitalSupplyModel::use_selection`/`use_box_point`, `CoreDigitalBlockService::selected_instance`/`box_center_um`; `digital-flow-mixed-signal` scenario "Supply pick from the selection and the box".
+
+### Q-DIGITAL-113: Tolerance of the live-case metrics comparison
+- Kind: ambiguity
+- Finding: DF-RUN-15 compares a fresh LibreLane run in the pinned image with the committed fixture's `final/metrics.json`; the comparison rule was not stated.
+- Options:
+  1. Byte or text equality with the fixture's `final/metrics.json`.
+  2. `digital-json:tol=1e-6/1e-9` by value.
+  3. A looser per-metric tolerance.
+- Recommendation: (2). Same image and PDK as the fixture, so the flow is deterministic, but numbers are compared by value. Green in runs 49732149068 and 49739616496.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
+- Resolution: option (2); `tools/golden/librelane_fixtures/live.py` `LIVE_TOLERANCE`, DF-RUN-15 `digital.toml`. Test tooling only; no product behaviour changes, so no spec scenario.
+
+### Q-DIGITAL-114: Power pins of the DF-MS-09 ldo test macro
+- Kind: ambiguity
+- Finding: LibreLane's `Checker.DisconnectedPins` stopped the DF-MS-09 variant because the `ldo` macro has no power pins (run 49732149068).
+- Options:
+  1. Give the ldo cell VPWR/VGND pins and `PDN_MACRO_CONNECTIONS`.
+  2. Keep signal pins only and list ldo in `IGNORE_DISCONNECTED_MODULES`.
+  3. Drop `Checker.DisconnectedPins`.
+- Recommendation: (2). It is the smallest change LibreLane itself suggests and keeps the DRC and LVS checks intact.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
+- Resolution: option (2); `live.py ms09-variant` adds `IGNORE_DISCONNECTED_MODULES ["ldo"]`. DF-MS-09 is green in run 49739616496 with Magic DRC 0 and Netgen LVS 0. A test-design configuration only; no product behaviour changes, so no spec scenario.
+
+### Q-DIGITAL-115: Wire content of the synthetic 200 MiB block
+- Kind: ambiguity
+- Finding: D18's large-import workload needs a generated 200 MiB block; its content decides what the gate measures.
+- Options:
+  1. Random met1/met2 segments, 2-60 µm, overlapping, seed 20261215.
+  2. On-track routing with no overlaps.
+  3. Instances only, padded to size.
+- Recommendation: (1). It is deterministic, pessimistic and gives Magic the same layout for the instruction comparison. Hefesto's read costs about the same as Magic's (182 G vs 203 G instructions), so the 10 s import target is likely out of reach on this workload; keep the workload and review the target at exit.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
+- Resolution: option (1); `bench/digital/generate.py`; the large-import row stays an M3 Pro gate.
+
+### Q-DIGITAL-116: How the run-watcher latency is measured
+- Kind: ambiguity
+- Finding: D18's watcher row (≤ 500 ms) does not say where the latency starts and ends.
+- Options:
+  1. From `state_out.json` appearance (5 ms sampler) to the `RunWatcher` poll that counts the step; a poll counting k steps takes the k oldest after its own scan.
+  2. Wall time of `poll()` only.
+  3. End to end through the desktop UI.
+- Recommendation: (1). The UI update belongs to the shell and is measured there.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
+- Resolution: option (1); `bench/digital/watch.cpp`; 249 ms worst case in run 49732144465.
+
+### Q-DIGITAL-117: gds write instruction gate once a baseline exists
+- Kind: ambiguity
+- Finding: the `gds_gate.py` pattern lets a recorded baseline replace Magic's count, which would waive D18's gate.
+- Options:
+  1. The baseline + 2 % replaces Magic's count.
+  2. The limit is the smaller of Magic's count and the baseline + 2 %.
+- Recommendation: (2). D18 says recording a baseline does not waive a gate.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
+- Resolution: option (2); `digital_gate.py` `callgrind_row` uses min(Magic, baseline × 1.02); regression test in `bench/digital/tests`.
+
+### Q-DIGITAL-118: D18 rows named for the M3 Pro, when run on the CI runner
+- Kind: ambiguity
+- Finding: two D18 rows (spm import, large import) are targets on the M3 Pro; the CI runner is a different machine.
+- Options:
+  1. Gate them on the runner too.
+  2. Record them on the runner as information and gate them only on an `m3pro` record.
+- Recommendation: (2).
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
+- Resolution: option (2); `gates.json` `machines: ["m3pro"]` on spm-import and large-import; `digital_gate.py` reports them as information on the runner.
