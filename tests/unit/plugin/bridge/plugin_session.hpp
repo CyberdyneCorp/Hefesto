@@ -160,6 +160,7 @@ class PluginSession {
   platform::FileSystem& files() { return services_.files(); }
   bridge::Session& session() { return session_; }
   io::FormatRegistry& formats() { return formats_; }
+  io_cmd::IoServices& io() { return io_; }
 
  private:
   platform::PortableServices services_{platform::PortableOptions{{}, {}, true, true}};
