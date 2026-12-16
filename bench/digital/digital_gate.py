@@ -13,7 +13,8 @@ is at most the import's time). A workload that failed to run, or that a gating r
 
 ``--callgrind DIR`` adds the ``gds write`` instruction gate: ``callgrind.<hefesto|magic>.gdswrite.<base|op>`` in DIR
 (perf.yml's digital-bench job), Hefesto's op minus base at most Magic's; once ``callgrind.gds-write`` is recorded in
-the baseline, at most that baseline + 2 % (Magic's count is then information, as in bench/gds/gds_gate.py).
+the baseline, also at most that baseline + 2 %. Magic's count keeps gating: a baseline recorded while Hefesto was
+above it does not waive the row (D18: recording a baseline does not waive a gate).
 
 ``--record`` writes the result under ``machines.<machine>`` of the baseline file, with the gds write count when
 ``--callgrind`` was given (the evidence of D18/D20; a record never changes a gate).
@@ -100,8 +101,10 @@ def callgrind_row(profile: Path, gates: dict, baseline: dict) -> tuple[dict, dic
     spec = gates["callgrind"]["gds-write"]
     hefesto, magic = operation_cost(profile, "hefesto"), operation_cost(profile, "magic")
     recorded = recorded_count(baseline)
-    limit = int(recorded * (1 + spec["tolerance"])) if recorded is not None else magic
-    measured = f"hefesto={hefesto}, magic={magic}, limit={limit}" + (" (baseline + 2 %)" if recorded else " (Magic)")
+    from_baseline = int(recorded * (1 + spec["tolerance"])) if recorded is not None else None
+    limit = min(magic, from_baseline) if magic is not None and from_baseline is not None else magic
+    source = "baseline + 2 %" if from_baseline is not None and limit == from_baseline else "Magic"
+    measured = f"hefesto={hefesto}, magic={magic}, limit={limit} ({source})"
     verdict = "pass" if hefesto is not None and limit is not None and hefesto <= limit else "miss"
     if hefesto is None or limit is None:
         verdict = "missing"

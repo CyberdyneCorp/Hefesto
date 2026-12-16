@@ -175,6 +175,12 @@ class GateTest(unittest.TestCase):
             self.assertEqual((row["verdict"], counts), ("pass", {"hefesto": 50, "magic": 60}))
             row, _ = digital_gate.callgrind_row(folder, GATES, {"callgrind": {"gds-write": {"hefesto": 40}}})
             self.assertEqual(row["verdict"], "miss")
+            # Regression (perf.yml run 49732144465): a baseline recorded above Magic's count waived the row.
+            self.write_profiles(folder, (100, 400), (100, 160))
+            row, _ = digital_gate.callgrind_row(folder, GATES, {"callgrind": {"gds-write": {"hefesto": 300}}})
+            self.assertEqual(row["verdict"], "miss")
+            self.assertIn("limit=60 (Magic)", row["measured"])
+            self.write_profiles(folder, (100, 150), (100, 160))
             (folder / "callgrind.magic.gdswrite.op").unlink()
             row, _ = digital_gate.callgrind_row(folder, GATES, {})
             self.assertEqual(row["verdict"], "missing")
