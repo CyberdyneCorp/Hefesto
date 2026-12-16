@@ -1,0 +1,169 @@
+{
+  "comment": "Results of bench/digital/digital_bench.py recorded by bench/digital/digital_gate.py --record (m10-digital-flow design D18, tasks 15.1, 15.2): machines.runner is perf.yml's digital-bench job on ubuntu-24.04 (GCC 14 Release); machines.m3pro the user's M3 Pro run. callgrind.gds-write is Hefesto's gds write instruction count (op minus base) of the runner record, the baseline of the +2 % gate. A record is evidence for D18/D20; the gates are bench/digital/gates.json and a record never loosens them.",
+  "machines": {
+    "runner": {
+      "run": "49732144465",
+      "commit": "ed1228924",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "cpus": 4,
+      "scale": 1,
+      "workloads": {
+        "spm-import": {
+          "status": "ok",
+          "seconds": 0.202092,
+          "peak_rss_bytes": 226779136
+        },
+        "large-import": {
+          "status": "ok",
+          "seconds": 601.525268,
+          "peak_rss_bytes": 2407665664,
+          "read_seconds": 621.456423,
+          "read_peak_rss_bytes": 2209787904,
+          "memory_ratio": 1.0895460417906242,
+          "gds_bytes": 209715176,
+          "instances": 1000000
+        },
+        "rep-to-abstract": {
+          "status": "ok",
+          "seconds": 133.309023
+        },
+        "rep-to-full": {
+          "status": "ok",
+          "seconds": 580.168094
+        },
+        "project-open": {
+          "status": "ok",
+          "seconds": 0.001167039,
+          "runs": [
+            0.002245561,
+            0.001167039,
+            0.001165595,
+            0.001139668,
+            0.00116787
+          ],
+          "diagnostics": 0,
+          "items": 20,
+          "peak_rss_bytes": 226779136,
+          "truncated": false
+        },
+        "supply-check": {
+          "status": "ok",
+          "seconds": 0.001275,
+          "instances": 50
+        },
+        "metrics-1m": {
+          "status": "ok",
+          "seconds": 0.604395602,
+          "runs": [
+            0.643961051,
+            0.601717755,
+            0.604395602
+          ],
+          "diagnostics": 0,
+          "input_bytes": 55055563,
+          "items": 1000000,
+          "peak_rss_bytes": 233451520,
+          "truncated": false
+        },
+        "magic-drc-1m": {
+          "status": "ok",
+          "seconds": 1.128264913,
+          "runs": [
+            1.282483253,
+            1.122211205,
+            1.128264913
+          ],
+          "diagnostics": 0,
+          "input_bytes": 44561415,
+          "items": 1000000,
+          "peak_rss_bytes": 532111360,
+          "truncated": false
+        },
+        "antenna-100k": {
+          "status": "ok",
+          "seconds": 0.207715459,
+          "runs": [
+            0.216958909,
+            0.207715459,
+            0.206046424
+          ],
+          "diagnostics": 0,
+          "input_bytes": 12561245,
+          "items": 100000,
+          "peak_rss_bytes": 226779136,
+          "truncated": false
+        },
+        "log-300m": {
+          "status": "ok",
+          "seconds": 0.169593413,
+          "runs": [
+            0.169593413
+          ],
+          "baseline_rss_bytes": 226779136,
+          "items": 100,
+          "lines": 5740000,
+          "paged": true,
+          "peak_above_baseline_bytes": 0,
+          "peak_rss_bytes": 226779136,
+          "view_bytes": 16384
+        },
+        "mapping-100k": {
+          "status": "ok",
+          "seconds": 0.037745783,
+          "runs": [
+            0.046944189,
+            0.037745783,
+            0.034836453
+          ],
+          "diagnostics": 1,
+          "items": 100000,
+          "peak_rss_bytes": 226779136,
+          "truncated": false,
+          "violations": 100000
+        },
+        "runs-1000": {
+          "status": "ok",
+          "seconds": 0.033153203,
+          "runs": [
+            0.038744317,
+            0.033153203,
+            0.032698083
+          ],
+          "diagnostics": 0,
+          "items": 1000,
+          "peak_rss_bytes": 226779136,
+          "truncated": false
+        },
+        "watcher": {
+          "status": "ok",
+          "seconds": 30.825162855,
+          "runs": [
+            30.825162855
+          ],
+          "cpu_fraction": 0.0018586208374469918,
+          "ended": true,
+          "items": 76,
+          "latency_ms": {
+            "count": 76,
+            "max": 249.248554,
+            "median": 124.536107,
+            "p95": 240.653929
+          },
+          "peak_rss_bytes": 226779136,
+          "poll_cpu_s": 0.05729229,
+          "polls": 124,
+          "process_cpu_fraction": 0.019730618743555056,
+          "latency_max_ms": 249.248554
+        }
+      }
+    }
+  },
+  "callgrind": {
+    "gds-write": {
+      "run": "49732144465",
+      "commit": "ed1228924",
+      "hefesto": 27732668387,
+      "magic": 1560813914
+    }
+  }
+}

@@ -41,9 +41,9 @@ Every case has a ``digital.toml``::
   hefesto-cli has it, ``digital_replay.py`` reports the case as skipped (77).
 * ``magic-g1``: captured from Magic 8.3.694 or netgen by the regular capture job of ``golden-capture.yml`` (gate
   G1-MAGIC). The directory also has a ``case.toml`` and ``input/commands.tcl`` (or ``input/run.tcl``) written
-  through ``authoring/tclcase.py``; ``expected/`` comes from CI only. Until the captured spm fixture exists
-  (G1-LL), the inputs are small hand-made equivalents of the ``spm`` LEF and GDS (``input/spm.lef``,
-  ``input/spm.gds``); the case is re-authored on the fixture once the capture PR of G1-LL is merged.
+  through ``authoring/tclcase.py``; ``expected/`` comes from CI only. DF-IMP-16 and -17 read the real ``spm``
+  LEF and GDS of the committed fixture (``final/lef/spm.lef``, ``final/gds/spm.gds``), staged as ``[[external]]``
+  ``golden`` inputs (re-authored in round 3, after G1-LL); DF-MS-12..14 keep small hand-made inputs.
 * ``fixture-g1-ll``: reads a pruned LibreLane run under ``tests/golden/DIGITAL/fixtures/`` written by the
   ``librelane-fixtures`` job (gate G1-LL). Manifest only until that capture PR lands.
 * ``fake-r2``: round 2 DF-RUN cases. ``input/`` holds a flow design, a PDK store in the ciel layout and the
@@ -52,7 +52,10 @@ Every case has a ``digital.toml``::
   ``digital_replay.py``), ``unit`` cases name the RUN unit test that checks them. The configuration cases
   DF-RUN-02, -03 and -04 skip (77) until the CONFIG commands land.
 * ``pending-r2`` / ``pending-r3``: authored in round 2 (fake ``librelane``, task 6.4) or round 3. Manifest only.
-* ``live-r4``: the live cases of the ``librelane-fixtures`` job (task 6.5). Manifest only.
+* ``live-r4``: the live cases of the ``librelane-fixtures`` job (task 6.5) before they ran. Manifest only.
+* ``live``: the live cases DF-RUN-15 and DF-MS-09, run by the ``librelane-fixtures`` job of ``golden-capture.yml``
+  (``tools/golden/librelane_fixtures/live.py``; CI only, Linux x86_64). ``expected/live/oracle.json`` lists the
+  commands the job runs (``mode`` ``live``), the checks and the green run ids; nothing replays them elsewhere.
 
 ``expected/hand/oracle.json``::
 
@@ -109,7 +112,7 @@ PDK = {"family": "sky130", "variant": "sky130A", "version": "5740c4a81c42f9fe4af
        "scl": "sky130_fd_sc_hd"}
 GF_PDK = {"name": "gf180mcuD", "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28"}
 UNIT_UM = 0.005  # one sky130A internal unit in microns (magscale 1 2 of a 0.01 µm lambda)
-STATUSES = ("hand-r1", "magic-g1", "fixture-g1-ll", "fake-r2", "pending-r2", "pending-r3", "live-r4")
+STATUSES = ("hand-r1", "magic-g1", "fixture-g1-ll", "fake-r2", "pending-r2", "pending-r3", "live-r4", "live")
 REPLAYS = ("cli", "unit", "capture", "none")
 CLI = ["--no-log", "--diagnostics=json"]
 FIXTURE_RUNS = "tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A"
@@ -845,20 +848,35 @@ MAGIC_NOTE = ("Inputs are hand-made equivalents of the spm fixture's LEF and GDS
 
 
 def _magic(case_id: str, row: Row, body: str, files: dict, outputs: list[str], comparators: dict[str, str],
-           masks: dict[str, list[str]]) -> TclCase:
+           masks: dict[str, list[str]], external: list[dict] | None = None,
+           notes: list[str] | None = None) -> TclCase:
     return TclCase(id=case_id, capability=row.capability, requirements=row.requirements,
                    description=f"{row.inputs}: {row.captures}".replace("(magic) ", ""), body=body, files=files,
                    outputs=outputs, output_comparators=comparators, output_masks=masks, pdk="sky130A", fonts=FONTS,
-                   driver=DRIVER, golden_area=AREA, notes=[MAGIC_NOTE],
+                   driver=DRIVER, golden_area=AREA, notes=notes if notes is not None else [MAGIC_NOTE],
+                   external=external or [],
                    # `lef read` prints "This action cannot be undone."; Hefesto's read is undoable (Q-LEFDEF-22).
                    stream_masks=["magic-undo-note"] if "lef read" in body else [])
+
+
+# DF-IMP-16 and -17 read the committed spm fixture's final/ views (m10-digital-flow round 3, task 4.1 note).
+SPM_FIXTURE_FINAL = "DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture/final"
+FIXTURE_NOTE = (f"Inputs are the spm fixture's LEF and GDS (tests/golden/{SPM_FIXTURE_FINAL}), staged as golden "
+                "externals; re-authored on the fixture in round 3 (authoring/digital_cases.py).")
+# A standard cell of the fixture's GDS (its subcells; the read-only flag of a subcell is probed).
+SPM_SUBCELL = "sky130_fd_sc_hd__decap_3"
+
+
+def fixture_view(view: str) -> dict:
+    """The fixture's final/<view>/spm.<view> as an input file (input/spm.<view>)."""
+    return {"source": "golden", "path": f"{SPM_FIXTURE_FINAL}/{view}/spm.{view}", "to": f"spm.{view}"}
 
 
 def df_imp_16(row: Row) -> DigitalCase:
     body = "\n".join([p("drc off", "lef datestamp 100", "lef read input/spm.lef", "cellname list writeable spm",
                         "cellname list property spm LEFview", "archive writeall abstract.mag")])
-    tcl = _magic("DF-IMP-16", row, body, {"spm.lef": lef_text("spm")}, ["abstract.mag"],
-                 {"abstract.mag": "mag-backup"}, {"abstract.mag": ["mag-timestamp"]})
+    tcl = _magic("DF-IMP-16", row, body, {}, ["abstract.mag"], {"abstract.mag": "mag-backup"},
+                 {"abstract.mag": ["mag-timestamp"]}, external=[fixture_view("lef")], notes=[FIXTURE_NOTE])
     return DigitalCase("DF-IMP-16", "magic-g1", "R1", "Magic `lef read spm.lef`",
                        ["mag_backup (ports, paint, properties)"], "capture", gate="G1-MAGIC", tcl=tcl,
                        outputs=[("expected/abstract.mag", "mag-backup", ["mag-timestamp"])])
@@ -867,10 +885,11 @@ def df_imp_16(row: Row) -> DigitalCase:
 def df_imp_17(row: Row) -> DigitalCase:
     body = "\n".join([p("drc off", "lef datestamp 100", "gds readonly true", "gds read input/spm.gds",
                         "lef read input/spm.lef -annotate", "cellname list writeable spm",
-                        f"cellname list writeable {INV}", "cellname list property spm",
+                        f"cellname list writeable {SPM_SUBCELL}", "cellname list property spm",
                         "archive writeall full.mag")])
-    tcl = _magic("DF-IMP-17", row, body, {"spm.lef": lef_text("spm"), "spm.gds": block_gds("spm")}, ["full.mag"],
-                 {"full.mag": "mag-backup"}, {"full.mag": ["mag-timestamp"]})
+    tcl = _magic("DF-IMP-17", row, body, {}, ["full.mag"], {"full.mag": "mag-backup"},
+                 {"full.mag": ["mag-timestamp"]}, external=[fixture_view("gds"), fixture_view("lef")],
+                 notes=[FIXTURE_NOTE])
     return DigitalCase("DF-IMP-17", "magic-g1", "R1", "Magic `gds readonly true; gds read; lef read -annotate`",
                        ["mag_backup (ports, order, properties, read-only)"], "capture", gate="G1-MAGIC", tcl=tcl,
                        outputs=[("expected/full.mag", "mag-backup", ["mag-timestamp"])])
@@ -1604,8 +1623,6 @@ def planned(case_id: str, status: str, round_: str, reference: str, comparators:
 
 
 PLANNED = {
-    "DF-RUN-15": ("live-r4", "R4", "LibreLane Classic flow on spm in the capture image (librelane-fixtures job)",
-                  ["status succeeded", "digital-json:tol (hefesto-output-determinism)"], "", "Live case (task 6.5)."),
     **{f"DF-RES-{n:02d}": ("pending-r3", "R3", "the captured LibreLane spm runs (final/metrics.json, lvs.netgen.json)",
                            ["digital-json"], "G1-LL", "") for n in (1, 2, 3, 5, 10, 12, 14)},
     **{f"DF-RES-{n:02d}": ("pending-r3", "R3", "hand-made report files (spec grammars) plus the captured reports",
@@ -1619,10 +1636,68 @@ PLANNED = {
                  ["package_tree", "text equality (version masked)"], "", ""),
     "DF-MS-08": ("pending-r3", "R3", "hand oracle (pre-export errors, nothing written)",
                  ["package_tree", "text equality (version masked)"], "", ""),
-    "DF-MS-09": ("live-r4", "R4", "ldo package in a spm-user_project_wrapper variant (librelane-fixtures job)",
-                 ["LibreLane status", "Magic DRC and Netgen LVS metrics 0"], "", "Live case (task 6.5)."),
     "DF-MS-10": ("pending-r3", "R3", "DF-MS-13", ["lvs_canonical"], "G1-MAGIC", ""),
 }
+
+# --- live cases (task 6.5; the librelane-fixtures job) ------------------------------------------------------------
+
+LIVE_JOB = "golden-capture.yml librelane-fixtures (tools/golden/librelane_fixtures/live.py)"
+LIVE_FLOW_RUN = ["hefesto-cli", "--no-log", "--pdk-root=<.librelane/pdk>", "--flow-run", "<design>",
+                 "--allow-external-flow", "-tag", "live", "-pdk", "sky130A", "-scl", "sky130_fd_sc_hd"]
+LIVE_INSTALL = ("flow install add live native tools/golden/librelane_fixtures/librelane_in_image.sh "
+                "-env LIBRELANE_IMAGE=<[tools.librelane] image@image_digest>")
+# The green librelane-fixtures runs of each live case (golden-capture.yml dispatches; task 6.5).
+LIVE_RUNS: dict[str, list[str]] = {"DF-RUN-15": ["49732149068", "49739616496"], "DF-MS-09": ["49739616496"]}
+
+
+def live_case(case_id: str, reference: str, comparators: list[str], steps: list[dict], facts: dict) -> DigitalCase:
+    value = {"schema": 1, "id": case_id, "pdk": {"name": "sky130A", "version": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+                                                 "scl": "sky130_fd_sc_hd"},
+             "steps": steps, "facts": {"job": LIVE_JOB, "runs": LIVE_RUNS[case_id], **facts}}
+    return DigitalCase(case_id, "live", "R4", reference, comparators, "none",
+                       note="Live case (task 6.5): CI only, in the librelane-fixtures job.",
+                       files={"expected/live/oracle.json": jdump(value)},
+                       outputs=[("expected/live/oracle.json", "digital-json", [])])
+
+
+def df_run_15() -> DigitalCase:
+    steps = [{"name": "register the image as a native installation", "mode": "live", "command": LIVE_INSTALL,
+              "expect": {"exit": 0, "output": ["version 3.0.17 tested 1"]}},
+             {"name": "Classic flow on spm through hefesto-cli", "mode": "live",
+              "args": [a.replace("<design>", "<the image's spm example>") for a in LIVE_FLOW_RUN],
+              "expect": {"exit": 0, "json_subset": {"runs/live/hefesto-run.json": {"status": "succeeded"}},
+                         "compare": {"runs/live/final/metrics.json": {
+                             "with": f"{FIXTURE_RUNS}/spm/runs/fixture/final/metrics.json",
+                             "comparator": "digital-json:tol=1e-6/1e-9"}}}}]
+    facts = {"check": "live.py check-run15",
+             "tolerance": "digital-json:tol=1e-6/1e-9 (Q-DIGITAL-113): the fixture comes from the same image and PDK"}
+    return live_case("DF-RUN-15", "LibreLane Classic flow on spm in the capture image (librelane-fixtures job)",
+                     ["status succeeded", "digital-json:tol=1e-6/1e-9 (hefesto-output-determinism)"], steps, facts)
+
+
+def df_ms_09() -> DigitalCase:
+    steps = [{"name": "export the ldo package", "mode": "live",
+              "args": ["hefesto-cli", "--no-log", "-T", "sky130A", "--macro-export", "ldo", "pkg"],
+              "expect": {"exit": 0, "paths": ["pkg/ldo/gds/ldo.gds", "pkg/ldo/lef/ldo.lef", "pkg/ldo/vh/ldo.vh",
+                                              "pkg/ldo/macro.json"]}},
+             {"name": "SPM_example of spm-user_project_wrapper with the package", "mode": "live",
+              "operation": {"macros": {"ldo": {"from": "pkg/ldo/macro.json", "below": "ldo/",
+                                               "instances": {"u_ldo": {"location": [400, 400], "orientation": "N"}}}},
+                            "IGNORE_DISCONNECTED_MODULES": ["ldo"],
+                            "verilog": "SPM_example gets output ldo_vout and ldo u_ldo (.en(wb_rst_i), .vout(ldo_vout))"}},
+             {"name": "Classic flow through hefesto-cli", "mode": "live",
+              "args": [a.replace("<design>", "<the SPM_example variant>") for a in LIVE_FLOW_RUN],
+              "expect": {"exit": 0, "json_subset": {
+                  "runs/live/hefesto-run.json": {"status": "succeeded"},
+                  "runs/live/final/metrics.json": {"magic__drc_error__count": 0, "design__lvs_error__count": 0}},
+                  "def_contains": "u_ldo ldo"}}]
+    facts = {"check": "live.py check-ms09",
+             "ldo": "a 40 x 40 um sky130A cell with en (input) and vout (output) on met2 (live.py LDO_MAG)"}
+    return live_case("DF-MS-09", "ldo package in a spm-user_project_wrapper variant (librelane-fixtures job)",
+                     ["LibreLane status", "Magic DRC and Netgen LVS metrics 0"], steps, facts)
+
+
+LIVE = {"DF-RUN-15": df_run_15, "DF-MS-09": df_ms_09}
 
 HAND = {"DF-IMP-01": df_imp_01, "DF-IMP-02": df_imp_02, "DF-IMP-03": df_imp_03, "DF-IMP-04": df_imp_04, "DF-IMP-05": df_imp_05,
         "DF-IMP-06": df_imp_06, "DF-IMP-07": df_imp_07, "DF-IMP-08": df_imp_08, "DF-IMP-09": df_imp_09,
@@ -1644,6 +1719,8 @@ def all_cases(rows: dict[str, Row] | None = None) -> list[tuple[Row, DigitalCase
             case = HAND[case_id]()
         elif case_id in MAGIC:
             case = MAGIC[case_id](row)
+        elif case_id in LIVE:
+            case = LIVE[case_id]()
         elif case_id in PLANNED:
             case = planned(case_id, *PLANNED[case_id])
         else:
