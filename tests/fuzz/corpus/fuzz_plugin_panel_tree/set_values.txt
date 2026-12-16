@@ -1,0 +1,1 @@
+[set panel main values [[pitch 0.5] [on #t]]]
