@@ -1,0 +1,16 @@
+1block
+flow
+block import
+block import /p/nowhere -macro x -view /p/x lef -name 9bad
+block place spm abc def W
+block place nosuch 0.001 0.003 FS
+block supply strap u_spm VPWR metal1 1.5 99
+block supply map u_spm VPWR
+block representation spm nothing
+block extraction spm gate
+flow config set
+flow report /p/d/runs/none drc
+flow compare /p/d/runs/a /p/d/runs/b -baseline 7
+flow open /p/d/runs/none
+flow delete /p/d/runs/none
+flow design new /p/d2 -yaml
