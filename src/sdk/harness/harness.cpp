@@ -71,7 +71,7 @@ int run_tests(const Options& options, const PluginUnderTest& plugin, std::FILE* 
   }
   std::size_t failed = 0;
   for (const auto& r : results) {
-    failed += r.passed() ? 0 : 1;
+    failed += r.passed() ? 0U : 1U;
   }
   std::fprintf(out, "%zu test files, %zu failed\n", results.size(), failed);
   const bool junit_ok = !options.junit || write_junit(options, plugin, results, err);

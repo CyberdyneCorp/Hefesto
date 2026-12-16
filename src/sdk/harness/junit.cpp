@@ -81,8 +81,8 @@ std::string junit_xml(const SuiteInfo& suite, const std::vector<FileResult>& res
   std::size_t errors = 0;
   double total = 0.0;
   for (const auto& r : results) {
-    failures += r.failures.empty() ? 0 : 1;
-    errors += r.completed ? 0 : 1;
+    failures += r.failures.empty() ? 0U : 1U;
+    errors += r.completed ? 0U : 1U;
     total += r.seconds;
   }
   std::ostringstream out;
