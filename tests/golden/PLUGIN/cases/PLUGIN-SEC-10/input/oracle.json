@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-SEC-10",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the command fails with `plugin memory limit exceeded`",
+    "the host stays responsive",
+    "the plugin's next command runs in a fresh interpreter"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.3 merges",
+  "requirements": [
+    "Script plugin memory accounting"
+  ]
+}

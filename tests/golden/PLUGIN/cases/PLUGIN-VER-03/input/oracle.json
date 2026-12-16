@@ -1,0 +1,12 @@
+{
+  "case": "PLUGIN-VER-03",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "exactly one PLUGIN-DEPR-001 for that plugin and function"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once the test-only deprecated function (ABI) merges",
+  "requirements": [
+    "Deprecation policy"
+  ]
+}

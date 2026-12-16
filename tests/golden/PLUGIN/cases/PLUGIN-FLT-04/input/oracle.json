@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-FLT-04",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "init runs again",
+    "the plugin is active",
+    "its fault counter is 0"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once FAULT 12.3 (fixture bad_status) merges",
+  "requirements": [
+    "Fault counter and breadcrumbs"
+  ]
+}

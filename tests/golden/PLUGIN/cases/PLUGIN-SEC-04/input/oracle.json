@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-SEC-04",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the command fails after 10 s with `plugin time limit exceeded`",
+    "the host stays responsive (the next command runs)"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once SCRIPT 13.4 merges",
+  "requirements": [
+    "Script plugin sandbox"
+  ]
+}

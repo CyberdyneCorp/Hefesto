@@ -1,0 +1,14 @@
+{
+  "case": "PLUGIN-THR-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "run_command returns HF_E_WRONG_THREAD (-6) and the layout is unchanged",
+    "the posted paint runs later on the command thread as its own undo group",
+    "the posted paint is logged with origin plugin:org.hefesto.samples.posted-mutation"
+  ],
+  "replayed_by": "pending: replayed at R2 integration once THREAD 12.1 and SAMPLES 10.7 (posted-mutation) merges",
+  "requirements": [
+    "Threading rules"
+  ]
+}

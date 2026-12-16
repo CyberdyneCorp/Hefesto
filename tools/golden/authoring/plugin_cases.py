@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""Writes the round-1 PLUGIN golden cases of tests/golden/PLUGIN/CASES.md (m13-plugins design D22, task 11.1).
+"""Writes the PLUGIN golden cases of tests/golden/PLUGIN/CASES.md (m13-plugins design D22; tasks 11.1, 11.4).
 
 The four plugin capabilities are native: Magic has no plugin API. Two kinds of case are written under
 ``tests/golden/PLUGIN/cases/<id>/``:
 
 Magic-referenced cases (design D22, first row)
-    PLUGIN-CMD-01, -CMD-02, -IO-01, -DB-02, -CLI-01 and -ARG-01. Magic 8.3.694 runs ``input/commands.tcl``,
+    PLUGIN-CMD-01, -CMD-02, -IO-01, -DB-02, -CLI-01 and -ARG-01 (R1), PLUGIN-OVL-01 (R2). Magic 8.3.694 runs ``input/commands.tcl``,
     the built-in command sequence the plugin issues through ``run_command`` (gate G1 captures it three times
     in CI, golden-capture.yml step ``plugin``); hefesto-cli runs ``input/plugin.tcl`` (or ``-c`` lines) with
     the fixture plugin loaded from ``input/plugins/`` and must write the same ``.mag`` files. The plugins are
     staged there by ``--stage <dir>`` (the CMake staging tree of ``hefesto_add_plugin``); ``input/plugins``
     is never committed. Without it the plugin command is unknown and replay.py skips the case
     (``requires_commands``).
-Hand-oracle cases (every other R1 case)
+Hand-oracle cases (every other R1 and R2 case)
     ``capture_blocked`` with the reference kind (toolchain facts, Hefesto's built-in writer golden, or the
     spec text); ``README.md`` holds the oracle, ``input/oracle.json`` the same as data, and ``[hefesto]
     replayed_by`` names the CTest or unit test that checks it once the round's branches are merged.
@@ -392,6 +392,131 @@ def hand_cases() -> list[HandCase]:  # noqa: PLR0915 (a table)
     ]
 
 
+# ---- round 2 (design D22, R2 row; task 11.4) -------------------------------------------------------
+
+DENSITY = "org.hefesto.samples.density-overlay"
+DENSITY_ON = "density::overlay -cell top -window 10"
+
+
+def overlay_lines() -> list[str]:
+    """The layout of PLUGIN-OVL-01: the metal2 bar and three metal1 islands in ``top``."""
+    lines = base_lines("top")
+    for x in (0, 300, 900):
+        lines += [f"box {x}i 0i {x + 120}i 120i", "paint metal1"]
+    return lines
+
+
+def magic_cases_r2() -> list[MagicCase]:
+    return [
+        MagicCase("PLUGIN-OVL-01", "plugin-api", ["Overlays"],
+                  "density-overlay shows metal density per 10 um window on top; the saved top.mag equals the save "
+                  "with no overlay",
+                  [*overlay_lines(), "save top"],
+                  [*overlay_lines(), DENSITY_ON, "save top"],
+                  ["top.mag"], [DENSITY], perms="layout.read", requires=["density::overlay"],
+                  oracle=["top.mag equals Magic's save of the same built-in layout (no overlay exists in Magic)",
+                          "the overlay adds no line to top.mag: no property, label or paint (Overlays: never saved)",
+                          f"the plugin side runs `{DENSITY_ON}` (sample 10.6, prefix `density`); replay at "
+                          "integration once OVERLAY and SAMPLES R2 merge"]),
+    ]
+
+
+def all_magic_cases() -> list[MagicCase]:
+    return [*magic_cases(), *magic_cases_r2()]
+
+
+PENDING = "pending: replayed at R2 integration once {} merges"
+
+
+def hand_cases_r2() -> list[HandCase]:  # noqa: PLR0915 (a table)
+    api, sec, sdk = "plugin-api", "plugin-security-and-platforms", "plugin-sdk"
+    unit = "tests/unit/plugin"
+    return [
+        HandCase("PLUGIN-LIFE-02", api, ["Plugin lifecycle"],
+                 "viafix active; `plugin disable org.example.viafix` at runtime; run viafix::stitch", SPEC,
+                 ["viafix::stitch fails as an unknown command (CMD-DISPATCH-001)", "the plugin's panels are closed",
+                  "the library stays mapped until exit (`/proc/self/maps` on Linux, `vmmap` on macOS)"],
+                 f"{unit}/cli/fixture_host_tests.cpp 'Plugin command is one undo step through the runtime' "
+                 "(disable part); panel part " + PENDING.format("PANEL 14.2"),
+                 ["viafix::stitch -layer metal1", "plugin disable org.example.viafix",
+                  "catch {viafix::stitch -layer metal1}"]),
+        HandCase("PLUGIN-DB-01", api, ["Layout access"],
+                 "A background check holds a snapshot of inv; metal1 is painted in inv on the command thread", SPEC,
+                 ["the check's rectangle list equals the paint before the edit",
+                  "the command thread's edit is visible to a snapshot taken after it"],
+                 f"{unit}/snapshot isolation test (task 9.4); background part " + PENDING.format("THREAD 12.2")),
+        HandCase("PLUGIN-UI-01", api, ["Panels and views"],
+                 "panel-demo on macOS (desktop part): number-field bound to pitch, a button running "
+                 "viafix::stitch -pitch $pitch", SPEC,
+                 ["the dock panel shows the number field and the button",
+                  "pressing the button logs `viafix::stitch -pitch 0.34 -layer metal1` (pitch 0.34)",
+                  "the iPadOS simulator part is R4 (task 11.6)"],
+                 PENDING.format("PANEL 14.2 and SAMPLES 10.5 (panel-demo)")),
+        HandCase("PLUGIN-THR-01", api, ["Threading rules"],
+                 "posted-mutation: a worker calls run_command(\"paint m1\"), then post_command(\"paint m1\")", SPEC,
+                 ["run_command returns HF_E_WRONG_THREAD (-6) and the layout is unchanged",
+                  "the posted paint runs later on the command thread as its own undo group",
+                  "the posted paint is logged with origin plugin:org.hefesto.samples.posted-mutation"],
+                 PENDING.format("THREAD 12.1 and SAMPLES 10.7 (posted-mutation)")),
+        HandCase("PLUGIN-THR-02", api, ["Threading rules"],
+                 "A command handler sleeping 3 s on the command thread", SPEC,
+                 ["one warning PLUGIN-PERF-001 naming the plugin and the command",
+                  "the command completes with its own result"], PENDING.format("THREAD 12.2")),
+        HandCase("PLUGIN-THR-03", api, ["Threading rules"],
+                 "viafix::recurse runs itself through run_command 17 levels deep", SPEC,
+                 ["levels 1-16 run", "the 17th run_command returns HF_E_RECURSION",
+                  "the outer command fails and its undo group is rolled back"],
+                 f"{unit}/bridge nesting test (task 8.4); end to end " + PENDING.format("THREAD 12.1"),
+                 ["catch {viafix::recurse -depth 17}"]),
+        HandCase("PLUGIN-FLT-01", api, ["Fault handling", "Fault counter and breadcrumbs"],
+                 "A native plugin dereferences NULL in viafix::stitch in a child hefesto-cli; the next run reports it",
+                 SPEC, ["the child ends abnormally with the breadcrumb open",
+                        "the next run names org.example.viafix 1.2.0 and offers to start with it disabled",
+                        "plugin::last_breadcrumb() gives the id and version for the crash report"],
+                 PENDING.format("FAULT 12.4")),
+        HandCase("PLUGIN-FLT-02", api, ["Fault handling"],
+                 "A plugin returning HF_E_INTERNAL from 5 consecutive callbacks", SPEC,
+                 ["the plugin is disabled for the session", "one warning PLUGIN-FAULT-001 naming the plugin",
+                  "its commands become unknown"], PENDING.format("FAULT 12.3 (fixture bad_status)"),
+                 ["badstatus::ret -value -1  (five times)"]),
+        HandCase("PLUGIN-FLT-03", api, ["Fault counter and breadcrumbs"],
+                 "Callbacks returning HF_E_INTERNAL x4, HF_OK, HF_E_INTERNAL x4", SPEC,
+                 ["the plugin is still active", "no PLUGIN-FAULT-001 is emitted"],
+                 PENDING.format("FAULT 12.3 (fixture bad_status)")),
+        HandCase("PLUGIN-FLT-04", api, ["Fault counter and breadcrumbs"],
+                 "A plugin disabled by PLUGIN-FAULT-001; `plugin enable <id>` in the same session", SPEC,
+                 ["init runs again", "the plugin is active", "its fault counter is 0"],
+                 PENDING.format("FAULT 12.3 (fixture bad_status)")),
+        HandCase("PLUGIN-SCR-01", api, ["Script plugins"],
+                 "Script plugin hello: `hefesto::plugin::register_command greet {name string required} "
+                 "{return \"hi $name\"}`; `hello::greet -name ada` (Linux and macOS; iPadOS is R4)", SPEC,
+                 ["the result is the string `hi ada`", "the result equals PLUGIN-ABI-01's native result"],
+                 PENDING.format("SCRIPT 13.2"), ["hello::greet -name ada"]),
+        HandCase("PLUGIN-SEC-01", sec, ["Permissions"],
+                 "A script plugin granted only layout.read runs `hefesto::plugin::run_command \"paint m1\"`", SPEC,
+                 ["a Tcl error", "PLUGIN-SEC-001 names `layout.write`", "the layout is unchanged"],
+                 PENDING.format("SCRIPT 13.2")),
+        HandCase("PLUGIN-SEC-04", sec, ["Script plugin sandbox"],
+                 "A script plugin command containing `while 1 {}` with the default limit", SPEC,
+                 ["the command fails after 10 s with `plugin time limit exceeded`",
+                  "the host stays responsive (the next command runs)"], PENDING.format("SCRIPT 13.4")),
+        HandCase("PLUGIN-SEC-10", sec, ["Script plugin memory accounting"],
+                 "A script plugin with a 64 MiB limit appends to a string in a loop", SPEC,
+                 ["the command fails with `plugin memory limit exceeded`", "the host stays responsive",
+                  "the plugin's next command runs in a fresh interpreter"], PENDING.format("SCRIPT 13.3")),
+        HandCase("PLUGIN-VER-03", api, ["Deprecation policy"],
+                 "A plugin calls the test-only deprecated function 10 000 times in a session", SPEC,
+                 ["exactly one PLUGIN-DEPR-001 for that plugin and function"],
+                 PENDING.format("the test-only deprecated function (ABI)")),
+        HandCase("PLUGIN-IO-03", sdk, ["Test harness", "Importers and exporters"],
+                 "hefesto-plugin-test --fuzz-importer example.rect-csv for 10 minutes", SPEC,
+                 ["exit status 0: no crash, no sanitizer report, no hang",
+                  "the run prints its statistics (`runs`, `accepted`, `refused`, `corpus`)"],
+                 "CTest plugin.harness.fuzz_importer (10 s smoke); the 10-minute run is a CI dispatch",
+                 ["hefesto-plugin-test --plugin <rect-csv-io> --fuzz-importer example.rect-csv --seconds 600"]),
+    ]
+
+
 def readme(case_id: str, title: str, reference: str, expected: list[str], replayed_by: str,
            steps: list[str] | None = None) -> str:
     out = [f"# {case_id}", "", title, "", f"Reference: {reference}.", ""]
@@ -431,10 +556,14 @@ R1_IDS = [f"PLUGIN-{s}" for s in (
     "SNAP-01", "LIFE-01", "LIFE-03", "CLI-01", "PKG-02", "DEP-01", "DEP-02", "DISC-01", "SEC-06", "SEC-07",
     "SEC-08", "SEC-09", "LOAD-06", "PLAT-04", "PLAT-05", "SDK-01", "SDK-02")]
 
+R2_IDS = [f"PLUGIN-{s}" for s in (
+    "LIFE-02", "DB-01", "UI-01", "OVL-01", "THR-01", "THR-02", "THR-03", "FLT-01", "FLT-02", "FLT-03", "FLT-04",
+    "SCR-01", "SEC-01", "SEC-04", "SEC-10", "VER-03", "IO-03")]
+
 
 def all_files() -> dict[str, dict[str, str]]:
-    out = {c.id: magic_files(c) for c in magic_cases()}
-    out.update({c.id: hand_files(c) for c in hand_cases()})
+    out = {c.id: magic_files(c) for c in all_magic_cases()}
+    out.update({c.id: hand_files(c) for c in [*hand_cases(), *hand_cases_r2()]})
     return out
 
 
@@ -474,20 +603,27 @@ def check(cases_dir: Path = CASES) -> list[str]:
     return problems
 
 
-def stage(staging: Path | list[Path], cases_dir: Path = CASES) -> list[Path]:
+def stage(staging: Path | list[Path], cases_dir: Path = CASES, if_built: bool = False) -> list[Path]:
     """Copy each Magic-referenced case's plugins (``<staging>/<id>/<version>/``, the installed form that
     hefesto_add_plugin writes) into ``<case>/input/plugins/``; returns the case directories staged.
-    ``staging`` may list several roots (the samples' and each fixture's); the first holding a plugin wins."""
+    ``staging`` may list several roots (the samples' and each fixture's); the first holding a plugin wins.
+    A plugin built nowhere raises FileNotFoundError, or with ``if_built`` leaves only that case unstaged
+    (its replay then skips on the unknown command), so a later round's sample never blocks the others."""
     roots = [staging] if isinstance(staging, Path) else list(staging)
     staged = []
-    for case in magic_cases():
+    for case in all_magic_cases():
         target = cases_dir / case.id / "input" / "plugins"
         shutil.rmtree(target, ignore_errors=True)
-        for plugin in case.plugins:
-            source = next((root / plugin for root in roots if (root / plugin).is_dir()), None)
-            if source is None:
-                where = ", ".join(str(root / plugin) for root in roots)
-                raise FileNotFoundError(f"{where}: plugin {plugin} is not built (HEFESTO_BUILD_PLUGIN_SAMPLES)")
+        sources = {plugin: next((root / plugin for root in roots if (root / plugin).is_dir()), None)
+                   for plugin in case.plugins}
+        missing = [plugin for plugin, source in sources.items() if source is None]
+        if missing and if_built:
+            print(f"{case.id}: not staged, {', '.join(missing)} not built")
+            continue
+        if missing:
+            where = ", ".join(str(root / missing[0]) for root in roots)
+            raise FileNotFoundError(f"{where}: plugin {missing[0]} is not built (HEFESTO_BUILD_PLUGIN_SAMPLES)")
+        for plugin, source in sources.items():
             shutil.copytree(source, target / plugin)
         staged.append(cases_dir / case.id)
     return staged
@@ -503,7 +639,7 @@ def to_capture(case_dir: Path) -> bool:
 
 
 def dispatch_command() -> str:
-    dirs = " ".join(f"tests/golden/PLUGIN/cases/{c.id}" for c in magic_cases())
+    dirs = " ".join(f"tests/golden/PLUGIN/cases/{c.id}" for c in all_magic_cases() if to_capture(CASES / c.id))
     return f'gh workflow run golden-capture.yml --ref <branch> -f mode=capture -f cases="{dirs}"'
 
 
@@ -550,7 +686,7 @@ def main(argv: list[str]) -> int:
                         help="copy built plugins (from the first of these roots holding each) into the cases' input/plugins")
     action.add_argument("--ci-capture", type=Path, metavar="CASES_TXT", help="golden-capture.yml: capture PLUGIN")
     parser.add_argument("--if-built", action="store_true",
-                        help="with --stage: stage nothing (exit 0) when a plugin is not built; the replays then skip")
+                        help="with --stage: leave a case unstaged when one of its plugins is not built; its replay then skips")
     parser.add_argument("--image", default="hefesto-golden:ci")
     args = parser.parse_args(argv)
     if args.check:
@@ -561,13 +697,7 @@ def main(argv: list[str]) -> int:
         print(dispatch_command())
         return 0
     if args.stage:
-        try:
-            staged = stage(args.stage)
-        except FileNotFoundError as missing:
-            if not args.if_built:
-                raise
-            print(f"not staged: {missing}")
-            return 0
+        staged = stage(args.stage, if_built=args.if_built)
         for path in staged:
             print(path.relative_to(REPO))
         return 0
