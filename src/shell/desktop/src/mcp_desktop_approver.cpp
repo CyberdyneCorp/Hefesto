@@ -50,15 +50,18 @@ std::optional<ApprovalLabel> McpConnectionApprover::take_last() {
 McpApprovalAuditSink::McpApprovalAuditSink(hefesto::mcp::AuditSink& inner, McpConnectionApprover& approver)
     : inner_(inner), approver_(approver) {}
 
+void annotate_approval(hefesto::mcp::AuditRecord& record, std::optional<ApprovalLabel> label) {
+  if (record.kind != "tool") return;
+  if (!label && record.tool_class == "read") label = ApprovalLabel::not_asked;
+  if (!label) return;
+  if (!record.extra.is_object()) record.extra = hefesto::mcp::Json::object();
+  record.extra["approval"] = std::string{approval_label_text(*label)};
+}
+
 diag::Status McpApprovalAuditSink::append(const hefesto::mcp::AuditRecord& record) {
   if (record.kind != "tool") return inner_.append(record);
   hefesto::mcp::AuditRecord annotated = record;
-  std::optional<ApprovalLabel> label = approver_.take_last();
-  if (!label && record.tool_class == "read") label = ApprovalLabel::not_asked;
-  if (label) {
-    if (!annotated.extra.is_object()) annotated.extra = hefesto::mcp::Json::object();
-    annotated.extra["approval"] = std::string{approval_label_text(*label)};
-  }
+  annotate_approval(annotated, approver_.take_last());
   return inner_.append(annotated);
 }
 
