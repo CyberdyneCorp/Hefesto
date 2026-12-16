@@ -25,6 +25,7 @@
 #include "hefesto/db/change_recorder.hpp"
 #include "hefesto/db/diag_codes.hpp"
 #include "hefesto/db/use_index.hpp"
+#include "hefesto/db/use_observer.hpp"
 
 namespace hefesto::db {
 
@@ -293,7 +294,9 @@ diag::Status remove_use(CellUse& use) {
   mark_modified(*parent);
   parent->unlink_use_id(use.id);  // DBUnLinkCell
   parent->use_index().remove(use);  // dbInstanceUnplace's BPDelete
+  const std::string id = use.id;
   parent->erase_indexed_use(use);
+  (void)notify_use_change(UseChange{UseChange::Kind::removed, parent, id, {}});  // hook H6
   return diag::Done{};
 }
 
@@ -327,6 +330,7 @@ diag::Status rename_use(CellUse& use, std::string_view new_id) {
       r->use_id_set(*use.parent, use, use.id);
     }
     set_modified_flag(*use.parent);
+    (void)notify_use_change(UseChange{UseChange::Kind::renamed, use.parent, old_id, use.id});  // hook H6
   }
   return diag::Done{};
 }

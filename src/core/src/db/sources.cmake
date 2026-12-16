@@ -40,4 +40,6 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/use_index_bins.cpp
   ${CMAKE_CURRENT_LIST_DIR}/use_index_enum.cpp
   # M10 digital flow hook H3 (openspec/changes/m10-digital-flow/design.md D3).
-  ${CMAKE_CURRENT_LIST_DIR}/read_only_hook.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/read_only_hook.cpp
+  # M10 digital flow hook H6 (openspec/changes/m10-digital-flow/design.md D3).
+  ${CMAKE_CURRENT_LIST_DIR}/use_observer.cpp)
