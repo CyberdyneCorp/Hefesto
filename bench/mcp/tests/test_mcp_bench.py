@@ -201,6 +201,11 @@ class CallgrindTest(unittest.TestCase):
                          [f"load {callgrind_drc.CELL}", "box values -38i -48i 78974i 14736i", "drc check",
                           "drc catchup", "puts [drc list count total]", "drc listall why"])
 
+    def test_bbox_script_grows_the_box_by_the_drc_halo(self):
+        # Q-AGENT-47: drc_check without region checks the bounding box grown by the halo (630i on sky130A).
+        lines = callgrind_drc.BBOX_SCRIPT.splitlines()
+        self.assertEqual(lines[1:4], ["select top cell", "box grow c 630i", "set f [open bbox.txt w]"])
+
     def test_bbox_is_parsed_from_box_values(self):
         self.assertEqual(callgrind_drc.parse_bbox("-38 -48 78974 14736\n"), (-38, -48, 78974, 14736))
         with self.assertRaises(ValueError):

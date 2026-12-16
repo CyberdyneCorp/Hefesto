@@ -7,11 +7,10 @@ Two processes of the same ``hefesto-cli`` run under callgrind on the all-cells b
 
   mcp     ``hefesto-cli mcp``: initialize, ``open_cell drcblock``, one ``drc_check`` without ``region``, exit
   script  ``hefesto-cli`` running the tool's equivalent script (equivalent_script(); the block's
-          bounding box comes from an uncounted BBOX_SCRIPT run)
+          box, the cell's bounding box grown by the DRC halo, comes from an uncounted BBOX_SCRIPT run)
 
 and the gate is the ratio of their instruction counts (``ratio`` <= 1.01, gates.json). Without valgrind
-(macOS) the workload reports ``status: skipped``. When Q-AGENT-47 (the halo region of ``drc_check``)
-lands, equivalent_script() follows the tool's equivalent script.
+(macOS) the workload reports ``status: skipped``.
 """
 from __future__ import annotations
 
@@ -22,11 +21,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 CELL = "drcblock"
-# The tool's equivalent script of drc_check without `region` (tools/run/run_tools.cpp): `box values` of the
-# cell's bounding box in internal units, then the drc commands. Q-AGENT-47 adds the halo to that box when
-# it lands; equivalent_script() then follows the tool.
+# The tool's equivalent script of drc_check without `region` (tools/run/run_tools.cpp, default_region()):
+# the cell's bounding box grown by the DRC style's halo (Q-AGENT-47; 630 internal units on sky130A, as
+# tools/golden/authoring/mcp_cases.py SKY130_DRC_HALO), set with `box values` in internal units, then the
+# drc commands.
+SKY130_DRC_HALO = 630
 BBOX_SCRIPT = f"""load {CELL}
 select top cell
+box grow c {SKY130_DRC_HALO}i
 set f [open bbox.txt w]
 puts $f [box values]
 close $f
