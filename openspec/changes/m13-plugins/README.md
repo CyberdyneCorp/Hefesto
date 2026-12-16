@@ -9,4 +9,6 @@ The tapeout changes (`m13-tapeout-fill`, `-sealring`, `-signoff`, `-shuttle`) an
 - The spec amendments the approved rows imply are in the living specs (16 ADDED requirements across `plugin-api`, `plugin-security-and-platforms` and `plugin-packaging-and-distribution`; no existing text changed); `skip_specs: true` is set. `check_milestone_readiness.py --milestone M13` reports no `plugin-*` entry.
 - User items that do not block the rounds: the counsel review of GPL plugins against the Apache-2.0 SDK (Q-PLUGIN-5), the App Review inquiry (Q-PLUGIN-4, `docs/decisions/app-review-inquiry.md`), the Developer ID signing and the library-validation entitlement of the release build (Q-PLUGIN-3), and custody of the official catalog key (Q-PLUGIN-7).
 
+**Round 2 (2026-12-15):** HARNESS (`hefesto-plugin-test`, tasks 16.1, 16.3; 16.2 open for the 10-minute CI fuzz run), DESIGN (the Plugins board, signed off by delegation, 17.1–17.2), GOLDEN R2 authoring (11.4; OVL-01 captured, other replays at integration) and Q-PLUGIN-65..68 on branch `m13-plugins-round2-harness-docs`; the THREAD/FAULT, SCRIPT and PANEL/OVERLAY workstreams run in parallel.
+
 Round 1 (design D1) is SCAFFOLD, ABI, SDK, MANIFEST, LOADER, PERM, CMD, IO, the round-1 samples and golden cases (tasks sections 2–11).
