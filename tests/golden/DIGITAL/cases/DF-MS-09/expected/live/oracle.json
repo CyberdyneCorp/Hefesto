@@ -88,7 +88,9 @@
   ],
   "facts": {
     "job": "golden-capture.yml librelane-fixtures (tools/golden/librelane_fixtures/live.py)",
-    "runs": [],
+    "runs": [
+      "49739616496"
+    ],
     "check": "live.py check-ms09",
     "ldo": "a 40 x 40 um sky130A cell with en (input) and vout (output) on met2 (live.py LDO_MAG)"
   }

@@ -1647,7 +1647,7 @@ LIVE_FLOW_RUN = ["hefesto-cli", "--no-log", "--pdk-root=<.librelane/pdk>", "--fl
 LIVE_INSTALL = ("flow install add live native tools/golden/librelane_fixtures/librelane_in_image.sh "
                 "-env LIBRELANE_IMAGE=<[tools.librelane] image@image_digest>")
 # The green librelane-fixtures runs of each live case (golden-capture.yml dispatches; task 6.5).
-LIVE_RUNS: dict[str, list[str]] = {"DF-RUN-15": ["49732149068"], "DF-MS-09": []}
+LIVE_RUNS: dict[str, list[str]] = {"DF-RUN-15": ["49732149068", "49739616496"], "DF-MS-09": ["49739616496"]}
 
 
 def live_case(case_id: str, reference: str, comparators: list[str], steps: list[dict], facts: dict) -> DigitalCase:
