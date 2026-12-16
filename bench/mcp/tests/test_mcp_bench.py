@@ -196,9 +196,15 @@ class CallgrindTest(unittest.TestCase):
         self.assertFalse(mcp_gate.evaluate(result, spec)[1])  # skipped is never a pass where it gates
 
     def test_equivalent_script_is_the_tools(self):
-        self.assertEqual(callgrind_drc.EQUIVALENT_SCRIPT.splitlines(),
-                         [f"load {callgrind_drc.CELL}", "select top cell", "drc check", "drc catchup",
-                          "puts [drc list count total]", "drc listall why"])
+        # tools/run/run_tools.cpp drc_check: `box values` of the cell's bounding box (internal units), then drc.
+        self.assertEqual(callgrind_drc.equivalent_script((-38, -48, 78974, 14736)).splitlines(),
+                         [f"load {callgrind_drc.CELL}", "box values -38i -48i 78974i 14736i", "drc check",
+                          "drc catchup", "puts [drc list count total]", "drc listall why"])
+
+    def test_bbox_is_parsed_from_box_values(self):
+        self.assertEqual(callgrind_drc.parse_bbox("-38 -48 78974 14736\n"), (-38, -48, 78974, 14736))
+        with self.assertRaises(ValueError):
+            callgrind_drc.parse_bbox("")
 
 
 PROBE_OK = """import json

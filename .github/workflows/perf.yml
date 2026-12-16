@@ -2473,6 +2473,7 @@ jobs:
             exit 0
           fi
           cmake --build build/linux-release-desktop --target hefesto-bench-mcp-desktop
+          python3 scripts/fetch_pdk.py magic-ref  # the display styles of sky130A (as view3d-bench)
           probe="$(find build/linux-release-desktop -type f -name hefesto-bench-mcp-desktop -perm -u+x | head -n 1)"
           icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
           test -n "$icd" || { echo "::error::no lavapipe ICD manifest in /usr/share/vulkan/icd.d"; exit 1; }

@@ -6,30 +6,53 @@ Two processes of the same ``hefesto-cli`` run under callgrind on the all-cells b
 (``drc_bench.py``'s ``block`` placement, as the drc-profile job emits it, saved once as ``drcblock.mag``):
 
   mcp     ``hefesto-cli mcp``: initialize, ``open_cell drcblock``, one ``drc_check`` without ``region``, exit
-  script  ``hefesto-cli`` running the tool's equivalent script (EQUIVALENT_SCRIPT)
+  script  ``hefesto-cli`` running the tool's equivalent script (equivalent_script(); the block's
+          bounding box comes from an uncounted BBOX_SCRIPT run)
 
 and the gate is the ratio of their instruction counts (``ratio`` <= 1.01, gates.json). Without valgrind
 (macOS) the workload reports ``status: skipped``. When Q-AGENT-47 (the halo region of ``drc_check``)
-lands, EQUIVALENT_SCRIPT follows the tool's equivalent script.
+lands, equivalent_script() follows the tool's equivalent script.
 """
 from __future__ import annotations
 
 import re
-import shutil
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 CELL = "drcblock"
-# The equivalent script of drc_check without `region` (tools/run/run_tools.cpp; Q-AGENT-47 for the box).
-EQUIVALENT_SCRIPT = f"""load {CELL}
+# The tool's equivalent script of drc_check without `region` (tools/run/run_tools.cpp): `box values` of the
+# cell's bounding box in internal units, then the drc commands. Q-AGENT-47 adds the halo to that box when
+# it lands; equivalent_script() then follows the tool.
+BBOX_SCRIPT = f"""load {CELL}
 select top cell
+set f [open bbox.txt w]
+puts $f [box values]
+close $f
+"""
+
+
+def equivalent_script(bbox: tuple[int, int, int, int]) -> str:
+    """The script the MCP drc_check call runs, for the block whose bounding box is ``bbox``."""
+    corners = " ".join(f"{v}i" for v in bbox)
+    return f"""load {CELL}
+box values {corners}
 drc check
 drc catchup
 puts [drc list count total]
 drc listall why
 """
+
+
+def parse_bbox(text: str) -> tuple[int, int, int, int]:
+    """The four integers ``box values`` printed (BBOX_SCRIPT's bbox.txt)."""
+    values = tuple(int(word) for word in text.split())
+    if len(values) != 4:
+        raise ValueError(f"bounding box: {text.strip()!r}")
+    return values  # type: ignore[return-value]
+
+
 TOTALS = re.compile(r"^(?:summary|totals):\s+(\d+)", re.MULTILINE)
 TIMEOUT_S = 3600.0
 

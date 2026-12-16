@@ -306,7 +306,9 @@ def drc_check_callgrind(ws: Workspace, valgrind: str | None) -> dict:
         raise BenchError(f"the block was not saved as {callgrind_drc.CELL}.mag")
     mcp_out, script_out = ws.project / "callgrind.mcp", ws.project / "callgrind.script"
     _mcp_drc_check(ws, callgrind_drc.valgrind_argv(valgrind, mcp_out))
-    ws.script(callgrind_drc.EQUIVALENT_SCRIPT, prefix=callgrind_drc.valgrind_argv(valgrind, script_out))
+    ws.script(callgrind_drc.BBOX_SCRIPT)  # uncounted: the box the tool sets from the cell's bounding box
+    bbox = callgrind_drc.parse_bbox((ws.project / "bbox.txt").read_text(encoding="utf-8"))
+    ws.script(callgrind_drc.equivalent_script(bbox), prefix=callgrind_drc.valgrind_argv(valgrind, script_out))
     return callgrind_drc.ratio_record(callgrind_drc.instructions(mcp_out), callgrind_drc.instructions(script_out))
 
 
