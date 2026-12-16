@@ -70,6 +70,7 @@
 #include "hefesto/cmd/all_commands.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/mcp/limits.hpp"
 #include "hefesto/mcp/server/call_control.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/platform_posix/local_socket.hpp"
@@ -433,6 +434,7 @@ struct CardWatch {
   std::optional<Clock::time_point> sent;
   bool arrived = false;       // the call is queued at the endpoint
   int presented_at_arrival = 0;
+  int presented_at_send = 0;  // frames before the call was sent (arrival not seen before a drain)
   std::optional<int> frames;
   std::optional<double> latency_s;
 };
@@ -467,7 +469,22 @@ json frame_time(mcp::McpWindowWiring& wiring, Client& client, Frame& frame, cons
               {"renderer", frame.canvas->name()}};
 }
 
+// Frames (drain, models, render) until `until`, as the window draws while idle.
+void idle_frames(mcp::McpWindowWiring& wiring, Frame& frame, Clock::time_point until) {
+  for (Clock::time_point tick = Clock::now(); tick < until; tick += kFramePeriod) {
+    std::this_thread::sleep_until(tick);
+    (void)wiring.drain(false);
+    (void)frame.present();
+  }
+}
+
 json approval_latency(mcp::McpWindowWiring& wiring, Client& client, Frame& frame, CardWatch& watch) {
+  // The frame-time workload's reads fill the connection's call-rate window
+  // (Limits::max_calls_per_window per rate_window); a paint sent at once is
+  // refused (rate limit) without a card. Let the window pass first.
+  idle_frames(wiring, frame, Clock::now() + hefesto::mcp::Limits{}.rate_window + std::chrono::milliseconds{250});
+  const int errors_before = client.errors();
+  watch.presented_at_send = frame.presented;
   watch.sent = Clock::now();
   client.call(1, "paint", {{"layer", "metal1"}, {"rects", {{0, 0, 1, 1}}}});
   const Clock::time_point give_up = Clock::now() + std::chrono::seconds{10};
@@ -479,6 +496,10 @@ json approval_latency(mcp::McpWindowWiring& wiring, Client& client, Frame& frame
     }
     (void)wiring.drain(false);
     (void)frame.present();
+  }
+  if (!watch.frames && client.answered(1)) {
+    return error("the paint call was answered without an approval card (" +
+                 std::to_string(client.errors() - errors_before) + " error responses)");
   }
   if (!watch.frames) return error("the approval card was not shown within 10 s");
   return json{{"status", "ok"}, {"frames", *watch.frames}, {"latency_s", *watch.latency_s}};
@@ -528,8 +549,8 @@ json run(const Options& o) {
   mcp::McpWindowWiring* wiring_ptr = nullptr;
   host.pump = [&frame, &watch, &wiring_ptr] {  // a frame drawn while the card waits
     const bool card = frame.present();
-    if (card && watch.arrived && !watch.frames) {
-      watch.frames = frame.presented - watch.presented_at_arrival;
+    if (card && !watch.frames) {  // arrival not seen: count from the send (an upper bound)
+      watch.frames = frame.presented - (watch.arrived ? watch.presented_at_arrival : watch.presented_at_send);
       watch.latency_s = seconds(Clock::now() - *watch.sent);
     }
     if (card) (void)wiring_ptr->approvals().choose(mcp::ApprovalChoice::deny, wiring_ptr->now());
