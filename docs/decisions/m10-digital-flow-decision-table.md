@@ -9,7 +9,11 @@ The M10 digital-flow change (`openspec/changes/m10-digital-flow`: `digital-flow-
 | New entries raised by round 1 (Q-DIGITAL-36 to -54; approved 2026-12-04) | 19 |
 | New entries raised by the round 1 review fix pass (Q-DIGITAL-55, -56; approved 2026-12-04) | 2 |
 | New entries raised by round 2 CONFIG (Q-DIGITAL-57 to -64; approved 2026-12-05) | 8 |
-| Total rows below | 63 |
+| New entries raised by round 2 RUN, integration and review fix (Q-DIGITAL-65 to -74; approved 2026-12-05) | 10 |
+| New entries raised by round 2 RESULTS-MIXED and review fix (Q-DIGITAL-77 to -85; approved 2026-12-05) | 9 |
+| New entries raised by round 2 SHELL (Q-DIGITAL-89 to -94; approved 2026-12-05) | 6 |
+| Unused numbers (Q-DIGITAL-75, -76, -86 to -88, -95, -96) | 0 |
+| Total rows below | 88 |
 
 **Status: approved 2026-12-03.** Every row was approved with its recommended option on 2026-12-03 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-DIGITAL-18 is also an input-limit row, which the user's standing rule for crafted-input resource limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/DIGITAL.md`; the living specs carry the answers (G0, design D1). `python3 scripts/check_milestone_readiness.py --milestone M10` reports no `digital-flow-*` entry.
 
@@ -135,3 +139,9 @@ The **Implemented by** column names the round of design D1 and the workstream of
 - **Raised by round 2 RESULTS-MIXED (Q-DIGITAL-77 to -84):** approved 2026-12-05 under the standing rule (-78 under the input-limit pre-approval) and implemented. Q-DIGITAL-85 (gate count limit) was raised by the review fix pass under the input-limit pre-approval and implemented; -86 to -88 unused.
 - **Raised by round 2 SHELL (Q-DIGITAL-89 to -94):** approved 2026-12-05 under the standing rule and implemented in the desktop view models. Q-DIGITAL-95 and -96 unused.
 - None of the round-2 rows has a magic-compat branch: the digital flow is a native capability (design D5).
+
+## Round 3 summary
+
+- **DECIDE (2026-12-15).** The user decided on 2026-12-15 that every row of this table and of `docs/decisions/open-questions/DIGITAL.md` still marked proposed is approved with its recommended option. A scan of both files found none: Q-DIGITAL-2 to -94 all read `Status: approved 2026-12-03`, `-04` or `-05` with a `- Resolution:` line (Q-DIGITAL-1 was resolved on 2026-11-07), and no entry is awaiting the user. No status, resolution or spec scenario changed. `python3 scripts/check_milestone_readiness.py --milestone M10` lists no `digital-flow-*` entry (its 17 blocking entries are `router-maze-iroute` and `reliability-*` rows).
+- **Reserved numbers for rows round 3 raises** (appended by the round 3 integration, each approved under the user's decision of 2026-12-15 or the standing rule, with its spec scenario): Q-DIGITAL-97 to -104 for the core workstream, Q-DIGITAL-105 to -112 for the shell workstream, Q-DIGITAL-113 to -118 for the perflive workstream (live cases and performance). Numbers a workstream does not use stay unused.
+- **Round 3 implements** the open tasks of `openspec/changes/m10-digital-flow/tasks.md` toward the exit list of design D20; the rows above keep their round and workstream.
