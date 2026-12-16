@@ -18,6 +18,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -279,12 +280,28 @@ diag::Outcome<CellUse*> place(CellDef& parent, CellDef& child, const PlaceOption
   return raw;
 }
 
+namespace {
+
+// remove_use's part on the parent's side: undo record, id, index, list, H6.
+void unlink_from_parent(CellDef& parent, CellUse& use) {
+  if (ChangeRecorder* r = parent.recorder()) {
+    r->use_deleted(parent, use);
+  }
+  mark_modified(parent);
+  parent.unlink_use_id(use.id);  // DBUnLinkCell
+  parent.use_index().remove(use);  // dbInstanceUnplace's BPDelete
+  const std::string id = use.id;
+  parent.erase_indexed_use(use);
+  (void)notify_use_change(UseChange{UseChange::Kind::removed, &parent, id, {}});  // hook H6
+}
+
+}  // namespace
+
 diag::Status remove_use(CellUse& use) {
   CellDef* parent = use.parent;
   if (use.def != nullptr) {
     auto& inst = use.def->instances();
-    // Most recently placed first: removing the newest use, as clearing a
-    // cell does, finds it at once instead of scanning the whole list.
+    // Most recently placed first: the newest use is found at once.
     const auto it = std::find(inst.begin(), inst.end(), &use);
     if (it != inst.end()) {
       inst.erase(it);
@@ -293,16 +310,25 @@ diag::Status remove_use(CellUse& use) {
   if (parent == nullptr) {
     return diag::make(codes::kUseNotFound, "instance \"" + use.id + "\" has no parent");
   }
-  if (ChangeRecorder* r = parent->recorder()) {
-    r->use_deleted(*parent, use);
-  }
-  mark_modified(*parent);
-  parent->unlink_use_id(use.id);  // DBUnLinkCell
-  parent->use_index().remove(use);  // dbInstanceUnplace's BPDelete
-  const std::string id = use.id;
-  parent->erase_indexed_use(use);
-  (void)notify_use_change(UseChange{UseChange::Kind::removed, parent, id, {}});  // hook H6
+  unlink_from_parent(*parent, use);
   return diag::Done{};
+}
+
+void remove_all_uses(CellDef& parent) {
+  // The pointers are only compared, never followed, after their use is gone.
+  std::unordered_map<CellDef*, std::unordered_set<const CellUse*>> gone;
+  while (!parent.uses().empty()) {
+    CellUse& use = *parent.uses().back();
+    if (use.def != nullptr) {
+      gone[use.def].insert(&use);
+    }
+    unlink_from_parent(parent, use);
+  }
+  for (const auto& [child, uses] : gone) {
+    auto& inst = child->instances();
+    inst.erase(std::remove_if(inst.begin(), inst.end(), [&](const CellUse* u) { return uses.contains(u); }),
+               inst.end());
+  }
 }
 
 CellUse* find_use(const CellDef& parent, std::string_view id) {

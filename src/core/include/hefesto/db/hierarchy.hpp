@@ -47,6 +47,11 @@ struct PlaceOptions {
 /// destroyed.
 [[nodiscard]] diag::Status remove_use(CellUse& use);
 
+/// Removes every use of `parent`, newest first, as remove_use does one at a
+/// time (undo record, id, index and hook H6 for each), but filters each
+/// child's instance list once at the end, so clearing n uses is linear.
+void remove_all_uses(CellDef& parent);
+
 /// DBFindUse: the use of `parent` whose id is `id`, ignoring a trailing
 /// array subscript (then retrying the full string); nullptr if none.
 [[nodiscard]] CellUse* find_use(const CellDef& parent, std::string_view id);

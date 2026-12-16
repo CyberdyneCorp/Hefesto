@@ -71,9 +71,7 @@ void clear_cell(db::CellDef& def) {
   def.labels().clear();
   def.elements().clear();
   db::clear_properties(def);
-  while (!def.uses().empty()) {
-    (void)db::remove_use(*def.uses().back());
-  }
+  db::remove_all_uses(def);
   def.clear_use_ids();
 }
 
