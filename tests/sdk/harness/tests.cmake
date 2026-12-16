@@ -8,6 +8,8 @@
 #                                      equals PLUGIN-IO-01's Magic capture; expected error and diagnostics
 #   plugin.harness.first_difference    the same with a golden file that differs: exit 1, the first differing line
 #   plugin.harness.result              hello-cpp: expect_result and expect_error
+#   plugin.harness.control_chars       regression: --fuzz-importer from inputs holding a vertical tab or a form feed
+#                                      (written with Tcl's own puts; hefesto-cli's console puts split them)
 #   plugin.harness.junit               --junit over a passing and a failing file, checked against junit.xsd
 #   plugin.harness.fuzz_importer       PLUGIN-IO-03 smoke: --fuzz-importer example.rect-csv for 10 s (the 10-minute
 #                                      run is a CI dispatch)
@@ -45,6 +47,10 @@ _hefesto_harness_test(first_difference 1
   --plugin "${_rect}" --tech "${_tech}" --work-dir "${_work}" "${_tests}/failing/mismatch.tcl")
 _hefesto_harness_test(result 0 "PASS [^\n]*greet.tcl \\(2 assertions"
   --plugin "${_hello}" --work-dir "${_work}" "${_tests}/hello_cpp")
+_hefesto_harness_test(control_chars 0 "fuzz example.rect-csv: [1-9][0-9]* runs"
+  --plugin "${_rect}" --tech "${_tech}" --work-dir "${_work}" --fuzz-importer example.rect-csv --seconds 3 --seed 1
+  --corpus "${_tests}/control_chars/corpus")
+set_tests_properties(plugin.harness.control_chars PROPERTIES TIMEOUT 300)
 _hefesto_harness_test(fuzz_importer 0 "fuzz example.rect-csv: [1-9][0-9]* runs"
   --plugin "${_rect}" --tech "${_tech}" --work-dir "${_work}" --fuzz-importer example.rect-csv --seconds 10
   --corpus "${_tests}/rect_csv/corpus")

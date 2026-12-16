@@ -19,6 +19,17 @@ namespace eval ::hftest {
     variable count 0
     variable mark 0
 }
+# Writes to a file channel. hefesto-cli replaces `puts` with its console
+# command, which forwards other channels to Tcl's own puts
+# (::hefesto::tcl_puts) through a list it parses again, and that list
+# quoting splits a string holding a vertical tab or a form feed; so file
+# writes call Tcl's puts directly where it exists.
+proc ::hftest::write {args} {
+    if {[llength [info commands ::hefesto::tcl_puts]]} {
+        return [::hefesto::tcl_puts {*}$args]
+    }
+    return [puts {*}$args]
+}
 proc ::hftest::record {args} {
     set fields {}
     foreach field $args {
@@ -26,7 +37,7 @@ proc ::hftest::record {args} {
     }
     set channel [open $::hftest::results a]
     fconfigure $channel -translation lf -encoding utf-8
-    puts $channel [join $fields \t]
+    ::hftest::write $channel [join $fields \t]
     close $channel
 }
 # Where the assertion is: the line of the test file that called it (the
@@ -167,7 +178,7 @@ proc ::hffuzz::keep {input signature} {
     }
     lappend ::hffuzz::corpus $input
     set channel [open [format .hftest/corpus/%s-%06d $::hffuzz::batch [llength $::hffuzz::corpus]] wb]
-    puts -nonewline $channel $input
+    ::hftest::write -nonewline $channel $input
     close $channel
 }
 # The first error diagnostic the session wrote after byte `from` of the
@@ -200,7 +211,7 @@ proc ::hffuzz::run {format seed max_runs max_len max_corpus} {
         set input [::hffuzz::mutate [::hffuzz::pick $::hffuzz::corpus]]
         set input [string range $input 0 [expr {$::hffuzz::max_len - 1}]]
         set channel [open .hftest/fuzz.input wb]
-        puts -nonewline $channel $input
+        ::hftest::write -nonewline $channel $input
         close $channel
         incr runs
         set from [::hftest::offset]
