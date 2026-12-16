@@ -410,6 +410,23 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 - A qualified provider meets the pass-rate threshold on the AGENT benchmark.
 - The open questions Q-AGENT-1 (analog routing) and Q-AGENT-5 (confidential PDKs) are resolved.
 
+**MCP server, round 3 (2026-12-15, exit in progress; branch `m11-agent-mcp-server-round3-exit` and the round's other workstreams).** Q-AGENT-72 (the `view_image` bench takes 3 warm-up calls and gates the median of 15) and Q-AGENT-73 (the callgrind `drc_check` row is a whole-process ratio against the equivalent script) approved 2026-12-15; Q-AGENT-47 (the `drc_check` default region grown by the DRC style's halo) implemented; `CORE-NOTIMPL-013` retired; the guide `docs/guides/mcp.md` matches the landed tools. The change is not archived: it waits for the rows below that are pending and for the user's items.
+
+**MCP server exit table (design D21; task 20.2).** Status on 2026-12-15 on branch `m11-agent-mcp-server-round3-exit` (from main ddc3633fb). Rows marked "pending round-3 integration" are filled when the round's workstreams (SHELL, PERF, DRCHALO, EXIT) merge into one branch and its CI runs.
+
+| D21 item | Status | Evidence (run id or command) |
+|---|---|---|
+| Coverage: every requirement of `agent-mcp-server` (23) and the amended `agent-architecture` (2) and `agent-model-providers` (1) requirements | met: 23 of 23 (`native`); the three amended requirements are covered (the other requirements of those two capabilities belong to the in-app agent) | `scripts/check_requirement_coverage.py --capability agent-mcp-server --classes exact,behavioral,native` |
+| Goldens MCP-PROTO, -TOOL, -SAFE, -E2E, -MAGIC, -DESK, -RUN replay on Linux x86_64, Linux aarch64 and macOS arm64; MCP-SDK green | pending round-3 integration: the merged branch's CI golden replay on the three platforms, the golden-capture run that re-captures MCP-MAGIC-06 and the new edge-marker case (DRCHALO, Q-AGENT-47), and an `mcp-sdk` run (round 2: dispatch 47663210569, MCP-SDK-01..08 pass) | CI and golden-capture run ids of the merged branch |
+| Fuzz targets of D17, 10 minutes each | FUZZ_ROW_STATUS | FUZZ_ROW_EVIDENCE |
+| PERF gates of D20 | pending round-3 integration (PERF): the runner rows of `perf.yml` with `view_image` measured per Q-AGENT-72, `drc_check` under callgrind per Q-AGENT-73, the desktop frame-time and approval-latency rows. The M3 Pro rows are the user's: the headless ones were run 2026-12-05 and 2026-12-06 (delegated); the desktop frame-time row needs the desktop build, which does not run on the Mac this round ran on (no Vulkan SDK). M1 numbers are recorded, not gated, and the hardware is not present | `perf.yml` run id of the merged branch; `bench/mcp/baseline.json` |
+| No `CORE-NOTIMPL-013` path left; the row retired | NOTIMPL_ROW_STATUS | `git grep NOTIMPL-013`; `hefesto_mcp_tests` "CORE-NOTIMPL-013 is retired at the M11 exit"; `hefesto_core_tests` |
+| Hooks H1–H4 reviewed; no behaviour change without MCP (existing suites green) | pending round-3 integration: H1–H3 merged in round 1 and H4 in round 2 with green suites; the round-3 main-window wiring (SHELL) needs the merged branch's CI on every leg | CI run id of the merged branch |
+| No listening network socket in any mode | met in round 2 (MCP-DESK-01 replays in `hefesto_mcp_endpoint_tests`); re-checked by the merged branch's CI | MCP-DESK-01 |
+| Desktop screens, board conformance, design review sign-off; manual sessions with Claude Code (headless and attached) on Linux and macOS | board signed off 2026-12-05 (delegated). Pending round-3 integration (SHELL): the Raven sheet, approval card, MCP Activity panel and scratch review wired into the main window, the conformance table rows and the desktop smoke runs. The user's: the manual Claude Code sessions, headless and attached, on Linux and macOS | `docs/design/m11-mcp-ui-conformance.md`; view-model tests; the user's manual runs |
+| `docs/guides/mcp.md` | met: every section of tasks 18.1 and 18.2, checked against the landed tools; relative links and anchors resolve (no CI link checker exists) | local link and anchor check, 0 broken |
+| `openspec validate --all --strict`; roadmap, CHANGELOG, README | met on this branch: 179 passed, 0 failed; roadmap, CHANGELOG and README updated, `docs/specs-index.md` regenerated | `openspec validate --all --strict`; `openspec-validate.yml` on the merged branch |
+
 ## M12 — Plowing
 
 **Capabilities:** `plow`
