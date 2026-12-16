@@ -702,3 +702,44 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1). It includes the MCP overhead the row is meant to bound; counting only the DRC functions would measure the same code twice.
 - Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 plan of `openspec/changes/m11-agent-mcp-server`)
 - Resolution: option (1). `bench/mcp` (callgrind `drc_check` row, gate in `bench/mcp/gates.json`); implemented by round 3 PERF (task 19.2). No product behaviour changes, so no spec requirement or per-mode test applies (design D20 method).
+
+### Q-AGENT-74: User input while a desktop approval card waits
+- Kind: ambiguity
+- Finding: Design D7 and the spec run agent calls "between user commands, never while a user command runs". While an approval card waits, the UI thread pumps frames from inside the agent's call so the card can be answered; the spec does not say whether the user's other input (clicks on the layout, the command bar, key macros) is taken in those frames.
+- Options:
+  1. Block the layout's input while the card waits, as for a running script's Interrupt card (`ScriptInputBlock`): only the card's buttons work, and a command the user starts answers `SCRIPT-TCL-004`; drawing continues.
+  2. Take input and queue the user's commands until the agent's call ends.
+- Recommendation: (1). It keeps D7 and D14 ("one call, one step", no user command inside an agent call) with the mechanism the Interrupt card already uses; a queue of user commands would run them later against a layout the user did not see.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 SHELL workstream of `openspec/changes/m11-agent-mcp-server`, task 17.3; recorded at the round-3 integration)
+- Resolution: option (1) in both `magic-compat` settings (Magic has no MCP server). `McpWindowWiring::pump_or_wait` (`src/shell/desktop/src/mcp_window_wiring.cpp`) holds a `ScriptInputBlock` around each pumped frame; scenario "User input while a card waits" in "Desktop approval and activity"; test "User input while a card waits starts no command" in `tests/unit/mcp/shell/mcp_window_wiring_test.cpp`.
+
+### Q-AGENT-75: How many queued agent calls the desktop runs per frame
+- Kind: ambiguity
+- Finding: The desktop command loop drains queued agent calls once per frame between user commands; the spec says calls "SHALL NOT block the drawing of frames" but not how many queued calls one frame may run.
+- Options:
+  1. Run calls for at most 4 ms per frame (at least one call), then leave the rest for the next frame.
+  2. One call per frame.
+  3. Every queued call in one frame.
+- Recommendation: (1). A 4 ms slice keeps the 60 fps frame time of design D20 under a burst of small calls without slowing a burst down to one call per frame.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 SHELL workstream of `openspec/changes/m11-agent-mcp-server`, task 17.2; recorded at the round-3 integration)
+- Resolution: option (1) in both `magic-compat` settings. `kDrainSlice` and `McpWindowWiring::drain` (`src/shell/desktop/include/hefesto/shell/mcp_window_wiring.hpp`, `mcp_window_wiring.cpp`); scenario "A burst of calls keeps the frame" in "Call ordering and concurrency"; test "A burst of calls keeps the frame: the slice spreads them over frames" in `tests/unit/mcp/shell/mcp_window_wiring_test.cpp`.
+
+### Q-AGENT-76: Window form of the MCP Server sheet, the Activity panel and the scratch side-by-side
+- Kind: conformance gap
+- Finding: The boards in `docs/design/mockups/AgentMCP.dc.html` show the MCP Server settings as a sheet, the MCP Activity as a docked panel and the scratch review as two canvases side by side. The Raven screens of round 3 open the sheet and the activity as utility windows, and the scratch review lists each changed cell with the titles and bounding boxes of the agent's copy and the original, not two canvases.
+- Options:
+  1. Accept as a documented gap of this milestone (recorded in `docs/design/m11-mcp-ui-conformance.md`); the docked panel and the two-canvas review follow when the shell has docked panels and a second canvas.
+  2. Require the docked and two-canvas versions before the M11 exit.
+- Recommendation: (1). Every control of the boards is present and works; only the window form differs, and the scratch requirement already allows the bounding-box review "until structural diffs exist".
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 SHELL workstream of `openspec/changes/m11-agent-mcp-server`, tasks 17.2 and 17.4; recorded at the round-3 integration)
+- Resolution: option (1). The gaps are listed in `docs/design/m11-mcp-ui-conformance.md`; no product behaviour depends on the window form, so no scenario or per-mode test applies.
+
+### Q-AGENT-77: How the `drc-check-callgrind` script sets the tool's box
+- Kind: bench method
+- Finding: Q-AGENT-73 compares `drc_check` with "the tool's equivalent script"; the tool sets its box from the cell's bounding box grown by the halo (Q-AGENT-47), while a script would usually write `select top cell; box grow c <halo>i`, which also builds a selection the tool never makes.
+- Options:
+  1. Read the grown box once in an uncounted run, then give the counted script `box values <grown box>`, exactly the box the tool sets.
+  2. Count `select top cell; box grow c <halo>i` in the script.
+- Recommendation: (1). The counted script then does exactly the tool's work, so the 1 % ratio bounds the MCP overhead and not a selection the tool does not make.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 PERF workstream of `openspec/changes/m11-agent-mcp-server`, task 19.2; recorded at the round-3 integration)
+- Resolution: option (1). `bench/mcp/callgrind_drc.py` (`BBOX_SCRIPT` grows the box by `SKY130_DRC_HALO`, `equivalent_script`) and `bench/mcp/tests`. No product behaviour changes, so no spec requirement or per-mode test applies (design D20 method, like Q-AGENT-72 and -73).

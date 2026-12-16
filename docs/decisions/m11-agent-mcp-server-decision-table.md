@@ -12,6 +12,7 @@ The change `openspec/changes/m11-agent-mcp-server` (capability `agent-mcp-server
 | Entries raised by the round-2 plan (Q-AGENT-63) | 1 |
 | Entries raised during round 2 (Q-AGENT-64 to -71) | 8 |
 | Entries raised by the round-3 plan (Q-AGENT-72, -73) | 2 |
+| Entries raised during round 3 (Q-AGENT-74 to -77) | 4 |
 | Personal items (not decided here) | 3 |
 
 **Status: approved 2026-12-04.** P-25 is the user's own decision of 2026-12-04 (their request: "start the MCP server change, the idea is to let other agents help you design a chip"), recorded in `docs/decisions/product.md`. Every Q-AGENT row below was approved on 2026-12-04 with its recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-AGENT-23 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-04 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/AGENT.md`. Q-AGENT-1, -3, -4 and -6 belong to the in-app agent, are not cited by `agent-mcp-server` and stay open (Q-AGENT-4 needs the user's legal review).
@@ -102,12 +103,16 @@ GOLDEN-DECIDE raised no row in round 1. The oracle conventions it fixed for the 
 
 ## Rows raised in round 3
 
-Raised by the round-3 plan of `openspec/changes/m11-agent-mcp-server` for the D20 bench method; approved 2026-12-15 under the user's decision of 2026-12-15 (approve every proposed row with its recommended option). Their `- Resolution:` lines are in `docs/decisions/open-questions/AGENT.md`. Neither changes product behaviour, so no spec requirement carries them (like Q-AGENT-64).
+Q-AGENT-72 and -73 were raised by the round-3 plan of `openspec/changes/m11-agent-mcp-server` for the D20 bench method, Q-AGENT-74 to -77 by its SHELL and PERF workstreams (recorded at the round-3 integration); all approved 2026-12-15 under the user's decision of 2026-12-15 (approve every proposed row with its recommended option). Their `- Resolution:` lines are in `docs/decisions/open-questions/AGENT.md`. Q-AGENT-72, -73, -76 and -77 change no product behaviour, so no spec requirement carries them (like Q-AGENT-64); Q-AGENT-74 and -75 have scenarios.
 
 | Row | Question | Approved option | Status | Spec requirement | Implemented by |
 |---|---|---|---|---|---|
 | Q-AGENT-72 | How the `view_image` D20 rows are measured | (1) 3 discarded warm-up calls; gate on the median of 15 timed calls; max and p90 recorded as information; target unchanged. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | none (bench method, design D20) | R3 PERF (task 19.2) |
 | Q-AGENT-73 | How the `drc_check` callgrind D20 row is measured | (1) Whole-process callgrind instructions of `hefesto-cli mcp` (initialize, open the all-cells block, `drc_check` without region, exit) against `hefesto-cli` running the tool's equivalent script (Q-AGENT-40/-47) on the same GCC 14 Release build; gate ratio <= 1.01 on the runner. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | none (bench method, design D20) | R3 PERF (task 19.2) |
+| Q-AGENT-74 | User input while a desktop approval card waits | (1) The layout's input is blocked while the card waits, as for a running script's Interrupt card; only the card's buttons work; drawing continues. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | "Desktop approval and activity" (User input while a card waits) | R3 SHELL (task 17.3) |
+| Q-AGENT-75 | Queued agent calls run per desktop frame | (1) At most 4 ms of calls per frame, at least one. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | "Call ordering and concurrency" (A burst of calls keeps the frame) | R3 SHELL (task 17.2) |
+| Q-AGENT-76 | Window form of the MCP Server sheet, Activity panel and scratch side-by-side | (1) Utility windows and a titles-and-bounding-boxes review accepted as a documented gap of this milestone. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | none (conformance gap, `docs/design/m11-mcp-ui-conformance.md`) | R3 SHELL (tasks 17.2, 17.4) |
+| Q-AGENT-77 | How the `drc-check-callgrind` script sets the tool's box | (1) `box values` of the halo-grown box read in an uncounted run. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | none (bench method, design D20) | R3 PERF (task 19.2), integration |
 
 ## Personal items (pending; never marked approved here)
 
