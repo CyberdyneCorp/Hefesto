@@ -139,6 +139,11 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/plot_export_window.cpp
   src/plot_route_job_host.cpp)
 
+# M13 seal ring (openspec/changes/m13-tapeout-sealring task 11.1, SHELL): the
+# Seal Ring dialog's view model.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/sealring_dialog_model.cpp)
+
 # POSIX host services (fcntl locks, file ownership/ctime, process liveness,
 # posix_spawn process runner): hefesto::platform_posix, and the HTTPS Fetcher
 # (URLSession or libcurl): hefesto::platform_net, both added by the root

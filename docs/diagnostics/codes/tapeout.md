@@ -67,12 +67,15 @@ there).
 - `TAPEOUT-FILLGEN-010` (warning): gf180mcu `difffill` or `polyfill` is
   enabled; their obstructions are reproduced as the reference writes them
   and the DRC step flags the result (Q-TAPEOUT-6).
+- `TAPEOUT-FILLGEN-011`: `fillgen nofill add|remove` names a use that is not
+  in the root cell, or names none and no use is current (Q-TAPEOUT-49).
 
 ### DENSITY
 
 - `TAPEOUT-DENSITY-001`: the layout is smaller than the stepped check's
   window; the text is the reference's `Layout is < 700um x 700um;  cannot
-  run density checks.`
+  run density checks.` With magic-compat ON it follows the log's per-tile
+  lines, as the reference prints them first (Q-TAPEOUT-247).
 - `TAPEOUT-DENSITY-002`: a rule-set file is invalid (as
   `TAPEOUT-FILLGEN-002`, for a path under `/rule_sets`).
 - `TAPEOUT-DENSITY-003` (info): no boundary layer was found; global density
@@ -90,6 +93,12 @@ there).
   native, not sign-off (Q-TAPEOUT-51).
 - `TAPEOUT-DENSITY-009`: the density check was cancelled; no result or
   report is produced.
+- `TAPEOUT-DENSITY-010`: a density report file (`<top>.json`, `<top>.txt`,
+  `<top>.check_density.log`) or a `density rules -json` file could not be
+  written; files already written stay (each is written atomically).
+- `TAPEOUT-DENSITY-011`: no density rule set for the session's PDK, an
+  unknown `-rules` id, no layout to check, or no report yet for `density
+  report`.
 
 ## SEALRING
 
@@ -123,17 +132,20 @@ typed (or as snapped to the grid). The texts:
 - `TAPEOUT-SEALRING-004` (warning): `-exact size <w> x <h> µm: dwidth <d>
   != 2*swidth <s>: the mirrored seal ring quadrants are misaligned by 5 nm
   (as the reference generator's)`, with `dheight`/`sheight` when the height
-  disagrees (Q-TAPEOUT-12). Generation continues.
+  disagrees (Q-TAPEOUT-12); without `-exact` the text starts `size <w> x <h>
+  µm:` (an on-grid size such as 1000.005 µm, Q-TAPEOUT-71). Generation
+  continues.
 - `TAPEOUT-SEALRING-010`: `seal ring template missing: <path>`, or
   `seal ring templates not found: the technology <tech> was not loaded
   from a PDK's libs.tech/magic folder` (Q-TAPEOUT-35).
-- `TAPEOUT-SEALRING-011`: `the IHP seal ring scripts of this PDK version
-  differ from the checked ones and PDK scripts cannot run here` (round 2,
-  Q-TAPEOUT-36).
+- `TAPEOUT-SEALRING-011`: `the IHP seal ring scripts in <dir> are missing
+  or differ from the checked digests, and they may not be run here`
+  (Q-TAPEOUT-36; round 2 runs no Tcl fallback, so a desktop session with
+  another IHP version reports it too).
 - `TAPEOUT-SEALRING-020`: `<path> already exists; use -force to replace
   it` (Q-TAPEOUT-39).
 - `TAPEOUT-SEALRING-021`: `cell <top>_sealed already exists; use -force
-  to replace it` (round 2).
+  to replace it` (`sealring wrap`, Q-TAPEOUT-39).
 - `TAPEOUT-SEALRING-030`: `the <program> program supplies its own seal
   ring; none is generated`.
 - `TAPEOUT-SEALRING-040`: `die side <s> µm exceeds the 50 000 µm limit`,
@@ -143,10 +155,13 @@ typed (or as snapped to the grid). The texts:
   limits as typed: `die side <text> µm exceeds the 50 000 µm limit` for a
   width or height, `separation <text> µm is outside 0..1000 µm` for
   `-separation`.
-- `TAPEOUT-SEALRING-050`: `cannot write <path>: <reason>`, and `seal ring
-  GDS generation failed: <code>: <text>` when the private generation
+- `TAPEOUT-SEALRING-050`: `cannot write <path>: <reason>`, `seal ring
+  GDS generation failed: <code>: <text>` when the sky130 private generation
   session fails (its `sky130seal_ring.tech` load or a `generate_gds.tcl`
-  step; the inner code and text are kept).
+  step; the inner code and text are kept), `IHP seal ring generation
+  failed: <code>: <text>` for the IHP session (its technology load or a
+  `generate_seal.tcl` step), and `seal ring wrap: <command>: <code>:
+  <text>` when a placement step of `sealring wrap` fails.
 
 An interrupted generation (Ctrl-C, the Interrupt card or the progress
 card's Cancel) writes nothing and fails with the session's
@@ -242,6 +257,20 @@ The XML reader, `.lyp`, the layer item and the export-dependent findings (`xml/`
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-200` | An XML file read by sign-off (.lyp or .lyrdb) is not well-formed: an unterminated construct, a mismatched end tag, text or a second element outside the root, or a bad attribute. |
+| `TAPEOUT-SIGNOFF-201` | An XML file read by sign-off declares a DTD (<!DOCTYPE); it is refused without expanding any entity (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-202` | An XML file read by sign-off nests elements deeper than 64 levels (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-203` | An XML file read by sign-off is not valid UTF-8; it is refused. |
+| `TAPEOUT-SIGNOFF-204` | An XML file read by sign-off uses an entity other than the five predefined ones, or an invalid character reference; it is refused. |
+| `TAPEOUT-SIGNOFF-210` | The PDK's layer properties file (.lyp) was not found or cannot be read, so the layer item is not-run; the message names the path looked for. |
+| `TAPEOUT-SIGNOFF-211` | A .lyp file is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-212` | A .lyp file has more than 10 000 layer entries (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-220` | A layer/datatype or layer/texttype pair used in the input is not in the PDK's valid-layer list. |
+| `TAPEOUT-SIGNOFF-221` | A layer/datatype or layer/texttype pair used in the input is on the profile's forbidden list. |
+| `TAPEOUT-SIGNOFF-222` | A Magic layout type had no GDS mapping in the active output style and was dropped on export. |
+| `TAPEOUT-SIGNOFF-223` | A cell was renamed by the gds write export that produced the input. |
+| `TAPEOUT-SIGNOFF-224` | A GDS layer of the input was not read by the active input style during the sign-off read-back. |
+| `TAPEOUT-SIGNOFF-225` | An export-dependent finding is not-applicable because its source is not available (file not exported in this session, no layout loaded, or the input was not read back). |
 
 ### ENGINE
 
@@ -249,6 +278,14 @@ The sign-off session, the Magic DRC item and the antenna item (`session/`, `drc/
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-250` | The pinned PDK's Magic technology file (<pdk_root>/<variant>/libs.tech/magic/<variant>.tech) is missing or does not load, so the sign-off session cannot open. |
+| `TAPEOUT-SIGNOFF-251` | The input cannot be read back into the sign-off session (gds read or oasis read failed), or its top cell is not in the read-back. |
+| `TAPEOUT-SIGNOFF-252` | An item that reads the input back is not-run: no sign-off session is available (no session services in this host, no single top cell, or the session failed to open). |
+| `TAPEOUT-SIGNOFF-253` | [INFO]: COUNT: <n>, the Magic DRC error count of the tt magic_drc.tcl report. |
+| `TAPEOUT-SIGNOFF-254` | The Magic DRC text report (magic_drc.txt) cannot be written. |
+| `TAPEOUT-SIGNOFF-255` | The Magic DRC or antenna check was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-256` | The technology has no DRC style drc(full); the Magic DRC item used its current style (Q-TAPEOUT-192). |
+| `TAPEOUT-SIGNOFF-257` | The antenna item's summary (violation areas found), or the failure of extract all or antennacheck. |
 
 ### KLAYOUT
 
@@ -256,6 +293,22 @@ KLayout deck invocation, `.lyrdb` import, sidecars and attached reports (`klayou
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-301` | A KLayout deck item is not-run: this platform runs no external tools, or no klayout executable was found; the check runs on desktop with KLayout or in the program's CI (P-18). |
+| `TAPEOUT-SIGNOFF-302` | The klayout -v output recorded for the run (shown with deck failures). |
+| `TAPEOUT-SIGNOFF-303` | A KLayout deck path is absolute or leaves the PDK variant directory, or the run has no usable top cell for the deck. |
+| `TAPEOUT-SIGNOFF-304` | A KLayout deck ran past signoff.klayout_timeout_s and was stopped; the item is not-run. |
+| `TAPEOUT-SIGNOFF-305` | A KLayout deck was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-306` | A KLayout deck exited with a non-zero status; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-307` | A KLayout deck wrote no report database; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-308` | Summary of an imported KLayout report: violations, informational markers and categories. |
+| `TAPEOUT-SIGNOFF-309` | A report sidecar (<report>.meta.json) cannot be written, or is not JSON with schema 1, input_sha256 and input_size, or is larger than 1 MiB. |
+| `TAPEOUT-SIGNOFF-310` | A .lyrdb item value has a malformed point list or coordinate, or a coordinate outside the 64-bit database range; the report is refused. |
+| `TAPEOUT-SIGNOFF-311` | A .lyrdb file is larger than 512 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-312` | A .lyrdb file has more than 2 000 000 items (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-313` | A .lyrdb file has more than 100 000 categories (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-314` | A KLayout deck could not be started; the item fails. |
+| `TAPEOUT-SIGNOFF-315` | An attached KLayout report was accepted (matched by input hash, or matched by top cell and size). |
+| `TAPEOUT-SIGNOFF-316` | An attached KLayout report was refused: its sidecar names another input and its top cell or file size differ from the input's; the reason is given. |
 
 ### PROVIDERS
 
@@ -263,6 +316,12 @@ Provider fallbacks and the LVS adapter (`providers/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-401` | No provider is registered for this item (density, EM/IR, or LVS without a session); the item is not-run, not available in this build. |
+| `TAPEOUT-SIGNOFF-402` | No LVS reference netlist is set: the LVS item is not-applicable when the profile does not require LVS, and not-run naming the setting when it does (Q-TAPEOUT-92). |
+| `TAPEOUT-SIGNOFF-403` | An LVS JSON result file is larger than 256 MiB (Q-TAPEOUT-63); the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-404` | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-405` | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
+| `TAPEOUT-SIGNOFF-406` | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
 
 ### PINS
 
@@ -270,6 +329,17 @@ Pin and power-pin items (`pins/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-450` | The pin item is not-applicable because the profile has no pin template, or the power-pin item because the profile names no power pins. |
+| `TAPEOUT-SIGNOFF-451` | required file not provided: the profile needs a LEF or Verilog file that the run request does not give. |
+| `TAPEOUT-SIGNOFF-452` | A pin template DEF, LEF or Verilog file cannot be read or parsed. |
+| `TAPEOUT-SIGNOFF-453` | Pin <name> not found in the LEF: a pin of the template is missing. |
+| `TAPEOUT-SIGNOFF-454` | Port <name> has different dimensions in the LEF and the template: another layer or rectangle. |
+| `TAPEOUT-SIGNOFF-455` | The LEF has a signal pin the template does not have. |
+| `TAPEOUT-SIGNOFF-456` | A pin shape of the LEF is not on an allowed pin layer of the profile. |
+| `TAPEOUT-SIGNOFF-457` | A required power or ground pin is not a port of the Verilog top module. |
+| `TAPEOUT-SIGNOFF-458` | A required power or ground pin is not a pin of the LEF. |
+| `TAPEOUT-SIGNOFF-459` | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
+| `TAPEOUT-SIGNOFF-460` | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-249). |
 
 ### WAIVE
 
@@ -277,6 +347,12 @@ The waiver store (`waivers/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-501` | signoff/waivers.json is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-502` | signoff/waivers.json has more than 100 000 entries, or a new waiver would pass that limit (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-503` | A waiver has an empty reason or one longer than 4 096 bytes; it is refused. |
+| `TAPEOUT-SIGNOFF-504` | signoff/waivers.json is not JSON with schema 1 and a waivers array, an entry is malformed, or the file cannot be written. |
+| `TAPEOUT-SIGNOFF-505` | A waiver is refused: the profile marks the item not waivable because the program's precheck enforces it, or the item is not in the run. |
+| `TAPEOUT-SIGNOFF-506` | No waiver has this id (unwaive), or a waiver with the same id already exists. |
 
 ### REPORT
 
@@ -297,6 +373,11 @@ The `signoff` command and `hefesto-cli --signoff` (`cmd/`).
 
 | Code | When |
 |---|---|
+| `TAPEOUT-SIGNOFF-601` | A signoff subcommand got an unknown option, an option without its value, the wrong number of arguments, a -marker that is not a marker of the item, or waive without -reason. |
+| `TAPEOUT-SIGNOFF-602` | The signoff command got more than 64 words, or a word longer than 4 096 bytes or holding a NUL byte (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-603` | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
+| `TAPEOUT-SIGNOFF-604` | A sign-off run folder cannot be deleted. |
+| `TAPEOUT-SIGNOFF-605` | (warning) A sign-off run's profile.json, or its reports rewritten after a waiver change, could not be written; the results files may be stale. |
 
 ### VIEW
 
@@ -478,6 +559,111 @@ in their order:
   `Invalid value for 'tiles' in 'project' section: <tiles>` (checked against
   the profile's slot names when the profile has slots).
 
+### IHP metadata
+
+Codes of the IHP Open-Silicon-MPW `doc/info.json` reader and validation
+(`tapeout/shuttle/meta/ihp/`; "IHP Open-Silicon-MPW metadata", "Package input
+limits"; Q-TAPEOUT-24, Q-TAPEOUT-31). The same in both `magic-compat` modes.
+
+- `TAPEOUT-SHUTTLE-240`: `doc/info.json is larger than 262144 bytes` or `is
+  nested deeper than 32`.
+- `TAPEOUT-SHUTTLE-241`: `doc/info.json is not a JSON object`.
+- `TAPEOUT-SHUTTLE-242`: `repository name "<name>" is not IHP__<abbrev><NNNN>
+  with an abbreviation of the category table`.
+- `TAPEOUT-SHUTTLE-243`: `doc/info.json top_cell_name "<a>" differs from the
+  layout's top cell "<b>"` (scenario "Top cell mismatch").
+- `TAPEOUT-SHUTTLE-244`: `release.<gds|netlist|doc> "<path>" does not name
+  the folder the export writes (release/<version>/<folder>)`.
+- `TAPEOUT-SHUTTLE-245`: `design_type "<t>" has no TRL template in profile
+  <id>` (design type `P` at the pinned commit).
+- `TAPEOUT-SHUTTLE-246`: `doc/info.json lacks the key "<key>"`.
+
+### Package
+
+Codes of package writing, assembly, companion views and validation
+(`tapeout/shuttle/package/`; "Package layout templates", "Final layout
+assembly", "Generated companion views", "Reproduced program prechecks",
+"Package input limits"; Q-TAPEOUT-24, -26, -28..30, -156..-164). Every limit
+applies in both `magic-compat` modes. Codes 300-329 that stop an export are
+reported before the first file is written (exit status 2), except 304 and
+327, which leave written files but no `MANIFEST.sha256` and no temporary
+file.
+
+- `TAPEOUT-SHUTTLE-300`: an expanded package path breaks a path rule; the
+  text names the path and the rule (also a placeholder value holding `/`,
+  Q-TAPEOUT-159).
+- `TAPEOUT-SHUTTLE-301`: `package path "<p>": placeholder {<name>} is not
+  defined for this profile`, `has no value for this export` or `is not
+  closed`.
+- `TAPEOUT-SHUTTLE-302`: `target folder <f> refused: <reason>`
+  (Q-TAPEOUT-30).
+- `TAPEOUT-SHUTTLE-303`: `<path> is a symbolic link; export does not write
+  through one` (the target folder and every component below it,
+  Q-TAPEOUT-161).
+- `TAPEOUT-SHUTTLE-304`: `cannot write <path>: <reason>`.
+- `TAPEOUT-SHUTTLE-305` (warning): `file <path> of the earlier export is not
+  part of this export; it is kept`.
+- `TAPEOUT-SHUTTLE-306`: `MANIFEST.sha256 is larger than 1048576 bytes`, `has
+  more than 16384 lines` or `line <n>: <reason>`.
+- `TAPEOUT-SHUTTLE-307`, `-308`: the `.zip` would hold more than 65 535
+  entries, or reach 4 GiB (Q-TAPEOUT-28).
+- `TAPEOUT-SHUTTLE-309`: the `.zip` could not be written.
+- `TAPEOUT-SHUTTLE-310`: `cell <name> is not in the layout`.
+- `TAPEOUT-SHUTTLE-311`: `top cell "<top>" breaks the <profile> top rule:
+  expected <rule>`.
+- `TAPEOUT-SHUTTLE-312`: `slot "<s>" is not one of the slots of <profile>`.
+- `TAPEOUT-SHUTTLE-313`: `identification cell <cell> is missing in <top>` or
+  `is used <n> times`; exactly one instance is required (scenario "Missing
+  CoB marker").
+- `TAPEOUT-SHUTTLE-314` (warning): `draft export: <step> ...; the package is
+  never ready` (Q-TAPEOUT-26).
+- `TAPEOUT-SHUTTLE-315`: `cannot write the <GDS|OASIS|LEF|DEF> of <cell>:
+  <writer code> <text>`.
+- `TAPEOUT-SHUTTLE-316` (warning): `port <p> of <module> has no class;
+  written inout` (Q-TAPEOUT-29).
+- `TAPEOUT-SHUTTLE-317`: `bus <b> of <module> has missing bits: <bits>`
+  (bits count from 0, Q-TAPEOUT-158).
+- `TAPEOUT-SHUTTLE-318`: `module <top> of the gate-level netlist lacks power
+  pins: <pins>` (the required pins of the profile, Q-TAPEOUT-160).
+- `TAPEOUT-SHUTTLE-319`: the gate-level netlist cannot be read, or has no
+  module named after the top.
+- `TAPEOUT-SHUTTLE-320`: `required package file <path> is missing`.
+- `TAPEOUT-SHUTTLE-321`: the layout file's stem or top structure is not the
+  package top.
+- `TAPEOUT-SHUTTLE-322`: `layout file <path> uses the forbidden layer <name>
+  (<layer>/<datatype>)`.
+- `TAPEOUT-SHUTTLE-323`: `layout file <path> has a database unit of <u> um,
+  not 0.001 um`.
+- `TAPEOUT-SHUTTLE-324`: the package GDS is malformed or cannot be inflated.
+- `TAPEOUT-SHUTTLE-325`: `the source <s> of package file <p> is not in the
+  project or the target folder` (Q-TAPEOUT-163).
+- `TAPEOUT-SHUTTLE-326` (info): the same for an optional file, which is
+  skipped.
+- `TAPEOUT-SHUTTLE-327`: `export cancelled <where>; no MANIFEST.sha256 and no
+  temporary file are left`.
+- `TAPEOUT-SHUTTLE-328`: `the assembled top <top> needs its own name`
+  (Q-TAPEOUT-157).
+- `TAPEOUT-SHUTTLE-329`: `layout format "<f>" is not gds, gds.gz or oas`, or
+  the profile has no layout entry for it (Q-TAPEOUT-107).
+- `TAPEOUT-SHUTTLE-330` (warning): `forbidden layer <name> of <profile> has no
+  GDS layer number; <path> is not checked for it` (Q-TAPEOUT-245).
+- `TAPEOUT-SHUTTLE-331`: `the package GDS <file> is larger than <n> MiB` or
+  `the package GDS structure table needs more than 256 MiB at byte <offset>`
+  (Q-TAPEOUT-246).
+
+### Command
+
+Codes of the `shuttle` command and `hefesto-cli --shuttle`
+(`tapeout/shuttle/cmd/`; "Shuttle export command").
+
+- `TAPEOUT-SHUTTLE-400`: `usage: <synopsis of the subcommand>`.
+- `TAPEOUT-SHUTTLE-401`: `unknown shuttle subcommand "<s>": profiles, export,
+  validate or metadata`.
+- `TAPEOUT-SHUTTLE-402`: `shuttle metadata`: the profile has no metadata
+  file, the folder's file cannot be read, or the key is not there.
+- `TAPEOUT-SHUTTLE-403` (info): one line of the readiness summary printed by
+  `shuttle export` and `hefesto-cli --shuttle`.
+
 ## Table
 
 The table below is generated from the fragments:
@@ -501,6 +687,8 @@ fails when the two disagree.
 | `TAPEOUT-DENSITY-007` | error | A density input limit was reached; the rule stops before any window is measured. |
 | `TAPEOUT-DENSITY-008` | info | The result of a KLayout-defined density rule is native, not sign-off. |
 | `TAPEOUT-DENSITY-009` | error | The density check was cancelled; nothing was reported. |
+| `TAPEOUT-DENSITY-010` | error | A density report file could not be written; the reports already written stay. |
+| `TAPEOUT-DENSITY-011` | error | No density rule set for the project's PDK, the rule-set id is unknown, or no layout is open. |
 | `TAPEOUT-FILLGEN-001` | error | No fill recipe for the project's PDK, or the recipe id is unknown. |
 | `TAPEOUT-FILLGEN-002` | error | Invalid fill recipe file (JSON, schema, unknown or missing field, type or range); the whole file is rejected. |
 | `TAPEOUT-FILLGEN-003` | error | A fill input limit was reached; nothing was written and the previous fill is unchanged. |
@@ -511,12 +699,13 @@ fails when the two disagree.
 | `TAPEOUT-FILLGEN-008` | info | The fill is stale: the drawn geometry or the recipe changed since fill was generated. |
 | `TAPEOUT-FILLGEN-009` | error | A fill output file could not be written. |
 | `TAPEOUT-FILLGEN-010` | warning | gf180mcu diffusion or poly fill is enabled; its obstructions follow the reference and DRC flags the result. |
+| `TAPEOUT-FILLGEN-011` | error | fillgen nofill names a use that is not in the cell, or no use is named or current. |
 | `TAPEOUT-SEALRING-001` | error | `sealring` usage error: an unknown subcommand or option, an option that does not apply to the recipe, or a missing or extra argument; nothing is written. |
 | `TAPEOUT-SEALRING-002` | error | Unknown seal ring recipe for the loaded technology, or the technology has no seal ring recipe; nothing is written. |
 | `TAPEOUT-SEALRING-003` | error | A seal ring size is not a positive finite decimal with at most 6 fractional digits and 32 characters, or is below the recipe's minimum (stated); nothing is written. |
-| `TAPEOUT-SEALRING-004` | warning | With `-exact`, the sky130 half and full sizes disagree (dwidth != 2*swidth or dheight != 2*sheight): the mirrored quadrants are misaligned by 5 nm, as the reference generator's (Q-TAPEOUT-12). |
+| `TAPEOUT-SEALRING-004` | warning | The sky130 half and full sizes disagree (dwidth != 2*swidth or dheight != 2*sheight), with or without `-exact`: the mirrored quadrants are misaligned by 5 nm, as the reference generator's (Q-TAPEOUT-12, -71). |
 | `TAPEOUT-SEALRING-010` | error | A seal ring template or technology file of the pinned PDK is missing (named); nothing is written (Q-TAPEOUT-35). |
-| `TAPEOUT-SEALRING-011` | error | The IHP seal ring scripts differ from the checked digests and PDK scripts may not run here (curated-pack mode); nothing is written (Q-TAPEOUT-36). |
+| `TAPEOUT-SEALRING-011` | error | The IHP seal ring scripts are missing or differ from the checked digests and PDK scripts may not run here; nothing is written (Q-TAPEOUT-36). |
 | `TAPEOUT-SEALRING-020` | error | A seal ring output file exists and `-force` was not given (named); nothing is written (Q-TAPEOUT-39). |
 | `TAPEOUT-SEALRING-021` | error | Cell `<top>_sealed` exists and `-force` was not given; the chip is not wrapped (Q-TAPEOUT-39). |
 | `TAPEOUT-SEALRING-030` | error | The current program profile supplies its own seal ring (named); no ring is generated or wrapped. |
@@ -562,6 +751,49 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-234` | error | The Tiny Tapeout `yaml_version` is missing or is not 6. |
 | `TAPEOUT-SHUTTLE-235` | error | The GDS file stem does not equal the Tiny Tapeout `top_module`. |
 | `TAPEOUT-SHUTTLE-236` | error | The Tiny Tapeout `tiles` value is missing or not one of the profile's tile names. |
+| `TAPEOUT-SHUTTLE-240` | error | doc/info.json is larger than 256 KiB or nested deeper than 32 levels (Q-TAPEOUT-24); the read is refused. |
+| `TAPEOUT-SHUTTLE-241` | error | doc/info.json is not a JSON object. |
+| `TAPEOUT-SHUTTLE-242` | error | The IHP repository name is not IHP__<abbrev><NNNN> with an abbreviation of the profile's category table. |
+| `TAPEOUT-SHUTTLE-243` | error | doc/info.json `top_cell_name` differs from the layout's top cell; the text names both. |
+| `TAPEOUT-SHUTTLE-244` | error | A doc/info.json `release` path does not name the folder the export writes. |
+| `TAPEOUT-SHUTTLE-245` | error | doc/info.json `design_type` has no TRL template in the profile. |
+| `TAPEOUT-SHUTTLE-246` | error | doc/info.json lacks a key the requirement names. |
+| `TAPEOUT-SHUTTLE-300` | error | An expanded package path breaks a path rule of Q-TAPEOUT-24 (absolute, `..`, `.`, empty segment, NUL, backslash, colon or length); nothing is written. |
+| `TAPEOUT-SHUTTLE-301` | error | A package path names a placeholder that is unknown or has no value for this export; nothing is written. |
+| `TAPEOUT-SHUTTLE-302` | error | The target folder is refused: it is not empty, not a clone of the program template and not an earlier Hefesto export (Q-TAPEOUT-30); nothing is written. |
+| `TAPEOUT-SHUTTLE-303` | error | The target folder, or a folder on the path to a package file, is a symbolic link; export does not write through one and nothing is written. |
+| `TAPEOUT-SHUTTLE-304` | error | A package file could not be written (the operating system's reason is named); no manifest is written. |
+| `TAPEOUT-SHUTTLE-305` | warning | A file listed by the earlier MANIFEST.sha256 is not part of this export; it is kept and reported (Q-TAPEOUT-30). |
+| `TAPEOUT-SHUTTLE-306` | error | MANIFEST.sha256 is larger than 1 MiB, has more than 16 384 lines or a malformed line; the folder is not an earlier Hefesto export. |
+| `TAPEOUT-SHUTTLE-307` | error | The `.zip` would hold more than 65 535 entries (Q-TAPEOUT-28); no archive is written. |
+| `TAPEOUT-SHUTTLE-308` | error | The `.zip` would reach 4 GiB (Q-TAPEOUT-28); no archive is written. |
+| `TAPEOUT-SHUTTLE-309` | error | The `.zip` could not be written (compression or file error); no archive is left. |
+| `TAPEOUT-SHUTTLE-310` | error | The top cell of the export is not in the layout. |
+| `TAPEOUT-SHUTTLE-311` | error | The top cell name breaks the profile's top rule (`literal`, `pattern` or `from_field`). |
+| `TAPEOUT-SHUTTLE-312` | error | The slot or tiles name is not one of the profile's slots, or the profile needs one and none was given. |
+| `TAPEOUT-SHUTTLE-313` | error | A program identification cell the profile requires (wafer.space Chip-on-Board) is missing or used more than once. |
+| `TAPEOUT-SHUTTLE-314` | warning | Draft export: a required seal-ring or fill step could not run; the package is written and is never ready. |
+| `TAPEOUT-SHUTTLE-315` | error | A layout view of the package (GDS, OASIS, LEF, DEF or .mag) could not be produced; the writer's own diagnostic follows. |
+| `TAPEOUT-SHUTTLE-316` | warning | A port has no `class`; it is written `inout` in the black-box Verilog (Q-TAPEOUT-29). |
+| `TAPEOUT-SHUTTLE-317` | error | A bus of the black-box Verilog has missing bits (Q-TAPEOUT-29); the text names them. |
+| `TAPEOUT-SHUTTLE-318` | error | The gate-level netlist's top module lacks power pins the profile requires; the text names them. |
+| `TAPEOUT-SHUTTLE-319` | error | The gate-level netlist cannot be read, or has no module named after the top. |
+| `TAPEOUT-SHUTTLE-320` | error | A required package file is missing from the package folder. |
+| `TAPEOUT-SHUTTLE-321` | error | The layout file's top structure or file stem does not equal the package top name. |
+| `TAPEOUT-SHUTTLE-322` | error | The written GDS holds a layer/datatype the profile forbids. |
+| `TAPEOUT-SHUTTLE-323` | error | The written GDS database unit is not 0.001 um, which the profile requires. |
+| `TAPEOUT-SHUTTLE-324` | error | The package layout file cannot be read back (malformed GDS, bad gzip or over the size limit). |
+| `TAPEOUT-SHUTTLE-325` | error | The source of a required copied package file was not found in the project or the target folder; nothing is written. |
+| `TAPEOUT-SHUTTLE-326` | info | An optional package file was skipped because its source was not found. |
+| `TAPEOUT-SHUTTLE-327` | error | The export was cancelled; no MANIFEST.sha256 and no temporary file are left. |
+| `TAPEOUT-SHUTTLE-328` | error | A port must add geometry but the user's top cell already has the package top name (Q-TAPEOUT-157); rename the design cell or name another top. |
+| `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
+| `TAPEOUT-SHUTTLE-330` | warning | A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-245). |
+| `TAPEOUT-SHUTTLE-331` | error | The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-246). |
+| `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
+| `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
+| `TAPEOUT-SHUTTLE-402` | error | `shuttle metadata`: the profile has no metadata file, the package folder has none, or the key is not there. |
+| `TAPEOUT-SHUTTLE-403` | info | One line of the shuttle readiness summary or of a validation report. |
 | `TAPEOUT-SIGNOFF-001` | error | Unknown checklist profile: no generic profile, program profile or profile file has this id; no run is started. |
 | `TAPEOUT-SIGNOFF-002` | error | A checklist profile file is larger than 4 MiB (Q-TAPEOUT-63); the profile is refused. |
 | `TAPEOUT-SIGNOFF-003` | error | A checklist profile file is not valid JSON, or nests arrays and objects deeper than 64 levels; the profile is refused. |
@@ -606,10 +838,76 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-141` | warning | Fill freshness is unknown because no fill provider is registered. |
 | `TAPEOUT-SIGNOFF-142` | error | The profile requires a seal ring and none is found on the records. |
 | `TAPEOUT-SIGNOFF-143` | info | A record-based presence check found its fill or seal ring cell. |
+| `TAPEOUT-SIGNOFF-200` | error | An XML file read by sign-off (.lyp or .lyrdb) is not well-formed: an unterminated construct, a mismatched end tag, text or a second element outside the root, or a bad attribute. |
+| `TAPEOUT-SIGNOFF-201` | error | An XML file read by sign-off declares a DTD (<!DOCTYPE); it is refused without expanding any entity (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-202` | error | An XML file read by sign-off nests elements deeper than 64 levels (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-203` | error | An XML file read by sign-off is not valid UTF-8; it is refused. |
+| `TAPEOUT-SIGNOFF-204` | error | An XML file read by sign-off uses an entity other than the five predefined ones, or an invalid character reference; it is refused. |
+| `TAPEOUT-SIGNOFF-210` | warning | The PDK's layer properties file (.lyp) was not found or cannot be read, so the layer item is not-run; the message names the path looked for. |
+| `TAPEOUT-SIGNOFF-211` | error | A .lyp file is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-212` | error | A .lyp file has more than 10 000 layer entries (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-220` | error | A layer/datatype or layer/texttype pair used in the input is not in the PDK's valid-layer list. |
+| `TAPEOUT-SIGNOFF-221` | error | A layer/datatype or layer/texttype pair used in the input is on the profile's forbidden list. |
+| `TAPEOUT-SIGNOFF-222` | warning | A Magic layout type had no GDS mapping in the active output style and was dropped on export. |
+| `TAPEOUT-SIGNOFF-223` | warning | A cell was renamed by the gds write export that produced the input. |
+| `TAPEOUT-SIGNOFF-224` | warning | A GDS layer of the input was not read by the active input style during the sign-off read-back. |
+| `TAPEOUT-SIGNOFF-225` | info | An export-dependent finding is not-applicable because its source is not available (file not exported in this session, no layout loaded, or the input was not read back). |
+| `TAPEOUT-SIGNOFF-250` | error | The pinned PDK's Magic technology file (<pdk_root>/<variant>/libs.tech/magic/<variant>.tech) is missing or does not load, so the sign-off session cannot open. |
+| `TAPEOUT-SIGNOFF-251` | error | The input cannot be read back into the sign-off session (gds read or oasis read failed), or its top cell is not in the read-back. |
+| `TAPEOUT-SIGNOFF-252` | warning | An item that reads the input back is not-run: no sign-off session is available (no session services in this host, no single top cell, or the session failed to open). |
+| `TAPEOUT-SIGNOFF-253` | info | [INFO]: COUNT: <n>, the Magic DRC error count of the tt magic_drc.tcl report. |
+| `TAPEOUT-SIGNOFF-254` | error | The Magic DRC text report (magic_drc.txt) cannot be written. |
+| `TAPEOUT-SIGNOFF-255` | warning | The Magic DRC or antenna check was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-256` | info | The technology has no DRC style drc(full); the Magic DRC item used its current style (Q-TAPEOUT-192). |
+| `TAPEOUT-SIGNOFF-257` | info | The antenna item's summary (violation areas found), or the failure of extract all or antennacheck. |
+| `TAPEOUT-SIGNOFF-301` | warning | A KLayout deck item is not-run: this platform runs no external tools, or no klayout executable was found; the check runs on desktop with KLayout or in the program's CI (P-18). |
+| `TAPEOUT-SIGNOFF-302` | info | The klayout -v output recorded for the run (shown with deck failures). |
+| `TAPEOUT-SIGNOFF-303` | error | A KLayout deck path is absolute or leaves the PDK variant directory, or the run has no usable top cell for the deck. |
+| `TAPEOUT-SIGNOFF-304` | warning | A KLayout deck ran past signoff.klayout_timeout_s and was stopped; the item is not-run. |
+| `TAPEOUT-SIGNOFF-305` | warning | A KLayout deck was stopped because the run was cancelled; the item is not-run. |
+| `TAPEOUT-SIGNOFF-306` | error | A KLayout deck exited with a non-zero status; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-307` | error | A KLayout deck wrote no report database; the item fails with the tail of its log. |
+| `TAPEOUT-SIGNOFF-308` | info | Summary of an imported KLayout report: violations, informational markers and categories. |
+| `TAPEOUT-SIGNOFF-309` | error | A report sidecar (<report>.meta.json) cannot be written, or is not JSON with schema 1, input_sha256 and input_size, or is larger than 1 MiB. |
+| `TAPEOUT-SIGNOFF-310` | error | A .lyrdb item value has a malformed point list or coordinate, or a coordinate outside the 64-bit database range; the report is refused. |
+| `TAPEOUT-SIGNOFF-311` | error | A .lyrdb file is larger than 512 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-312` | error | A .lyrdb file has more than 2 000 000 items (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-313` | error | A .lyrdb file has more than 100 000 categories (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-314` | error | A KLayout deck could not be started; the item fails. |
+| `TAPEOUT-SIGNOFF-315` | info | An attached KLayout report was accepted (matched by input hash, or matched by top cell and size). |
+| `TAPEOUT-SIGNOFF-316` | error | An attached KLayout report was refused: its sidecar names another input and its top cell or file size differ from the input's; the reason is given. |
+| `TAPEOUT-SIGNOFF-401` | info | No provider is registered for this item (density, EM/IR, or LVS without a session); the item is not-run, not available in this build. |
+| `TAPEOUT-SIGNOFF-402` | info | No LVS reference netlist is set: the LVS item is not-applicable when the profile does not require LVS, and not-run naming the setting when it does (Q-TAPEOUT-92). |
+| `TAPEOUT-SIGNOFF-403` | error | An LVS JSON result file is larger than 256 MiB (Q-TAPEOUT-63); the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-404` | error | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-405` | info | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
+| `TAPEOUT-SIGNOFF-406` | warning | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-450` | info | The pin item is not-applicable because the profile has no pin template, or the power-pin item because the profile names no power pins. |
+| `TAPEOUT-SIGNOFF-451` | error | required file not provided: the profile needs a LEF or Verilog file that the run request does not give. |
+| `TAPEOUT-SIGNOFF-452` | error | A pin template DEF, LEF or Verilog file cannot be read or parsed. |
+| `TAPEOUT-SIGNOFF-453` | error | Pin <name> not found in the LEF: a pin of the template is missing. |
+| `TAPEOUT-SIGNOFF-454` | error | Port <name> has different dimensions in the LEF and the template: another layer or rectangle. |
+| `TAPEOUT-SIGNOFF-455` | error | The LEF has a signal pin the template does not have. |
+| `TAPEOUT-SIGNOFF-456` | error | A pin shape of the LEF is not on an allowed pin layer of the profile. |
+| `TAPEOUT-SIGNOFF-457` | error | A required power or ground pin is not a port of the Verilog top module. |
+| `TAPEOUT-SIGNOFF-458` | error | A required power or ground pin is not a pin of the LEF. |
+| `TAPEOUT-SIGNOFF-459` | error | <pin> does not have a corresponding 'USE GROUND ;' (or 'USE POWER ;') in the LEF. |
+| `TAPEOUT-SIGNOFF-460` | error | A LEF or DEF pin input is over a limit: larger than 256 MiB, or more than 1 048 576 pins and pin shapes (Q-TAPEOUT-249). |
+| `TAPEOUT-SIGNOFF-501` | error | signoff/waivers.json is larger than 16 MiB (Q-TAPEOUT-63); it is refused. |
+| `TAPEOUT-SIGNOFF-502` | error | signoff/waivers.json has more than 100 000 entries, or a new waiver would pass that limit (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-503` | error | A waiver has an empty reason or one longer than 4 096 bytes; it is refused. |
+| `TAPEOUT-SIGNOFF-504` | error | signoff/waivers.json is not JSON with schema 1 and a waivers array, an entry is malformed, or the file cannot be written. |
+| `TAPEOUT-SIGNOFF-505` | error | A waiver is refused: the profile marks the item not waivable because the program's precheck enforces it, or the item is not in the run. |
+| `TAPEOUT-SIGNOFF-506` | error | No waiver has this id (unwaive), or a waiver with the same id already exists. |
 | `TAPEOUT-SIGNOFF-550` | error | A sign-off run folder or report file cannot be written: creating the folder, writing the temporary file or renaming it failed; no partial report file is left. |
 | `TAPEOUT-SIGNOFF-551` | error | A run id is empty, longer than 64 characters or has a character outside [0-9A-Za-z-] (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-552` | error | A results.json or latest.json file read back is larger than 256 MiB (Q-TAPEOUT-63); it is refused. |
 | `TAPEOUT-SIGNOFF-553` | error | A results.json file read back is not valid JSON, has a schema other than 1, or has a field of the wrong type or out of its range; it is refused. |
 | `TAPEOUT-SIGNOFF-554` | error | signoff/latest.json is not valid JSON, has a schema other than 1, or names an invalid run id; it is refused. |
 | `TAPEOUT-SIGNOFF-555` | error | No free run id: the run folder name and its clash suffixes -2 to -999 are all taken. |
+| `TAPEOUT-SIGNOFF-601` | error | A signoff subcommand got an unknown option, an option without its value, the wrong number of arguments, a -marker that is not a marker of the item, or waive without -reason. |
+| `TAPEOUT-SIGNOFF-602` | error | The signoff command got more than 64 words, or a word longer than 4 096 bytes or holding a NUL byte (Q-TAPEOUT-63). |
+| `TAPEOUT-SIGNOFF-603` | error | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
+| `TAPEOUT-SIGNOFF-604` | error | A sign-off run folder cannot be deleted. |
+| `TAPEOUT-SIGNOFF-605` | warning | A sign-off run's profile.json, or its reports rewritten after a waiver change, could not be written; the results files may be stale. |
 <!-- END DIAGNOSTIC CODES -->

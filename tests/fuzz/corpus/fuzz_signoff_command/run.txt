@@ -1,0 +1,6 @@
+run
+-profile
+generic-sky130
+-out
+signoff
+top.gds

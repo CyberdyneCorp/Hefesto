@@ -14,18 +14,11 @@
 #include <utility>
 
 #include "hefesto/gds/stream/io.hpp"
+#include "hefesto/tapeout/signoff/layers/evaluator.hpp"
 
 namespace hefesto::tapeout::signoff::structure {
 
 namespace {
-
-/// The table of the current run, built once.
-struct SharedTable {
-  std::string run_id;
-  std::string input;
-  std::optional<diag::Outcome<StructureTable>> table;
-  StructureInputs inputs;
-};
 
 std::vector<std::string> library_names(platform::FileSystem& files, const RunRequest& request) {
   std::vector<std::string> names;
@@ -41,11 +34,31 @@ std::vector<std::string> library_names(platform::FileSystem& files, const RunReq
   return names;
 }
 
+// The boundary layer named by the profile, resolved through the PDK's
+// `.lyp` when it is readable (else boundary_layer_for's built-in names).
+std::optional<LayerPair> lyp_boundary(platform::FileSystem& files, const RunRequest& request) {
+  const std::string& name = request.profile.layers.boundary;
+  if (name.empty() || parse_layer_pair(name) || request.pdk_root.empty()) {
+    return std::nullopt;
+  }
+  const PdkLayers lyp = load_pdk_layers(files, request);
+  if (!lyp.entries.ok()) {
+    return std::nullopt;
+  }
+  const auto found = resolve_layer_text(name, lyp.entries.value());
+  if (found.empty()) {
+    return std::nullopt;
+  }
+  const signoff::LayerPair pair = found.front().pair;
+  return LayerPair{static_cast<std::uint64_t>(pair.layer), static_cast<std::uint64_t>(pair.datatype)};
+}
+
 StructureInputs inputs_of(platform::FileSystem& files, const RunRequest& request) {
   StructureInputs inputs;
   inputs.file_stem = file_stem(request.input.string());
   inputs.slot = request.slot;
   inputs.pdk_libraries = library_names(files, request);
+  inputs.boundary_layer = lyp_boundary(files, request);
   return inputs;
 }
 
@@ -56,16 +69,6 @@ diag::Outcome<StructureTable> scan(platform::FileSystem& files, const RunRequest
     return source.error();
   }
   return build_structure_table(*source.value(), table_options_for(request.profile, inputs));
-}
-
-const SharedTable& table_for(SharedTable& shared, ItemContext& item) {
-  if (!shared.table || shared.run_id != item.run.run_id || shared.input != item.request.input.string()) {
-    shared.run_id = item.run.run_id;
-    shared.input = item.request.input.string();
-    shared.inputs = inputs_of(item.context.files, item.request);
-    shared.table = scan(item.context.files, item.request, shared.inputs);
-  }
-  return shared;
 }
 
 ItemOutcome outcome_of(ItemResult r) {
@@ -86,6 +89,16 @@ ItemOutcome scan_failed(std::string_view id, const diag::Diagnostic& error) {
 }
 
 }  // namespace
+
+const diag::Outcome<StructureTable>& StructurePass::table(ItemContext& item) {
+  if (!table_ || run_id_ != item.run.run_id || input_ != item.request.input.string()) {
+    run_id_ = item.run.run_id;
+    input_ = item.request.input.string();
+    inputs_ = inputs_of(item.context.files, item.request);
+    table_ = scan(item.context.files, item.request, inputs_);
+  }
+  return *table_;
+}
 
 ItemResult evaluate_structure_item(std::string_view id, const StructureTable& table, const ChecklistProfile& profile,
                                    const StructureInputs& inputs) {
@@ -121,17 +134,22 @@ ItemResult evaluate_structure_item(std::string_view id, const StructureTable& ta
   return r;
 }
 
-void add_structure_evaluators(RunContext& context) {
-  auto shared = std::make_shared<SharedTable>();
+std::shared_ptr<StructurePass> add_structure_evaluators(RunContext& context) {
+  auto pass = std::make_shared<StructurePass>();
   for (const std::string_view id : kStructureItems) {
-    context.evaluators[std::string(id)] = [shared, id](ItemContext& item) {
-      const SharedTable& s = table_for(*shared, item);
-      if (!s.table->ok()) {
-        return scan_failed(id, s.table->error());
+    context.evaluators[std::string(id)] = [pass, id](ItemContext& item) {
+      const auto& table = pass->table(item);
+      if (!table.ok()) {
+        return scan_failed(id, table.error());
       }
-      return outcome_of(evaluate_structure_item(id, s.table->value(), item.request.profile, s.inputs));
+      ItemOutcome outcome = outcome_of(evaluate_structure_item(id, table.value(), item.request.profile, pass->inputs()));
+      if (id == "top-cell" && table.value().tops.size() == 1) {
+        outcome.top = table.value().structures[table.value().tops.front()].name;
+      }
+      return outcome;
     };
   }
+  return pass;
 }
 
 }  // namespace hefesto::tapeout::signoff::structure

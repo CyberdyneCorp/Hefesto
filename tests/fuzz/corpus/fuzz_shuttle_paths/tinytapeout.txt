@@ -1,0 +1,4 @@
+gds/{top}.gds
+top=tt_um_x
+pdk=sky130A
+slot=1x1

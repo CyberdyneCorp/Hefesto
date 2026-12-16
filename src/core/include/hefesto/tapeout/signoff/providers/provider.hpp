@@ -24,16 +24,21 @@
 
 namespace hefesto::tapeout::signoff {
 
-struct StructureTable;  // structure/ (STRUCT)
+namespace structure {
+struct StructureTable;  // structure/table.hpp (STRUCT)
+}  // namespace structure
 class SignoffSession;   // session/session.hpp (ENGINE)
 
 /// What a provider reads.
 struct ProviderInput {
   const RunRequest& request;
-  const StructureTable* records;  // from the structural pass; nullptr when unavailable
+  const structure::StructureTable* records;  // from the structural pass; nullptr when unavailable
   SignoffSession* session;        // the read-back session; nullptr before ENGINE runs
   const std::atomic<bool>& cancel;
   platform::Path evidence_dir;    // signoff/<run-id>/<item-id>/
+  const ItemSpec* spec = nullptr; // the item being evaluated
+  std::string top;                // the run's top cell, empty if none
+  platform::FileSystem* files = nullptr;  // the run's file system (evidence, result files)
 };
 
 /// What a provider returns: the item result, messages, markers, evidence

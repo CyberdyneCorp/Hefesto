@@ -23,7 +23,7 @@
 
 hefesto_add_area_tests(tapeout_signoff DATA_DIR tapeout/signoff)
 
-foreach(_signoff_sub IN ITEMS model profile run structure xml layers session drc antenna klayout providers
+foreach(_signoff_sub IN ITEMS model profile run structure xml layers session drc antenna klayout providers cli
                               pins waivers report cmd view)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_signoff_sub}/CMakeLists.txt")
     add_subdirectory(${_signoff_sub})

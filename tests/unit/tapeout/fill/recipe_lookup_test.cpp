@@ -74,10 +74,13 @@ TEST_CASE("gf180mcu default recipe", kRegistry) {
   REQUIRE(recipe != nullptr);
   CHECK(recipe->id == "gf180mcu-native");
   CHECK(recipe->kind == fill::RecipeKind::native);
-  CHECK(recipe->provisional);
+  // Task 4.5: no longer provisional; each layer targets its deck minimum
+  // (Q-TAPEOUT-77).
+  CHECK_FALSE(recipe->provisional);
   for (const fill::FillLayer& layer : recipe->layers) {
     INFO(layer.name);
-    CHECK(layer.target == 0.50);
+    const double expected = layer.name == "COMP" ? 0.25 : layer.name == "Poly2" ? 0.14 : 0.30;
+    CHECK(layer.target == expected);
   }
   const fill::Recipe* metfill = fill::find_recipe(catalog.value(), "gf180mcu-metfill");
   REQUIRE(metfill != nullptr);

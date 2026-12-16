@@ -116,7 +116,10 @@ struct Recipe {
   friend bool operator==(const Recipe&, const Recipe&) = default;
 };
 
-enum class RuleScope : std::uint8_t { global, window };
+/// `region`: a deck rule that is not a density bound (gf180mcu DCF.1a, "fill
+/// every gap wider than 20 µm"); listed with its trace and reported as not
+/// measured natively (Q-TAPEOUT-135).
+enum class RuleScope : std::uint8_t { global, window, region };
 
 /// How a rule set is evaluated: the sky130 check_density stepped check
 /// (exact, Q-TAPEOUT-5) or Hefesto's native windows of a KLayout deck

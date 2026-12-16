@@ -9,6 +9,8 @@
 #include <array>
 #include <span>
 
+#include <nlohmann/json.hpp>
+
 namespace hefesto::tapeout::signoff::detail {
 
 bool json_too_deep(std::string_view text, std::size_t max_depth) noexcept {
@@ -32,6 +34,14 @@ bool json_too_deep(std::string_view text, std::size_t max_depth) noexcept {
     }
   }
   return false;
+}
+
+bool has_schema(const nlohmann::json& doc, std::uint64_t version) noexcept {
+  if (!doc.is_object()) {
+    return false;
+  }
+  const auto it = doc.find("schema");
+  return it != doc.end() && it->is_number_unsigned() && it->get<std::uint64_t>() == version;
 }
 
 diag::Outcome<CappedRead> read_capped(gds::ByteSource& source, std::size_t max_bytes) {

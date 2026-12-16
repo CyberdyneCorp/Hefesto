@@ -10,3 +10,5 @@ Seal rings, the sign-off checklist (with its external KLayout runner) and shuttl
 - `check_milestone_readiness.py --milestone M13` lists no `tapeout-fill-and-density` entry.
 
 Round 1 (tasks sections 2, 3, 4, 6.1–6.2 and 10.1) may start.
+
+Round 2 (2026-12-06, branch `m13-tapeout-round2-fill`): RECIPE 4.5, RULES 6.3-6.5, REPORT 6.6, FILLCELL 7.2 and the no-fill marks of 7.3, COMMANDS 9.1-9.2 (density and the non-generating fillgen subcommands, `--density`, `--fill`). TAPEOUT-FILL-DEN-02, -03, -05, -06 and -10 replay; rows Q-TAPEOUT-235..238 approved 2026-12-06 under the standing rule. The fill flows (5.1-5.4), `apply()` (7.1), obstructions (7.3), native fill (8) and the desktop (10.2-10.4) are deferred to round 3; see tasks.md "As landed (round 2, 2026-12-06)".

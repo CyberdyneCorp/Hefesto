@@ -13,6 +13,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <random>
+#include <system_error>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -78,25 +80,25 @@ TEST_CASE("every shuttle header compiles alone", "[m13-shuttle-scaffold]") {
   CHECK(HEFESTO_SHUTTLE_HEADER_COUNT >= 20);
 }
 
-TEST_CASE("the package stubs answer CORE-NOTIMPL-011", "[m13-shuttle-scaffold]") {
+TEST_CASE("no package path answers CORE-NOTIMPL-011 any more", "[m13-shuttle-scaffold]") {
+  // Round 2 (tasks.md 6-9) implemented every scaffold stub of package/ and
+  // cmd/; each now answers its own TAPEOUT-SHUTTLE code instead.
   const shuttle::ProgramProfile profile;
   hefesto::editor::EditorState editor;
-  CHECK(is_not_implemented(shuttle::expand_paths(profile, shuttle::Placeholders{})));
-  CHECK(is_not_implemented(shuttle::inspect_target(std::filesystem::path{"out"}, profile)));
-  shuttle::AtomicPackageWriter writer{std::filesystem::path{"out"}, shuttle::ManifestHeader{}};
-  CHECK(is_not_implemented(writer.write("info.yaml", "x")));
-  CHECK(is_not_implemented(writer.commit_manifest()));
-  CHECK(writer.written().empty());
-  CHECK(is_not_implemented(shuttle::assemble_top(shuttle::AssemblyRequest{}, editor)));
-  CHECK(is_not_implemented(shuttle::write_verilog_blackbox("tt_um_x", {}, {})));
-  CHECK(is_not_implemented(shuttle::check_gl_power_pins("", "top", {})));
-  CHECK(is_not_implemented(shuttle::write_manifest(shuttle::ManifestHeader{}, {})));
-  CHECK(is_not_implemented(shuttle::write_zip(std::filesystem::path{"out"}, {}, std::filesystem::path{"a.zip"})));
-  const auto report = shuttle::validate_package(profile, std::filesystem::path{"out"});
-  REQUIRE(report.messages.size() == 1);
-  CHECK(report.messages.front().code == kNotImplemented);
-  CHECK_FALSE(report.clean());
-  CHECK(is_not_implemented(
-      shuttle::build_readiness(profile, report, shuttle::SignoffSummary{}, /*draft=*/false, /*written=*/false)));
-  CHECK(is_not_implemented(shuttle::export_package(shuttle::ExportRequest{}, editor)));
+  std::random_device rd;
+  const auto root = std::filesystem::temp_directory_path() / ("hefesto-shuttle-scaffold-" + std::to_string(rd()));
+  CHECK_FALSE(is_not_implemented(shuttle::expand_paths(profile, shuttle::Placeholders{})));
+  CHECK_FALSE(is_not_implemented(shuttle::inspect_target(root / "out", profile)));
+  CHECK_FALSE(is_not_implemented(shuttle::assemble_top(shuttle::AssemblyRequest{}, editor)));
+  CHECK_FALSE(is_not_implemented(shuttle::write_verilog_blackbox("tt_um_x", {}, {})));
+  CHECK_FALSE(is_not_implemented(shuttle::check_gl_power_pins("", "top", {})));
+  CHECK_FALSE(is_not_implemented(shuttle::write_manifest(shuttle::ManifestHeader{}, {})));
+  CHECK_FALSE(is_not_implemented(shuttle::write_zip(root / "out", {}, root / "missing-dir/a.zip")));
+  const auto report = shuttle::validate_package(profile, root / "out");
+  for (const auto& m : report.messages) {
+    CHECK(m.code != kNotImplemented);
+  }
+  CHECK_FALSE(is_not_implemented(shuttle::export_package(shuttle::ExportRequest{}, editor)));
+  std::error_code ec;
+  std::filesystem::remove_all(root, ec);
 }

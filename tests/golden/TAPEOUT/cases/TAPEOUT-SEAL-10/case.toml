@@ -67,7 +67,7 @@ masks = ["gds-dates"]
 name = "sealring_complete.ring.txt"
 source = "sealring_complete.gds"
 comparator = "ring-closed"
-masks = []
+masks = ["gds-dates"]
 
 [[outputs]]
 name = "extent.txt"

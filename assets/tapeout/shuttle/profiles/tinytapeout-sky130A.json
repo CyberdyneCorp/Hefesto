@@ -996,9 +996,21 @@
       ]
     ],
     "forbidden": [
-      "met5.drawing",
-      "met5.pin",
-      "met5.label"
+      {
+        "name": "met5.drawing",
+        "layer": 72,
+        "datatype": 20
+      },
+      {
+        "name": "met5.pin",
+        "layer": 72,
+        "datatype": 16
+      },
+      {
+        "name": "met5.label",
+        "layer": 72,
+        "datatype": 5
+      }
     ],
     "boundary": "prBoundary.boundary",
     "pin_layers": [
