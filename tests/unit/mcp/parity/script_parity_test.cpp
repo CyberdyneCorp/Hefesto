@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -56,6 +57,13 @@ void painted_t(McpSession& s) {
 void spacing_error(McpSession& s) {
   s.edit_new("t");
   s.ok("box values 0i 0i 100i 100i; paint metal1; box values 110i 0i 210i 100i; paint metal1");
+}
+
+/// drc_check's equivalent script without `region` (Q-AGENT-47): the
+/// cell's bounding box grown by the DRC style's halo, then the check.
+std::string drc_check_script(McpSession& s) {
+  return "select top cell; box grow c " + std::to_string(s.editor().drc.rules->halo().value) +
+         "i; drc check; drc catchup";
 }
 
 void with_child(McpSession& s) {
@@ -191,11 +199,36 @@ TEST_CASE("Parity of drc_check with drc check, catchup and listall why", kReq) {
   spacing_error(a);
   spacing_error(b);
   const auto r = a.ok_call("drc_check", "{}");
-  (void)b.script("box values 0i 0i 210i 100i; drc check; drc catchup");
+  (void)b.script(drc_check_script(b));
   const std::string count = b.script("drc list count total");
   CHECK(r.structured.at("count").get<std::int64_t>() == std::stoll(count));
   CHECK(std::stoll(count) > 0);
   CHECK(text_of(r) == b.script("drc listall why"));
+}
+
+TEST_CASE("Parity of drc_check with its script on an edge marker", kReq) {
+  // Q-AGENT-47: a 0.1 µm metal1 strip on the cell's right edge has its width
+  // marker outside the bounding box; the tool and its script (grown by the
+  // halo) list it, and the listed areas number the count.
+  const bool compat = GENERATE(true, false);
+  McpSession a{compat};
+  McpSession b{compat};
+  for (McpSession* s : {&a, &b}) {
+    s->edit_new("t");
+    s->ok("box values 0i 0i 100i 100i; paint metal1; box values 200i 0i 210i 100i; paint metal1");
+  }
+  const auto r = a.ok_call("drc_check", "{}");
+  (void)b.script(drc_check_script(b));
+  const std::string count = b.script("drc list count total");
+  INFO("magic-compat " << compat);
+  CHECK(r.structured.at("count").get<std::int64_t>() == std::stoll(count));
+  CHECK(text_of(r) == b.script("drc listall why"));
+  std::int64_t listed = 0;
+  for (const auto& group : r.structured.at("errors")) {
+    listed += static_cast<std::int64_t>(group.at("areas").size());
+  }
+  CHECK(listed == std::stoll(count));
+  CHECK(listed > 0);
 }
 
 TEST_CASE("DRC count parity", "[cap:agent-mcp-server][req:Tool results equal script results]") {
@@ -210,7 +243,7 @@ TEST_CASE("DRC count parity", "[cap:agent-mcp-server][req:Tool results equal scr
     }
   }
   const auto r = a.ok_call("drc_check", R"({"cell":"t"})");
-  (void)b.script("box values 0i 0i 430i 100i; drc check; drc catchup");
+  (void)b.script(drc_check_script(b));
   CHECK(r.structured.at("count").get<std::int64_t>() == std::stoll(b.script("drc list count total")));
   CHECK(text_of(r) == b.script("drc listall why"));
 }

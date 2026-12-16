@@ -496,6 +496,18 @@ def box(rect) -> str:
     return "box values " + " ".join(um(v) for v in rect)
 
 
+# drc_check without `region` (Q-AGENT-47, option 1): the cell's bounding box grown by the DRC style's halo,
+# the largest rule distance of the loaded style, so the markers of shapes on the cell's edge are listed as well
+# as counted. sky130A's DRC style: 630 internal units of 5 nm (3.15 um), as `drc *halo` prints it (MCP-MAGIC-06).
+SKY130_DRC_HALO = 630
+DRC_REGION = ["select top cell", f"box grow c {SKY130_DRC_HALO}i"]
+
+
+def _drc_check(args: dict) -> list[str]:
+    region = [box(args["region"])] if "region" in args else DRC_REGION
+    return [*region, "drc check", "drc catchup"]
+
+
 def script_for(tool: str, args: dict) -> list[str]:
     """The equivalent Tcl commands of an edit tool call (design D9)."""
     handler = SCRIPTS[tool]
@@ -575,7 +587,7 @@ SCRIPTS = {
     "undo": lambda a: [f"undo {a['steps']}"],
     "redo": lambda a: [f"redo {a['steps']}"],
     "save_cell": lambda a: [f"save {Path(a['path']).with_suffix('').as_posix()}"],
-    "drc_check": lambda a: ["select top cell", "drc check", "drc catchup"],
+    "drc_check": _drc_check,
     "extract": lambda a: _extract(a),
 }
 
@@ -697,7 +709,7 @@ def _read_tool_cases() -> list[ToolCase]:
         ToolCase("MCP-TOOL-10", "drc_why over a spacing error", "drc_why", {"cell": SP, "region": [0.9, 0, 1.2, 1]},
                  [box([0.9, 0, 1.2, 1]), "set ::mcp_r [drc listall why]"], setup=SP_SETUP),
         ToolCase("MCP-TOOL-11", "drc_count after a drc_check", "drc_count", {"cell": SP},
-                 ["select top cell", "drc check", "drc catchup", "set ::mcp_r [drc list count total]"],
+                 [*DRC_REGION, "drc check", "drc catchup", "set ::mcp_r [drc list count total]"],
                  setup=[*SP_SETUP, ("drc_check", {"cell": SP})]),
     ]
 
@@ -765,7 +777,7 @@ def _save_tail() -> list[str]:
 
 def _run_tool_cases() -> list[ToolCase]:
     run = ["Tool results equal script results", "Tool catalogue"]
-    drc = ["select top cell", "drc check", "drc catchup", "drc list count total", "set ::mcp_r [drc listall why]"]
+    drc = [*DRC_REGION, "drc check", "drc catchup", "drc list count total", "set ::mcp_r [drc listall why]"]
     paged = ok(5, {"$subset": {"isError": {"$optional": False},
                                "structuredContent": {"$subset": {"nextCursor": {"$type": "string"}}}}})
     netlist = ["extract all", "ext2spice", "set f [open top.spice]", "set ::mcp_r [read $f]", "close $f"]
@@ -786,7 +798,31 @@ def _run_tool_cases() -> list[ToolCase]:
                  {"cell": TOP, "netlist": "spice"}, netlist, setup=TOP_SETUP, requirements=run),
         ToolCase("MCP-TOOL-33", "extract without a netlist", "extract", {"cell": TOP, "netlist": "none"},
                  setup=TOP_SETUP, requirements=run),
+        _edge_marker_case(run),
     ]
+
+
+# MCP-TOOL-37 (Q-AGENT-47): a clean 1 um square and a 0.1 um metal1 strip on the cell's right edge (metal1 width
+# 0.14 um), whose width marker lies 0.04 um beyond the bounding box.
+EDGE = "edge"
+EDGE_SETUP = [_new(EDGE), _paint_setup(EDGE, [[0, 0, 1, 1], [2, 0, 2.1, 1]])]
+# The one marker, in lambda (0.01 um): x 2.1 to 2.14 um, wholly outside the bounding box (x <= 2.1 um).
+EDGE_ERRORS = [{"why": "Metal1 width < 0.14um (met1.1)", "areas": ["210 0 214 100"]}]
+
+
+def _edge_marker_case(run: list[str]) -> ToolCase:
+    """drc_check without region lists the edge marker; the count is the script's and equals the listed areas."""
+    target = [*DRC_REGION, "drc check", "drc catchup", "set ::mcp_count [drc list count total]",
+              "set ::mcp_r [drc listall why]"]
+    count = {"$parity": "count", "$as": "int"}
+    structured = {"$subset": {"count": count, "errors": EDGE_ERRORS}}
+    result = ok(4, {"$subset": {"isError": {"$optional": False},
+                                "content": {"$prefix": [{"type": "text", "text": {"$parity": "text"}}]},
+                                "structuredContent": structured}})
+    return ToolCase("MCP-TOOL-37", "drc_check lists the width marker of a strip on the cell's edge", "drc_check",
+                    {"cell": EDGE}, target, setup=EDGE_SETUP, requirements=run,
+                    decisions=["Q-AGENT-47", "Q-AGENT-16"], result=result,
+                    script_tail=["puts \"@@MCP-PARITY count@@\"", "puts $::mcp_count", "puts \"@@MCP-PARITY-END@@\""])
 
 
 def _resource_tool_cases() -> list[ToolCase]:
@@ -950,7 +986,7 @@ def _catch(lines: list[str]) -> list[str]:
 
 STRAP = [[0, 0, 10, 0.14]]
 GAP = [[0, 0, 1, 1], [1.1, 0, 2.1, 1]]
-DRC_LINES = ["select top cell", "drc check", "drc catchup", "drc count total", "drc listall why"]
+DRC_LINES = [*DRC_REGION, "drc check", "drc catchup", "drc count total", "drc listall why"]
 
 
 def e2e_cases() -> list[Case]:
@@ -1225,7 +1261,7 @@ def magic_specs() -> list[Spec]:
         _magic_spec("MCP-MAGIC-05", "copy by an offset, move to a point, delete a selection",
                     [*_cmds(shift), "save t"], ["t.mag"]),
         _magic_spec("MCP-MAGIC-06", "DRC listing of three metal1 spacing errors (drc_check's script)",
-                    [*_cmds(drc), *DRC_LINES, "drc why"], [], stream="drc-console"),
+                    [*_cmds(drc), "drc *halo", *DRC_LINES, "drc why"], [], stream="drc-console"),
         _magic_spec("MCP-MAGIC-07", "flat extraction of the sky130 inverter to SPICE (extract's script)",
                     [f"load {INV}", "extract all", "ext2spice"], [f"{INV}.spice"], external=[INV_EXT]),
         _magic_spec("MCP-MAGIC-08", "hierarchical extraction of two inverters to SPICE",
