@@ -33,7 +33,8 @@
 
 namespace hefesto::plugin::abi {
 
-/// The host functions of API 1.0, in HF_FN_* order: X(index, member).
+/// The host functions of API 1.0 (provisional; round 2 appended 22-30), in
+/// HF_FN_* order: X(index, member).
 #define HEFESTO_PLUGIN_HOST_FUNCTIONS(X)                    \
   X(HF_FN_RELEASE, release)                                 \
   X(HF_FN_EMIT_DIAGNOSTIC, emit_diagnostic)                 \
@@ -56,9 +57,30 @@ namespace hefesto::plugin::abi {
   X(HF_FN_ISTREAM_READ, istream_read)                       \
   X(HF_FN_ISTREAM_SEEK, istream_seek)                       \
   X(HF_FN_ISTREAM_SIZE, istream_size)                       \
-  X(HF_FN_OSTREAM_WRITE, ostream_write)
+  X(HF_FN_OSTREAM_WRITE, ostream_write)                     \
+  X(HF_FN_POST_COMMAND, post_command)                       \
+  X(HF_FN_SUBMIT_TASK, submit_task)                         \
+  X(HF_FN_TASK_PROGRESS, task_progress)                     \
+  X(HF_FN_TASK_CANCELLED, task_cancelled)                   \
+  X(HF_FN_REGISTER_PANEL, register_panel)                   \
+  X(HF_FN_PANEL_SET, panel_set)                             \
+  X(HF_FN_OVERLAY_PUBLISH, overlay_publish)                 \
+  X(HF_FN_OVERLAY_CLEAR, overlay_clear)                     \
+  X(HF_FN_TEST_DEPRECATED, test_deprecated)
 
 inline constexpr std::uint32_t kHostFunctionCount = HF_FN_COUNT_1_0;
+
+// hf_host_api::test_deprecated is HF_DEPRECATED on purpose (PLUGIN-VER-03);
+// the host's own uses of it (traits, table, trampoline) are not deprecated
+// uses, so they are compiled between these two macros.
+#if defined(__GNUC__) || defined(__clang__)
+#define HEFESTO_PLUGIN_ALLOW_DEPRECATED_BEGIN \
+  _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
+#define HEFESTO_PLUGIN_ALLOW_DEPRECATED_END _Pragma("GCC diagnostic pop")
+#else
+#define HEFESTO_PLUGIN_ALLOW_DEPRECATED_BEGIN
+#define HEFESTO_PLUGIN_ALLOW_DEPRECATED_END
+#endif
 
 /// Type, name and permission of host function `I`.
 template <std::uint32_t I>
@@ -73,7 +95,9 @@ struct HostFn;
   static_assert(offsetof(hf_host_api, member) == offsetof(hf_host_api, release) +        \
                                                      (index) * sizeof(void (*)(void)),   \
                 "HF_FN_" #member " does not match its position in hf_host_api");
+HEFESTO_PLUGIN_ALLOW_DEPRECATED_BEGIN
 HEFESTO_PLUGIN_HOST_FUNCTIONS(HEFESTO_PLUGIN_HOST_FN_TRAITS)
+HEFESTO_PLUGIN_ALLOW_DEPRECATED_END
 #undef HEFESTO_PLUGIN_HOST_FN_TRAITS
 
 /// The function's name in hf_host_api ("run_command"); "" past the table.

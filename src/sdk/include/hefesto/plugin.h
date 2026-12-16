@@ -291,6 +291,15 @@ typedef struct hf_exporter_desc {
   void* user;
 } hf_exporter_desc;
 
+/* The body of a task submitted with host->submit_task (Requirement
+ * "Threading rules"): runs once on a host background worker. `task` is valid
+ * until the function returns; the task reports progress with
+ * host->task_progress and checks host->task_cancelled, returning
+ * HF_E_CANCELLED when it stops early. The status counts for the plugin's
+ * fault counter like any callback's (Requirement "Fault counter and
+ * breadcrumbs"). since 1.0 (provisional). */
+typedef hf_status (*hf_task_fn)(hf_ctx ctx, void* user, hf_task task);
+
 /* ------------------------------------------------------- the host's table */
 
 /* Indices of the function pointers of hf_host_api, in table order, for
@@ -317,7 +326,22 @@ typedef struct hf_exporter_desc {
 #define HF_FN_ISTREAM_SEEK 19u
 #define HF_FN_ISTREAM_SIZE 20u
 #define HF_FN_OSTREAM_WRITE 21u
-#define HF_FN_COUNT_1_0 22u
+/* Round 2 of the provisional 1.0 table (openspec/changes/m13-plugins
+ * design "As landed (R2): THREAD and FAULT"): appended, every earlier index
+ * kept. While HF_API_PROVISIONAL is 1 the 1.0 table may still grow; the build
+ * id tells plugins built from an older header apart (Q-PLUGIN-9). */
+#define HF_FN_POST_COMMAND 22u
+#define HF_FN_SUBMIT_TASK 23u
+#define HF_FN_TASK_PROGRESS 24u
+#define HF_FN_TASK_CANCELLED 25u
+#define HF_FN_REGISTER_PANEL 26u
+#define HF_FN_PANEL_SET 27u
+#define HF_FN_OVERLAY_PUBLISH 28u
+#define HF_FN_OVERLAY_CLEAR 29u
+#define HF_FN_TEST_DEPRECATED 30u
+/* The number of host functions of API 1.0 (provisional: 22 in round 1, 31
+ * since round 2). */
+#define HF_FN_COUNT_1_0 31u
 
 #define HF_HOST_MAX_MAJORS 4
 
@@ -415,8 +439,65 @@ typedef struct hf_host_api {
   /* The total size in bytes. command-thread; no permission; since 1.0. */
   hf_status (*istream_size)(hf_ctx ctx, hf_istream stream, uint64_t* size);
   /* Writes `len` bytes; HF_E_LIMIT past plugins.export.maxBytes.
-   * command-thread; no permission; since 1.0. */
+   * command-thread (an exporter's worker may write its own stream);
+   * no permission; since 1.0. */
   hf_status (*ostream_write)(hf_ctx ctx, hf_ostream stream, const void* data, uint64_t len);
+
+  /* -- threads (Requirement "Threading rules") -- */
+
+  /* Queues one command line to run later on the command thread, between two
+   * commands, as its own undo group, logged with origin plugin:<id>@<version>.
+   * The line is checked now (UTF-8, no NUL, at most 1 MiB: PLUGIN-CMD-002)
+   * and its command class when it runs (PLUGIN-SEC-001 then); at most 10 000
+   * lines wait per plugin (HF_E_LIMIT, PLUGIN-THR-002). Lines still waiting
+   * when the plugin is disabled are dropped (PLUGIN-THR-004).
+   * any-thread; layout.read, layout.write or project.write by the command's
+   * class, checked when it runs; since 1.0 (provisional). */
+  hf_status (*post_command)(hf_ctx ctx, hf_str line);
+  /* Runs run(ctx, user, task) once on a host background worker; `name`
+   * (at most 4 KiB) labels its progress. At most 64 tasks per plugin are
+   * queued or running (HF_E_LIMIT, PLUGIN-THR-003). Tasks are cancelled and
+   * joined before the plugin's shutdown runs.
+   * any-thread; no permission; since 1.0 (provisional). */
+  hf_status (*submit_task)(hf_ctx ctx, hf_task_fn run, void* user, hf_str name);
+  /* Reports progress of the running task: `fraction` in [0, 1] and a short
+   * message (at most 4 KiB). HF_E_INVALID_ARG for a task that is not running
+   * for this plugin (PLUGIN-THR-005).
+   * any-thread; no permission; since 1.0 (provisional). */
+  hf_status (*task_progress)(hf_ctx ctx, hf_task task, double fraction, hf_str message);
+  /* *out = whether the host asked the task to stop (plugin disabled, session
+   * ending); the task then returns HF_E_CANCELLED soon.
+   * any-thread; no permission; since 1.0 (provisional). */
+  hf_status (*task_cancelled)(hf_ctx ctx, hf_task task, bool* out);
+
+  /* -- panels and overlays (Requirements "Panels and views", "Overlays";
+   *    design D20: trees of hf_value LISTs, copied before the call returns) -- */
+
+  /* Registers a declarative panel: `panel` is the panel tree. The kind
+   * `panel` must be declared.
+   * init-only; ui.panel; since 1.0 (provisional). */
+  hf_status (*register_panel)(hf_ctx ctx, const hf_value* panel);
+  /* Updates a registered panel: one variable's value, or a new tree (the
+   * layout of `update` is defined with the panel tree, design D20).
+   * any-thread (applied on the UI thread); ui.panel; since 1.0 (provisional). */
+  hf_status (*panel_set)(hf_ctx ctx, const hf_value* update);
+  /* Publishes (adds or replaces) an overlay dataset. The kind `overlay` must
+   * be declared. any-thread; ui.overlay; since 1.0 (provisional). */
+  hf_status (*overlay_publish)(hf_ctx ctx, const hf_value* dataset);
+  /* Clears one overlay dataset (a STRING value naming it) or all of the
+   * plugin's (a NONE value or null).
+   * any-thread; ui.overlay; since 1.0 (provisional). */
+  hf_status (*overlay_clear)(hf_ctx ctx, const hf_value* which);
+
+  /* -- test only -- */
+
+  /* Test-only and deprecated on purpose: it exists only so that the
+   * deprecation path (Requirement "Deprecation policy", golden case
+   * PLUGIN-VER-03) runs end to end. It does nothing and returns HF_OK; the
+   * first call per plugin and session emits PLUGIN-DEPR-001 naming has_fn as
+   * the replacement. Plugins never call it.
+   * any-thread; no permission; since 1.0 (provisional). */
+  HF_DEPRECATED("has_fn") hf_status (*test_deprecated)(hf_ctx ctx);
 } hf_host_api;
 
 /* Whether the host's table is large enough to hold the function at `index`
@@ -488,6 +569,8 @@ HF_STATIC_ASSERT(sizeof(hf_exporter_desc) == 80 && HF_ALIGNOF(hf_exporter_desc) 
 HF_STATIC_ASSERT(offsetof(hf_host_api, release) == 40, "hf_host_api header size");
 HF_STATIC_ASSERT(sizeof(hf_host_api) == 40 + 8 * HF_FN_COUNT_1_0, "hf_host_api 1.0 size");
 HF_STATIC_ASSERT(offsetof(hf_host_api, ostream_write) == 40 + 8 * HF_FN_OSTREAM_WRITE, "HF_FN_* order");
+HF_STATIC_ASSERT(offsetof(hf_host_api, post_command) == 40 + 8 * HF_FN_POST_COMMAND, "HF_FN_* order");
+HF_STATIC_ASSERT(offsetof(hf_host_api, overlay_clear) == 40 + 8 * HF_FN_OVERLAY_CLEAR, "HF_FN_* order");
 HF_STATIC_ASSERT(sizeof(hf_plugin_api) == HF_PLUGIN_API_SIZE_1_0 && HF_ALIGNOF(hf_plugin_api) == 8,
                  "hf_plugin_api layout");
 #endif

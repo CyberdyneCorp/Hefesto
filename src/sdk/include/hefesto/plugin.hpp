@@ -482,12 +482,54 @@ class Snapshot {
   bool owned_;
 };
 
+// ---- tasks ----------------------------------------------------------------------------------------------
+
+// The running task, as its body sees it (Requirement "Threading rules"): progress and the host's request to
+// stop. Move-only; valid while the body runs.
+class Task {
+ public:
+  Task(const hf_host_api* api, hf_ctx ctx, hf_task task) noexcept : api_(api), ctx_(ctx), task_(task) {}
+  Task(const Task&) = delete;
+  Task& operator=(const Task&) = delete;
+  Task(Task&& other) noexcept
+      : api_(other.api_), ctx_(other.ctx_), task_(std::exchange(other.task_, nullptr)) {}
+  Task& operator=(Task&& other) noexcept {
+    api_ = other.api_;
+    ctx_ = other.ctx_;
+    task_ = std::exchange(other.task_, nullptr);
+    return *this;
+  }
+  ~Task() = default;
+
+  // Reports `fraction` (0 to 1) done, with a short message.
+  Status progress(double fraction, std::string_view message = {}) const noexcept {
+    return from_c(api_->task_progress(ctx_, task_, fraction, str(message)));
+  }
+  // The host asked the task to stop (the body then returns Status::cancelled).
+  [[nodiscard]] bool cancelled() const noexcept {
+    bool out = false;
+    return api_->task_cancelled(ctx_, task_, &out) == HF_OK && out;
+  }
+  [[nodiscard]] hf_task handle() const noexcept { return task_; }
+
+ private:
+  const hf_host_api* api_;
+  hf_ctx ctx_;
+  hf_task task_;
+};
+
+class Host;
+// The body of a task: runs once on a host background worker.
+using TaskBody = std::function<Status(Host&, Task&)>;
+
 // ---- the host -------------------------------------------------------------------------------------------
 
 // Thin calls over hf_host_api for the callback in progress (`ctx`).
 class Host {
  public:
   Host(const hf_host_api* api, hf_ctx ctx) noexcept : api_(api), ctx_(ctx) {}
+  // `prefix` names the wrapper's own diagnostics of tasks submitted through this Host (<PREFIX>-EXCEPTION-001).
+  Host(const hf_host_api* api, hf_ctx ctx, std::string_view prefix) : api_(api), ctx_(ctx), prefix_(prefix) {}
 
   [[nodiscard]] const hf_host_api* api() const noexcept { return api_; }
   [[nodiscard]] hf_ctx ctx() const noexcept { return ctx_; }
@@ -528,9 +570,91 @@ class Host {
     return Snapshot(api_, ctx_, snap, true);
   }
 
+  // Queues one command line for the command thread (any-thread): it runs later, between two commands, as its
+  // own undo group. Use it from tasks and other threads, where run() answers Status::wrong_thread.
+  Status post(std::string_view line) const noexcept { return from_c(api_->post_command(ctx_, str(line))); }
+
+  // Runs `body` once on a host background worker (any-thread); `name` labels its progress. The body gets
+  // its own Host and the running Task.
+  Result<void> submit(std::string_view name, TaskBody body) const;
+
  private:
+  struct TaskRecord;
+
   const hf_host_api* api_;
   hf_ctx ctx_;
+  std::string prefix_;
+};
+
+struct Host::TaskRecord {
+  const hf_host_api* api = nullptr;
+  std::string prefix;
+  TaskBody body;
+
+  static hf_status run(hf_ctx ctx, void* user, hf_task task) noexcept {
+    std::unique_ptr<TaskRecord> self(static_cast<TaskRecord*>(user));  // one run per submission
+    Host host(self->api, ctx, self->prefix);
+    Task running(self->api, ctx, task);
+#if HF_HPP_EXCEPTIONS
+    try {
+#endif
+      return to_c(self->body(host, running));
+#if HF_HPP_EXCEPTIONS
+    } catch (const std::exception& e) {
+      host.emit(Severity::error, detail::upper(self->prefix) + "-EXCEPTION-001", e.what());
+    } catch (...) {
+      host.emit(Severity::error, detail::upper(self->prefix) + "-EXCEPTION-001", "unknown exception");
+    }
+    return HF_E_INTERNAL;
+#endif
+  }
+};
+
+inline Result<void> Host::submit(std::string_view name, TaskBody body) const {
+  auto record = std::make_unique<TaskRecord>();
+  record->api = api_;
+  record->prefix = prefix_;
+  record->body = std::move(body);
+  const hf_status s = api_->submit_task(ctx_, &TaskRecord::run, record.get(), str(name));
+  if (s != HF_OK) return from_c(s);
+  (void)record.release();  // owned by the task until it runs
+  return {};
+}
+
+// ---- panels and overlays --------------------------------------------------------------------------------
+
+// A plugin's declarative panels (Requirement "Panels and views"): trees of hf::Value lists whose layout is
+// the panel tree format (design D20). register in init only; set from any thread.
+class Panel {
+ public:
+  explicit Panel(const Host& host) noexcept : host_(host) {}
+  Status add(const Value& tree) const { return call(host_.api()->register_panel, tree); }
+  Status set(const Value& update) const { return call(host_.api()->panel_set, update); }
+
+ private:
+  Status call(hf_status (*fn)(hf_ctx, const hf_value*), const Value& value) const {
+    const detail::OwnedValue owned(value);  // copied by the host before the call returns
+    return from_c(fn(host_.ctx(), &owned.root()));
+  }
+  const Host& host_;
+};
+
+// A plugin's overlay datasets (Requirement "Overlays"): publish from any thread; not saved with the design.
+class Overlay {
+ public:
+  explicit Overlay(const Host& host) noexcept : host_(host) {}
+  Status publish(const Value& dataset) const {
+    const detail::OwnedValue owned(dataset);
+    return from_c(host_.api()->overlay_publish(host_.ctx(), &owned.root()));
+  }
+  // Clears the dataset `name`, or every dataset of the plugin when `name` is empty.
+  Status clear(std::string_view name = {}) const {
+    const detail::OwnedValue owned(name.empty() ? Value() : Value(std::string(name)));
+    return from_c(host_.api()->overlay_clear(host_.ctx(), &owned.root()));
+  }
+
+ private:
+  const Host& host_;
 };
 
 // ---- command schema -------------------------------------------------------------------------------------
@@ -677,7 +801,7 @@ struct Plugin::CommandRecord {
 
   static hf_status trampoline(hf_ctx ctx, void* user, const hf_command_call* call, hf_value* result) noexcept {
     auto* self = static_cast<CommandRecord*>(user);
-    Host host(self->api, ctx);
+    Host host(self->api, ctx, self->plugin->prefix());
     return self->plugin->guard(host, [&]() -> Result<void> {
       Result<Value> r = self->handler(host, Call(call, &self->names));
       if (!r.ok()) return Result<void>(r.status(), r.diagnostics());
@@ -714,7 +838,7 @@ struct Plugin::FormatRecord {
   }
   static hf_status import_trampoline(hf_ctx ctx, void* user, hf_istream in) noexcept {
     auto* self = static_cast<FormatRecord*>(user);
-    Host host(self->api, ctx);
+    Host host(self->api, ctx, self->plugin->prefix());
     return self->plugin->guard(host, [&]() -> Result<void> {
       IStream stream(self->api, ctx, in);
       return self->importer(host, stream);
@@ -722,7 +846,7 @@ struct Plugin::FormatRecord {
   }
   static hf_status export_trampoline(hf_ctx ctx, void* user, hf_snapshot snapshot, hf_cell cell, hf_ostream out) noexcept {
     auto* self = static_cast<FormatRecord*>(user);
-    Host host(self->api, ctx);
+    Host host(self->api, ctx, self->plugin->prefix());
     return self->plugin->guard(host, [&]() -> Result<void> {
       const Snapshot snap(self->api, ctx, snapshot, false);
       OStream stream(self->api, ctx, out);
@@ -836,14 +960,14 @@ struct Entry {
 
   static hf_status init(hf_ctx ctx, void* user) noexcept {
     auto* self = static_cast<Instance*>(user);
-    Host host(self->api, ctx);
+    Host host(self->api, ctx, self->plugin.prefix());
     Plugin& base = self->plugin;
     base.begin_init();
     return base.guard(host, [&]() -> Result<void> { return base.init(host); });
   }
   static hf_status shutdown(hf_ctx ctx, void* user) noexcept {
     auto* self = static_cast<Instance*>(user);
-    Host host(self->api, ctx);
+    Host host(self->api, ctx, self->plugin.prefix());
     Plugin& base = self->plugin;
     return base.guard(host, [&]() -> Result<void> {
       base.shutdown(host);

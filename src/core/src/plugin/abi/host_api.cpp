@@ -118,7 +118,9 @@ const hf_host_api& make_host_table(PluginSlot& slot, const HostVersion& host) {
   fill_version(api, host);
 #define HEFESTO_PLUGIN_HOST_FN_TRAMPOLINE(index, member) \
   api.member = &Trampoline<index, decltype(hf_host_api::member)>::call;
+  HEFESTO_PLUGIN_ALLOW_DEPRECATED_BEGIN
   HEFESTO_PLUGIN_HOST_FUNCTIONS(HEFESTO_PLUGIN_HOST_FN_TRAMPOLINE)
+  HEFESTO_PLUGIN_ALLOW_DEPRECATED_END
 #undef HEFESTO_PLUGIN_HOST_FN_TRAMPOLINE
   slot.host_api = api;
   return slot.host_api;
