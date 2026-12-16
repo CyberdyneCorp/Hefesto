@@ -679,6 +679,7 @@ void MainWindow::on_frame() {
     undo_message_.reset();
   }
   poll_background();
+  drain_mcp();  // M11 (design D7): agent calls run here, between user commands
   view3d_->on_frame();
   if (!pending_run_.empty() && canvas_->viewport_ready()) {
     const std::string line = std::move(pending_run_);
