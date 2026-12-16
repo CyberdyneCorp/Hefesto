@@ -236,11 +236,8 @@ hf_status register_panel_impl(hf_ctx ctx, const hf_value* panel) {
       ok != HF_OK) {
     return ok;
   }
-  const hf_status status = call_hook(ctx, panel, {&Services::register_panel, perm::Kind::ui_panel, "register_panel"});
-  if (status == HF_OK) {
-    ++slot.registrations[abi::ExtensionKind::panel];
-  }
-  return status;
+  // The hook (panel::register_from_value) counts the panel when it is added.
+  return call_hook(ctx, panel, {&Services::register_panel, perm::Kind::ui_panel, "register_panel"});
 }
 
 hf_status panel_set_impl(hf_ctx ctx, const hf_value* update) {

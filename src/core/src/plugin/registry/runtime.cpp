@@ -92,7 +92,10 @@ Runtime::Runtime(Services services, Options options)
       options_(std::move(options)),
       own_breadcrumbs_(services_.breadcrumbs == nullptr ? std::make_unique<MemoryBreadcrumbStore>() : nullptr),
       breadcrumb_(services_.breadcrumbs != nullptr ? services_.breadcrumbs->bytes() : own_breadcrumbs_->bytes()),
-      threads_(services_.tasks) {
+      threads_(services_.tasks),
+      panels_(panel::Registry::Options{.headless = services_.panel_dispatcher == nullptr,
+                                       .dispatcher = services_.panel_dispatcher,
+                                       .sink = services_.panel_events}) {
   breadcrumb_.start_session();
   bridge_services_.session = &bridge_session_;
   bridge_services_.commands = services_.commands;
@@ -102,6 +105,18 @@ Runtime::Runtime(Services services, Options options)
   bridge_services_.on_fault_limit = [this](abi::PluginSlot& slot) {
     const std::scoped_lock lock{faulted_mutex_};
     faulted_.push_back(slot.id);
+  };
+  bridge_services_.register_panel = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return panel::register_from_value(panels_, slot, value);
+  };
+  bridge_services_.panel_set = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return panel::set_from_value(panels_, slot, value);
+  };
+  bridge_services_.overlay_publish = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return overlay::publish_from_value(overlays_, slot, value);
+  };
+  bridge_services_.overlay_clear = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return overlay::clear_from_value(overlays_, slot, value);
   };
   io_services_.formats = &formats_;
   io_services_.session = &bridge_session_;
@@ -446,6 +461,7 @@ void Runtime::load_one(Record& record) {
   record.state = State::loaded;
   if (auto status = record.instance->init(); !status) {
     record.instance->shutdown();
+    drop_ui(record);
     record.state = State::failed;
     if (status.error().code != registry::codes::kLoadInitFailed) {
       report(record, hefesto::diag::make(registry::codes::kLoadInitFailed, "init of " + label(record.plugin) + " failed"));
@@ -459,8 +475,15 @@ void Runtime::load_one(Record& record) {
 
 void Runtime::shut_down(Record& record) {
   record.instance->shutdown();
+  drop_ui(record);
   record.state = State::disabled;
   load_order_.erase(std::remove(load_order_.begin(), load_order_.end(), &record), load_order_.end());
+}
+
+// A stopped plugin's panels and overlay datasets go with its registrations.
+void Runtime::drop_ui(const Record& record) {
+  panels_.remove_plugin(record.plugin.manifest.id);
+  overlays_.remove_plugin(record.plugin.manifest.id);
 }
 
 // ---- enable and disable ------------------------------------------------------

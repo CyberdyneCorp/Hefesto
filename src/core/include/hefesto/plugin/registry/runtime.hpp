@@ -53,6 +53,8 @@
 #include "hefesto/plugin/io/format_registry.hpp"
 #include "hefesto/plugin/loader/builtin_table.hpp"
 #include "hefesto/plugin/loader/native_loader.hpp"
+#include "hefesto/plugin/overlay/store.hpp"
+#include "hefesto/plugin/panel/registry.hpp"
 #include "hefesto/plugin/registry/discovery.hpp"
 #include "hefesto/plugin/registry/resolve.hpp"
 #include "hefesto/plugin/thread/threads.hpp"
@@ -130,6 +132,11 @@ struct Services {
   /// Loads manifest kind `script` (the SCRIPT workstream's factory); empty:
   /// a script plugin fails with PLUGIN-LOAD-018.
   InstanceFactory script_factory;
+  /// Panel callbacks (PANEL): the desktop host's UI-thread dispatcher and
+  /// the sink it calls there. Null dispatcher: the runtime's panels() are
+  /// headless (hefesto-cli): registrations and updates are kept, inert.
+  panel::UiDispatcher* panel_dispatcher = nullptr;
+  panel::EventSink panel_events;
 };
 
 /// The session's policy (hefesto-cli flags; the desktop settings).
@@ -221,6 +228,12 @@ class Runtime {
   [[nodiscard]] thread::Threads& threads() noexcept { return threads_; }
   /// The crash breadcrumb this runtime writes (FAULT).
   [[nodiscard]] fault::Breadcrumb& breadcrumb() noexcept { return breadcrumb_; }
+  /// The session's plugin panels and overlay datasets (PANEL, OVERLAY):
+  /// register_panel / panel_set and overlay_publish / overlay_clear of every
+  /// plugin this runtime loads land here; a plugin's entries are removed
+  /// when it is disabled or its init fails. The desktop hosts read them.
+  [[nodiscard]] panel::Registry& panels() noexcept { return panels_; }
+  [[nodiscard]] overlay::Store& overlays() noexcept { return overlays_; }
 
   /// Command thread, between two commands (the attached editor's
   /// post-command update calls it): disables, for the session, the plugins
@@ -245,6 +258,7 @@ class Runtime {
   void load_one(Record& record);
   [[nodiscard]] const Record* prefix_holder(const Record& record) const;
   void shut_down(Record& record);
+  void drop_ui(const Record& record);
   [[nodiscard]] hefesto::diag::Status disable_impl(std::string_view id, bool store);
   void disable_faulted();
   [[nodiscard]] std::vector<registry::Request> enabled_requests() const;
@@ -263,6 +277,8 @@ class Runtime {
   thread::Threads threads_;
   bridge::Session bridge_session_;
   io::FormatRegistry formats_;
+  panel::Registry panels_;
+  overlay::Store overlays_;
   bridge::Services bridge_services_;
   io_cmd::IoServices io_services_;
   editor::EditorState* attached_editor_ = nullptr;
