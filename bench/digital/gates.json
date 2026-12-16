@@ -1,0 +1,21 @@
+{
+  "comment": "The D18 targets of openspec/changes/m10-digital-flow/design.md, checked by bench/digital/digital_gate.py against a bench/digital/digital_bench.py result. `checks`: [field, op, value]; a string value names another workload's field (`workload.field`). `machines`: where the row gates (D18 names the M3 Pro for the spm and large-block imports: on the runner they are recorded as information; every other row gates on the runner, the M3 Pro recording its numbers too). `callgrind`: the gds write instruction gate, read from the callgrind outputs of perf.yml's digital-bench job (digital_gate.py --callgrind DIR): Hefesto's op minus base at most Magic's, then at most the recorded baseline + 2 %.",
+  "workloads": {
+    "spm-import": {"target": "import of the spm block (run final/, full representation) <= 1 s on the M3 Pro", "checks": [["seconds", "<=", 1.0]], "machines": ["m3pro"]},
+    "large-import": {"target": "import of the 200 MiB synthetic block <= 10 s and peak memory <= 1.3 x a plain read-only gds read, on the M3 Pro", "checks": [["seconds", "<=", 10.0], ["memory_ratio", "<=", 1.3]], "machines": ["m3pro"]},
+    "rep-to-abstract": {"target": "representation switch full -> abstract <= 3 s", "checks": [["seconds", "<=", 3.0]]},
+    "rep-to-full": {"target": "representation switch abstract -> full <= the import time", "checks": [["seconds", "<=", "large-import.seconds"]]},
+    "project-open": {"target": "project open with 20 blocks (index only) <= 200 ms", "checks": [["seconds", "<=", 0.2]]},
+    "supply-check": {"target": "supply and halo check, top with 50 block instances <= 1 s", "checks": [["seconds", "<=", 1.0]]},
+    "metrics-1m": {"target": "metrics.json with 1 M metrics parsed <= 1 s", "checks": [["seconds", "<=", 1.0], ["items", ">=", 1000000]]},
+    "magic-drc-1m": {"target": "drc.magic.rpt with 1 M boxes parsed <= 2 s", "checks": [["seconds", "<=", 2.0], ["items", ">=", 1000000]]},
+    "antenna-100k": {"target": "antenna.rpt with 100 k violations parsed <= 1 s", "checks": [["seconds", "<=", 1.0], ["items", ">=", 100000]]},
+    "log-300m": {"target": "300 MiB flow.log: first page <= 200 ms, peak memory above baseline <= 64 MiB", "checks": [["seconds", "<=", 0.2], ["peak_above_baseline_bytes", "<=", 67108864]]},
+    "mapping-100k": {"target": "mapping 100 k violations to feedback areas <= 1 s", "checks": [["seconds", "<=", 1.0], ["items", ">=", 100000]]},
+    "runs-1000": {"target": "runs list of 1,000 runs to first display <= 500 ms", "checks": [["seconds", "<=", 0.5], ["items", ">=", 1000]]},
+    "watcher": {"target": "run watcher: <= 1 % of one core; state_out.json to the update <= 500 ms", "checks": [["cpu_fraction", "<=", 0.01], ["latency_max_ms", "<=", 500]]}
+  },
+  "callgrind": {
+    "gds-write": {"target": "gds write of a top with the large block: instructions <= Magic's, then <= the recorded baseline + 2 %", "tolerance": 0.02}
+  }
+}

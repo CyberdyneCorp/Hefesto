@@ -1,0 +1,4 @@
+{
+  "comment": "Results of bench/digital/digital_bench.py recorded by bench/digital/digital_gate.py --record (m10-digital-flow design D18, tasks 15.1, 15.2): machines.runner is perf.yml's digital-bench job on ubuntu-24.04 (GCC 14 Release); machines.m3pro the user's M3 Pro run. callgrind.gds-write is Hefesto's gds write instruction count (op minus base) of the runner record, the baseline of the +2 % gate. A record is evidence for D18/D20; the gates are bench/digital/gates.json and a record never loosens them.",
+  "machines": {}
+}
