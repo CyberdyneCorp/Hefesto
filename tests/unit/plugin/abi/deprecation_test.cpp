@@ -43,3 +43,20 @@ TEST_CASE("note_deprecated_call emits through the plugin's emitter once", DEPR_T
   CHECK(slot.seen->front().origin == "plugin:org.example.deprtest@1.2.0");
   CHECK(slot.seen->front().diagnostic.text.find("snapshot_paint_begin") != std::string::npos);
 }
+
+TEST_CASE("Deprecated call reported once: the test-only deprecated host function", DEPR_TAGS) {
+  // PLUGIN-VER-03 at the ABI (task 3.5): HF_FN_TEST_DEPRECATED is marked
+  // HF_DEPRECATED("has_fn"); 10 000 calls give one PLUGIN-DEPR-001.
+  test::TestSlot slot{true, "org.example.testdeprecated"};
+  HEFESTO_PLUGIN_ALLOW_DEPRECATED_BEGIN
+  for (int i = 0; i < 10'000; ++i) {
+    REQUIRE(slot.host().test_deprecated(slot.ctx()) == HF_OK);
+  }
+  HEFESTO_PLUGIN_ALLOW_DEPRECATED_END
+  REQUIRE(slot.count("PLUGIN-DEPR-001") == 1);
+  CHECK(slot.seen->front().diagnostic.text ==
+        "plugin org.example.testdeprecated called deprecated test_deprecated; use has_fn");
+  bool has = false;
+  CHECK(slot.host().has_fn(slot.ctx(), HF_FN_TEST_DEPRECATED, &has) == HF_OK);
+  CHECK(has);
+}

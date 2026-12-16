@@ -4,8 +4,10 @@
 // plugin/bridge: the host functions this module implements, installed into
 // each plugin's table by abi::install_all_host_functions
 // (hefesto/plugin/abi/host_installers.hpp): register_command and
-// run_command (design D9, D10; Q-PLUGIN-11, -12, -13, -16), plus the
-// shared registration checks of bridge/registration.hpp.
+// run_command (design D9, D10; Q-PLUGIN-11, -12, -13, -16), the shared
+// registration checks of bridge/registration.hpp, and (round 2) the panel and
+// overlay functions, which call the PANEL and OVERLAY workstreams' hooks in
+// Services (an empty hook answers CORE-NOTIMPL-014).
 // Owner: CMD.
 
 #include <memory>
@@ -19,11 +21,14 @@
 #include "hefesto/plugin/abi/struct_reader.hpp"
 #include "hefesto/plugin/bridge/codes.hpp"
 #include "hefesto/plugin/bridge/descriptor.hpp"
+#include "hefesto/plugin/bridge/invoke.hpp"
 #include "hefesto/plugin/bridge/registration.hpp"
 #include "hefesto/plugin/bridge/result.hpp"
 #include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/bridge/values.hpp"
+#include "hefesto/plugin/not_implemented.hpp"
 #include "hefesto/plugin/perm/command_class.hpp"
+#include "hefesto/plugin/perm/require.hpp"
 
 namespace hefesto::plugin::bridge {
 
@@ -82,7 +87,7 @@ PluginInvoke native_invoke(abi::PluginSlot& slot, hf_command_fn fn, void* user, 
                                hf_str{full_name.data(), full_name.size()}};
     hf_value result = make_value(HF_VALUE_NONE);
     slot.emitter.begin_callback();
-    reply.status = fn(slot.ctx(), user, &call, &result);
+    reply.status = invoke(slot, fault::CallbackKind::command, [&] { return fn(slot.ctx(), user, &call, &result); });
     reply.diagnostics = records_of(slot.emitter.end_callback());
     reply.ok = reply.status == HF_OK;
     if (reply.ok) {
@@ -154,22 +159,6 @@ void hand_out_text(abi::PluginSlot& slot, std::string text, hf_str* result, hf_b
   *owner = reinterpret_cast<hf_buffer>(held);  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
 }
 
-// PERM's verdict for `slot` (perm::admit; read-class commands guarded).
-ClassCheck class_check(abi::PluginSlot& slot, const Services& services) {
-  if (services.class_check) {
-    return services.class_check;
-  }
-  return [&slot, &services](const hefesto::cmd::Invocation& invocation) {
-    ClassVerdict verdict;
-    if (auto admitted = perm::admit(slot, invocation, services.project_root); !admitted.ok()) {
-      verdict.refusal = admitted.error();
-      return verdict;
-    }
-    verdict.read = perm::classify(invocation) == perm::CommandClass::read;
-    return verdict;
-  };
-}
-
 hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* owner) {
   abi::PluginSlot& slot = *abi::slot_of(ctx);
   Services* services = services_of(slot);
@@ -181,7 +170,7 @@ hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* o
   }
   const auto text = abi::check_str(line, abi::kMaxStringArgument, "run_command line");
   if (!text.ok()) {
-    if (!services->session->on_command_thread()) {
+    if (!services->session->acts_for_command_thread()) {
       return HF_E_WRONG_THREAD;
     }
     // A bad command line is a bad argument (PLUGIN-CMD-002), not a
@@ -193,7 +182,7 @@ hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* o
     return status;
   }
   RunOutcome outcome =
-      run_command(*services->session, text.value(), class_check(slot, *services), slot.compat.magic_compat);
+      run_command(*services->session, text.value(), class_check_for(slot, *services), slot.compat.magic_compat);
   if (outcome.status == RunStatus::wrong_thread) {
     return HF_E_WRONG_THREAD;  // no side effect from a foreign thread
   }
@@ -208,11 +197,95 @@ hf_status run_command_impl(hf_ctx ctx, hf_str line, hf_str* result, hf_buffer* o
   return run_status(outcome.status);
 }
 
+// ---- panels and overlays: the PANEL and OVERLAY hooks (round 2) ----------
+
+// The checks of one hook-backed function, then the hook.
+struct HookCall {
+  const ValueHook Services::* hook;
+  perm::Kind permission;
+  std::string_view function;
+};
+
+hf_status call_hook(hf_ctx ctx, const hf_value* value, const HookCall& call) {
+  abi::PluginSlot& slot = *abi::slot_of(ctx);
+  Services* services = services_of(slot);
+  if (services == nullptr) {
+    return HF_E_STATE;
+  }
+  if (const hf_status allowed = perm::require_or_report(slot, call.permission, call.function); allowed != HF_OK) {
+    return allowed;
+  }
+  const ValueHook& hook = services->*call.hook;
+  if (!hook) {
+    slot.emitter.emit_host(not_implemented("host function " + std::string{call.function}));
+    return HF_E_UNSUPPORTED;
+  }
+  return hook(slot, value);
+}
+
+hf_status register_panel_impl(hf_ctx ctx, const hf_value* panel) {
+  abi::PluginSlot& slot = *abi::slot_of(ctx);
+  if (services_of(slot) == nullptr) {
+    return HF_E_STATE;
+  }
+  if (const hf_status allowed = perm::require_or_report(slot, perm::Kind::ui_panel, "register_panel");
+      allowed != HF_OK) {
+    return allowed;
+  }
+  if (const hf_status ok = begin_registration(slot, abi::ExtensionKind::panel, kMaxPanelsPerPlugin, "register_panel");
+      ok != HF_OK) {
+    return ok;
+  }
+  const hf_status status = call_hook(ctx, panel, {&Services::register_panel, perm::Kind::ui_panel, "register_panel"});
+  if (status == HF_OK) {
+    ++slot.registrations[abi::ExtensionKind::panel];
+  }
+  return status;
+}
+
+hf_status panel_set_impl(hf_ctx ctx, const hf_value* update) {
+  return call_hook(ctx, update, {&Services::panel_set, perm::Kind::ui_panel, "panel_set"});
+}
+
+hf_status overlay_publish_impl(hf_ctx ctx, const hf_value* dataset) {
+  abi::PluginSlot& slot = *abi::slot_of(ctx);
+  if (!slot.declares(abi::ExtensionKind::overlay)) {
+    slot.emitter.emit_host(hefesto::diag::make(abi_codes::kRegUndeclared,
+                                               "overlay_publish: the manifest does not declare the extension kind "
+                                               "\"overlay\""));
+    return HF_E_UNDECLARED;
+  }
+  return call_hook(ctx, dataset, {&Services::overlay_publish, perm::Kind::ui_overlay, "overlay_publish"});
+}
+
+hf_status overlay_clear_impl(hf_ctx ctx, const hf_value* which) {
+  return call_hook(ctx, which, {&Services::overlay_clear, perm::Kind::ui_overlay, "overlay_clear"});
+}
+
 }  // namespace
+
+ClassCheck class_check_for(abi::PluginSlot& slot, const Services& services) {
+  if (services.class_check) {
+    return services.class_check;
+  }
+  return [&slot, &services](const hefesto::cmd::Invocation& invocation) {
+    ClassVerdict verdict;
+    if (auto admitted = perm::admit(slot, invocation, services.project_root); !admitted.ok()) {
+      verdict.refusal = admitted.error();
+      return verdict;
+    }
+    verdict.read = perm::classify(invocation) == perm::CommandClass::read;
+    return verdict;
+  };
+}
 
 void install_host_functions(abi::HostFunctionTable& table) {
   table.set<HF_FN_REGISTER_COMMAND>(&register_command_impl);
   table.set<HF_FN_RUN_COMMAND>(&run_command_impl);
+  table.set<HF_FN_REGISTER_PANEL>(&register_panel_impl);
+  table.set<HF_FN_PANEL_SET>(&panel_set_impl);
+  table.set<HF_FN_OVERLAY_PUBLISH>(&overlay_publish_impl);
+  table.set<HF_FN_OVERLAY_CLEAR>(&overlay_clear_impl);
 }
 
 }  // namespace hefesto::plugin::bridge
