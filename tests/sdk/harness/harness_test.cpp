@@ -83,7 +83,7 @@ TEST_CASE("Harness expands a test folder to its Tcl files in name order", "[cap:
   CHECK(expand_tests({dir / "x.tcl"}) == std::vector<fs::path>{dir / "x.tcl"});
 }
 
-TEST_CASE("Golden layout test: the first differing line is reported", "[cap:plugin-sdk][req:Test harness]") {
+TEST_CASE("Golden layout test: the first differing line is reported", "[cap:plugin-sdk][req:Test harness sessions]") {
   const std::string golden = "magic\ntech min\ntimestamp 100\n<< metal1 >>\nrect 0 0 4 4\n<< end >>\n";
   CHECK_FALSE(first_layout_difference(golden, golden));
   // The timestamp line is the save time: it never counts (Q-PLUGIN-66).
@@ -99,7 +99,7 @@ TEST_CASE("Golden layout test: the first differing line is reported", "[cap:plug
   CHECK(first_layout_difference("a\n", "a"));  // a missing final newline is a difference
 }
 
-TEST_CASE("Expected diagnostics compare the members the golden line names", "[cap:plugin-sdk][req:Test harness]") {
+TEST_CASE("Expected diagnostics compare the members the golden line names", "[cap:plugin-sdk][req:Test harness sessions]") {
   const std::string emitted =
       "{\"severity\":\"error\",\"code\":\"EXAMPLE-CSV-004\",\"text\":\"line 2: bad\",\"location\":null,"
       "\"related\":null}\nnot json\n{\"severity\":\"warning\",\"code\":\"PLUGIN-DIAG-001\",\"text\":\"x\"}\n";
@@ -116,7 +116,7 @@ TEST_CASE("Expected diagnostics compare the members the golden line names", "[ca
   CHECK_FALSE(emitted_code(emitted, "PLUGIN-DIAG-002"));
 }
 
-TEST_CASE("Assertion records are judged after the session", "[cap:plugin-sdk][req:Test harness]") {
+TEST_CASE("Assertion records are judged after the session", "[cap:plugin-sdk][req:Test harness sessions]") {
   const fs::path work = scratch("records");
   write(work / "golden.mag", "magic\ntimestamp 1\nrect 0 0 1 1\n");
   write(work / ".hftest/layout/3/top.mag", "magic\ntimestamp 2\nrect 0 0 1 2\n");
@@ -188,7 +188,7 @@ TEST_CASE("The prelude defines every assertion command of the spec", "[cap:plugi
   CHECK(fuzz.find("import -format $::hffuzz::format") != std::string::npos);
 }
 
-TEST_CASE("The plugin under test must be in installed form", "[cap:plugin-sdk][req:Test harness]") {
+TEST_CASE("The plugin under test must be in installed form", "[cap:plugin-sdk][req:Test harness sessions]") {
   const fs::path root = scratch("plugin");
   const std::string manifest = R"({"schema": 1, "id": "org.example.viafix", "name": "Via", "version": "1.2.0",
     "prefix": "viafix", "kind": "native", "api": {"major": 1, "minorMin": 0}, "platforms": ["macos-arm64"],
