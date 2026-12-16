@@ -270,6 +270,9 @@ Every cap is the same with `magic-compat` ON and OFF.
 - `PLUGIN-FAULT-003` (warning): the breadcrumb file could not be created or
   mapped; the session keeps its breadcrumbs in memory only (a crash is then
   not attributed at the next launch).
+  A second session started while another holds the file (an exclusive lock
+  that ends with the process) also keeps its breadcrumbs in memory, without
+  this warning, and reports nothing of the other session's open records.
 
 ### SCR: script plugins (SCRIPT)
 
@@ -300,8 +303,10 @@ code and text.
   number is ignored and the default applies (Q-PLUGIN-55, -56).
 - `PLUGIN-SCR-005`: a `hefesto::plugin::*` call with malformed words: a
   wrong word count, an unknown option, handle or severity, a number that
-  does not parse, more than 1 000 000 rectangles from `snapshot_paint` or
-  more than 16 MiB asked of `istream_read` (Q-PLUGIN-58).
+  does not parse, more than 1 000 000 rectangles from `snapshot_paint` (or
+  more than the plugin's memory limit holds at 512 bytes a rectangle, 32 768
+  at the 16 MiB minimum) or more than 16 MiB asked of `istream_read`
+  (Q-PLUGIN-58).
 - `PLUGIN-SCR-006`: the script loader refused the plugin: not of kind
   `script`, no entry script, or no session (dispatcher, file system) to run
   it in.

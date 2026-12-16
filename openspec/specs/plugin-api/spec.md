@@ -272,6 +272,11 @@ Compatibility: native
 - **WHEN** the button is pressed
 - **THEN** the command issued SHALL be `note {two words}` (See Q-PLUGIN-63.)
 
+#### Scenario: Button command with a form feed in a variable
+- **GIVEN** a panel variable `note` whose value is `a`, a form feed, then `b`, and a button running `note $note`
+- **WHEN** the button is pressed
+- **THEN** the value SHALL reach the command as one word (brace-quoted), because Tcl separates words at a form feed or a vertical tab as at a space (See Q-PLUGIN-63.)
+
 #### Scenario: Refused update changes nothing
 - **GIVEN** a panel variable `pitch` with the value 0.5
 - **WHEN** `panel_set` sets `pitch` to 0.9 and an unknown variable in one update
@@ -403,6 +408,16 @@ Compatibility: native
 - **GIVEN** a native exporter running on a worker
 - **WHEN** it calls `host->run_command("box")`, then `host->run_command("paint m1")`
 - **THEN** the first call SHALL run on the command thread and return its result, and the second SHALL return `HF_E_PERMISSION` with `PLUGIN-SEC-001`; a script plugin's exporter SHALL run on the command thread (See Q-PLUGIN-51.)
+
+#### Scenario: Export while the plugin's tasks fill the workers
+- **GIVEN** a plugin with as many tasks running as the task workers, each waiting until it is cancelled
+- **WHEN** the user runs `export` with that plugin's native exporter
+- **THEN** the export SHALL complete while the tasks keep running: an exporter SHALL run on a thread of its own, never on a worker that plugin tasks share (See Q-PLUGIN-51.)
+
+#### Scenario: Script plugin's posted lines dropped when it is disabled
+- **GIVEN** a script plugin with one posted line waiting
+- **WHEN** the plugin is disabled
+- **THEN** the line SHALL be dropped with `PLUGIN-THR-004` and SHALL NOT run, also after the plugin is enabled again (See Q-PLUGIN-52.)
 
 ### Requirement: Fault handling
 The host SHALL treat plugin faults as follows:
@@ -577,7 +592,7 @@ Manifests and every value a plugin passes to the host SHALL be treated as untrus
 | Diagnostics per callback | 10 000 | the rest dropped; one `PLUGIN-DIAG-002` with the count |
 | Commands run by one callback | 1 000 000 | `HF_E_LIMIT`, `PLUGIN-CMD-005` |
 | Posted lines waiting, tasks queued or running, per plugin | 10 000 lines; 64 tasks | `HF_E_LIMIT`, `PLUGIN-THR-002` / `PLUGIN-THR-003` |
-| Script plugin calls | `snapshot_paint` 1 000 000 rectangles; `istream_read` 16 MiB per call | Tcl error, `PLUGIN-SCR-005` |
+| Script plugin calls | `snapshot_paint` 1 000 000 rectangles, and at most the plugin's memory limit / 512 bytes (32 768 at the 16 MiB minimum); `istream_read` 16 MiB per call | Tcl error, `PLUGIN-SCR-005` |
 | Panel tree | 1024 variables, 256 table columns, 256 choice values of 64 bytes; per tree 100 000 table cells, 16 000 000 plot points, 64 MiB of images | `HF_E_LIMIT`, `PLUGIN-PANEL-002` |
 | Overlay dataset | 4 194 304 points (a net counts one), 4096 polygon vertices, 1024 time steps, 16 777 216 samples, 4 KiB strings | `HF_E_LIMIT`, `PLUGIN-OVL-002` |
 
@@ -607,6 +622,11 @@ Compatibility: native
 #### Scenario: Script read past its cap
 - **WHEN** a script plugin calls `hefesto::plugin::istream_read $in 16777217`
 - **THEN** it SHALL raise a Tcl error naming the 16777216-byte cap (`PLUGIN-SCR-005`), while a count of 16777216 SHALL be accepted (See Q-PLUGIN-58.)
+
+#### Scenario: Script paint past its memory-limit cap
+- **GIVEN** a script plugin with a 16 MiB memory limit and a cell with 32 769 separate `m1` rectangles
+- **WHEN** it calls `hefesto::plugin::snapshot_paint` for `m1` in that cell
+- **THEN** it SHALL raise a Tcl error naming the 32 768-rectangle cap (`PLUGIN-SCR-005`), while 32 768 rectangles SHALL be returned (See Q-PLUGIN-58.)
 
 #### Scenario: Panel tree past a cap
 - **GIVEN** a panel with 1025 variables
@@ -649,12 +669,17 @@ Compatibility: native
 #### Scenario: Re-enable after faults
 - **GIVEN** a plugin disabled with `PLUGIN-FAULT-001`
 - **WHEN** the user runs `plugin enable <id>` in the same session
-- **THEN** `init` SHALL run again, and the plugin SHALL be active with its counter at 0
+- **THEN** `init` SHALL run again, and the plugin SHALL be active with its counter at 0; a script plugin likewise, so five more faults disable it again (See Q-PLUGIN-54.)
 
 #### Scenario: Faulted plugin disabled between commands
 - **GIVEN** a plugin whose fifth consecutive faulting callback is a task, and a plugin that depends on it
 - **WHEN** the command thread reaches the next boundary between two commands
 - **THEN** both SHALL be disabled for the session, and `state.json` SHALL be unchanged (See Q-PLUGIN-54.)
+
+#### Scenario: Two sessions at once
+- **GIVEN** a `hefesto-cli` session inside a plugin callback, with its breadcrumb record open
+- **WHEN** a second session starts with the same app state folder
+- **THEN** the second session SHALL NOT report `PLUGIN-FAULT-002` and SHALL NOT change the file: one session at a time holds the breadcrumb file (an exclusive lock that ends with its process), and a session that cannot take it keeps its breadcrumbs in memory, without a warning
 
 ### Requirement: Snapshot paint enumeration
 A plugin SHALL read paint by pulling batches of rectangles: it opens an iterator for a cell, a layer type and an optional clip area, calls the next-batch function with its own buffer until the host returns zero rectangles, and releases the iterator. The rectangles SHALL be the tiles of that layer in the cell's own paint (not flattened), clipped to the area, in the canonical tile enumeration order of the plane, so that the same snapshot always gives the same sequence. An iterator SHALL be valid only for the lifetime of its snapshot.
