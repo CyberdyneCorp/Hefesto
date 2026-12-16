@@ -1269,6 +1269,17 @@ jobs:
       FUZZ_SECONDS: "60"
     steps:
       - uses: actions/checkout@v5
+      # Since m13-plugins round 2 the linux-fuzz build (fuzz targets plus the ASan/UBSan unit and
+      # plugin host tests) fills the runner's disk at link time ("No space left on device"), as
+      # in linux-asan: drop the preinstalled toolchains this job does not use.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /usr/local/lib/node_modules \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/node \
+            /opt/microsoft /opt/google /usr/lib/jvm
+          df -h /
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
