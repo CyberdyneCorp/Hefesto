@@ -411,6 +411,8 @@ Decision X-2 (tiered bug handling) applies to these entries, behind the `netgen-
 - Amendment (round 8, R8-12 and R8-14): Status: approved 2026-12-01 (R8-12) and 2026-12-02 (R8-14) under the user's standing rule of 2026-11-25 for crafted-input resource limits in both modes (`docs/decisions/m9-decision-table.md` R8-12, R8-14; the `Resolution:` above is unchanged)
 - Resolution (amendment, approved under the standing rule): one setup evaluation makes at most 256 `readnet`/`readlib` reads (`LVS-SETUP-006` past it; lowerable, capped at 512) (R8-12); one structural Verilog read makes at most 65536 generate-loop iterations (`LVS-READ-028`; it was 16777216; lowerable, capped at 131072) (R8-14). Both modes.
 
+- Amendment (LVS-F1, 2026-12-16): one structural Verilog read also takes at most 65536 tokens inside generate loops (`LVS-READ-028`; lowerable, capped at 131072); recorded in row LVS-F1 below. Both modes.
+
 ## Round 9 rows (M9, 2026-12-02)
 
 Behaviours no Q-row covered, raised by M9 round 9 (`docs/decisions/m9-decision-table.md` "Round 9 (2026-12-02)", "Rows of round 9", which holds each row's question, options and tests) and approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation).
@@ -431,3 +433,19 @@ Behaviours no Q-row covered, raised by M9 round 9 (`docs/decisions/m9-decision-t
 - Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation). Was: proposed (M9 round 9 fix pass; implemented as recommended); question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of round 9").
 - Resolution: (A); reopen if the next capture batch shows a cell whose only instances are subcircuit calls doubling its pins.
 - Recommendation: (A): R8-13 doubles the unpaired circuit-2 pins only of cells that hold no instance at all; a cell whose only instances are subcircuit calls lists them once in both modes. A capture of that shape goes into the next capture batch.
+
+## Fuzz-hardening rows (2026-12-16)
+
+Crafted-input limits found by the CI fuzz job, approved with the recommended value under the user's standing rule of 2026-11-25 (both modes).
+
+### LVS-F1: tokens taken inside generate loops per Verilog read (standing rule for crafted-input limits)
+- Kind: bug
+- Status: approved 2026-12-16 under the standing rule of 2026-11-25 (both modes, the recommended value)
+- Magic behavior: n/a (netgen's Verilog reader has no generate-loop limit; a loop whose condition never fails runs until memory runs out). A hang is fixed in both `netgen-compat` modes (X-2 tier 1).
+- Evidence: `fuzz_lvs_verilog` timeout on PR #199 (`tests/fuzz/corpus/fuzz_lvs_verilog/regression-generate-for-always-true.raw`, 354 bytes): `for (i = 0; !i < 3; i = i + 1)` never ends because `!i` is 0 or 1, each iteration elaborates two instances, and the read stopped only at the 65536-iteration limit (R8-14): 15.8 s in a macOS Debug ASan build of the harness, more than libFuzzer's 10 s. The iteration limit does not bound the size of an iteration's body, and the generate-loop token limit (R6-9) credits what an iteration elaborates.
+- Options:
+  - (a) A budget of tokens taken inside generate loops per read: every token the reader takes while it expands a generate loop counts once, nested loops and generate `if` included, with no credit for what is elaborated; checked before each iteration of every loop.
+  - (b) Lower the generate-loop iteration limit to 4096 (does not bound the body size, so a larger body still multiplies).
+  - (c) A budget of instances elaborated inside generate loops (misses loops that elaborate nets only or skip large branches).
+- Recommendation: (a) with a default of 65536 tokens per read (lowerable, capped at 131072 by the twice-the-default rule). The crafted input then stops in 0.2 s in the same ASan build, and nested loops of 1000000 x 1000000 iterations, a loop of 2147483647 iterations, a generate `if` inside an endless loop and an endless loop with a 300-instance body all stop in under 0.4 s per harness run. A loop of about 4000 iterations of a one-instance body still reads; structural netlists from synthesis hold no generate loops.
+- Resolution: (a), 65536 tokens per read (`ReadLimits::generate_work`); past it the read stops with `LVS-READ-028` (`Verilog limit of 65536 tokens read inside generate loops per read exceeded`). The R8-14 scenario now lowers the iteration limit, and the R6-9 scenario reads 1024 productive iterations with the token limit lowered to 1024. Spec: `lvs-netlist-input` "Input limits" (new item, scenario "Tokens taken inside generate loops per read"). Test: "LVS-F1: tokens taken inside generate loops are limited per read in both modes".

@@ -49,8 +49,10 @@ lvs::ReadOptions options_for(std::uint8_t mode, hefesto::diag::DiagnosticSink& s
     // generate loop that stops only at the default 16777216 bits needs more
     // than libFuzzer's 10 s per input under ASan (CI run 46805523564; 69 s
     // in a Debug build). The generate-loop iterations stay at the reader's
-    // default (65536 since R8-14), which bounds that seed
-    // (timeout_elaborated_bits.v) in this mode.
+    // default (65536 since R8-14), and the tokens taken inside generate
+    // loops stay at theirs (65536 since LVS-F1), which bound that seed
+    // (timeout_elaborated_bits.v) and regression-generate-for-always-true.raw
+    // in this mode.
     options.limits.elaborated_bits = std::uint64_t{1} << 20U;
   }
   return options;
