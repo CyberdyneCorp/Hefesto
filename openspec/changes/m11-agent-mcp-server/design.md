@@ -257,6 +257,8 @@ The commands each tool runs and the equivalent script used by the parity goldens
 
 The exact argument lists are fixed by the input schemas in the code (task 4.3), reviewed against this table.
 
+As landed (round 3, Q-AGENT-47 option 1, both settings): `drc_check` without `region` checks and lists the cell's bounding box grown by the loaded DRC style's halo (its largest rule distance, `drc::RuleSet::halo()`); its equivalent script is `select top cell; box grow c <halo>i; drc check; drc catchup; drc list count total; drc listall why` (`box grow c 630i` on sky130A, as Magic's `drc *halo` prints it). The markers of shapes on the cell's edge lie outside the bounding box; with the grown region every error `drc list count total` counts is also listed. An explicit `region` is used as given.
+
 ### D10. Units and arguments
 
 Q-AGENT-15: the SAX handler keeps a number's source text; `decode_length` converts it with the technology's internal-unit scale as an exact rational and refuses a remainder (`MCP-ARG-002`); unit strings go through `cmd::parse_distance` (the command layer's parser, `cmd/coordinates.hpp`) with the same rules as a typed command. The parity script writes the decoded value back as `<internal>i`, so script and tool see identical integers.
@@ -313,6 +315,8 @@ Cases live in `tests/golden/AGENT/mcp/` with rows in `tests/golden/AGENT/CASES.m
 | MCP-RUN-01..12 | the command API (LVS, `sim`, `iroute`, `block place`, view export, `plot pnm`) and, for routing, Magic's `iroute` captures already in `tests/golden/LEGACY` (LEG-MZ) | text equality, `mag_backup`, PNG equality with the view export | R3 |
 
 New comparator: `mcp_transcript`. New CI job: `mcp-sdk` (Linux x86_64; Python SDK pinned by version and hash in `pins.toml`).
+
+As landed (round 3, branch m11-agent-mcp-server-round3-drchalo): MCP-TOOL-37 added (drc_check edge marker, Q-AGENT-47), so MCP-TOOL runs 01..37; MCP-TOOL-11, -28, -29 and MCP-E2E-02 use the halo-grown script; MCP-MAGIC-06 recaptured (three identical dispatch runs). The `{"$parity": NAME, "$as": "int"}` pattern compares a structured count with the integer the script printed.
 
 ### D17. Fuzz targets and determinism
 
