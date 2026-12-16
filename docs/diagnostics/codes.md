@@ -114,7 +114,7 @@ between the markers below. Area codes follow the same steps in the area's
 | `CORE-NOTIMPL-010` | error | Retired in M10, never reused. Was: an M10 plotting or maze-routing command or function declared by the M10 plot/route scaffold before its workstream landed it. |
 | `CORE-NOTIMPL-011` | error | Not implemented yet: an M13 tapeout command or function declared before its workstream landed it (fill, seal ring, sign-off or shuttle export; retired at M13 exit). |
 | `CORE-NOTIMPL-012` | error | Not implemented yet: an M10 digital-flow command or function (block import, placement, flow runs, results, macro export) declared by the scaffold before its workstream landed it (retired at the change's exit). |
-| `CORE-NOTIMPL-013` | error | Not implemented yet: an M11 MCP server function declared before its workstream landed it (retired at M11 exit). |
+| `CORE-NOTIMPL-013` | error | Retired in M11, never reused. Was: an M11 MCP server function declared before its workstream landed it. |
 | `CORE-NOTIMPL-014` | error | Not implemented yet: an M13 plugin host function or command declared before its workstream landed it (retired at the m13-plugins exit). |
 | `PLATFORM-IO-001` | error | A file cannot be read. |
 | `PLATFORM-IO-002` | error | A file cannot be written. |
