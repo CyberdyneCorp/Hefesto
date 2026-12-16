@@ -186,15 +186,19 @@ TEST_CASE("an interrupt during generate writes nothing", "[cap:tapeout-seal-ring
   CHECK_FALSE(c.exists("/out/seal_ring_corner_abstract.mag"));
 }
 
-TEST_CASE("round-2 paths answer CORE-NOTIMPL-011", "[cap:tapeout-seal-ring][req:Seal ring command]") {
-  CHECK(both_modes("sealring wrap").code == "CORE-NOTIMPL-011");
-  CHECK(both_modes("sealring find").code == "CORE-NOTIMPL-011");
-  CHECK(both_modes("sealring generate ihp-sg13g2 1000", "ihp-sg13g2").code == "CORE-NOTIMPL-011");
+TEST_CASE("round-2 paths: IHP needs its scripts, gf180mcu answers CORE-NOTIMPL-011", "[cap:tapeout-seal-ring][req:Seal ring command]") {
+  // The test PDK holds no IHP seal ring scripts, so the version key does not
+  // match and no interpreter is given: TAPEOUT-SEALRING-011, nothing written.
+  CHECK(both_modes("sealring generate ihp-sg13g2 1000", "ihp-sg13g2").code == "TAPEOUT-SEALRING-011");
   CHECK(both_modes("sealring generate gf180mcuD 3880 5070", "gf180mcuD").code == "CORE-NOTIMPL-011");
   // Validation runs first: limits hold for every recipe already.
   CHECK(both_modes("sealring generate gf180mcuD 60000 5070", "gf180mcuD").code == "TAPEOUT-SEALRING-040");
   CHECK(both_modes("sealring generate ihp-sg13g2 1000 -separation 2000", "ihp-sg13g2").code ==
         "TAPEOUT-SEALRING-040");
+  // wrap and find without an edit cell.
+  CHECK(both_modes("sealring wrap").code == "TAPEOUT-SEALRING-001");
+  const Outcome find = both_modes("sealring find");
+  CHECK(find.ok);
 }
 
 TEST_CASE("a size too long to hold is TAPEOUT-SEALRING-040 (console, both modes)",
@@ -303,4 +307,20 @@ TEST_CASE("the job host's Cancel stops generate and writes nothing", "[cap:tapeo
   CHECK(test::first_code(r) == "UI-INTERRUPT-001");
   CHECK_FALSE(c.exists("/out/advSeal_6um_gen.gds"));
   CHECK_FALSE(c.exists("/out/advSeal_6um_gen.mag"));
+}
+
+TEST_CASE("an on-grid misaligned size warns without -exact (both modes)", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
+  // Q-TAPEOUT-71 (a): 1000.005 is on the grid and still rounds the two ways;
+  // the ring is written as the reference writes it, with the warning.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c;
+    c.compat(compat);
+    const cmd::CommandResult r = c.run("sealring generate sky130A 1000.005 1000 -dir /out");
+    REQUIRE(r.ok());
+    REQUIRE(r.diagnostics.size() == 1);
+    CHECK(r.diagnostics[0].code == "TAPEOUT-SEALRING-004");
+    CHECK(r.diagnostics[0].text.starts_with("size 1000.005 x 1000 µm: "));
+    CHECK(c.exists("/out/advSeal_6um_gen.gds"));
+  }
 }

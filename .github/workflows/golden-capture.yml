@@ -122,9 +122,9 @@ env:
   # The seal ring reference sets (gf180mcu-sealring, ihp-sealring; openspec/changes/m13-tapeout-sealring task 2.1):
   # "true" makes `capture` restore them, fetch the missing ones (their tree digests are verified either way) and
   # save them, for the KLayout TAPEOUT-SEAL cases (task 2.5) and the sealring-validate mode (task 2.7).
-  # "false" until task 2.5 lists the sets in goldenlib/external.py PDK_SETS: no case consumes them before that
-  # (the digests were verified with "true" in run 46914302611).
-  FETCH_SEALRING_SETS: "false"
+  # On since round 2 (task 2.5): goldenlib/external.py PDK_SETS lists both sets and TAPEOUT-SEAL-07, -08, -16, -18
+  # stage them (the digests were first verified with "true" in run 46914302611).
+  FETCH_SEALRING_SETS: "true"
   # The OPS template cases (openspec/changes/m13-operations design D19, task 17.1; tests/golden/OPS, written by
   # tools/golden/authoring/ops_cases.py) run in `capture` like the SCHEM cases: Magic and xschem through
   # input/run.sh, the PDK tech files as [[external]] inputs and the restored *-xschem sets; no data set of their own.

@@ -94,8 +94,7 @@ TEST_CASE("Option -exact warns when the sky130 quadrants misalign", "[cap:tapeou
         "misaligned by 5 nm (as the reference generator's)");
   // W = 1000.0049 (TAPEOUT-SEAL-03): 101200.49 -> 101200, 202400.98 -> 202400: aligned.
   CHECK(sr::request_warnings(recipe("sky130A"), request("1000.0049", "1000", false, true)).empty());
-  // Without -exact nothing is reported (the spec's rule), and other recipes never warn.
-  CHECK(sr::request_warnings(recipe("sky130A"), request("1000.0075", "1000")).empty());
+  // Other recipes never warn.
   CHECK(sr::request_warnings(recipe("gf180mcuD"), request("1000.0075", "1000", false, true)).empty());
 }
 
@@ -137,4 +136,19 @@ TEST_CASE("IHP separation and minimum", "[cap:tapeout-seal-ring][req:Seal ring i
 TEST_CASE("gf180mcu outer size must exceed the ring", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
   CHECK(error("gf180mcuD", request("52", "100", true)).second == "gf180mcuD seal ring: 52 µm is too small for the ring");
   CHECK(sr::validate(recipe("gf180mcuD"), request("52.005", "100", true)).ok());
+}
+
+TEST_CASE("an on-grid size whose quadrants misalign warns too", "[cap:tapeout-seal-ring][req:Seal ring input validation]") {
+  // Q-TAPEOUT-71 (a), both modes (request_warnings has no compat input): W =
+  // 1000.005 is on the 5 nm grid; fwidth = 1012.005, swidth =
+  // round(101200.5) = 101200 (half to even), dwidth = trunc(202401.0) =
+  // 202401 != 202400. The geometry stays the reference's.
+  const auto warnings = sr::request_warnings(recipe("sky130A"), request("1000.005", "1000"));
+  REQUIRE(warnings.size() == 1);
+  CHECK(warnings[0].code == "TAPEOUT-SEALRING-004");
+  CHECK(warnings[0].text ==
+        "size 1000.005 x 1000 µm: dwidth 202401 != 2*swidth 101200: the mirrored seal ring quadrants are misaligned "
+        "by 5 nm (as the reference generator's)");
+  // A size that rounds the same way both times does not warn.
+  CHECK(sr::request_warnings(recipe("sky130A"), request("1000.01", "1000")).empty());
 }

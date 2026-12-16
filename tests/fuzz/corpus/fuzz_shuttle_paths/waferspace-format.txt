@@ -1,0 +1,3 @@
+{top}.gds
+top=chip_top
+format=gds.gz

@@ -20,6 +20,12 @@ timeout_s = 3600
 args = ["--no-log", "{input}/hefesto.tcl"]
 requires_commands = ["density"]
 
+[[external]]
+source = "pdk"
+set = "ihp"
+path = "ihp-sg13g2/libs.tech/magic"
+to = "pdk/ihp-sg13g2/libs.tech/magic"
+
 [[outputs]]
 name = "chip1000.json"
 source = "chip1000.json"

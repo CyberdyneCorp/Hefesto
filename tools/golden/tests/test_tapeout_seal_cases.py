@@ -29,6 +29,8 @@ from goldenlib.case import load_case  # noqa: E402
 CASES = seal.all_cases()
 MAGIC_CAPTURES = {1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 15, 17}  # gate G1-SKY (task 2.4) and SEAL-17 (task 2.5)
 KLAYOUT_CASES = {7, 8, 14, 16, 18}
+# Still blocked in round 2: SEAL-14 waits for the sky130 deck's data set and sealring-validate (task 2.7).
+BLOCKED_CASES = {14}
 
 
 def spec_headings() -> set[str]:
@@ -86,8 +88,9 @@ class TapeoutSealCasesTest(unittest.TestCase):
         for case in CASES:
             with self.subTest(case=case.id):
                 blocked = bool(case.capture_blocked)
-                self.assertEqual(blocked, case.number in KLAYOUT_CASES)
-                self.assertEqual(case.number in MAGIC_CAPTURES, not blocked and not case.hand_derived)
+                self.assertEqual(blocked, case.number in BLOCKED_CASES)
+                captured = case.number in (MAGIC_CAPTURES | KLAYOUT_CASES) - BLOCKED_CASES
+                self.assertEqual(captured, not blocked and not case.hand_derived)
 
     def test_gds_outputs_ignore_dates_and_mag_outputs_their_timestamps(self):
         for case in CASES:

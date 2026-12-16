@@ -257,7 +257,7 @@ The image is reproducible in four ways:
 | xschem | `4142e6d6f1eb5cd0e271bb183f14202af374ce27` | Full SHA taken from the specs. Not a ref tip, so `fetch_commit` verifies it at build time. |
 | base | `debian:trixie-20261020-slim@sha256:62bd423a…` | Docker Hub registry API |
 | KLayout 0.30.0 | Debian `klayout 0.30.0-1+b1`, `.deb` SHA-256 `421e473f…` | The Packages index of trixie/main amd64 at the APT snapshot. KLayout publishes no Debian 13 `.deb`. |
-| gdstk 1.0.2 | `gdstk-1.0.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl`, SHA-256 `0429cc3e…` | PyPI JSON API; Debian has no gdstk package. numpy is the snapshot's `python3-numpy` 2.2.4. |
+| gdstk 1.0.2 | `gdstk-1.0.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl`, SHA-256 `0429cc3e…` | PyPI JSON API; Debian has no gdstk package. numpy is the snapshot's `python3-numpy` 2.2.4. The snapshot's `python3-tk` is installed for IHP's PCell library (TAPEOUT-SEAL-07). |
 
 A short SHA can only be expanded from a clone, because `git ls-remote` lists ref tips only. To expand one, run `git clone --bare <repo> x.git && git -C x.git rev-parse <short>`.
 

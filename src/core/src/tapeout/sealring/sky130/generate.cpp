@@ -15,15 +15,9 @@
 #include <memory>
 #include <string>
 
-#include "hefesto/cmd/command.hpp"
-#include "hefesto/cmd/context.hpp"
-#include "hefesto/cmd/dispatcher.hpp"
-#include "hefesto/diag/sink.hpp"
-#include "hefesto/editor/editor_state.hpp"
-#include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/sealring/codes.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
-#include "hefesto/tech/commands.hpp"
+#include "tapeout/sealring/sky130/private_session.hpp"
 
 namespace hefesto::tapeout::sealring::sky130 {
 
@@ -41,70 +35,6 @@ void report(const GenerationHost& host, double fraction) {
     host.progress(fraction);
   }
 }
-
-// A failure of the private session as the command's own code (design D9):
-// the inner code and text are kept for the user.
-diag::Diagnostic generation_failed(const diag::Diagnostic& inner) {
-  return diag::make(codes::kWriteFailed, "seal ring GDS generation failed: " + inner.code + ": " + inner.text);
-}
-
-// The private session: an editor with its own technology on `files`.
-class PrivateSession {
- public:
-  PrivateSession(GenerationHost& host, platform::FileSystem& files)
-      : services_{files,           host.services.pdks,  host.services.autosave, host.services.clock,
-                  host.services.logger, host.services.tasks, host.services.processes, host.services.workers},
-        script_{project_},
-        dispatcher_{host.registry, services_, project_, script_} {
-    project_.compat.magic_compat = host.magic_compat;
-    dispatcher_.set_editor(&editor_);
-    dispatcher_.set_typed_abbreviations(false);
-  }
-
-  // `tech load sky130seal_ring -noprompt`: the session's own technology.
-  diag::Status load_technology(const platform::Path& tech_file) {
-    tech::SessionLoadOptions options;
-    options.magic_compat = project_.compat.magic_compat;
-    diag::CollectingSink sink;
-    auto loaded = tech::load_session_technology(editor_, services_, tech_file.string(), options, sink);
-    if (!loaded) {
-      // The load's own report names the file and line; keep its first error.
-      for (const diag::Diagnostic& d : sink.take()) {
-        if (d.severity == diag::Severity::error) {
-          diag::Diagnostic first = loaded.error();
-          first.text += ": " + d.code + ": " + d.text;
-          return generation_failed(first);
-        }
-      }
-      return generation_failed(loaded.error());
-    }
-    (void)editor_.windows.open_frame(nullptr);  // magic -dnull's layout window
-    return diag::Done{};
-  }
-
-  diag::Status run(std::string name, std::vector<std::string> args) {
-    cmd::Invocation invocation;
-    invocation.name = std::move(name);
-    invocation.args = std::move(args);
-    const cmd::CommandResult result = dispatcher_.execute(invocation);
-    if (result.ok()) {
-      return diag::Done{};
-    }
-    for (const diag::Diagnostic& d : result.diagnostics) {
-      if (d.severity == diag::Severity::error) {
-        return generation_failed(d);
-      }
-    }
-    return diag::make(codes::kWriteFailed, "seal ring GDS generation failed");
-  }
-
- private:
-  platform::PlatformServices services_;
-  settings::ProjectSettings project_;
-  cmd::ScriptSession script_;
-  editor::EditorState editor_;
-  cmd::Dispatcher dispatcher_;
-};
 
 diag::Status put(platform::FileSystem& fs, const platform::Path& path, std::string_view text) {
   return fs.write_atomic(path, text);
@@ -171,7 +101,7 @@ diag::Outcome<std::string> generate_gds(const StretchedCells& cells, const Templ
   (void)put(files, kWorkDir / (std::string{kTop} + ".mag"), cells.top);
   const platform::Path tech_file = kWorkDir / std::string{kTechFile};
   (void)put(files, tech_file, templates.tech);
-  auto session = std::make_unique<PrivateSession>(host, files);
+  auto session = std::make_unique<PrivateSession>(host, files, "seal ring GDS generation");
   if (auto loaded = session->load_technology(tech_file); !loaded) {
     return loaded.error();
   }

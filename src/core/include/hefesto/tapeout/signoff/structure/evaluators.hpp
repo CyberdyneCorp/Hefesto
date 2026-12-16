@@ -20,6 +20,10 @@
 
 #pragma once
 
+#include <memory>
+#include <optional>
+#include <string>
+
 #include "hefesto/tapeout/signoff/model/types.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
 #include "hefesto/tapeout/signoff/structure/items.hpp"
@@ -31,8 +35,26 @@ inline constexpr std::string_view kStructureItems[] = {"top-cell",  "top-name", 
                                                        "boundary",  "cell-names", "zero-area",
                                                        "off-grid",  "seal-ring", "fill"};
 
-/// Registers the structural evaluators in `context.evaluators`.
-void add_structure_evaluators(RunContext& context);
+/// The structural pass of one run, shared by every evaluator that reads the
+/// structure table (the structural items, the layer item and the
+/// record-based providers): the first reader in a run scans the input once.
+class StructurePass {
+ public:
+  /// The table of `item`'s run, scanned on first use.
+  [[nodiscard]] const diag::Outcome<StructureTable>& table(ItemContext& item);
+  /// The run inputs the table does not hold (valid after table()).
+  [[nodiscard]] const StructureInputs& inputs() const noexcept { return inputs_; }
+
+ private:
+  std::string run_id_;
+  std::string input_;
+  std::optional<diag::Outcome<StructureTable>> table_;
+  StructureInputs inputs_;
+};
+
+/// Registers the structural evaluators in `context.evaluators`; returns the
+/// pass they share, for the other evaluators that read the table.
+std::shared_ptr<StructurePass> add_structure_evaluators(RunContext& context);
 
 /// The item `id` of the structural pass on `table` (one of kStructureItems).
 [[nodiscard]] ItemResult evaluate_structure_item(std::string_view id, const StructureTable& table,

@@ -17,4 +17,6 @@ if(_fill_tests)
     HEFESTO_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
     HEFESTO_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data/tapeout/fill")
   target_include_directories(hefesto_tapeout_fill_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests/unit/common")
+  # The report tests parse the hefesto.density/1 JSON they check.
+  target_link_libraries(hefesto_tapeout_fill_tests PRIVATE nlohmann_json::nlohmann_json)
 endif()

@@ -1,0 +1,30 @@
+[
+  {
+   "name": [
+      "top",
+      "top"
+   ],
+   "devices": [
+       [
+         ["nfet", 2 ]
+       ], [
+         ["nfet", 2 ]
+       ]
+   ],
+   "nets": [
+    5,
+    4
+   ],
+   "badnets": [
+   ],
+   "badelements": [
+   ],
+   "pins": [
+      [
+        "a"
+      ], [
+        "a"
+      ]
+   ]
+  }
+]

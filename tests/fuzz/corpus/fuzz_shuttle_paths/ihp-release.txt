@@ -1,0 +1,4 @@
+release/{version}/netlist/{top}.{netlist_ext}
+top=OPA1234
+version=v.1.0.0
+netlist_ext=spice

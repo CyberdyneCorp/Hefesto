@@ -563,15 +563,21 @@ class LayerExpression {
 // ---- rule sets ------------------------------------------------------------
 
 RuleScope rule_scope(const std::string& text, const std::string& path) {
-  if (text != "global" && text != "window") {
-    fail(path, "unknown scope '" + text + "' (global or window)");
+  if (text == "global") {
+    return RuleScope::global;
   }
-  return text == "window" ? RuleScope::window : RuleScope::global;
+  if (text == "window") {
+    return RuleScope::window;
+  }
+  if (text == "region") {  // Q-TAPEOUT-135
+    return RuleScope::region;
+  }
+  fail(path, "unknown scope '" + text + "' (global, window or region)");
 }
 
 void check_rule(const DensityRule& rule, const json& value, const std::string& path, const Limits& limits) {
   const bool sized = field(value, "window_um") != nullptr || field(value, "step_um") != nullptr;
-  if (rule.scope == RuleScope::global && sized) {
+  if (rule.scope != RuleScope::window && sized) {
     fail(path, "window_um and step_um apply to window rules only");
   }
   if (rule.scope == RuleScope::window && (rule.window == 0 || rule.step == 0)) {

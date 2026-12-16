@@ -128,7 +128,11 @@ class Runner {
       context_.progress(spec, k + 1, order.size());
     }
     const auto started = context_.clock.monotonic_now();
-    apply(item, evaluate(spec));
+    ItemOutcome outcome = evaluate(spec);
+    if (outcome.top) {
+      run_.top = *outcome.top;
+    }
+    apply(item, std::move(outcome));
     item.timing.duration = std::chrono::duration_cast<std::chrono::nanoseconds>(context_.clock.monotonic_now() - started);
     if (is_stop_item(spec.id) && spec.severity == Severity::blocking && item.result == Result::fail) {
       stopped_by_ = spec.id;

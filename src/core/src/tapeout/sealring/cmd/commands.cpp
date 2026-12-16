@@ -7,6 +7,7 @@
 // Tcl error, and nothing is written when the command fails. Round 1:
 // `recipes` and sky130 `generate`; `wrap`, `find` and the IHP and gf180mcu
 // generators answer CORE-NOTIMPL-011 until round 2 (tasks 8.x, 9.2).
+// Round 2: IHP generation, `wrap` and `find` (place_commands.cpp).
 // Generation runs under the session's progress host (the M5 job host the
 // desktop sets on `editor.mask.write_host`: progress card, frames, Cancel)
 // and its interrupt. `generate` writes the files and does not read the ring
@@ -29,11 +30,14 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mask/gen/progress.hpp"
 #include "hefesto/tapeout/sealring/codes.hpp"
+#include "hefesto/tapeout/sealring/ihp/ihp.hpp"
+#include "hefesto/tapeout/sealring/place/place.hpp"
 #include "hefesto/tapeout/sealring/recipe/recipe.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "hefesto/ui/diag_codes.hpp"
 #include "hefesto/ui/state.hpp"
+#include "tapeout/sealring/cmd/subcommands.hpp"
 
 namespace hefesto::tapeout::sealring {
 
@@ -209,30 +213,34 @@ CommandResult generation_failure(const editor::EditorState& editor, const diag::
   return fail(error);
 }
 
+std::string job_name(const Prepared& prepared) {
+  switch (prepared.recipe.kind) {
+    case Kind::sky130_quadrant:
+      return std::string{sky130::kTop} + ".gds";
+    case Kind::ihp_side_corner:
+      return std::string{ihp::kTop} + ".mag";
+    case Kind::native_gf180:
+      return prepared.recipe.top_cell + ".gds";
+  }
+  return prepared.recipe.top_cell;
+}
+
 diag::Outcome<GeneratedRing> run_generator(cmd::CommandContext& ctx, editor::EditorState& editor,
                                            const Prepared& prepared) {
-  if (prepared.recipe.kind != Kind::sky130_quadrant) {
-    return not_implemented("sealring generate " + prepared.recipe.name + " (round 2)");
-  }
-  const sky130::PdkPaths pdk = sky130::pdk_paths_for(*editor.technology);
-  if (pdk.magic_dir.empty()) {
-    return diag::make(codes::kTemplateMissing, "seal ring templates not found: the technology " + pdk.variant +
-                                                   " was not loaded from a PDK's libs.tech/magic folder");
-  }
   sky130::GenerationHost host{ctx.registry(), ctx.services(), ctx.project().compat.magic_compat};
   CancelToken cancel{&ui::state(editor).interrupt_pending};
   const mask::ProgressHost& job = editor.mask.write_host;
   if (!job) {
-    return sky130::generate_sky130(prepared.request, pdk, host, cancel);
+    return place::generate_ring(prepared.recipe, prepared.request, editor, host, cancel);
   }
   // The job host reports progress and may cancel; the outcome is kept here.
   diag::Outcome<GeneratedRing> out = cancelled();
-  (void)job(std::string{sky130::kTop} + ".gds", [&](const mask::Progress* progress) {
+  (void)job(job_name(prepared), [&](const mask::Progress* progress) {
     if (progress != nullptr) {
       host.progress = [progress](double fraction) { progress->update(fraction); };
       cancel.job = progress->cancel;
     }
-    out = sky130::generate_sky130(prepared.request, pdk, host, cancel);
+    out = place::generate_ring(prepared.recipe, prepared.request, editor, host, cancel);
     return out ? CommandResult::success() : CommandResult::failure(out.error());
   });
   return out;
@@ -278,8 +286,11 @@ CommandResult run_sealring(cmd::CommandContext& ctx, const cmd::Invocation& inv)
   if (sub == "generate") {
     return run_generate(ctx, *editor.value(), inv);
   }
-  if (sub == "wrap" || sub == "find") {
-    return fail(not_implemented("sealring " + std::string{sub} + " (round 2)"));
+  if (sub == "wrap") {
+    return detail::run_wrap(ctx, *editor.value(), inv);
+  }
+  if (sub == "find") {
+    return detail::run_find(*editor.value(), inv);
   }
   return usage();
 }

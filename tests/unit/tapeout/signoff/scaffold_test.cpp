@@ -2,11 +2,11 @@
 // Copyright 2026 The Hefesto Authors
 //
 // M13 sign-off scaffold (openspec/changes/m13-tapeout-signoff tasks.md
-// 2.1): the tapeout code area and CORE-NOTIMPL-011 exist, `signoff` is
-// registered with every subcommand answering CORE-NOTIMPL-011, and the
-// area-contract stubs answer CORE-NOTIMPL-011 or their documented values.
-// The owners replace these checks with their requirement tests as the
-// stubs go away.
+// 2.1): the tapeout code area and CORE-NOTIMPL-011 exist and `signoff` is
+// registered. Round 2 retired the CORE-NOTIMPL-011 answers of the
+// sign-off subcommands and of the LAYERS, ENGINE, KLAYOUT, PROVIDERS,
+// PINS, WAIVE and CMD contracts: no subcommand answers it any more (only
+// the SHELL view model is still the round-1 stub).
 //
 // Owner: SCAFFOLD.
 
@@ -80,7 +80,7 @@ TEST_CASE("the sign-off code ranges hold MODEL and REPORT codes", "[m13-tapeout-
   CHECK(diag::find_code("TAPEOUT-SIGNOFF-550").has_value());
 }
 
-TEST_CASE("signoff is registered once with every Q-TAPEOUT-67 subcommand stubbed",
+TEST_CASE("signoff is registered once and no Q-TAPEOUT-67 subcommand answers CORE-NOTIMPL-011",
           "[m13-tapeout-signoff-scaffold][cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
   platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
   hefesto::settings::ProjectSettings project;
@@ -96,8 +96,7 @@ TEST_CASE("signoff is registered once with every Q-TAPEOUT-67 subcommand stubbed
   for (const auto sub : so::kSignoffSubcommands) {
     INFO(sub);
     const cmd::CommandResult result = dispatcher.execute(signoff({std::string{sub}}));
-    CHECK_FALSE(result.ok());
-    CHECK(first_code(result) == kNotImplemented);
+    CHECK(first_code(result) != kNotImplemented);
   }
   const cmd::CommandResult usage = dispatcher.execute(signoff({}));
   CHECK_FALSE(usage.ok());
@@ -110,10 +109,9 @@ TEST_CASE("the full command set registers signoff", "[m13-tapeout-signoff-scaffo
   CHECK(registry.find("signoff") != nullptr);
 }
 
-TEST_CASE("the sign-off area-contract stubs answer CORE-NOTIMPL-011 or their documented values",
-          "[m13-tapeout-signoff-scaffold]") {
+TEST_CASE("the sign-off area contracts no longer answer CORE-NOTIMPL-011", "[m13-tapeout-signoff-scaffold]") {
   hefesto::gds::MemorySource empty{{}};
-  CHECK(is_not_implemented(so::read_lyp(empty)));
+  CHECK_FALSE(is_not_implemented(so::read_lyp(empty)));
   CHECK(so::grid_for("sky130") == 5);
   CHECK(so::grid_for("gf180mcu") == 5);
   CHECK(so::grid_for("ihp-sg13g2") == 5);
@@ -121,19 +119,19 @@ TEST_CASE("the sign-off area-contract stubs answer CORE-NOTIMPL-011 or their doc
   CHECK_FALSE(so::grid_for("scmos").has_value());
 
   so::xml::PullReader reader{"<a/>"};
-  CHECK(is_not_implemented(reader.next()));
+  CHECK(reader.next().ok());
 
-  CHECK(is_not_implemented(so::read_lyrdb(empty)));
-  CHECK(is_not_implemented(so::build_deck_invocation(so::DeckSpec{}, so::RunPaths{}, "top")));
+  CHECK_FALSE(is_not_implemented(so::read_lyrdb(empty)));
+  CHECK_FALSE(is_not_implemented(so::build_deck_invocation(so::DeckSpec{}, so::RunPaths{}, "top")));
   CHECK(so::match_attached(so::ReportDb{}, std::nullopt, std::nullopt, so::RunResult{}).match ==
         so::AttachMatch::refused);
 
   so::ProviderRegistry providers;
-  CHECK(is_not_implemented(so::register_builtin_providers(providers)));
+  CHECK(so::register_builtin_providers(providers).ok());
   CHECK(providers.density() == nullptr);
-  CHECK(providers.lvs() == nullptr);
+  CHECK(providers.lvs() != nullptr);
 
-  CHECK(is_not_implemented(so::WaiverStore::load(empty)));
+  CHECK_FALSE(is_not_implemented(so::WaiverStore::load(empty)));
   so::WaiverEvaluation waivers;
   waivers.covered = {"magic-drc"};
   CHECK(waivers.covers("magic-drc"));

@@ -10,4 +10,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/yaml/scalar.cpp
   ${CMAKE_CURRENT_LIST_DIR}/yaml/scanner.cpp
   ${CMAKE_CURRENT_LIST_DIR}/yaml/document.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/tinytapeout/info_yaml.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/tinytapeout/info_yaml.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/ihp/info_json.cpp)

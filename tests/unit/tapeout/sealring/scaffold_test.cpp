@@ -17,7 +17,6 @@
 
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/tapeout/sealring/codes.hpp"
-#include "hefesto/tapeout/sealring/ihp/ihp.hpp"
 
 namespace diag = hefesto::diag;
 namespace sr = hefesto::tapeout::sealring;
@@ -66,13 +65,4 @@ TEST_CASE("every sealring header compiles on its own", "[m13-tapeout-sealring-sc
   std::sort(compiled.begin(), compiled.end());
   CHECK_FALSE(expected.empty());
   CHECK(compiled == expected);
-}
-
-TEST_CASE("the round-2 IHP contract answers CORE-NOTIMPL-011", "[m13-tapeout-sealring-scaffold]") {
-  const auto side = sr::ihp::ihp_side_cell(21600, "");
-  REQUIRE_FALSE(side.ok());
-  CHECK(side.error().code == "CORE-NOTIMPL-011");
-  const auto corner = sr::ihp::ihp_corner_cell();
-  REQUIRE_FALSE(corner.ok());
-  CHECK(corner.error().code == "CORE-NOTIMPL-011");
 }

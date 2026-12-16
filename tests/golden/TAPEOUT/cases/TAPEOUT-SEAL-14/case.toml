@@ -13,7 +13,7 @@ capability = "tapeout-seal-ring"
 requirements = ["Seal ring DRC cleanliness"]
 tool = "magic"
 description = "sealring-validate (CI only, task 2.7): the PDKs' KLayout DRC decks on the reference rings; Hefesto's rings may report no rule these do not"
-capture_blocked = "goldenlib/external.py PDK_SETS does not list the gf180mcu-sealring and ihp-sealring data sets yet, so the KLayout trees cannot be staged (m13-tapeout-sealring task 2.5, round 2); the capture image's KLayout Python has no click, which the gf180mcu sealring.py imports (Containerfile: python3-click of the APT snapshot); the sky130 deck sky130A_mr.drc (installed by open_pdks as sky130A/libs.tech/klayout/drc, mpw_precheck 0941bdc1 byte for byte) is in no data set yet; tools/golden/sealring_validate.py and its golden-capture.yml step are task 2.7"
+capture_blocked = "the sky130 deck sky130A_mr.drc (installed by open_pdks as sky130A/libs.tech/klayout/drc, mpw_precheck 0941bdc1 byte for byte) is in no data set yet; tools/golden/sealring_validate.py and its golden-capture.yml step are task 2.7"
 
 [reference]
 script = "input/reference.sh"
@@ -43,6 +43,48 @@ source = "pdk"
 set = "gf180mcu"
 path = "gf180mcuD/libs.tech/magic"
 to = "pdk/gf180mcuD/libs.tech/magic"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/python"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/python"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/tech/pymacros"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/tech/pymacros"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/tech/scripts"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/tech/scripts"
+
+[[external]]
+source = "pdk"
+set = "gf180mcu-sealring"
+path = "gf180mcuD/libs.tech/klayout/tech/scripts"
+to = "pdk/gf180mcuD/libs.tech/klayout/tech/scripts"
+
+[[external]]
+source = "pdk"
+set = "gf180mcu-sealring"
+path = "gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
+to = "pdk/gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
+
+[[external]]
+source = "pdk"
+set = "ihp-sealring"
+path = "ihp-sg13g2/libs.tech/klayout/tech/drc"
+to = "pdk/ihp-sg13g2/libs.tech/klayout/tech/drc"
+
+[[external]]
+source = "pdk"
+set = "gf180mcu-sealring"
+path = "gf180mcuD/libs.tech/klayout/tech/drc"
+to = "pdk/gf180mcuD/libs.tech/klayout/tech/drc"
 
 [[outputs]]
 name = "rules_sky130A.txt"

@@ -29,8 +29,10 @@ class ArgParser {
     }
     check_ops();
     check_shuttle();
+    check_fill();
     check_netlist();
     check_block_import();
+    check_signoff();
     check_flow_run();
     check_digital_results();
     return std::move(result_);
@@ -64,6 +66,9 @@ class ArgParser {
   }
 
   void parse_option(std::string_view arg) {
+    if (parse_signoff_option(arg)) {  // --signoff, --profile, --out
+      return;
+    }
     if (parse_flag(arg)) {
       return;
     }
@@ -91,8 +96,8 @@ class ArgParser {
       set_value(arg, "--strip-reflibs",
                 [this](std::string_view v) { result_.options.strip_reflibs = std::filesystem::path{v}; });
     } else if (!parse_netlist_option(arg) && !parse_shuttle_option(arg) && !parse_block_import_option(arg) &&
-               !parse_flow_run_option(arg) && !parse_digital_results_option(arg) && !parse_ops_option(arg) &&
-               !parse_plugin_flag(arg)) {
+               !parse_fill_option(arg) && !parse_flow_run_option(arg) && !parse_digital_results_option(arg) &&
+               !parse_ops_option(arg) && !parse_plugin_flag(arg)) {
       fail("unknown option '" + std::string{arg} + "'");
     }
   }
@@ -128,6 +133,44 @@ class ArgParser {
     } else if (netlist_ != NetlistRequest{}) {
       fail("-o, --lvs and --pdk need --netlist");
     }
+  }
+
+  // --signoff <file>, --profile and --out (tapeout-signoff-checklist "Sign-off
+  // command and headless mode"); false when `arg` is none of them.
+  bool parse_signoff_option(std::string_view arg) {
+    if (is_option(arg, "--signoff")) {
+      set_value(arg, "--signoff", [this](std::string_view v) { signoff_.input = std::filesystem::path{v}; });
+      signoff_given_ = true;
+    } else if (is_option(arg, "--profile")) {
+      set_value(arg, "--profile", [this](std::string_view v) { signoff_.profile = std::string{v}; });
+    } else if (is_option(arg, "--out")) {
+      set_value(arg, "--out", [this](std::string_view v) { signoff_.out = std::filesystem::path{v}; });
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  // --signoff takes no scripts, layout files or other modes; --profile and
+  // --out need it.
+  void check_signoff() {
+    if (result_.error) {
+      return;
+    }
+    const Options& o = result_.options;
+    if (!signoff_given_) {
+      if (signoff_ != SignoffModeOptions{}) {
+        fail("--profile and --out need --signoff");
+      }
+      return;
+    }
+    if (!o.sources.empty() || !o.files.empty() || o.magic_mode || o.netlist || o.shuttle || o.block_import ||
+        density_given_ || fill_given_ || flow_mode()) {
+      fail("--signoff takes no scripts, layout files, --magic, --netlist, --shuttle, --block-import, --density, "
+           "--fill, --flow-run, --flow-results or --macro-export");
+      return;
+    }
+    result_.options.signoff = signoff_;
   }
 
   // --shuttle, --top, --slot, --zip and --draft; false when `arg` is none
@@ -281,6 +324,27 @@ class ArgParser {
     result_.options.block_import = block_import_;
   }
 
+  // --density, --fill, --rules, -keep and -gds_layers; false when `arg` is
+  // none of them (-o is read by parse_netlist_option and moved here).
+  bool parse_fill_option(std::string_view arg) {
+    if (is_option(arg, "--density")) {
+      set_value(arg, "--density", [this](std::string_view v) { density_.layout = std::filesystem::path{v}; });
+      density_given_ = true;
+    } else if (is_option(arg, "--fill")) {
+      set_value(arg, "--fill", [this](std::string_view v) { fill_.layout = std::filesystem::path{v}; });
+      fill_given_ = true;
+    } else if (is_option(arg, "--rules")) {
+      set_value(arg, "--rules", [this](std::string_view v) { density_.rules = std::string{v}; });
+    } else if (is_option(arg, "-gds_layers")) {
+      set_value(arg, "-gds_layers", [this](std::string_view v) { fill_.gds_layers = std::string{v}; });
+    } else if (arg == "-keep") {
+      fill_.keep = true;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   // --flow-run <design dir>, --allow-external-flow and the run options
   // (m10-digital-flow task 9.10); false when `arg` is none of them.
   bool parse_flow_run_option(std::string_view arg) {
@@ -322,9 +386,10 @@ class ArgParser {
       }
       return;
     }
-    if (netlist_given_ || shuttle_given_ || block_import_given_ || !o.sources.empty() || !o.files.empty() ||
-        o.magic_mode) {
-      fail("--flow-run takes no scripts, layout files, --magic, --netlist, --shuttle or --block-import");
+    if (netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode() || !o.sources.empty() ||
+        !o.files.empty() || o.magic_mode) {
+      fail("--flow-run takes no scripts, layout files, --magic, --netlist, --shuttle, --block-import, --density, "
+           "--fill or --signoff");
       return;
     }
     if (parse_run_words()) {
@@ -395,6 +460,43 @@ class ArgParser {
     return true;
   }
 
+  // --density and --fill take no scripts, layout files, --magic, --netlist
+  // or --shuttle, and not each other; --rules needs --density, -keep and
+  // -gds_layers need --fill.
+  void check_fill() {
+    if (result_.error) {
+      return;
+    }
+    if (!density_given_ && !fill_given_) {
+      if (density_.rules || fill_.keep || fill_.gds_layers) {
+        fail("--rules needs --density; -keep and -gds_layers need --fill");
+      }
+      return;
+    }
+    const auto& o = result_.options;
+    if ((density_given_ && fill_given_) || netlist_given_ || shuttle_given_ || flow_mode() || !o.sources.empty() ||
+        !o.files.empty() || o.magic_mode) {
+      fail("--density and --fill take no scripts, layout files, --magic, --netlist, --shuttle, a flow mode "
+           "(--flow-run, --flow-results, --macro-export) or each other");
+      return;
+    }
+    const std::optional<std::filesystem::path> out =
+        netlist_.output ? std::optional{std::filesystem::path{*netlist_.output}} : std::nullopt;
+    netlist_.output.reset();
+    if (density_given_) {
+      density_.output_dir = out;
+      result_.options.density = density_;
+    } else {
+      fill_.output_dir = out;
+      result_.options.fill = fill_;
+    }
+  }
+
+  bool density_given_ = false;
+  tapeout::fill::CliDensityOptions density_;
+  bool fill_given_ = false;
+  tapeout::fill::CliFillOptions fill_;
+
   bool flow_run_given_ = false;
   bool flow_run_words_ = false;
   std::vector<std::string> flow_run_args_;
@@ -409,10 +511,11 @@ class ArgParser {
       fail("--json needs --flow-results");
       return;
     }
-    const bool other_mode = netlist_given_ || shuttle_given_ || block_import_given_ || !o.sources.empty() ||
-                            !o.files.empty() || o.magic_mode;
+    const bool other_mode = netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode() ||
+                            !o.sources.empty() || !o.files.empty() || o.magic_mode;
     if ((flow_results_given_ || macro_export_given_) && (other_mode || (flow_results_given_ && macro_export_given_))) {
-      fail("--flow-results and --macro-export take no scripts, layout files, --magic or other run modes");
+      fail("--flow-results and --macro-export take no scripts, layout files, --magic or other run modes "
+           "(--density, --fill and --signoff included)");
       return;
     }
     if (flow_results_given_) {
@@ -428,9 +531,14 @@ class ArgParser {
   bool macro_export_given_ = false;
   digital::macro::CliMacroExportOptions macro_export_;
 
+  // The tapeout modes (--density, --fill, --signoff) and the flow modes
+  // (--flow-run, --flow-results, --macro-export) exclude one another.
+  [[nodiscard]] bool tapeout_mode() const { return density_given_ || fill_given_ || signoff_given_; }
+  [[nodiscard]] bool flow_mode() const { return flow_run_given_ || flow_results_given_ || macro_export_given_; }
+
   // One operations flag at most, with no scripts, layout files, --magic,
-  // --netlist, --shuttle, --block-import or a flow mode; the script words
-  // after it are its arguments.
+  // --netlist, --shuttle, --block-import, a tapeout mode or a flow mode; the
+  // script words after it are its arguments.
   void check_ops() {
     if (result_.error) {
       return;
@@ -442,12 +550,11 @@ class ArgParser {
       return;
     }
     auto& o = result_.options;
-    const bool flow_mode = flow_run_given_ || flow_results_given_ || macro_export_given_;
-    if (ops_groups_ > 1 || netlist_given_ || shuttle_given_ || block_import_given_ || flow_mode || o.magic_mode ||
-        !o.files.empty()) {
+    if (ops_groups_ > 1 || netlist_given_ || shuttle_given_ || block_import_given_ || tapeout_mode() ||
+        flow_mode() || o.magic_mode || !o.files.empty()) {
       fail("--new-project, --crash-reports, --telemetry, --check-system and --check-updates exclude one another "
-           "and take no layout files, --magic, --netlist, --shuttle, --block-import, --flow-run, --flow-results "
-           "or --macro-export");
+           "and take no layout files, --magic, --netlist, --shuttle, --block-import, --density, --fill, "
+           "--signoff, --flow-run, --flow-results or --macro-export");
       return;
     }
     std::vector<std::string> words;
@@ -505,6 +612,8 @@ class ArgParser {
   NetlistRequest netlist_;
   bool shuttle_given_ = false;
   tapeout::shuttle::CliShuttleOptions shuttle_;
+  bool signoff_given_ = false;
+  SignoffModeOptions signoff_;
   ParsedArgs result_;
 };
 
@@ -535,6 +644,9 @@ std::string usage_text() {
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
          "                   [--zip <file>] [--draft]\n"
          "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
+         "       hefesto-cli [options] --signoff <file> [--profile <id|file>] [--out <dir>]\n"
+         "       hefesto-cli [options] --density <layout> [--rules <id>] [-o <dir>]\n"
+         "       hefesto-cli [options] --fill <layout> [-keep] [-gds_layers x99|x28] [-o <dir>]\n"
          "       hefesto-cli [options] --flow-run <design dir> --allow-external-flow [run options]\n"
          "       hefesto-cli mcp [enable|disable|status] --project <dir> ...\n"
          "                   MCP server for external agents ('hefesto-cli mcp --help')\n"
@@ -578,6 +690,11 @@ std::string usage_text() {
          "                            configuration's MACROS entry, or a LEF/GDS file)\n"
          "                            into the project's blocks/; --name <n> names it;\n"
          "                            exits 0 imported, 1 refused\n"
+         "  --density <layout>        run the PDK's density rules (--rules <id> picks a rule\n"
+         "                            set) as `density check`, writing the reports to -o <dir>\n"
+         "                            or tapeout/density/; exits 0 pass, 10 a rule fails, 1 error\n"
+         "  --fill <layout>           generate fill as `fillgen run` (-keep, -gds_layers x99|x28,\n"
+         "                            -o <dir>); exits 0, 10 a window stays below its minimum, 1\n"
          "  --flow-run <design dir>   run the user's LibreLane installation on a flow design\n"
          "                            headless; needs --allow-external-flow; run options\n"
          "                            as `flow run` (-tag, -flow, -from, -to, -skip, -only,\n"

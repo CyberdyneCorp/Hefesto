@@ -194,7 +194,7 @@ The top cell `sealring_complete` SHALL contain these instances, in this order, e
 
 Two behaviours of the reference are not reproduced, in either `magic-compat` mode:
 - The reference decides "square" by comparing the argument strings, so `1000` and `1000.0` give two side cells (Q-TAPEOUT-34).
-- For a square frame, the reference computes `iheight` from `iwidth`, adding the separation a second time (Q-TAPEOUT-33). Hefesto SHALL use `u2i(H) + separation` in both cases if the golden capture confirms that the reference ring is then open or taller than wide, and SHALL otherwise replicate the reference; the outcome is recorded with Q-TAPEOUT-33.
+- For a square frame, the reference computes `iheight` from `iwidth`, adding the separation a second time (Q-TAPEOUT-33). The golden capture confirmed that the reference ring is then open and taller than wide (TAPEOUT-SEAL-10), so Hefesto SHALL use `u2i(H) + separation` in both cases.
 
 Q-TAPEOUT-13 decides whether this assembly or IHP's KLayout PCell geometry is the default IHP ring.
 
@@ -229,11 +229,15 @@ Requested dimensions SHALL be positive. After the recipe's ring width is added, 
 
 Smaller requests SHALL be rejected with the minimum stated.
 
-With `-exact`, the `sealring generate` command SHALL keep an off-grid size as given, for parity with the reference script. For sky130 it SHALL then warn `TAPEOUT-SEALRING-004` when `dwidth ≠ 2·swidth` or `dheight ≠ 2·sheight`, naming the 5 nm quadrant misalignment (Q-TAPEOUT-12).
+With `-exact`, the `sealring generate` command SHALL keep an off-grid size as given, for parity with the reference script. For sky130 it SHALL warn `TAPEOUT-SEALRING-004` when `dwidth ≠ 2·swidth` or `dheight ≠ 2·sheight`, naming the 5 nm quadrant misalignment, with or without `-exact`: an on-grid size such as 1000.005 µm can round the two ways too (Q-TAPEOUT-12, Q-TAPEOUT-71). The geometry stays the reference's.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-12.)
+(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-12, Q-TAPEOUT-71.)
+
+#### Scenario: On-grid size with misaligned quadrants
+- **WHEN** `sealring generate sky130A 1000.005 1000` runs, in either `magic-compat` mode
+- **THEN** the ring SHALL be written as the reference writes it, and the command SHALL warn `TAPEOUT-SEALRING-004` naming `dwidth 202401 != 2*swidth 101200`
 
 #### Scenario: sky130 too small
 - **WHEN** a sky130 ring is requested for W = 20
@@ -278,7 +282,7 @@ The "wrap chip" action of requirement "sky130 seal ring placement" SHALL be offe
 - ihp-sg13g2: the lower-left corner of the padframe inside `sealring_complete`, as the assembly of requirement "IHP seal ring assembly" places it
 - gf180mcu: the ring width on each side (26 µm for wafer.space)
 
-The extent of `<top>_sealed` SHALL be the ring's outer extent. An existing `<top>_sealed` SHALL NOT be replaced unless forced. The action SHALL be one undo step.
+The extent of `<top>_sealed` SHALL be the ring's outer extent. An existing `<top>_sealed` SHALL NOT be replaced unless forced; when forced, it SHALL be deleted only after the ring has been generated, and its deletion SHALL be part of the wrap's undo step. The action SHALL be one undo step. A wrap that fails SHALL leave the session as it was: no cell deleted, no cell made, nothing recorded.
 
 Compatibility: behavioral
 
@@ -294,10 +298,20 @@ Compatibility: behavioral
 - **WHEN** the user undoes once
 - **THEN** `chip_sealed` and the ring cell created by the wrap SHALL no longer exist, and files written to disk SHALL be left in place
 
+#### Scenario: Undo a forced wrap
+- **GIVEN** a sky130 chip wrapped once, whose `chip_sealed` the user then edited
+- **WHEN** `sealring wrap -force` runs and the user undoes once
+- **THEN** the new `chip_sealed` SHALL be gone and the user's edited `chip_sealed` SHALL be back with its content, in both `magic-compat` modes
+
+#### Scenario: Failed forced wrap
+- **GIVEN** a wrapped sky130 chip and a seal ring generator whose templates are missing
+- **WHEN** `sealring wrap -force` runs
+- **THEN** it SHALL fail, the existing `chip_sealed` SHALL be kept unchanged, and no undo step SHALL be recorded
+
 ### Requirement: Seal ring command
 Hefesto SHALL provide the console command `sealring`, available in Tcl, in the desktop console and in `hefesto-cli` scripts:
 - `sealring recipes` lists the recipes available for the loaded technology, one per line: name, kind, ring width per side in µm, and whether the current program profile supplies its own ring.
-- `sealring generate <recipe> <width> [<height>] [-outer] [-separation <µm>] [-dir <path>] [-force] [-exact] [-magic]` generates the ring cell files for that recipe in `<path>` (default: the project folder, which is the session's working folder on desktop hosts) and loads the ring cell. `-outer` applies to sky130, `-separation` to ihp-sg13g2 and `-magic` to ihp-sg13g2 when Q-TAPEOUT-13 makes the PCell geometry the default.
+- `sealring generate <recipe> <width> [<height>] [-outer] [-separation <µm>] [-dir <path>] [-force] [-exact] [-magic]` generates the ring cell files for that recipe in `<path>` (default: the project folder, which is the session's working folder on desktop hosts). It writes the files only; `wrap` reads the ring cell into the session (Q-TAPEOUT-72). `-outer` applies to sky130, `-separation` to ihp-sg13g2 and `-magic` to ihp-sg13g2 when Q-TAPEOUT-13 makes the PCell geometry the default.
 - `sealring wrap [<recipe>] [-force]` runs "wrap chip" on the current top cell; the recipe defaults to the technology's only recipe.
 - `sealring find [<cell>]` returns the result of requirement "Seal ring recognition" as a Tcl list, or an empty list.
 
@@ -358,16 +372,21 @@ Compatibility: native
 - **THEN** it SHALL fail with `TAPEOUT-SEALRING-040`, stating the 50 000 µm limit, and no file SHALL be written
 
 ### Requirement: Seal ring recognition
-Hefesto SHALL recognise a seal ring in a top cell as a child instance of a cell named as a recipe's top cell (`advSeal_6um_gen`, `sealring_complete`, or the gf180mcu reference's top cell) or, for gf180mcu, as shapes on `GUARD_RING_MK` (167/5). The result SHALL give the recipe, the instance (if any), and the ring's outer and inner rectangles. Rings made by the reference scripts SHALL be recognised like Hefesto's. Fill, density and the sign-off checklist SHALL use this result (requirement "Seal ring interaction with fill, density and checks").
+Hefesto SHALL recognise a seal ring in a top cell as a child instance of a cell named as a recipe's top cell (`advSeal_6um_gen`, `sealring_complete`, or the gf180mcu reference's top cell, `sealring`). The gf180mcu Magic technology keeps no `GUARD_RING_MK` (167/5) shapes (its GDS input ignores the layer), so a gf180mcu ring is recognised by its cell, in both `magic-compat` modes (Q-TAPEOUT-198). The result SHALL give the recipe, the instance (if any), and the ring's outer and inner rectangles. Rings made by the reference scripts SHALL be recognised like Hefesto's. Fill, density and the sign-off checklist SHALL use this result (requirement "Seal ring interaction with fill, density and checks").
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-42.)
+(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-42, Q-TAPEOUT-198.)
 
 #### Scenario: Ring from the reference script
 - **GIVEN** a top cell that instantiates `advSeal_6um_gen` written by open_pdks `sky130_gen_sealring.py` for 1000 × 1000 µm
 - **WHEN** the seal ring is looked up
 - **THEN** the recipe SHALL be sky130, the outer rectangle 0 0 1012 µm 1012 µm and the inner rectangle 6 µm 6 µm 1006 µm 1006 µm
+
+#### Scenario: gf180mcu ring read from GDS
+- **GIVEN** a gf180mcuD top cell holding an instance of `sealring` read from the pinned `sealring.py`'s GDS
+- **WHEN** the seal ring is looked up
+- **THEN** the recipe SHALL be gf180mcuD and the instance that `sealring` instance; a top cell with no such instance SHALL have no ring, whatever its 167/5 shapes in the GDS
 
 ### Requirement: Seal ring DRC cleanliness
 A seal ring generated by Hefesto SHALL be as DRC-clean as the reference generator's ring for the same inputs:
