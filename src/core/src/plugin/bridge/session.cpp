@@ -6,7 +6,10 @@
 
 #include "hefesto/plugin/bridge/session.hpp"
 
+#include <utility>
+
 #include "hefesto/cmd/dispatcher.hpp"
+#include "hefesto/platform/task_executor.hpp"
 
 namespace hefesto::plugin::bridge {
 
@@ -27,6 +30,52 @@ editor::EditorState* Session::editor() const noexcept {
 bool Session::on_command_thread() const noexcept {
   const std::thread::id recorded = command_thread_.load(std::memory_order_acquire);
   return recorded != std::thread::id{} && recorded == std::this_thread::get_id();
+}
+
+bool Session::on_delegate_thread() const noexcept {
+  const std::thread::id delegate = delegate_.load(std::memory_order_acquire);
+  return delegate != std::thread::id{} && delegate == std::this_thread::get_id();
+}
+
+void Session::run_delegated(platform::TaskExecutor& executor, const std::function<void()>& work) {
+  {
+    const std::scoped_lock lock{delegate_mutex_};
+    delegated_done_ = false;
+  }
+  executor.submit([this, &work] {
+    const bool inline_run = on_command_thread();  // an inline executor: no delegate needed
+    if (!inline_run) {
+      delegate_.store(std::this_thread::get_id(), std::memory_order_release);
+    }
+    work();
+    if (!inline_run) {
+      delegate_.store(std::thread::id{}, std::memory_order_release);
+    }
+    const std::scoped_lock lock{delegate_mutex_};
+    delegated_done_ = true;
+    delegate_cv_.notify_all();
+  });
+  std::unique_lock lock{delegate_mutex_};
+  for (;;) {
+    delegate_cv_.wait(lock, [this] { return delegated_done_ || delegated_call_ != nullptr; });
+    if (delegated_call_ == nullptr) {
+      return;  // done, and no call left to serve
+    }
+    const std::function<void()>* call = std::exchange(delegated_call_, nullptr);
+    lock.unlock();
+    (*call)();
+    lock.lock();
+    served_ = true;
+    delegate_cv_.notify_all();
+  }
+}
+
+void Session::call_on_command_thread(const std::function<void()>& fn) {
+  std::unique_lock lock{delegate_mutex_};
+  served_ = false;
+  delegated_call_ = &fn;
+  delegate_cv_.notify_all();
+  delegate_cv_.wait(lock, [this] { return served_; });
 }
 
 bool Session::take_command() noexcept {

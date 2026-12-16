@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// plugin/abi: the core host functions release, has_fn and host_version
-// (openspec/changes/m13-plugins design D5). Owner: ABI.
+// plugin/abi: the core host functions release, has_fn and host_version, and
+// the test-only deprecated test_deprecated (openspec/changes/m13-plugins
+// design D5, task 3.5). Owner: ABI.
 
+#include "hefesto/plugin/abi/deprecation.hpp"
 #include "hefesto/plugin/abi/host_installers.hpp"
 #include "hefesto/version.hpp"
 
@@ -40,12 +42,20 @@ hf_status host_version_impl(hf_ctx ctx, std::uint32_t* major, std::uint32_t* min
   return HF_OK;
 }
 
+/// The test-only deprecated function (PLUGIN-VER-03): does nothing; the
+/// first call per plugin and session reports PLUGIN-DEPR-001.
+hf_status test_deprecated_impl(hf_ctx ctx) {
+  note_deprecated_call(*slot_of(ctx), "test_deprecated", "has_fn");
+  return HF_OK;
+}
+
 }  // namespace
 
 void install_host_functions(HostFunctionTable& table) {
   table.set<HF_FN_RELEASE>(&release_impl);
   table.set<HF_FN_HAS_FN>(&has_fn_impl);
   table.set<HF_FN_HOST_VERSION>(&host_version_impl);
+  table.set<HF_FN_TEST_DEPRECATED>(&test_deprecated_impl);
 }
 
 }  // namespace hefesto::plugin::abi

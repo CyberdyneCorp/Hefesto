@@ -18,6 +18,7 @@ void install_all_host_functions(HostFunctionTable& table) {
   cmd::install_host_functions(table);
   io::install_host_functions(table);
   snapshot::install_host_functions(table);
+  thread::install_host_functions(table);
 }
 
 }  // namespace hefesto::plugin::abi

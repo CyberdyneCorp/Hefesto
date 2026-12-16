@@ -6,9 +6,11 @@
 // install_host_functions in its own install.cpp, created as a no-op by
 // SCAFFOLD; the owning workstream replaces only that file. abi::
 // install_all_host_functions calls them in this order: abi, diag, manifest,
-// registry, loader, perm, bridge, cmd, io, snapshot (a later one may
-// override an earlier one's slot, which no round-1 module does). Later
-// rounds append their module here and in abi/host_installers.cpp.
+// registry, loader, perm, bridge, cmd, io, snapshot, then round 2's thread
+// (a later one may override an earlier one's slot, which none does). Later
+// rounds append their module here and in abi/host_installers.cpp; the
+// panel and overlay functions are the bridge's, over hooks in
+// bridge::Services.
 //
 // Owner: ABI (created by SCAFFOLD).
 
@@ -49,6 +51,9 @@ void install_host_functions(abi::HostFunctionTable& table);
 namespace hefesto::plugin::snapshot {
 void install_host_functions(abi::HostFunctionTable& table);
 }  // namespace hefesto::plugin::snapshot
+namespace hefesto::plugin::thread {
+void install_host_functions(abi::HostFunctionTable& table);
+}  // namespace hefesto::plugin::thread
 
 namespace hefesto::plugin::abi {
 

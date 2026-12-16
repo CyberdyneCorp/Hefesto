@@ -11,7 +11,12 @@
 // They accept plugin format ids only (a built-in id fails with
 // PLUGIN-IO-001 naming the built-in command). An import runs on the
 // command thread as one undo group, rolled back on failure; an export
-// writes `<file>.hf-tmp` and renames it over `<file>` only on HF_OK.
+// writes `<file>.hf-tmp` and renames it over `<file>` only on HF_OK. The
+// exporter runs on a background worker (Requirement "Threading rules";
+// Q-PLUGIN-51): its snapshot is taken on the command thread first
+// (Q-PLUGIN-47), and the command thread waits for it, running the
+// exporter's `run_command` calls (read-only scope and own budget,
+// Q-PLUGIN-46) on its behalf.
 // Files are opened through the command's platform file services (the
 // sandboxed file system for scripts), and the plugin never sees a path.
 //
@@ -33,6 +38,10 @@ namespace hefesto::plugin::bridge {
 class Session;
 }
 
+namespace hefesto::platform {
+class TaskExecutor;
+}
+
 namespace hefesto::plugin::io {
 class FormatRegistry;
 }
@@ -43,6 +52,8 @@ namespace hefesto::plugin::io_cmd {
 struct IoServices {
   io::FormatRegistry* formats = nullptr;
   bridge::Session* session = nullptr;
+  /// Runs exporters off the command thread; null: on the command thread.
+  platform::TaskExecutor* executor = nullptr;
 };
 
 /// Attaches (or, with nullptr, detaches) `services` to `editor`; not

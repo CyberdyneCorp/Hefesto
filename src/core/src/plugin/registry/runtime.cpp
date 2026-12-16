@@ -10,10 +10,13 @@
 #include <mutex>
 #include <utility>
 
+#include "hefesto/cmd/command_log.hpp"
 #include "hefesto/cmd/registry.hpp"
+#include "hefesto/plugin/abi/plugin_slot.hpp"
 #include "hefesto/plugin/loader/codes.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
 #include "hefesto/plugin/loader/entry.hpp"
+#include "hefesto/ui/state.hpp"
 
 namespace hefesto::plugin::registry {
 
@@ -46,6 +49,13 @@ std::map<const hefesto::cmd::CommandRegistry*, Runtime*>& links() {
   return map;
 }
 
+// The post-command update hook through which a runtime drains between
+// commands (ui::UiState::update_handlers; found again by its target type).
+struct DrainHook {
+  Runtime* runtime = nullptr;
+  void operator()(editor::EditorState& /*editor*/) const { runtime->drain(); }
+};
+
 }  // namespace
 
 struct Runtime::Record {
@@ -77,12 +87,25 @@ Runtime* runtime_for(const hefesto::cmd::CommandRegistry& registry) noexcept {
   return found == links().end() ? nullptr : found->second;
 }
 
-Runtime::Runtime(Services services, Options options) : services_(std::move(services)), options_(std::move(options)) {
+Runtime::Runtime(Services services, Options options)
+    : services_(std::move(services)),
+      options_(std::move(options)),
+      own_breadcrumbs_(services_.breadcrumbs == nullptr ? std::make_unique<MemoryBreadcrumbStore>() : nullptr),
+      breadcrumb_(services_.breadcrumbs != nullptr ? services_.breadcrumbs->bytes() : own_breadcrumbs_->bytes()),
+      threads_(services_.tasks) {
+  breadcrumb_.start_session();
   bridge_services_.session = &bridge_session_;
   bridge_services_.commands = services_.commands;
   bridge_services_.formats = &formats_;
+  bridge_services_.threads = &threads_;
+  bridge_services_.breadcrumb = &breadcrumb_;
+  bridge_services_.on_fault_limit = [this](abi::PluginSlot& slot) {
+    const std::scoped_lock lock{faulted_mutex_};
+    faulted_.push_back(slot.id);
+  };
   io_services_.formats = &formats_;
   io_services_.session = &bridge_session_;
+  io_services_.executor = &threads_.tasks().executor();
   if (!services_.factory) {
     services_.factory = default_factory();
   }
@@ -95,9 +118,11 @@ Runtime::Runtime(Services services, Options options) : services_(std::move(servi
 Runtime::~Runtime() {
   for (auto it = load_order_.rbegin(); it != load_order_.rend(); ++it) {
     if ((*it)->instance && (*it)->state == State::active) {
-      (*it)->instance->shutdown();
+      (*it)->instance->shutdown();  // its tasks are joined first (NativeInstance)
     }
   }
+  threads_.tasks().stop_all();
+  breadcrumb_.mark_clean();
   if (services_.commands != nullptr) {
     const std::scoped_lock lock{link_mutex()};
     links().erase(services_.commands);
@@ -112,15 +137,43 @@ void Runtime::attach(hefesto::cmd::Dispatcher& dispatcher, platform::Path projec
   attached_editor_ = bridge_session_.editor();
   if (attached_editor_ != nullptr) {
     io_cmd::attach(*attached_editor_, &io_services_);
+    ui::state(*attached_editor_).update_handlers.emplace_back(DrainHook{this});  // design D9: between commands
   }
 }
 
 void Runtime::detach() noexcept {
   if (attached_editor_ != nullptr) {
     io_cmd::attach(*attached_editor_, nullptr);
+    std::erase_if(ui::state(*attached_editor_).update_handlers, [this](const auto& handler) {
+      const auto* hook = handler.template target<DrainHook>();
+      return hook != nullptr && hook->runtime == this;
+    });
     attached_editor_ = nullptr;
   }
   bridge_session_.detach();
+}
+
+void Runtime::drain() {
+  const bridge::Session& session = bridge_session_;
+  if (!session.on_command_thread() || session.in_callback() || session.depth() > 0 ||
+      hefesto::cmd::ReplayedByOuterCommand::active()) {
+    return;
+  }
+  disable_faulted();
+  threads_.drain();
+}
+
+void Runtime::disable_faulted() {
+  std::vector<std::string> ids;
+  {
+    const std::scoped_lock lock{faulted_mutex_};
+    ids.swap(faulted_);
+  }
+  for (const auto& id : ids) {
+    if (find_active(id) != nullptr) {
+      (void)disable_impl(id, false);  // for this session only (Q-PLUGIN-20)
+    }
+  }
 }
 
 void Runtime::report(const hefesto::diag::Diagnostic& d) const {
@@ -382,7 +435,7 @@ void Runtime::load_one(Record& record) {
   if (!record.instance) {
     static hefesto::diag::NullSink dropped;
     auto made = services_.factory(LoadRequest{record.plugin, record.granted, services_.commands,
-                                              services_.sink != nullptr ? *services_.sink : dropped});
+                                              services_.sink != nullptr ? *services_.sink : dropped, this});
     if (!made) {
       record.state = State::failed;
       report(record, made.error());
@@ -442,11 +495,15 @@ hefesto::diag::Status Runtime::enable(std::string_view id) {
 }
 
 hefesto::diag::Status Runtime::disable(std::string_view id) {
+  return disable_impl(id, true);
+}
+
+hefesto::diag::Status Runtime::disable_impl(std::string_view id, bool store) {
   if (find_shown(id) == nullptr) {
     return hefesto::diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + std::string{id} + " is installed");
   }
   disabled_.insert(std::string{id});
-  if (services_.store_enabled) {
+  if (store && services_.store_enabled) {
     if (auto stored = services_.store_enabled(id, false); !stored) {
       return stored.error();
     }
