@@ -185,7 +185,7 @@ The registry SHALL provide at least the following tools when their commands are 
 | `place_instance` | edit | `getcell` with position and orientation, `identify` |
 | `undo`, `redo` | edit | `undo`, `redo` |
 | `save_cell` | edit | `save` |
-| `drc_check` | run | `drc check`, `drc catchup`, `drc count`, `drc listall why` |
+| `drc_check` | run | `drc check`, `drc catchup`, `drc count`, `drc listall why`; without `region`, over the cell's bounding box grown by the DRC style's halo (Q-AGENT-47) |
 | `extract` | run | `extract all`, `ext2spice` |
 | `lvs` | run | `lvs` (capability `lvs-command`) |
 | `simulate` | run | `sim` (capability `simulation-command`) |
@@ -199,7 +199,7 @@ The registry SHALL provide at least the following tools when their commands are 
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-10; docs/decisions/open-questions/AGENT.md#Q-AGENT-13)
+(Hefesto decision: docs/decisions/product.md#P-10; docs/decisions/open-questions/AGENT.md#Q-AGENT-13; docs/decisions/open-questions/AGENT.md#Q-AGENT-47)
 
 #### Scenario: Tool list of a read grant
 - **GIVEN** a grant of `read`
@@ -215,6 +215,11 @@ Compatibility: native
 - **GIVEN** sky130A is the project's technology
 - **WHEN** the client calls `tech_rules` with `{"layers":["metal1"]}` and reads `hefesto://tech/rules`
 - **THEN** the result SHALL hold a metal1 row with minimum width `"0.14"` and minimum spacing `"0.14"` as exact decimal strings in microns, each with the why-text of the loaded DRC style, and the resource SHALL give the same table
+
+#### Scenario: Default region lists edge markers
+- **WHEN** `drc_check` runs without `region` on a cell whose metal1 strip at the right edge is narrower than the width rule
+- **THEN** the listed errors SHALL include the marker outside the cell's bounding box
+- **AND** their number SHALL equal the reported count
 
 ### Requirement: Tool results equal script results
 For every tool, the result of a call SHALL equal the result of its equivalent script, the commands of its catalogue row with the same arguments, run as a Tcl script through `hefesto-cli` on the same session state:

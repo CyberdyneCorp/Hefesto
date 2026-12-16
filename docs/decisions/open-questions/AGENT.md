@@ -539,7 +539,7 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
   2. Keep the bounding box and document that `region` must be given to see edge markers.
 - Recommendation: (1). An agent fixing DRC errors needs every counted error listed.
 - Status: approved 2026-12-04 (user's standing rule of 2026-12-02: follow the recommendation; raised by round 1 of `openspec/changes/m11-agent-mcp-server`)
-- Resolution: option (1). Not implemented in round 1: the default region changes the equivalent scripts of MCP-TOOL-28..30 and the MCP-MAGIC-06 capture; scheduled for round 2 (tasks.md 7.1 note). Until then a client passes `region` to list edge markers.
+- Resolution: option (1) in both settings; implemented in round 3: `drc_check` default region grown by the DRC style's halo; goldens MCP-TOOL-28..30, a new edge-marker case, MCP-MAGIC-06 recaptured. Scenario "Default region lists edge markers" in "Tool catalogue" (both spec copies). (Round 1 left it unimplemented because the default region changes the equivalent scripts of MCP-TOOL-28..30 and the MCP-MAGIC-06 capture.)
 
 ### Q-AGENT-58: Per-PDK `confidential` mark not available yet
 - Kind: ambiguity
@@ -682,3 +682,23 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1), the recommended value, consistent with `extract`.
 - Status: approved 2026-12-05 (user's standing rule for new crafted-input resource limits in both modes, recommended value; raised by the round-2 RUN-RES workstream, task 13.2; recorded at the round-2 integration)
 - Resolution: option (1) in both settings. `mcp/tools/run/sim_tool.cpp`; row in the "MCP input limits" table; golden MCP-RUN-06 and `tests/unit/mcp/tools/run` tests.
+
+### Q-AGENT-72: How the `view_image` D20 rows are measured
+- Kind: bench method
+- Finding: `view-image-inv` measured 50.7 ms against the 50 ms target of design D20 once on the runner and passed on rerun; the median of 5 calls includes first-call costs, so one slow call moves the gated value.
+- Options:
+  1. 3 discarded warm-up calls, then gate on the median of 15 timed calls; max and p90 recorded as information; target unchanged.
+  2. Keep the median of 5 and rerun the job on failure.
+- Recommendation: (1). The row is about the steady per-call cost; a larger sample after warm-up makes the gate stable without loosening the target, and a rerun policy hides real regressions.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 plan of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). `bench/mcp/mcp_bench.py` (`view_image` rows `view-image-inv`, `view-image-1m`) and `bench/mcp/tests`; implemented by round 3 PERF (task 19.2). No product behaviour changes, so no spec requirement or per-mode test applies (design D20 method, like Q-AGENT-64).
+
+### Q-AGENT-73: How the `drc_check` callgrind D20 row is measured
+- Kind: bench method
+- Finding: Design D20 gates `drc_check` on the all-cells block at "callgrind instructions <= the `drc check; drc catchup` script + 1 %" but does not say what is counted: the whole process (including the MCP framing, JSON and registry overhead) or only the DRC functions; the tool's equivalent script is now the Q-AGENT-40/-47 form, not `drc check; drc catchup`.
+- Options:
+  1. Whole-process callgrind instructions of `hefesto-cli mcp` (initialize, open the all-cells block, `drc_check` without `region`, exit) against `hefesto-cli` running the tool's equivalent script (load; the Q-AGENT-40/-47 script) on the same GCC 14 Release build; gate ratio <= 1.01 on the runner.
+  2. Count only the DRC functions with `--toggle-collect`.
+- Recommendation: (1). It includes the MCP overhead the row is meant to bound; counting only the DRC functions would measure the same code twice.
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 plan of `openspec/changes/m11-agent-mcp-server`)
+- Resolution: option (1). `bench/mcp` (callgrind `drc_check` row, gate in `bench/mcp/gates.json`); implemented by round 3 PERF (task 19.2). No product behaviour changes, so no spec requirement or per-mode test applies (design D20 method).
