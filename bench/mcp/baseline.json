@@ -97,99 +97,104 @@
       }
     },
     "runner": {
-      "run": "49737773219",
-      "commit": "7b065c383",
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "run": "49836398521",
+      "commit": "eec969e2e",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
       "workloads": {
         "start-initialize": {
           "status": "ok",
-          "seconds": 0.0875362409999525,
-          "plain_seconds": 0.09135517499998969,
-          "ratio": 0.9581968509169008
+          "seconds": 0.10576202799984458,
+          "plain_seconds": 0.1096179179999126,
+          "ratio": 0.9648242726150746
         },
         "tools-list": {
           "status": "ok",
-          "seconds": 0.0006315160001122422
+          "seconds": 0.000659361499856459
         },
         "set-box-overhead": {
           "status": "ok",
-          "median_s": 6.477088907072357e-05,
-          "p99_s": 0.00034183588916189366,
-          "direct_s": 4.085110799996982e-06,
+          "median_s": 9.412495595415749e-05,
+          "p99_s": 0.00035199345623868793,
+          "direct_s": 5.394544099999621e-06,
           "calls": 10000
         },
         "paint-calls": {
           "status": "ok",
-          "calls_per_s": 7971.556942767376,
-          "busy_s": 1.2544600849992094,
-          "paced_wall_s": 173.28697801499993,
+          "calls_per_s": 5842.845882282416,
+          "busy_s": 1.711494741000024,
+          "paced_wall_s": 173.29253230099994,
           "calls": 10000
         },
         "paint-10k-rects": {
           "status": "ok",
-          "seconds": 0.6892789979999634,
-          "script_seconds": 0.7219417589999466,
-          "ratio": 0.9547570692610599
+          "seconds": 0.7827025770002365,
+          "script_seconds": 0.8513191950000873,
+          "ratio": 0.9193996583151824
         },
         "query-region-1m": {
           "status": "ok",
-          "seconds": 0.03848534399980963,
+          "seconds": 0.05238714900042396,
           "items": 10000,
-          "open_seconds": 4.885843569999906
+          "open_seconds": 4.314324883999689
         },
         "cancel-drc": {
           "status": "ok",
-          "median_s": 8.534000016879872e-05,
-          "max_s": 0.00017285500007346855
+          "median_s": 0.00013579500000560074,
+          "max_s": 0.00020632099995054887
         },
         "cancel-extract": {
           "status": "ok",
-          "median_s": 0.040073084999903585,
-          "max_s": 0.049338949000002685
+          "median_s": 0.025160584999866842,
+          "max_s": 0.02577339799972833
         },
         "view-image-inv": {
           "status": "ok",
-          "seconds": 0.02917499999989559,
-          "max_s": 0.04056802000013704,
-          "p90_s": 0.029392979000022024,
+          "seconds": 0.03407891999995627,
+          "max_s": 0.03533994700001131,
+          "p90_s": 0.035214537999763706,
           "warmup_s": [
-            0.0315588639998623,
-            0.030727042000080473,
-            0.028943137000169372
+            0.03864110199992865,
+            0.03800723899985314,
+            0.03385923899986665
           ],
           "calls": 15
         },
         "view-image-1m": {
           "status": "ok",
-          "seconds": 0.06146649700008311,
-          "max_s": 0.06225801000005049,
-          "p90_s": 0.06211089700013872,
+          "seconds": 0.07721554399995512,
+          "max_s": 0.08358749899980467,
+          "p90_s": 0.08160177199988539,
           "warmup_s": [
-            0.07278130500003499,
-            0.06607318099986514,
-            0.0626770649998889
+            0.07821128099976704,
+            0.07659350900030404,
+            0.07705732599970361
           ],
           "calls": 15
         },
         "peak-rss": {
           "status": "ok",
-          "bytes": 10969088,
-          "mcp_bytes": 90099712,
-          "script_bytes": 79130624
+          "bytes": 13438976,
+          "mcp_bytes": 90378240,
+          "script_bytes": 76939264
         },
         "drc-check-callgrind": {
           "status": "ok",
-          "ratio": 1.0030048633183168,
-          "mcp_instructions": 33946330754,
-          "script_instructions": 33844632260
+          "ratio": 1.0029934299120002,
+          "mcp_instructions": 33945400129,
+          "script_instructions": 33844090217
         },
         "desktop-frame-time": {
-          "status": "pending",
-          "reason": "no desktop probe (hefesto-bench-mcp-desktop needs a desktop build)"
+          "frames": 570,
+          "median_s": 0.003749069,
+          "p99_s": 0.004422812,
+          "reads_per_s": 99.90698888580228,
+          "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+          "status": "ok"
         },
         "desktop-approval-latency": {
-          "status": "pending",
-          "reason": "no desktop probe (hefesto-bench-mcp-desktop needs a desktop build)"
+          "frames": 1,
+          "latency_s": 0.019940032,
+          "status": "ok"
         }
       }
     }
