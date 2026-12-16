@@ -6,10 +6,16 @@ id = "DF-MS-04"
 area = "DIGITAL"
 capability = "digital-flow-mixed-signal"
 requirements = ["Extraction with blocks"]
-status = "pending-r3"
+status = "hand-r3"
 round = "R3"
 gate = ""
 reference = "hand oracle, and DF-MS-12"
 comparators = ["spice_canonical"]
-replay = "none"
+replay = "cli"
 requires_commands = []
+note = "Round 3: the DF-MS-12 layout built with a stored block; the expected netlist is DF-MS-12's Magic capture."
+
+[[outputs]]
+path = "expected/hand/oracle.json"
+comparator = "digital-json"
+masks = []

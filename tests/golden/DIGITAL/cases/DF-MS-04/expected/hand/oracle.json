@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "DF-MS-04",
+  "pdk": {
+    "name": "sky130A",
+    "version": "5740c4a81c42f9fe4af5ef2ee258a99151053d28",
+    "scl": "sky130_fd_sc_hd"
+  },
+  "steps": [
+    {
+      "name": "import spm without a GDS view",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "-c",
+        "block import src/final -name spm"
+      ],
+      "expect": {
+        "exit": 0,
+        "diagnostics": [
+          {
+            "code": "DIGITAL-BLOCK-004",
+            "contains": [
+              "no GDS view"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "extract top with an instance of the block",
+      "mode": "cli",
+      "args": [
+        "--no-log",
+        "--diagnostics=json",
+        "--project=project",
+        "-c",
+        "drc off; load top; block place spm 0 0 -name u_spm; box -10um 76um 1um 78um; paint metal1; label vccd1 c metal1; box -10um 2um 1um 4um; paint metal1; label vssd1 c metal1; box -10um 30um 0.5um 31um; paint metal1; label in1 c metal1; box -10um 40um 0.5um 41um; paint metal1; label in2 c metal1; box 99.5um 40um 110um 41um; paint metal1; label out1 c metal1; extract all; ext2spice hierarchy on; ext2spice blackbox on; ext2spice format ngspice; ext2spice top"
+      ],
+      "expect": {
+        "exit": 0,
+        "files": {
+          "top.spice": {
+            "sha256": "2a1afb02b23cb549934716473b2e31b7db816a9d3bf9607cf3a2a185bebfa5b4",
+            "bytes": 213
+          }
+        }
+      }
+    }
+  ],
+  "facts": {
+    "block": "spm from a run's final/ with only its LEF view: abstract, LEFview TRUE (an abstract black box)",
+    "netlist": "an empty subcircuit spm with its ports in port index order (VPWR VGND a b y) and one call Xu_spm vccd1 vssd1 in1 in2 out1 spm: byte-identical to DF-MS-12's Magic capture",
+    "transistor": "block extraction spm transistor is refused without a GDS view (DIGITAL-BLOCK-004)",
+    "unit_test": "rep_test.cpp 'Transistor-level extraction uses the full representation', 'Transistor-level extraction is refused without a GDS view'"
+  }
+}
