@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <vector>
@@ -168,6 +169,8 @@ TEST_CASE("removing uses from the back keeps the lists in order and is not quadr
   db::PlaceOptions o;
   o.link_id = false;
   for (std::size_t i = 0; i < kUses; ++i) {
+    o.transform.c = static_cast<db::Coord>(i % 500) * 10;  // spread, as a block's instances are
+    o.transform.f = static_cast<db::Coord>(i / 500) * 10;
     (void)db::place(*top, *inv, o);
   }
   REQUIRE(top->uses().size() == kUses);
@@ -175,7 +178,9 @@ TEST_CASE("removing uses from the back keeps the lists in order and is not quadr
   db::CellUse* last = top->uses()[2].get();
   REQUIRE(db::remove_use(*middle).ok());
   CHECK(top->uses()[1].get() == last);
-  CHECK(inv->instances()[1] == last);
+  CHECK(inv->instances().size() == kUses - 1);
+  CHECK(std::find(inv->instances().begin(), inv->instances().end(), middle) == inv->instances().end());
+  CHECK(inv->instances()[kUses - 3] == last);  // most recently placed first
   const auto start = std::chrono::steady_clock::now();
   bool removed = true;
   while (top->uses().size() > 1) {

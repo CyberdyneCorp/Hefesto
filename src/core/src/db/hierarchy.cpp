@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
-#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -284,9 +283,11 @@ diag::Status remove_use(CellUse& use) {
   CellDef* parent = use.parent;
   if (use.def != nullptr) {
     auto& inst = use.def->instances();
-    const auto it = std::find(inst.rbegin(), inst.rend(), &use);  // from the back, as erase_indexed_use
-    if (it != inst.rend()) {
-      inst.erase(std::next(it).base());
+    // Most recently placed first: removing the newest use, as clearing a
+    // cell does, finds it at once instead of scanning the whole list.
+    const auto it = std::find(inst.begin(), inst.end(), &use);
+    if (it != inst.end()) {
+      inst.erase(it);
     }
   }
   if (parent == nullptr) {
