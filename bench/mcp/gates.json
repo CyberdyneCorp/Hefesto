@@ -1,5 +1,5 @@
 {
-  "comment": "The D20 targets of openspec/changes/m11-agent-mcp-server/design.md, checked by bench/mcp/mcp_gate.py against a bench/mcp/mcp_bench.py result. `checks`: [field, op, value]; `machines`: where the row gates (other machines record it as information; D20: the start-up row is the M3 Pro's). `pending`: rows not measured by mcp_bench.py yet, with the reason; they are reported, never passed.",
+  "comment": "The D20 targets of openspec/changes/m11-agent-mcp-server/design.md, checked by bench/mcp/mcp_gate.py against a bench/mcp/mcp_bench.py result. `checks`: [field, op, value]; `machines`: where the row gates (other machines record it as information; D20: the start-up row is the M3 Pro's). `pending`: rows not measured by mcp_bench.py yet, with the reason; they are reported, never passed (none since round 3; a result row with status skipped or pending is a miss where it gates).",
   "workloads": {
     "start-initialize": {"target": "<= 1 s and <= 1.5 x plain hefesto-cli startup", "checks": [["seconds", "<=", 1.0], ["ratio", "<=", 1.5]], "machines": ["m3pro"]},
     "tools-list": {"target": "<= 5 ms", "checks": [["seconds", "<=", 0.005]]},
@@ -11,11 +11,10 @@
     "cancel-extract": {"target": "<= 100 ms", "checks": [["max_s", "<=", 0.1]]},
     "view-image-inv": {"target": "view_image 1,024 px of sky130_fd_sc_hd__inv_1 <= 50 ms", "checks": [["seconds", "<=", 0.05]]},
     "view-image-1m": {"target": "view_image 1,024 px of the 1,000,000-tile cell <= 500 ms", "checks": [["seconds", "<=", 0.5]]},
-    "peak-rss": {"target": "<= 32 MiB above the session without MCP", "checks": [["bytes", "<=", 33554432]]}
+    "peak-rss": {"target": "<= 32 MiB above the session without MCP", "checks": [["bytes", "<=", 33554432]]},
+    "drc-check-callgrind": {"target": "drc_check on the all-cells block: callgrind instructions of the MCP process <= the equivalent script process + 1 % (Q-AGENT-73)", "checks": [["ratio", "<=", 1.01]], "machines": ["runner"]},
+    "desktop-frame-time": {"target": "p99 frame time while a client sends 100 read calls per second <= 16.7 ms (M3 Pro; runner lavapipe frames are information)", "checks": [["p99_s", "<=", 0.0167]], "machines": ["m3pro"]},
+    "desktop-approval-latency": {"target": "approval card shown <= 1 frame after the request", "checks": [["frames", "<=", 1]]}
   },
-  "pending": {
-    "drc-check-callgrind": "drc_check on the all-cells block under callgrind against the drc check; drc catchup script + 1 %: needs the drc-bench block and valgrind; not in mcp_bench.py yet",
-    "desktop-frame-time": "p99 frame time while a client sends 100 read calls per second (<= 16.7 ms): needs the desktop endpoint (round 2 ENDPOINT, SHELL)",
-    "desktop-approval-latency": "approval card shown <= 1 frame after the request: needs the desktop endpoint and the approval card (round 2 ENDPOINT, SHELL)"
-  }
+  "pending": {}
 }
