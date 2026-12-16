@@ -11,7 +11,7 @@ stdout or stderr holding the code and every ``contains`` text), ``absent``, ``fi
 (``digital-json`` after removing the ``ignore`` members from both sides) and ``json_subset``.
 
 A case is SKIPPED, not failed, while hefesto-cli lacks the digital area: a step whose output holds
-``CMD-DISPATCH-001`` (unknown command), ``CORE-NOTIMPL-012`` (the change's not-implemented code) or an unknown
+``CMD-DISPATCH-001`` (unknown command) or an unknown
 ``--block-import`` option. ``unit`` steps are left to the unit tests of tests/unit/digital/.
 
 The DF-RUN cases (round 2) drive the scripted fake ``librelane`` (``fake_librelane/fake_librelane.py``): in step

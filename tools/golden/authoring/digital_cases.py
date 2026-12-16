@@ -1608,10 +1608,34 @@ def df_ms_10() -> DigitalCase:
     return r3_case("DF-MS-10", "DF-MS-13", ["lvs_canonical"], "unit", steps, facts, gate="G1-MAGIC")
 
 
+def df_ms_04() -> DigitalCase:
+    """A stored abstract spm placed with `block place` and extracted: the netlist DF-MS-12 captured from Magic."""
+    spice = (CASES_DIR / "DF-MS-12" / "expected" / "top.spice").read_bytes()
+    script = "; ".join(["drc off", "load top", "block place spm 0 0 -name u_spm",
+                        *_wire("-10", "76", "1", "78", "vccd1"), *_wire("-10", "2", "1", "4", "vssd1"),
+                        *_wire("-10", "30", "0.5", "31", "in1"), *_wire("-10", "40", "0.5", "41", "in2"),
+                        *_wire("99.5", "40", "110", "41", "out1"), "extract all", "ext2spice hierarchy on",
+                        "ext2spice blackbox on", "ext2spice format ngspice", "ext2spice top"])
+    steps = [cli_step("import spm without a GDS view", ["--project=project", "-c", "block import src/final -name spm"],
+                      {"exit": 0, "diagnostics": [diag("DIGITAL-BLOCK-004", "no GDS view")]}),
+             cli_step("extract top with an instance of the block", ["--project=project", "-c", script],
+                      {"exit": 0, "files": {"top.spice": {"sha256": sha256(spice), "bytes": len(spice)}}})]
+    facts = {"block": "spm from a run's final/ with only its LEF view: abstract, LEFview TRUE (an abstract black box)",
+             "netlist": "an empty subcircuit spm with its ports in port index order (VPWR VGND a b y) and one call "
+                        "Xu_spm vccd1 vssd1 in1 in2 out1 spm: byte-identical to DF-MS-12's Magic capture",
+             "transistor": "block extraction spm transistor is refused without a GDS view (DIGITAL-BLOCK-004)",
+             "unit_test": "rep_test.cpp 'Transistor-level extraction uses the full representation', 'Transistor-level "
+                          "extraction is refused without a GDS view'"}
+    files = {"input/project/hefesto.project": project_file(), "input/src/final/lef/spm.lef": text(lef_text("spm"))}
+    return r3_case("DF-MS-04", "hand oracle, and DF-MS-12", ["spice_canonical"], "cli", steps, facts, files=files,
+                   note="Round 3: the DF-MS-12 layout built with a stored block; the expected netlist is DF-MS-12's "
+                        "Magic capture.")
+
+
 RES_MS_CASES = {"DF-RES-01": df_res_01, "DF-RES-02": df_res_02, "DF-RES-03": df_res_03, "DF-RES-04": df_res_04,
                 "DF-RES-05": df_res_05, "DF-RES-06": df_res_06, "DF-RES-07": df_res_07, "DF-RES-08": df_res_08,
                 "DF-RES-09": df_res_09, "DF-RES-10": df_res_10, "DF-RES-11": df_res_11, "DF-RES-12": df_res_12,
-                "DF-RES-13": df_res_13, "DF-RES-14": df_res_14, "DF-MS-05": df_ms_05, "DF-MS-06": df_ms_06, "DF-MS-07": df_ms_07,
+                "DF-RES-13": df_res_13, "DF-RES-14": df_res_14, "DF-MS-04": df_ms_04, "DF-MS-05": df_ms_05, "DF-MS-06": df_ms_06, "DF-MS-07": df_ms_07,
                 "DF-MS-08": df_ms_08, "DF-MS-10": df_ms_10}
 
 
@@ -1629,7 +1653,6 @@ PLANNED = {
                            ["digital-json"], "", "") for n in (4, 6, 8, 9, 11, 13)},
     "DF-RES-07": ("pending-r3", "R3", "hand-made report files; the real OpenROAD .drc of the captured run",
                   ["digital-json"], "G1-LL", ""),
-    "DF-MS-04": ("pending-r3", "R3", "hand oracle, and DF-MS-12", ["spice_canonical"], "", ""),
     "DF-MS-05": ("pending-r3", "R3", "DF-MS-13", ["lvs_canonical"], "G1-MAGIC", ""),
     "DF-MS-06": ("pending-r3", "R3", "hand oracle (pin sides and order)", ["digital-json"], "", ""),
     "DF-MS-07": ("pending-r3", "R3", "hand oracle (.vh text of the spec, package tree, macro.json)",
