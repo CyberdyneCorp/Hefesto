@@ -302,6 +302,22 @@ CommandResult Impl::host_failure(std::string_view function, hf_status status) co
   return CommandResult::failure(std::move(failure));
 }
 
+namespace {
+
+// A refused registration drops the binding it created (a re-bound one stays).
+CommandResult finish_registration(Impl& impl, const std::string& key, bool existed, std::string_view function,
+                                  hf_status status) {
+  if (status == HF_OK) {
+    return CommandResult::success();
+  }
+  if (!existed) {
+    impl.bindings.erase(key);
+  }
+  return impl.host_failure(function, status);
+}
+
+}  // namespace
+
 CommandResult Impl::register_command(const Invocation& invocation) {
   const auto& w = invocation.args;
   const auto count = w.size() >= 4 ? integer(w[3]) : std::nullopt;
@@ -344,13 +360,7 @@ CommandResult Impl::register_command(const Invocation& invocation) {
   const hf_status status = host_call(*this, [&](const hf_host_api& api, hf_ctx ctx) {
     return api.register_command(ctx, &desc);
   });
-  if (status != HF_OK) {
-    if (!existed) {
-      bindings.erase(key);
-    }
-    return host_failure("register_command", status);
-  }
-  return CommandResult::success();
+  return finish_registration(*this, key, existed, "register_command", status);
 }
 
 CommandResult Impl::register_format(const Invocation& invocation) {
@@ -394,13 +404,7 @@ CommandResult Impl::register_format(const Invocation& invocation) {
     const hf_exporter_desc desc{sizeof(hf_exporter_desc), 0, format, &export_handler, &binding};
     status = host_call(*this, [&](const hf_host_api& api, hf_ctx ctx) { return api.register_exporter(ctx, &desc); });
   }
-  if (status != HF_OK) {
-    if (!existed) {
-      bindings.erase(key);
-    }
-    return host_failure("register_" + w[0], status);
-  }
-  return CommandResult::success();
+  return finish_registration(*this, key, existed, "register_" + w[0], status);
 }
 
 namespace {
