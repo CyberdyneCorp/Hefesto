@@ -134,7 +134,11 @@ struct Session {
     io.formats = &formats;
     io.session = &bridge;
     plugin::io_cmd::attach(editor, &io);
-    bridge_services = plugin::bridge::Services{&bridge, &registry, &formats, "/work", {}};
+    bridge_services = plugin::bridge::Services{};  // members by name: the round-2 ones keep their defaults
+    bridge_services.session = &bridge;
+    bridge_services.commands = &registry;
+    bridge_services.formats = &formats;
+    bridge_services.project_root = "/work";
     editor.settings.set(hefesto::app::SettingLayer::user, "plugins.script.timeLimitSeconds.org.fuzz.script", "1");
     editor.settings.set(hefesto::app::SettingLayer::user, "plugins.script.memoryLimitMiB.org.fuzz.script", "16");
   }
