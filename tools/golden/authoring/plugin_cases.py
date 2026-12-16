@@ -508,7 +508,7 @@ def hand_cases_r2() -> list[HandCase]:  # noqa: PLR0915 (a table)
                  "A plugin calls the test-only deprecated function 10 000 times in a session", SPEC,
                  ["exactly one PLUGIN-DEPR-001 for that plugin and function"],
                  PENDING.format("the test-only deprecated function (ABI)")),
-        HandCase("PLUGIN-IO-03", sdk, ["Test harness", "Importers and exporters"],
+        HandCase("PLUGIN-IO-03", sdk, ["Test harness"],
                  "hefesto-plugin-test --fuzz-importer example.rect-csv for 10 minutes", SPEC,
                  ["exit status 0: no crash, no sanitizer report, no hang",
                   "the run prints its statistics (`runs`, `accepted`, `refused`, `corpus`)"],

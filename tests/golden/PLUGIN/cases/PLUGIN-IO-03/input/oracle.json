@@ -10,7 +10,6 @@
   ],
   "replayed_by": "CTest plugin.harness.fuzz_importer (10 s smoke); the 10-minute run is a CI dispatch",
   "requirements": [
-    "Test harness",
-    "Importers and exporters"
+    "Test harness"
   ]
 }
