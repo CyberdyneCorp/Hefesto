@@ -51,7 +51,8 @@ length and order, numbers by value), except for these placeholder forms:
                                  wrote in the equivalent script); ``plot_image``'s lossless conversion
 ``{"$parity": NAME}``            the result of the equivalent script; ``mcp_client`` replaces it
                                  with the text the script printed before comparing. An unresolved
-                                 ``$parity`` is a difference.
+                                 ``$parity`` is a difference. ``{"$parity": NAME, "$as": "int"}``
+                                 is that text as an integer (a count in ``structuredContent``).
 
 ``canonicalize`` gives the masked output as canonical JSON per line (sorted keys, no spaces), the
 form ``replay`` saves and the cross-platform determinism check compares (design D17).

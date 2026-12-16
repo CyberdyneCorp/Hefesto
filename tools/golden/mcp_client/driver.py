@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from dataclasses import dataclass
 
 from compare import mcp_transcript
@@ -104,11 +105,15 @@ def expand_steps(transcript: mcp_transcript.Transcript, expand) -> mcp_transcrip
 
 
 def resolve_parity(transcript: mcp_transcript.Transcript, values: dict[str, str]) -> mcp_transcript.Transcript:
-    """The transcript with every ``{"$parity": NAME}`` replaced by ``values[NAME]``."""
+    """The transcript with every ``{"$parity": NAME}`` replaced by ``values[NAME]`` (an integer for
+    ``{"$parity": NAME, "$as": "int"}``, when the text is one)."""
     def walk(value):
         if isinstance(value, dict):
             if set(value) == {"$parity"}:
                 return values.get(value["$parity"], value)
+            if set(value) == {"$parity", "$as"} and value["$as"] == "int":
+                text = values.get(value["$parity"], "").strip()
+                return int(text) if re.fullmatch(r"-?[0-9]+", text) else value
             return {k: walk(v) for k, v in value.items()}
         if isinstance(value, list):
             return [walk(v) for v in value]
