@@ -33,6 +33,7 @@ constexpr CodeInfo kRows[] = {
 #include "plugin/cmd/codes.inc"
 #include "plugin/io/codes.inc"
 #include "plugin/snapshot/codes.inc"
+#include "plugin/script/codes.inc"
     CodeInfo{"", error, ""},  // end marker (an array needs one element); dropped by sorted_codes
 };
 
