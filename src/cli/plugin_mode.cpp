@@ -11,12 +11,14 @@
 
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/format.hpp"
+#include "hefesto/plugin/fault/codes.hpp"
 #include "hefesto/plugin/loader/builtin_table.hpp"
 #include "hefesto/plugin/manifest/manifest.hpp"
 #include "hefesto/plugin/perm/state_store.hpp"
 #include "hefesto/plugin/registry/discovery.hpp"
 #include "hefesto/plugin/registry/plugin_command.hpp"
 #include "hefesto/version.hpp"
+#include "plugin_breadcrumb_posix.hpp"
 #include "plugin_loader_posix.hpp"
 
 namespace hefesto::cli {
@@ -191,9 +193,40 @@ void bind_state_store(plugin::Services& services, plugin::perm::StateStore& stor
   services.store_enabled = [&store](std::string_view id, bool enabled) { return store_enabled(store, id, enabled); };
 }
 
+namespace {
+
+// The previous session's open breadcrumb is reported (PLUGIN-FAULT-002);
+// the store this session writes is returned (null with --no-plugins, or
+// when the file cannot be mapped: PLUGIN-FAULT-003, kept in memory).
+std::unique_ptr<plugin::BreadcrumbStore> open_breadcrumbs(const PluginCliOptions& options,
+                                                          hefesto::diag::DiagnosticSink& sink) {
+  const std::filesystem::path path = breadcrumb_path();
+  std::unique_ptr<plugin::BreadcrumbStore> store;
+  if (options.no_plugins) {
+    store = PosixBreadcrumbStore::read(path);  // read only: nothing loads, nothing is written
+  } else {
+    std::string error;
+    store = PosixBreadcrumbStore::open(path, error);
+    if (!store) {
+      sink.emit(hefesto::diag::make(plugin::fault::codes::kNoBreadcrumbFile,
+                                    "plugin breadcrumbs are kept in memory only: " + error));
+    }
+  }
+  if (store) {
+    if (const auto previous = plugin::fault::check_previous_session(*store)) {
+      sink.emit(plugin::fault::previous_session_warning(*previous));
+    }
+  }
+  return options.no_plugins ? nullptr : std::move(store);
+}
+
+}  // namespace
+
 PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSystem& files,
-                             hefesto::cmd::CommandRegistry& registry, hefesto::diag::DiagnosticSink& sink)
-    : loader_(std::make_unique<PosixNativeLoader>()),
+                             hefesto::cmd::CommandRegistry& registry, hefesto::diag::DiagnosticSink& sink,
+                             platform::TaskExecutor* tasks)
+    : breadcrumbs_(open_breadcrumbs(options, sink)),
+      loader_(std::make_unique<PosixNativeLoader>()),
       state_(std::make_unique<plugin::perm::StateStore>(files, host_app_data())) {
   if (const auto stored = state_->load(); !stored) {
     sink.emit(stored.error());  // an unreadable state.json is ignored, never overwritten silently
@@ -208,6 +241,8 @@ PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSyst
   services.builtins = plugin::loader::builtin_plugins();
   services.host_version = host_version();
   bind_state_store(services, *state_);
+  services.tasks = tasks;
+  services.breadcrumbs = breadcrumbs_.get();
   auto policy = runtime_options(options);
   runtime_ = std::make_unique<plugin::Runtime>(std::move(services),
                                                policy ? std::move(policy).value() : plugin::Options{});

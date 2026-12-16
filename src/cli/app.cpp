@@ -937,7 +937,7 @@ class Session {
   std::unique_ptr<view3d::FaceLogDisplay> face_log_;   // HEFESTO_GL_CAPTURE: the 3D window's face log
   // m13-plugins task 6.6: the session's plugin set (after the dispatcher, so
   // plugin commands leave the registry before it is destroyed).
-  PluginSession plugins_{options_.plugins, services_.files(), registry_, console_sink()};
+  PluginSession plugins_{options_.plugins, services_.files(), registry_, console_sink(), &services_.view().tasks};
 };
 
 int report_usage_error(const std::string& text, std::FILE* err) {
