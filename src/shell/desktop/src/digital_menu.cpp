@@ -22,6 +22,25 @@ MenuBarItem action(std::string_view label, std::string_view script) {
   return item;
 }
 
+MenuBarItem separator() {
+  MenuBarItem item;
+  item.kind = MenuBarItem::Kind::separator;
+  return item;
+}
+
+constexpr std::string_view kRunUnavailable =
+    "◆ DIGITAL-RUN-001 Running LibreLane is available only in the desktop app on Linux and macOS.";
+constexpr std::string_view kExportUnavailable =
+    "◆ DIGITAL-BLOCK-011 Exporting macro packages is available only in the desktop app on Linux and macOS.";
+
+MenuBarItem desktop_only(MenuBarItem item, bool ipad, std::string_view reason) {
+  if (ipad) {
+    item.enabled = false;
+    item.tooltip = std::string{reason};
+  }
+  return item;
+}
+
 }  // namespace
 
 MenuBarMenu digital_menu(const DigitalMenuInputs& inputs) {
@@ -38,9 +57,15 @@ MenuBarMenu digital_menu(const DigitalMenuInputs& inputs) {
   place.enabled = inputs.has_blocks;
   menu.items.push_back(std::move(place));
   menu.items.push_back(action("Supply…", kSupplyPanelScript));
-  MenuBarItem separator;
-  separator.kind = MenuBarItem::Kind::separator;
-  menu.items.push_back(std::move(separator));
+  menu.items.push_back(separator());
+  // Round 3: the run and results items (Q-DIGITAL-33).
+  menu.items.push_back(action("Flow Designs…", kFlowDesignsScript));
+  menu.items.push_back(action("Installations…", kFlowInstallationsScript));
+  menu.items.push_back(desktop_only(action("Run…", kFlowRunScript), inputs.ipad, kRunUnavailable));
+  menu.items.push_back(action("Runs…", kRunsWindowScript));
+  menu.items.push_back(action("Compare Runs…", kCompareRunsScript));
+  menu.items.push_back(desktop_only(action("Export Macro…", kExportMacroScript), inputs.ipad, kExportUnavailable));
+  menu.items.push_back(separator());
   MenuBarItem halo;
   halo.kind = MenuBarItem::Kind::check;
   halo.label = "Show Halo";
@@ -63,9 +88,22 @@ void add_digital_menu(MenuBarView& view, const DigitalMenuInputs& inputs) {
   view.divider = at + 1;
 }
 
+std::vector<std::pair<std::string_view, std::string_view>> digital_window_actions() {
+  return {{kBlocksPanelScript, "Blocks"},
+          {kImportBlockScript, "Import Block"},
+          {kPlaceBlockScript, "Place Block"},
+          {kSupplyPanelScript, "Supply"},
+          {kFlowDesignsScript, "Flow Designs"},
+          {kFlowInstallationsScript, "Installations"},
+          {kFlowRunScript, "Run"},
+          {kRunsWindowScript, "Runs"},
+          {kCompareRunsScript, "Compare Runs"},
+          {kExportMacroScript, "Export Macro"}};
+}
+
 bool is_digital_action(std::string_view script) {
-  return script == kBlocksPanelScript || script == kImportBlockScript || script == kPlaceBlockScript ||
-         script == kSupplyPanelScript;
+  const auto actions = digital_window_actions();
+  return std::any_of(actions.begin(), actions.end(), [script](const auto& a) { return a.first == script; });
 }
 
 }  // namespace hefesto::shell::digital

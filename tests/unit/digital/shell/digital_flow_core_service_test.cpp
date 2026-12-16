@@ -159,3 +159,92 @@ TEST_CASE("Core results service: status words", "[cap:digital-flow-results][req:
   CHECK(run_state_of("cancelled") == RunState::cancelled);
   CHECK_FALSE(run_state_of("unknown").has_value());
 }
+
+// --- round 3 (task 13.3): logs, reports and comparison on the captured LibreLane 3.0.17 spm run ---
+
+#ifdef HEFESTO_SOURCE_DIR
+namespace {
+
+/// The design folder `spm` holding the committed golden run twice (tags RUN_A and RUN_B).
+fs::path golden_design(const dt::Scratch& scratch) {
+  const fs::path run =
+      fs::path{HEFESTO_SOURCE_DIR} / "tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/spm/runs/fixture";
+  REQUIRE(fs::exists(run));
+  const fs::path spm = scratch.dir / "spm";
+  fs::create_directories(spm / "runs");
+  fs::copy(run, spm / "runs" / "RUN_A", fs::copy_options::recursive);
+  fs::copy(run, spm / "runs" / "RUN_B", fs::copy_options::recursive);
+  return spm;
+}
+
+}  // namespace
+
+TEST_CASE("Core results service: the run's logs open, page and refuse other paths",
+          "[cap:digital-flow-results][req:Log viewer]") {
+  dt::Scratch scratch;
+  const fs::path spm = golden_design(scratch);
+  hefesto::platform::LocalFileSystem files;
+  CoreFlowResultsService service{files};
+  const RunHandle run{spm.string(), "RUN_A"};
+  const auto logs = service.logs(run);
+  REQUIRE(logs.size() > 1);
+  CHECK(logs.front() == "flow.log");
+  CHECK(std::all_of(logs.begin() + 1, logs.end(), [](const std::string& l) { return l.ends_with(".log"); }));
+  std::vector<Finding> findings;
+  auto log = service.open_log(run, "flow.log", findings);
+  REQUIRE(log != nullptr);
+  CHECK(findings.empty());
+  CHECK(log->line_count() > 0);
+  const auto page = log->page(0, 5);
+  REQUIRE_FALSE(page.empty());
+  CHECK(page[0].number == 1);
+  CHECK(service.open_log(run, logs[1], findings) != nullptr);
+  CHECK(service.open_log(run, "../../etc/passwd", findings) == nullptr);
+  REQUIRE_FALSE(findings.empty());
+  CHECK(findings.back().code == "DIGITAL-RESULT-001");
+}
+
+TEST_CASE("Core results service: reports listed, read and mapped to internal units",
+          "[cap:digital-flow-results][req:Mapping results to layout]") {
+  dt::Scratch scratch;
+  const fs::path spm = golden_design(scratch);
+  hefesto::platform::LocalFileSystem files;
+  CoreFlowResultsService service{files};
+  const auto reports = service.reports(RunHandle{spm.string(), "RUN_A"});
+  const auto drc =
+      std::find_if(reports.begin(), reports.end(), [](const ReportRow& r) { return r.name == "drc.magic.rpt"; });
+  REQUIRE(drc != reports.end());
+  CHECK(drc->kind == "Magic DRC");
+  CHECK(drc->step == "64-magic-drc");
+  CHECK(service.violations(*drc).items.empty());  // the captured spm run is clean
+  // One box: 1 µm at the default 10 nm per internal unit is 100 units.
+  const std::string split = "----------------------------------------";
+  const fs::path rpt = scratch.dir / "drc.magic.rpt";
+  dt::write_file(rpt, "spm\n" + split + "\nMetal1 spacing < 0.14um (met1.2)\n" + split +
+                          "\n 1.000um 2.000um 1.500um 2.500um\n" + split + "\n[INFO] COUNT: 1\n");
+  const ViolationReport mapped =
+      service.violations(ReportRow{"drc.magic.rpt", "Magic DRC", "64-magic-drc", rpt.string()});
+  REQUIRE(mapped.items.size() == 1);
+  CHECK(mapped.items[0].category == "met1.2");
+  REQUIRE(mapped.items[0].area.has_value());
+  CHECK(*mapped.items[0].area == ViolationArea{100, 200, 150, 250});
+  CHECK(mapped.categories == std::vector<std::pair<std::string, std::size_t>>{{"met1.2", 1}});
+}
+
+TEST_CASE("Core results service: two runs compared, layout comparison not offered",
+          "[cap:digital-flow-results][req:Comparing runs]") {
+  dt::Scratch scratch;
+  const fs::path spm = golden_design(scratch);
+  hefesto::platform::LocalFileSystem files;
+  CoreFlowResultsService service{files};
+  const auto view = service.compare(spm.string(), {"RUN_A", "RUN_B"}, 0);
+  REQUIRE(view.has_value());
+  CHECK(view->tags.size() == 2);
+  REQUIRE_FALSE(view->metrics.empty());
+  CHECK(std::none_of(view->metrics.begin(), view->metrics.end(), [](const ComparisonRow& r) { return r.changed; }));
+  CHECK(view->config.empty());
+  CHECK_FALSE(view->layout_available);
+  CHECK_FALSE(service.compare(spm.string(), {"RUN_A"}, 0).has_value());
+  CHECK_FALSE(service.compare(spm.string(), {"RUN_A", "RUN_MISSING"}, 0).has_value());
+}
+#endif

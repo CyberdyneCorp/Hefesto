@@ -27,6 +27,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -269,6 +270,93 @@ struct RunSummary {
   std::vector<Finding> findings;  // unreadable files, limits
 };
 
+// --- results detail (digital-flow-results "Logs", "Report viewers", "Mapping results to layout",
+//     "Run comparison"; round 3, task 13.3) ---
+
+enum class LogLevel : std::uint8_t { info, warning, error };
+
+struct LogLineView {
+  std::uint64_t number = 0;  // 1-based
+  LogLevel level = LogLevel::info;
+  std::string text;
+
+  friend bool operator==(const LogLineView&, const LogLineView&) = default;
+};
+
+/// One opened log (results::LogView): whole below the paged threshold, a
+/// line index above it; pages are read on demand (bounded reads).
+class RunLog {
+ public:
+  RunLog() = default;
+  RunLog(const RunLog&) = delete;
+  RunLog& operator=(const RunLog&) = delete;
+  virtual ~RunLog() = default;
+  [[nodiscard]] virtual std::uint64_t line_count() = 0;
+  [[nodiscard]] virtual bool paged() const = 0;
+  /// Lines [first, first + count), 0-based, unfiltered.
+  [[nodiscard]] virtual std::vector<LogLineView> page(std::uint64_t first, std::size_t count) = 0;
+  /// Up to `max` lines from line `from` (0-based) whose level is in `levels`
+  /// (empty: all) and whose text contains `text` (empty: all).
+  [[nodiscard]] virtual std::vector<LogLineView> find(const std::vector<LogLevel>& levels, const std::string& text,
+                                                      std::uint64_t from, std::size_t max) = 0;
+  /// Re-reads the end of a growing file (follow mode); the new line count.
+  virtual std::uint64_t follow() = 0;
+};
+
+/// A report file of a run's steps.
+struct ReportRow {
+  std::string name;  // file name ("drc.magic.rpt")
+  std::string kind;  // "Magic DRC", "OpenROAD DRC", "KLayout", "antenna", "LVS"
+  std::string step;  // step directory ("53-magic-drc")
+  std::string path;  // absolute
+
+  friend bool operator==(const ReportRow&, const ReportRow&) = default;
+};
+
+/// A violation's area in the layout's internal units.
+struct ViolationArea {
+  std::int64_t x1 = 0;
+  std::int64_t y1 = 0;
+  std::int64_t x2 = 0;
+  std::int64_t y2 = 0;
+
+  friend bool operator==(const ViolationArea&, const ViolationArea&) = default;
+};
+
+struct ViolationItem {
+  std::string category;
+  std::string text;                 // "<category>: <description>"
+  std::optional<ViolationArea> area;  // nullopt: listed without a location
+
+  friend bool operator==(const ViolationItem&, const ViolationItem&) = default;
+};
+
+struct ViolationReport {
+  std::vector<ViolationItem> items;
+  std::vector<std::pair<std::string, std::size_t>> categories;  // first-appearance order, counts
+  std::vector<Finding> findings;  // DIGITAL-RESULT-001/-002/-003/-018
+};
+
+struct ComparisonRow {
+  std::string metric;
+  std::vector<std::string> values;  // per run ("" missing)
+  std::vector<std::string> deltas;  // per run: "-60 (-5.00 %) better"; "" for the baseline
+  bool changed = false;             // a run's value differs from the baseline's
+
+  friend bool operator==(const ComparisonRow&, const ComparisonRow&) = default;
+};
+
+struct ComparisonView {
+  std::vector<std::string> tags;
+  std::size_t baseline = 0;
+  std::vector<ComparisonRow> metrics;
+  std::vector<std::string> config;       // "+ KEY = v", "- KEY = v", "~ KEY: a → b"
+  std::vector<std::string> environment;  // "librelane_version: 3.0.16 → 3.0.17"
+  bool layout_available = false;        // Q-DIGITAL-29: always false in M10
+  std::string layout_notice;
+  std::vector<Finding> findings;
+};
+
 class FlowResultsService {
  public:
   virtual ~FlowResultsService() = default;
@@ -277,6 +365,41 @@ class FlowResultsService {
   /// read_results + evaluate_gates (a job of the desktop job host).
   [[nodiscard]] virtual std::optional<RunSummary> summary(const RunHandle& run) = 0;
   [[nodiscard]] virtual std::vector<MetricValue> metrics(const RunHandle& run) = 0;
+
+  // Round 3 (task 13.3); defaults keep older fakes building. Each runs on a
+  // job host worker; none starts a process.
+  /// The run's logs: "flow.log", then each step's "<step dir>/<slug>.log".
+  [[nodiscard]] virtual std::vector<std::string> logs(const RunHandle& run) {
+    (void)run;
+    return {};
+  }
+  /// Opens one of logs(); nullptr plus a finding when it cannot be read.
+  [[nodiscard]] virtual std::unique_ptr<RunLog> open_log(const RunHandle& run, const std::string& name,
+                                                         std::vector<Finding>& findings) {
+    (void)run;
+    (void)name;
+    (void)findings;
+    return nullptr;
+  }
+  [[nodiscard]] virtual std::vector<ReportRow> reports(const RunHandle& run) {
+    (void)run;
+    return {};
+  }
+  /// Reads one report and maps it onto the layout (internal units of the
+  /// session's output style); nullopt when unreadable (the finding inside).
+  [[nodiscard]] virtual ViolationReport violations(const ReportRow& report) {
+    (void)report;
+    return {};
+  }
+  /// compare_runs over `tags` of `design_dir`; `baseline` indexes `tags`.
+  [[nodiscard]] virtual std::optional<ComparisonView> compare(const std::string& design_dir,
+                                                              const std::vector<std::string>& tags,
+                                                              std::size_t baseline) {
+    (void)design_dir;
+    (void)tags;
+    (void)baseline;
+    return std::nullopt;
+  }
 };
 
 /// "succeeded", "completed with errors", "failed", "cancelled", "running", "lost".

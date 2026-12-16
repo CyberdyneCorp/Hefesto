@@ -153,6 +153,30 @@ TEST_CASE("inspector lists views with size and hash, signal and supply pins apar
   CHECK(v.metrics[1] == InspectorField{"timing__setup__ws", "3.21"});
 }
 
+TEST_CASE("inspector buttons: Reveal file gives the stored path, Open DEF view opens the block's DEF",
+          "[cap:digital-flow-block-import][req:DEF view inspection]") {
+  FakeDigitalService s;
+  s.details["spm"] = spm_detail();
+  DigitalBlockInspectorModel m(s);
+  CHECK(m.reveal_path(0).empty());  // nothing shown
+  CHECK_FALSE(m.open_def().ok);
+  REQUIRE(m.show(std::string{"spm"}));
+  CHECK(m.reveal_path(3) == "/p/blocks/spm/" + m.view()->views[3].path);
+  CHECK(m.reveal_path(99).empty());
+  CHECK(m.open_def().ok);
+  CHECK(s.def_views == std::vector<std::string>{"spm"});
+  BlockDetail no_def = spm_detail();
+  no_def.views.erase(std::remove_if(no_def.views.begin(), no_def.views.end(),
+                                    [](const ViewFile& v) { return v.view == "def"; }),
+                     no_def.views.end());
+  s.details["nodef"] = no_def;
+  REQUIRE(m.show(std::string{"nodef"}));
+  const ServiceResult refused = m.open_def();
+  CHECK_FALSE(refused.ok);
+  CHECK(refused.findings[0].code == "DIGITAL-BLOCK-002");
+  CHECK(s.def_views.size() == 1);
+}
+
 TEST_CASE("inspector lists VPWR and VGND as supply pins", "[cap:digital-flow-block-import][req:Pin mapping]") {
   FakeDigitalService s;
   s.details["spm"] = spm_detail();
@@ -193,7 +217,9 @@ TEST_CASE("Digital menu holds the R1 block items after the wrapper menus",
   CHECK(view.divider == 3);
   std::vector<std::string> labels;
   for (const MenuBarItem& i : view.menus[2].items) labels.push_back(i.label);
-  CHECK(labels == std::vector<std::string>{"Blocks", "Import Block…", "Place Block…", "Supply…", "", "Show Halo"});
+  CHECK(labels == std::vector<std::string>{"Blocks", "Import Block…", "Place Block…", "Supply…", "", "Flow Designs…",
+                                           "Installations…", "Run…", "Runs…", "Compare Runs…", "Export Macro…", "",
+                                           "Show Halo"});
   const MenuBarItem& halo = view.menus[2].items.back();
   CHECK(halo.kind == MenuBarItem::Kind::check);
   CHECK(menu_item_script(halo) == "set ::Hefesto(digital_halo) 1");
@@ -213,4 +239,28 @@ TEST_CASE("on iPad the Digital menu disables Import Block with DIGITAL-BLOCK-011
   CHECK_FALSE(import.enabled);
   CHECK(import.tooltip == "◆ DIGITAL-BLOCK-011 Importing and updating blocks is available only in the desktop app.");
   CHECK(m.items[2].enabled);  // placing stored blocks works on every platform
+}
+
+TEST_CASE("on iPad the Digital menu disables Run and Export Macro in place",
+          "[cap:digital-flow-run][req:Platform availability]") {
+  const MenuBarMenu m = digital_menu(DigitalMenuInputs{.ipad = true, .halo_shown = false, .has_blocks = true});
+  const auto item = [&m](std::string_view script) {
+    return *std::find_if(m.items.begin(), m.items.end(), [script](const MenuBarItem& i) { return i.script == script; });
+  };
+  CHECK_FALSE(item(kFlowRunScript).enabled);
+  CHECK(item(kFlowRunScript).tooltip.find("DIGITAL-RUN-001") != std::string::npos);
+  CHECK_FALSE(item(kExportMacroScript).enabled);
+  CHECK(item(kRunsWindowScript).enabled);  // browsing results works on every platform (Q-DIGITAL-1)
+  CHECK(item(kFlowDesignsScript).enabled);
+}
+
+TEST_CASE("every Digital window action is a window command name", "[cap:digital-flow-run][req:Flow commands]") {
+  const auto actions = digital_window_actions();
+  CHECK(actions.size() == 10);
+  for (const auto& [script, label] : actions) {
+    CHECK(is_digital_action(script));
+    CHECK(script.starts_with("hefesto::digital_"));
+    CHECK_FALSE(label.empty());
+  }
+  CHECK_FALSE(is_digital_action("hefesto::new_project"));
 }
