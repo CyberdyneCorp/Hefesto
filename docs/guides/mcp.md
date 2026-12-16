@@ -2,7 +2,7 @@
 
 Hefesto can serve the [Model Context Protocol](https://modelcontextprotocol.io/specification/2025-06-18) (MCP, version 2025-06-18) so that an external agent, such as Claude Code or any other MCP client, can read your layout, edit cells and run DRC, extraction and other checks through Hefesto's own commands. This guide covers turning it on, connecting clients, what they may do, and what to do when something goes wrong.
 
-The behaviour described here is specified in [`openspec/specs/agent-mcp-server/spec.md`](../../openspec/specs/agent-mcp-server/spec.md); the decisions behind it are rows Q-AGENT-7 to Q-AGENT-73 of [`docs/decisions/m11-agent-mcp-server-decision-table.md`](../decisions/m11-agent-mcp-server-decision-table.md).
+The behaviour described here is specified in [`openspec/specs/agent-mcp-server/spec.md`](../../openspec/specs/agent-mcp-server/spec.md); the decisions behind it are rows Q-AGENT-7 to Q-AGENT-77 of [`docs/decisions/m11-agent-mcp-server-decision-table.md`](../decisions/m11-agent-mcp-server-decision-table.md).
 
 > **Availability.** The headless server (`hefesto-cli mcp`), every tool below, resources with subscriptions and `--attach` are in the current build on Linux and macOS. The desktop endpoint (attaching, approval cards, desktop scratch sessions) needs the desktop app; it is not available on iPadOS. The status of each part is in the change's [`tasks.md`](../../openspec/changes/m11-agent-mcp-server/tasks.md).
 
@@ -116,6 +116,15 @@ The socket lives in a per-user directory (`$XDG_RUNTIME_DIR/hefesto/mcp/` or `~/
 ## Approval (desktop)
 
 On the desktop every `edit` or `run` call is shown before it runs, as a card above the canvas naming the client, the tool and a summary of the arguments (cell, layers, region in µm, counts), with **Allow once**, **Allow this tool for this connection** and **Deny**. Deny answers the client with `MCP-TOOL-005`; no answer within 120 s answers `MCP-TOOL-006`; later calls wait, in order, while a card is open. `read` calls never ask. With **approve without asking** in the opt-in no card is shown. Every call, approved or not, appears in the **MCP Activity** panel (time, client, tool, class, approval, outcome, duration), and the region an edit touched is highlighted on the canvas for two seconds. Headless sessions never ask: the grant is the approval.
+
+### The desktop windows
+
+- **Agent ▸ MCP Server…** opens the MCP Server window: **Enable**, the classes, **Approve without asking**, **Scratch**, the confidential acknowledgment, the attach command line with **Copy**, and the connected clients with **Disconnect** and, in scratch mode, **Review scratch**. While the server is off the window shows "MCP server: off".
+- **The approval card** shows the summary, the class, a 120 s countdown and "+n waiting" when more calls are queued, with **Allow once**, **Allow for this connection** and **Deny**. While it waits the layout takes no other input (as while a script runs), so none of your commands starts inside the agent's call; the canvas keeps drawing (Q-AGENT-74).
+- **Agent ▸ MCP Activity** opens the MCP Activity window over the audit log: search, a class filter, **Problems only**, the call list, the detail of a call with **Show region**, and **Export range**.
+- **Review scratch** lists each cell the connection changed, with the titles and bounding boxes of its copy and of your cell, an **Include** box per cell, **Apply** (the checked cells, one undo step) and **Discard**.
+
+Agent calls run between your own commands, for at most 4 ms per frame, so a burst of calls does not slow drawing (Q-AGENT-75). The MCP Server and Activity screens are separate windows rather than a sheet and a docked panel in this release (Q-AGENT-76).
 
 ## Scratch mode
 

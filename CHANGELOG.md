@@ -6,6 +6,10 @@ release notices.
 
 ## Unreleased (M11: MCP server for external agents, round 3)
 
+### Added
+
+- **The MCP server in the desktop app.** The `Agent` menu opens the MCP Server window and the MCP Activity window; `edit` and `run` calls show an approval card above the canvas (Allow once, Allow for this connection, Deny, 120 s), the region an edit touched is highlighted, and a scratch connection's cells are reviewed and applied as one undo step. The `hefesto-bench-mcp-desktop` probe measures the desktop frame time and approval latency.
+
 ### Changed
 
 - **`drc_check` without `region` lists the error markers on the cell's edge.** The default region is the cell's bounding box grown by the DRC style's halo (its largest rule distance), so a too-narrow strip at the edge, whose marker lies just outside the box, is listed as well as counted, and the listed errors add up to the reported count (Q-AGENT-47). The equivalent script grows the box the same way. Pass `region` to check a smaller area.
