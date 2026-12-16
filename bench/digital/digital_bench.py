@@ -63,13 +63,15 @@ PROJECT = {"format": "hefesto.project", "version": 1,
            "pdk": {"family": "sky130", "variant": "sky130A", "version": PDK_VERSION,
                    "libraries": ["sky130_fd_sc_hd"]}}
 TIMEOUT_S = 3600
+# Tcl's `time` (hefesto-cli's interpreter has no `clock`): the microseconds of one run of the script.
 TCL_TIMER = """proc bench_time {key script} {
-    set t0 [clock microseconds]
-    if {[catch {uplevel #0 $script} message]} {
+    set failed 0
+    set usec [lindex [time {set failed [catch {uplevel #0 $script} message]} 1] 0]
+    if {$failed} {
         puts "BENCH-ERROR $key [string map {"\\n" " "} $message]"
         return
     }
-    puts "BENCH $key [expr {([clock microseconds] - $t0) / 1e6}]"
+    puts "BENCH $key [expr {$usec / 1e6}]"
 }
 """
 
@@ -177,9 +179,15 @@ def rep_to_full(_r: Runner, inputs: dict) -> dict:
 
 
 def project_open(r: Runner, _inputs: dict) -> dict:
+    """20 stored blocks (small synthetic ones: a block's name is its LEF macro's), then the index-only open."""
     project = new_project(r.work / "p-20")
-    imports = "".join(f"block import {tcl_path(SPM_FINAL)} -name b{i:02d}\n" for i in range(1, 21))
-    r.script(project, imports)
+    imports = []
+    for i in range(1, 21):
+        name = f"b{i:02d}"
+        final = r.work / "gen" / "blocks20" / name / "final"
+        generate.write_block(final, generate.BlockPlan(name, 200, 64 * 1024))
+        imports.append(f"block import {tcl_path(final)} -name {name}\n")
+    r.script(project, "".join(imports))
     report = r.core("project-open", project, "--repeat", "5")
     if report.get("items") != 20:
         raise WorkloadError(f"project open indexed {report.get('items')} blocks, expected 20")
