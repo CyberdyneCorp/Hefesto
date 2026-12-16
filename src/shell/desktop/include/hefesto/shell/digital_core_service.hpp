@@ -32,6 +32,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -64,6 +65,11 @@ struct HashMismatch {
 [[nodiscard]] std::vector<HashMismatch> check_attachment_hashes(const std::filesystem::path& project,
                                                                 const ProgressSink& progress,
                                                                 const std::atomic<bool>& cancel);
+
+/// `units` internal units in microns as exact decimal text, the scale being
+/// `num / den` nanometres per unit ("1.005", "-0.5", "12"); at most six
+/// decimals (rounded half away from zero) when the value does not terminate.
+[[nodiscard]] std::string microns_text(std::int64_t units, std::int64_t num, std::int64_t den);
 
 /// "(x, y) and (x, y)" of DIGITAL-PLACE-001's text: the nearest grid
 /// positions below and above, in microns; empty when the text has none.
@@ -103,6 +109,13 @@ class CoreDigitalBlockService final : public DigitalBlockService {
   ServiceResult set_supply_map(const SupplyEdit& edit) override;
   [[nodiscard]] std::vector<Finding> supply_check() override;
   ServiceResult draw_strap(const StrapRequest& request) override;
+  // Round 3 (tasks 4.8 desktop part, 7.2, 7.3): `block pdn` entries, the canvas
+  // picks (selected block instance, the box centre), Reveal file, Open DEF view.
+  [[nodiscard]] std::vector<std::string> pdn_entries(std::vector<Finding>& findings) override;
+  [[nodiscard]] std::optional<std::string> selected_instance() override;
+  [[nodiscard]] std::optional<std::pair<std::string, std::string>> box_center_um() override;
+  [[nodiscard]] std::string stored_path(const std::string& block, const std::string& relative) override;
+  ServiceResult open_def_view(const std::string& block) override;
 
  private:
   struct Impl;

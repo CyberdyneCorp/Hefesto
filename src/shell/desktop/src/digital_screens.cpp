@@ -107,7 +107,9 @@ DigitalScreens::DigitalScreens(ScreenContext& ctx, Run run, Print print)
       inspector_model_(service_),
       import_model_(service_, jobs_),
       place_model_(service_),
-      supply_model_(service_) {
+      supply_model_(service_),
+      flow_(ctx, [this](const std::string& line) { return run_(line); },
+            [this](const std::string& text, bool error) { print_(text, error); }) {
   set_halo_provider(core_halo_provider(ctx.editor()));
 }
 
@@ -130,7 +132,7 @@ bool DigitalScreens::choose(std::string_view script) {
   } else if (script == kSupplyPanelScript) {
     open_supply();
   } else {
-    return false;
+    return flow_.choose(script);
   }
   return true;
 }
@@ -165,6 +167,7 @@ void DigitalScreens::sync() {
   jobs_.poll();
   close_requested();
   if (import_ && import_model_.phase() == ImportPhase::planning) refresh_import();
+  flow_.sync();
 }
 
 void DigitalScreens::close_requested() {
@@ -297,6 +300,7 @@ void DigitalScreens::build_blocks() {
   add_label(w.labels, right, ctx_);  // 1: inspector fields
   auto views = ui::Table::create();
   for (const char* h : {"View", "Corner", "Size", "SHA-256"}) views->add_column(h, 80.0F, h[0] == 'S' ? 1.0F : 0.0F, false);
+  views->on_select([this](int row) { view_row_ = row < 0 ? std::nullopt : std::optional<std::size_t>(row); });
   right.add(*views, 1.0F);
   auto pins = ui::Table::create();
   for (const char* h : {"Pin", "Direction", "Use"}) pins->add_column(h, 100.0F, 1.0F, false);
@@ -307,7 +311,32 @@ void DigitalScreens::build_blocks() {
   w.tables.push_back(std::move(list));   // 0
   w.tables.push_back(std::move(views));  // 1
   w.tables.push_back(std::move(pins));   // 2
+  build_inspector_buttons(right);        // buttons 4, 5
   w.window->set_content(root);
+}
+
+void DigitalScreens::build_inspector_buttons(ui::Box& column) {
+  Win& w = *blocks_;
+  ui::Box inspect = row_box();
+  auto reveal = ui::Button::create("Reveal file", false);  // 4: path to the console and the clipboard (Q-DIGITAL-106)
+  reveal->on_click([this] { reveal_view_file(); });
+  auto def = ui::Button::create("Open DEF view", false);  // 5
+  def->on_click([this] { report(inspector_model_.open_def()); });
+  inspect.add(*reveal);
+  inspect.add(*def);
+  column.add(inspect);
+  w.buttons.push_back(std::move(reveal));
+  w.buttons.push_back(std::move(def));
+}
+
+void DigitalScreens::reveal_view_file() {
+  const std::string path = view_row_ ? inspector_model_.reveal_path(*view_row_) : std::string{};
+  if (path.empty()) {
+    print_("Select a view row in the inspector, then Reveal file.", false);
+    return;
+  }
+  ui::set_clipboard_text(path);
+  print_("Stored file (path copied): " + path, false);
 }
 
 void DigitalScreens::refresh_blocks() {
@@ -338,6 +367,8 @@ void DigitalScreens::refresh_inspector() {
   };
   w.button(2).set_visible(offers(Representation::full));
   w.button(3).set_visible(offers(Representation::abstract));
+  w.button(4).set_enabled(view.has_value() && !view->views.empty());
+  w.button(5).set_enabled(view.has_value() && view->has_def);
 }
 
 // --- Import Block sheet (pins 3-6) -------------------------------------------------------------
@@ -634,6 +665,7 @@ void DigitalScreens::build_supply() {
   strap.add(*point, 1.0F);
   column.add(strap);
   add_label(w.labels, column, ctx_);  // 2: strap lines
+  add_label(w.labels, column, ctx_);  // 3: PDN and canvas pick lines
   ui::Box footer = row_box();
   const auto add_button = [&](std::string_view text, bool primary, std::function<void()> click) {
     auto b = ui::Button::create(text, primary);
@@ -653,12 +685,38 @@ void DigitalScreens::build_supply() {
     report(supply_model_.apply());
     refresh_supply();
   });
+  build_supply_picks(footer);  // buttons 3-5
   column.add(footer);
   column.set_accessible_name("Supply");
   w.inputs.push_back(std::move(layer));
   w.inputs.push_back(std::move(point));
   w.tables.push_back(std::move(table));
   w.window->set_content(column);
+}
+
+void DigitalScreens::build_supply_picks(ui::Box& footer) {
+  Win& w = *supply_;
+  const auto add = [&](std::string_view text, std::function<void()> click) {
+    auto b = ui::Button::create(text, false);
+    b->on_click(std::move(click));
+    footer.add(*b);
+    w.buttons.push_back(std::move(b));
+  };
+  add("Copy PDN entries", [this] {  // 3
+    const std::string text = supply_model_.pdn_text();
+    if (!text.empty()) ui::set_clipboard_text(text);
+    refresh_supply();
+  });
+  add("Use selection", [this] {  // 4: the canvas pick of the instance (the selected block instance)
+    if (supply_model_.use_selection()) rebuild_supply_pickers();
+    refresh_supply();
+  });
+  add("Use box centre", [this] {  // 5: the canvas pick of the rail point
+    if (supply_model_.use_box_point()) {
+      supply_->inputs.at(1)->set_text(supply_model_.strap().x_um + " " + supply_model_.strap().y_um);
+    }
+    refresh_supply();
+  });
 }
 
 void DigitalScreens::rebuild_supply_pickers() {
@@ -706,6 +764,7 @@ void DigitalScreens::refresh_supply() {
   w.label(0).set_text(supply_model_.has_edits() ? supply_model_.map_command() : supply_model_.strap_command());
   w.label(1).set_text(joined(supply_model_.check_lines()));
   w.label(2).set_text(joined(supply_model_.strap_lines()));
+  w.label(3).set_text(joined(supply_model_.pdn_lines()));
   w.button(1).set_enabled(supply_model_.can_draw_strap());
   w.button(2).set_enabled(supply_model_.has_edits());
 }

@@ -139,6 +139,27 @@ class FakeDigitalService final : public DigitalBlockService {
     return strap_result;
   }
 
+  // Round 3: PDN entries, canvas picks, Reveal file, Open DEF view.
+  std::vector<std::string> pdn;
+  std::vector<Finding> pdn_warnings;
+  std::optional<std::string> picked;
+  std::optional<std::pair<std::string, std::string>> box_centre;
+  std::vector<std::string> def_views;
+
+  std::vector<std::string> pdn_entries(std::vector<Finding>& findings) override {
+    findings.insert(findings.end(), pdn_warnings.begin(), pdn_warnings.end());
+    return pdn;
+  }
+  std::optional<std::string> selected_instance() override { return picked; }
+  std::optional<std::pair<std::string, std::string>> box_center_um() override { return box_centre; }
+  std::string stored_path(const std::string& block, const std::string& relative) override {
+    return "/p/blocks/" + block + "/" + relative;
+  }
+  ServiceResult open_def_view(const std::string& block) override {
+    def_views.push_back(block);
+    return {};
+  }
+
   [[nodiscard]] std::size_t plan_count() {
     const std::lock_guard lock(mutex_);
     return plan_requests.size();

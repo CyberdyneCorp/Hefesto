@@ -107,11 +107,26 @@ InspectorView inspector_view(const BlockDetail& detail) {
 
 bool DigitalBlockInspectorModel::show(const std::optional<std::string>& block) {
   view_.reset();
+  block_.reset();
   if (!block) return true;
   const std::optional<BlockDetail> detail = service_.block_info(*block);
   if (!detail) return false;
   view_ = inspector_view(*detail);
+  block_ = block;
   return true;
+}
+
+std::string DigitalBlockInspectorModel::reveal_path(std::size_t row) const {
+  if (!view_ || !block_ || row >= view_->views.size()) return {};
+  return service_.stored_path(*block_, view_->views[row].path);
+}
+
+ServiceResult DigitalBlockInspectorModel::open_def() {
+  if (!view_ || !block_ || !view_->has_def) {
+    return ServiceResult{false, {Finding{"DIGITAL-BLOCK-002", Severity::error,
+                                         "Block " + block_.value_or("") + " has no def view."}}};
+  }
+  return service_.open_def_view(*block_);
 }
 
 }  // namespace hefesto::shell::digital
