@@ -1454,7 +1454,7 @@ jobs:
       - name: Self-tests (authored DIGITAL cases up to date, fixture tools)
         run: |
           python3 -I tools/golden/authoring/digital_cases.py --check
-          cd tools/golden && python3 -m unittest tests.test_librelane_fixtures tests.test_digital_json -v
+          cd tools/golden && python3 -m unittest tests.test_librelane_fixtures tests.test_librelane_live tests.test_digital_json -v
       - name: Free disk space for the image (about 1.5 GB compressed)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
@@ -1542,6 +1542,100 @@ jobs:
           gh pr create --base "$GITHUB_REF_NAME" --head "$branch" \
             --title "golden: LibreLane 3.0.17 fixtures and catalogue (G1-LL, run ${GITHUB_RUN_ID})" \
             --body "Outputs of the librelane-fixtures job (m10-digital-flow task 6.3, Q-DIGITAL-32): the pruned spm and spm-user_project_wrapper runs on sky130A (PRUNED.txt in each run), assets/digital/librelane-3.0.17-{variables,steps}.json, from ${IMAGE_REF}. SHA256SUMS are in the run's artifact; a second dispatch must give the same sums. Review only; merged by a maintainer."
+
+      # The live cases (m10-digital-flow task 6.5, design D16; tools/golden/librelane_fixtures/live.py): hefesto-cli
+      # launches LibreLane 3.0.17 in the pinned image (librelane_in_image.sh: a native installation, no network, the
+      # design and PDK folders mounted at their own paths) on the PDK above in the ciel layout. DF-RUN-15: the
+      # Classic flow on spm, status succeeded and final/metrics.json equal to the fixture's within the live
+      # tolerance. DF-MS-09: the ldo package of hefesto-cli --macro-export in the SPM_example design of
+      # spm-user_project_wrapper (MACROS entry and instance), status succeeded, Magic DRC and Netgen LVS 0.
+      # Artifact librelane-live (results, run logs, metrics).
+      - name: Build hefesto-cli (live cases)
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev rsync
+          python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+          cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+          cmake --build --preset linux-release --target hefesto-cli
+          df -h /
+      - name: Live set-up (PDK store layout, installation, designs)
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
+        env:
+          HOME: ${{ github.workspace }}/.librelane/home
+        shell: bash
+        run: |
+          mkdir -p librelane-live .librelane/home .librelane/live
+          variant="$(python3 tools/golden/librelane_fixtures/live.py hefesto-pdk --root .librelane/pdk)"
+          echo "LIVE_VARIANT=$variant" >> "$GITHUB_ENV"
+          build/linux-release/src/cli/hefesto-cli --no-log -c "flow install add live native \
+            $PWD/tools/golden/librelane_fixtures/librelane_in_image.sh -env LIBRELANE_IMAGE=$IMAGE_REF; \
+            puts [flow install list]" 2>&1 | tee librelane-live/install.txt
+          rsync -a --exclude runs --exclude .hefesto .librelane/work/spm/ .librelane/live/spm/
+          rsync -a --exclude runs --exclude .hefesto --exclude config-tut.json \
+            .librelane/work/spm-user_project_wrapper/ .librelane/live/ms09/
+      - name: DF-RUN-15 (Classic flow on spm through hefesto-cli --flow-run)
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
+        env:
+          HOME: ${{ github.workspace }}/.librelane/home
+        shell: bash
+        run: |
+          status=0
+          build/linux-release/src/cli/hefesto-cli --no-log --pdk-root="$PWD/.librelane/pdk" \
+            --flow-run .librelane/live/spm --allow-external-flow -tag live -pdk sky130A -scl sky130_fd_sc_hd \
+            > librelane-live/df-run-15.log 2>&1 || status=$?
+          echo "hefesto-cli --flow-run exit status: $status" | tee -a librelane-live/df-run-15.log
+          tail -n 30 librelane-live/df-run-15.log
+          python3 tools/golden/librelane_fixtures/live.py check-run15 .librelane/live/spm/runs/live \
+            "$FIXTURES/spm/runs/fixture/final" | tee librelane-live/DF-RUN-15.json
+      - name: DF-MS-09 (the ldo package in a spm-user_project_wrapper variant)
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
+        env:
+          HOME: ${{ github.workspace }}/.librelane/home
+        shell: bash
+        run: |
+          cli="$PWD/build/linux-release/src/cli/hefesto-cli"
+          python3 tools/golden/librelane_fixtures/live.py ldo-cell .librelane/live/ldo --variant-dir "$LIVE_VARIANT"
+          (cd .librelane/live/ldo && "$cli" --no-log -T sky130A --macro-export ldo pkg) 2>&1 | tee librelane-live/ldo-export.log
+          find .librelane/live/ldo/pkg -type f | sort | tee -a librelane-live/ldo-export.log
+          cp -R .librelane/live/ldo/pkg librelane-live/ldo-package
+          python3 tools/golden/librelane_fixtures/live.py ms09-variant .librelane/live/ms09 .librelane/live/ldo/pkg/ldo
+          status=0
+          "$cli" --no-log --pdk-root="$PWD/.librelane/pdk" --flow-run .librelane/live/ms09 --allow-external-flow \
+            -tag live -pdk sky130A -scl sky130_fd_sc_hd > librelane-live/df-ms-09.log 2>&1 || status=$?
+          echo "hefesto-cli --flow-run exit status: $status" | tee -a librelane-live/df-ms-09.log
+          tail -n 30 librelane-live/df-ms-09.log
+          python3 tools/golden/librelane_fixtures/live.py check-ms09 .librelane/live/ms09/runs/live \
+            | tee librelane-live/DF-MS-09.json
+      - name: Live cases summary
+        if: ${{ !cancelled() && env.IMAGE_REF != '' }}
+        shell: bash
+        run: |
+          for design in spm ms09; do
+            run=".librelane/live/$design/runs/live"
+            mkdir -p "librelane-live/$design"
+            for f in hefesto-run.json flow.log error.log warning.log final/metrics.json resolved.json; do
+              [ -f "$run/$f" ] && cp "$run/$f" "librelane-live/$design/$(echo "$f" | tr / _)"
+            done
+            [ -s "$run/error.log" ] && { echo "::warning::$design error.log"; tail -n 40 "$run/error.log"; }
+          done
+          {
+            echo '### Live cases (m10-digital-flow task 6.5)'
+            echo '```'
+            cat librelane-live/DF-RUN-15.json librelane-live/DF-MS-09.json 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 -c 'import json, sys; sys.exit(0 if all(json.load(open(f))["pass"] for f in sys.argv[1:]) else 1)' \
+            librelane-live/DF-RUN-15.json librelane-live/DF-MS-09.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: librelane-live
+          path: librelane-live/
+          if-no-files-found: ignore
+          retention-days: 30
 
   # MCP-SDK-01..08 (openspec/changes/m11-agent-mcp-server design D16, task 14.5; gate G1-SDK): hefesto-cli mcp
   # driven by the reference MCP Python SDK ([tools.mcp-python-sdk] in tools/golden/pins.toml; CI-only, never
