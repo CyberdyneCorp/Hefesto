@@ -33,6 +33,13 @@ release notices.
 - **Detach view no longer opens the "· 3D" window behind the main window** on the first press after the menu bar or panel drags were used.
 - **macOS: no memory growth per rendered frame** from Raven's wake-up event (a backport of Raven's fix).
 
+## Unreleased (M10: digital flow, round 3)
+
+### Added
+
+- **Digital-flow contributor guide and notices.** `docs/contributing/digital-flow.md` describes the digital-flow areas, owners and hooks, the scripted fake `librelane`, the CI-only LibreLane fixture job, how a LibreLane version joins the tested set, golden replay, fuzz targets and benchmarks. `THIRD_PARTY_NOTICES.md` lists the LibreLane 3.0.17 data Hefesto carries (the bundled variable catalogue and step lists, Apache-2.0) and the LibreLane example fixtures used by the tests.
+- **Planned for this round** (adjusted when the round is integrated): the run progress view and the results, logs, violations, compare and Export Macro screens on the desktop; supply maps that follow a block instance when it is renamed or deleted; extraction with blocks; the live LibreLane cases in CI; and the digital-flow performance baselines.
+
 ## Unreleased (M10: digital flow, round 2)
 
 ### Added
