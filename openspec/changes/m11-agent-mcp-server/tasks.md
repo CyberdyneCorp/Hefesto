@@ -191,7 +191,8 @@ How this plan runs:
 - [x] 16.2 (R1) `fuzz_mcp_uri` registered (task 8.3). Verify the nightly job lists it.
   - As landed (round 1, branch m11-agent-mcp-server-round1-core), partly: `fuzz_mcp_uri` is registered conditionally in `tests/fuzz/CMakeLists.txt`; the nightly job runs it once RES adds the source and its corpus.
   - Integration (round 1, branch m11-agent-mcp-server-round1): `fuzz_mcp_uri` ran in the same nightly dispatch 47408911865 for 601 s (397,085 runs) with no finding.
-- [ ] 16.3 (R4) Every D17 target 10 minutes in the nightly job with no finding. Verify the run id in the exit table.
+- [x] 16.3 (R4) Every D17 target 10 minutes in the nightly job with no finding. Verify the run id in the exit table.
+  - As landed (round 3, EXIT): nightly dispatch 49695343865 on branch `m11-agent-mcp-server-round3-exit` ran every D17 target for 601 s with no finding: `fuzz_mcp_arguments` 21,415 runs (shard 1), `fuzz_mcp_framing` 3,422,024 (shard 2), `fuzz_mcp_json` 6,673,564 (shard 3), `fuzz_mcp_messages` 97,465 (shard 4), `fuzz_mcp_uri` 358,636 (shard 5). Recorded in the roadmap's exit table. The run itself ended cancelled: with 93 targets each shard has 12, over the 150-minute job timeout, and two targets of other changes reported findings (`fuzz_flow_config` deadly signal, `fuzz_lvs_verilog` 10 s timeout); both are reported to their owners, not MCP findings.
 
 ## 17. DESIGN and SHELL (R2)
 
