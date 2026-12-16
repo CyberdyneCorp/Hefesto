@@ -50,6 +50,17 @@ class ValueText {
     return out;
   }
 
+  // Move-only: root_ points into strings_ and lists_, so a copy would point
+  // into the original's storage. (libstdc++'s deque move constructor is not
+  // noexcept, so a copyable ValueText was copied, not moved, when a
+  // std::vector<ValueText> grew, leaving the copies' trees dangling.)
+  ValueText() = default;
+  ValueText(const ValueText&) = delete;
+  ValueText& operator=(const ValueText&) = delete;
+  ValueText(ValueText&&) = default;
+  ValueText& operator=(ValueText&&) = default;
+  ~ValueText() = default;
+
   [[nodiscard]] const hf_value* root() const noexcept { return &root_; }
 
   static hf_value make(std::int32_t kind) noexcept {
