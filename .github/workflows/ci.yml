@@ -584,7 +584,8 @@ jobs:
         include:
           # Oldest supported GCC and Clang (hefesto-platform-targets "Supported toolchains").
           # It also restores the three xschem sets, so the PDK schematic tests run on one leg (m8 task 12.1).
-          - { name: linux-x64-gcc-11, os: ubuntu-22.04, cc: gcc-11, cxx: g++-11, preset: ci-linux, xschem: true }
+          # It builds with -g1 (line tables only): with full -g its ~3,100 targets fill the runner's 120 GB at link time.
+          - { name: linux-x64-gcc-11, os: ubuntu-22.04, cc: gcc-11, cxx: g++-11, preset: ci-linux, xschem: true, debug_level: '-g1' }
           - { name: linux-x64-clang-14, os: ubuntu-22.04, cc: clang-14, cxx: clang++-14, preset: ci-linux, network: true }
           # Newest GCC and Clang shipped on the runner image. Bump together with the image.
           # Both build the desktop shell and renderer, so Raven and the Vulkan code compile with GCC and Clang.
@@ -780,11 +781,15 @@ jobs:
       - name: Fetch the Magic reference sources (sparse, pinned)
         run: python3 scripts/fetch_pdk.py magic-ref
 
+      # matrix.debug_level lowers the debug info on a leg whose build outgrows the runner's disk; the
+      # optimisation level and the tests are unchanged.
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: >-
+          cmake --preset ${{ matrix.preset }}
+          ${{ matrix.debug_level && format('-DCMAKE_C_FLAGS_RELWITHDEBINFO="-O2 {0} -DNDEBUG" -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 {0} -DNDEBUG"', matrix.debug_level) || '' }}
 
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        run: cmake --build --preset ${{ matrix.preset }} && df -h / && du -sh build/${{ matrix.preset }}
 
       # Licence boundary of the simulation engine (openspec/changes/m9-lvs-simulation design D2): no ngSpice_
       # symbol outside the adapter plugin and libngspice-hefesto, no release binary but hefesto-simd loading the
