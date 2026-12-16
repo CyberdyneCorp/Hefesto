@@ -242,6 +242,18 @@ void set_no_edit(editor::EditorState& editor, const std::vector<std::string>& ce
   }
 }
 
+// HEFESTO_BLOCK_OF on the subcells of `top`'s full representation (hook
+// H3 names the block when one is edited); a subcell shared with an earlier
+// block keeps that block's name.
+void tag_subcells(editor::EditorState& editor, const std::vector<std::string>& cells, const std::string& top) {
+  for (const std::string& name : cells) {
+    db::CellDef* cell = editor.cells.find(name);
+    if (cell != nullptr && name != top && cell->properties().find(kBlockOfProperty) == nullptr) {
+      db::set_property(*cell, kBlockOfProperty, db::PropertyValue{top});
+    }
+  }
+}
+
 // The GDS read (in Magic's frame) and the LEF annotation of the full representation.
 diag::Status read_full(editor::EditorState& editor, BlockStore& store, const BlockRecord& record, db::CellDef& top,
                        const platform::Path& path) {
@@ -277,6 +289,9 @@ diag::Outcome<bool> build_full(editor::EditorState& editor, BlockStore& store, B
   const std::vector<std::string> cells = summary.value().hierarchy(record.name);
   set_no_edit(editor, cells, record.name, false);
   const diag::Status read = read_full(editor, store, record, top, path);
+  if (read) {
+    tag_subcells(editor, cells, record.name);
+  }
   set_no_edit(editor, cells, record.name, true);
   if (!read) {
     return read.error();
@@ -289,11 +304,16 @@ diag::Outcome<bool> build_full(editor::EditorState& editor, BlockStore& store, B
   return true;
 }
 
-void finish_top(editor::EditorState& editor, const BlockRecord& record, db::CellDef& top, Representation active) {
-  db::set_property(top, kBlockProperty, db::PropertyValue{record.name});
+// LEFview on the top cell unless it is extracted at transistor level.
+void put_lef_view(const BlockRecord& record, db::CellDef& top, Representation active) {
   const bool transistor = active == Representation::full && record.manifest->extraction == Extraction::transistor;
   db::set_property(top, kLefViewProperty,
                    transistor ? std::nullopt : std::optional<db::PropertyValue>{db::PropertyValue{std::string{"TRUE"}}});
+}
+
+void finish_top(editor::EditorState& editor, const BlockRecord& record, db::CellDef& top, Representation active) {
+  db::set_property(top, kBlockProperty, db::PropertyValue{record.name});
+  put_lef_view(record, top, active);
   top.flags().available = true;
   top.flags().no_edit = true;
   db::recompute_bbox(top, true);
@@ -463,6 +483,68 @@ diag::Status build_representation(editor::EditorState& editor, BlockRecord& reco
   }
   finish_top(editor, record, *top, active.value());
   record.active = active.value();
+  return diag::Done{};
+}
+
+namespace {
+
+// The manifest of `record` with `extraction`, written before the record changes.
+diag::Status persist_extraction(BlockStore& store, BlockRecord& record, Extraction extraction) {
+  if (record.manifest->extraction == extraction) {
+    return diag::Done{};
+  }
+  Manifest updated = *record.manifest;
+  updated.extraction = extraction;
+  if (!record.dir.empty()) {
+    if (auto written = store.files().write_atomic(record.dir / std::string{kManifestFile}, write_manifest(updated));
+        !written) {
+      return diag::make(codes::kBadManifest, "Could not write the manifest of block " + record.name + ".");
+    }
+  }
+  record.manifest = std::move(updated);
+  return diag::Done{};
+}
+
+// LEFview of a loaded block's top cell after its extraction changed.
+void refresh_lef_view(editor::EditorState& editor, const BlockRecord& record) {
+  db::CellDef* top = editor.cells.find(record.name);
+  if (top == nullptr) {
+    return;
+  }
+  const bool no_edit = top->flags().no_edit;
+  top->flags().no_edit = false;  // set_property ignores read-only cells
+  put_lef_view(record, *top, record.active);
+  top->flags().no_edit = no_edit;
+}
+
+}  // namespace
+
+diag::Status set_extraction(editor::EditorState& editor, std::string_view block, Extraction extraction) {
+  BlockStore& store = block_store(editor);
+  BlockRecord* record = store.find(block);
+  if (record == nullptr || !record->manifest) {
+    return record != nullptr && record->error
+               ? *record->error
+               : diag::make(codes::kBadName, "no block named " + std::string{block} + " in the project");
+  }
+  if (extraction == Extraction::transistor && first_file(*record->manifest, "gds") == nullptr) {
+    diag::Diagnostic refused = diag::make(codes::kAbstractOnly,
+                                          "block " + record->name +
+                                              " has no GDS view: transistor-level extraction needs the full "
+                                              "representation, so the block stays an abstract black box");
+    refused.severity = diag::Severity::error;  // a refusal (Q-DIGITAL-99); the code's default is a warning
+    return refused;
+  }
+  if (auto persisted = persist_extraction(store, *record, extraction); !persisted) {
+    return persisted;
+  }
+  if (!record->loaded) {
+    return diag::Done{};  // the load builds the top cell with the new setting
+  }
+  if (extraction == Extraction::transistor && record->active != Representation::full) {
+    return set_representation(editor, block, Representation::full);
+  }
+  refresh_lef_view(editor, *record);
   return diag::Done{};
 }
 

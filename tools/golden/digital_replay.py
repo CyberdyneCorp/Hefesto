@@ -49,7 +49,7 @@ from compare import compare_bytes  # noqa: E402
 
 REPO = HERE.parents[1]
 CASES = REPO / "tests" / "golden" / "DIGITAL" / "cases"
-SKIP_MARKERS = ("CMD-DISPATCH-001", "CORE-NOTIMPL-012", "unknown option '--block-import'",
+SKIP_MARKERS = ("CMD-DISPATCH-001", "unknown option '--block-import'",
                 "unknown option \"--block-import\"", "unknown option '--flow-run'")
 FAKE_LIBRELANE = HERE / "fake_librelane" / "fake_librelane.py"
 WAIT_SECONDS = 120

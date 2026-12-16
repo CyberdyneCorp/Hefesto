@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -73,9 +74,23 @@ struct AttachmentInfo {
 /// corners in byte order, files in order); empty when it is unavailable.
 [[nodiscard]] std::vector<AttachmentInfo> block_attachments(const BlockStore& store, std::string_view block);
 
+/// The piece size of the attachment hash: a file on the local disk is
+/// hashed in pieces of this size, so verifying a large attachment (a GDS
+/// or SPEF of hundreds of megabytes) holds one piece in memory.
+inline constexpr std::size_t kAttachmentHashChunk = std::size_t{64} << 10U;
+
+/// SHA-256 (64 lower-case hex digits) of the file `path` of at most
+/// `max_bytes` bytes. On the local file system the file is read in
+/// kAttachmentHashChunk pieces; any other file system (an in-memory one,
+/// which already holds the bytes) reads it whole. PLATFORM-IO-001 when it
+/// cannot be read or is longer than `max_bytes`.
+[[nodiscard]] diag::Outcome<std::string> attachment_sha256(platform::FileSystem& fs, const platform::Path& path,
+                                                           std::uint64_t max_bytes);
+
 /// verify_attachments for one block. Reads only (no store change), so the
 /// desktop job host runs it off the UI thread. A file over the view-file
-/// limit is not read; it is reported as not verified.
+/// limit is not read; it is reported as not verified. Files are hashed
+/// with attachment_sha256 (bounded memory).
 [[nodiscard]] std::vector<diag::Diagnostic> verify_block_attachments(BlockStore& store, std::string_view block);
 
 /// Where the DEF inspection finds the PDK's LEFs: the PDK variant folder

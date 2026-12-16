@@ -184,3 +184,101 @@ TEST_CASE("Entries of missing instances are dropped at load with a note",
   CHECK(supply_property(*s.top) == "{u_spm {VPWR vdda1}}");
   CHECK_FALSE(digital::prune_supply_maps(*s.top));
 }
+
+// --- hook H6 (round 3, tasks.md 5.3): the commands that rename and delete
+// instances carry the supply map with them, in their own undo step. Native:
+// undone with magic-compat ON (where Magic undoes no property) and OFF.
+
+TEST_CASE("identify moves the supply map entry and undo restores it",
+          "[cap:digital-flow-mixed-signal][req:Supply hookup]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    PlaceSession s{compat};
+    (void)supply_instance(s, "sup_ren");
+    REQUIRE(s.run("block supply map u_spm VPWR vdda1").ok());
+    REQUIRE(s.run("select cell u_spm").ok());
+    s.settle();
+    const auto renamed = s.run("identify u_core");
+    INFO(digital::test::texts(renamed));
+    REQUIRE(renamed.ok());
+    CHECK(supply_property(*s.top) == "{u_core {VPWR vdda1}}");
+    CHECK(digital::effective_supply_map(*s.top, "u_core").at("VPWR") == "vdda1");
+    REQUIRE(s.run("undo").ok());
+    CHECK(db::find_use(*s.top, "u_spm") != nullptr);
+    CHECK(supply_property(*s.top) == "{u_spm {VPWR vdda1}}");
+    REQUIRE(s.run("redo").ok());
+    CHECK(db::find_use(*s.top, "u_core") != nullptr);
+    CHECK(supply_property(*s.top) == "{u_core {VPWR vdda1}}");
+  }
+}
+
+TEST_CASE("delete drops the supply map entry and undo restores it",
+          "[cap:digital-flow-mixed-signal][req:Supply hookup]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    PlaceSession s{compat};
+    (void)supply_instance(s, "sup_del");
+    REQUIRE(s.run("block supply map u_spm VPWR vdda1").ok());
+    REQUIRE(s.run("select cell u_spm").ok());
+    s.settle();
+    const auto deleted = s.run("delete");
+    INFO(digital::test::texts(deleted));
+    REQUIRE(deleted.ok());
+    REQUIRE(db::find_use(*s.top, "u_spm") == nullptr);
+    CHECK(supply_property(*s.top).empty());
+    REQUIRE(s.run("undo").ok());
+    CHECK(db::find_use(*s.top, "u_spm") != nullptr);
+    CHECK(supply_property(*s.top) == "{u_spm {VPWR vdda1}}");
+    REQUIRE(s.run("redo").ok());
+    CHECK(supply_property(*s.top).empty());
+  }
+}
+
+TEST_CASE("an instance without a supply map entry changes no property",
+          "[cap:digital-flow-mixed-signal][req:Supply hookup]") {
+  PlaceSession s;
+  (void)supply_instance(s, "sup_none");
+  (void)supply_instance(s, "sup_other", "u_other");
+  REQUIRE(s.run("block supply map u_other VPWR vdda1").ok());
+  REQUIRE(s.run("select cell u_spm").ok());
+  REQUIRE(s.run("identify u_core").ok());
+  REQUIRE(s.run("select cell u_core").ok());
+  REQUIRE(s.run("delete").ok());
+  CHECK(supply_property(*s.top) == "{u_other {VPWR vdda1}}");
+}
+
+TEST_CASE("Supply map entries of missing instances are dropped when the cell loads",
+          "[cap:digital-flow-mixed-signal][req:Supply hookup]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    std::string saved;
+    {
+      PlaceSession s{compat};
+      (void)supply_instance(s, "sup_load");
+      s.top->set_file_path("/work/top");
+      REQUIRE(s.run("block supply map u_spm VPWR vdda1").ok());
+      s.editor.search_paths.path = {"/work"};
+      REQUIRE(s.run("save").ok());
+      auto text = s.services.view().files.read("/work/top.mag");
+      REQUIRE(text.ok());
+      saved = text.value();
+    }
+    // The file as another tool left it: an entry for an instance it no longer has.
+    const std::string_view kept = "{u_spm {VPWR vdda1}}";
+    const auto at = saved.find(kept);
+    REQUIRE(at != std::string::npos);
+    saved.replace(at, kept.size(), "{u_gone {VPWR x}} {u_spm {VPWR vdda1}}");
+    PlaceSession again{compat};
+    again.block("sup_load", db::Rect{0, 0, 1000, 1000}, digital::test::spm_ports());
+    REQUIRE(again.services.view().files.create_directories("/work").ok());
+    REQUIRE(again.services.view().files.write_atomic("/work/stale.mag", saved).ok());
+    again.editor.search_paths.path = {"/work"};
+    const auto r = again.run("load stale");
+    INFO(digital::test::texts(r));
+    REQUIRE(r.ok());
+    db::CellDef* top = again.editor.cells.find("stale");
+    REQUIRE(top != nullptr);
+    CHECK(supply_property(*top) == "{u_spm {VPWR vdda1}}");  // pruned at load, before any read of the map
+    CHECK_FALSE(top->flags().modified);
+  }
+}
