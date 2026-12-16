@@ -17,6 +17,7 @@
 #include "hefesto/plugin/perm/state_store.hpp"
 #include "hefesto/plugin/registry/discovery.hpp"
 #include "hefesto/plugin/registry/plugin_command.hpp"
+#include "hefesto/plugin/script/script_plugin.hpp"
 #include "hefesto/version.hpp"
 #include "plugin_breadcrumb_posix.hpp"
 #include "plugin_loader_posix.hpp"
@@ -240,6 +241,13 @@ PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSyst
   services.roots = host_roots();
   services.builtins = plugin::loader::builtin_plugins();
   services.host_version = host_version();
+  // Script plugins: the bridge, editor and settings come from the session
+  // the Runtime is attached to (SCRIPT, script::make_factory).
+  plugin::script::Host script_host;
+  script_host.files = &files;
+  script_host.app_data = host_app_data();
+  script_host.developer_mode = options.developer_mode;
+  services.script_factory = plugin::script::make_factory(std::move(script_host));
   bind_state_store(services, *state_);
   services.tasks = tasks;
   services.breadcrumbs = breadcrumbs_.get();

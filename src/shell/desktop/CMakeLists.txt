@@ -298,5 +298,7 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/mcp_sheet_model.cpp)
 
 # M13 (openspec/changes/m13-plugins design D7, task 6.5, LOADER): the POSIX
-# native-plugin loader shared with hefesto-cli.
-target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp)
+# native-plugin loader shared with hefesto-cli; the crash breadcrumb file
+# (FAULT, Q-PLUGIN-21) the desktop's plugin start-up maps the same way.
+target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp
+                                             ${PROJECT_SOURCE_DIR}/src/cli/plugin_breadcrumb_posix.cpp)

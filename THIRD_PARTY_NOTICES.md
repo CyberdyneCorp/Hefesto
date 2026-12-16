@@ -169,6 +169,9 @@ archive at configure time, and each patch file says why it exists:
   the new 0 it starts a missing variable from when the increment is not an integer. Without it,
   `incr nosuchvar notanint` leaks that object (Tcl 8.6.16). It is dropped once the pinned release
   contains an upstream fix.
+- `0003-alloc-accounting.patch` (`generic/tclCkalloc.c`, `tclAlloc.c`, `tclThreadAlloc.c`,
+  `tclExecute.c`, `tclBasic.c`, `tclInt.h`): Hefesto's own patch: per-thread allocation accounts
+  for script plugins' memory limits (Q-PLUGIN-27); not meant for upstream.
 
 ```text
 This software is copyrighted by the Regents of the University of
