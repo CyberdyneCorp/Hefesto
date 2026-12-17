@@ -94,10 +94,13 @@ void MainWindow::build_m4() {
       ctx_, [this](const std::string& line) { return run_script_action(line); });
   // Captures and smoke runs show the main window alone (no first-launch sheet).
   if (!capture_mode_) ops_screens_->start();
+  sealring_dialog_ = std::make_unique<SealRingDialog>(  // M13 seal ring task 11.2
+      ctx_, [this](const std::string& line) { return run_script_action(line); });
   refresh_menu_bar();
 }
 
 void MainWindow::teardown_m4() {
+  sealring_dialog_.reset();  // M13 seal ring task 11.2
   editor::EditorState& editor = ctx_.core.editor();
   if (consent_host_ != nullptr) {
     editor.script.events.remove(*consent_host_);
@@ -158,6 +161,7 @@ void MainWindow::refresh_m4() {
   refresh_m10_plot_route();  // M10 tasks 13.2, 13.3
   refresh_m10_digital();     // M10 digital flow tasks 7.2, 7.3
   if (ops_screens_) ops_screens_->sync();
+  if (sealring_dialog_) sealring_dialog_->sync();  // M13 seal ring task 11.2
   refresh_declined();
 }
 
@@ -210,6 +214,10 @@ void MainWindow::choose_menu_item(std::size_t menu, std::size_t entry) {
   if (choose_m10_plot_route_item(item)) return;  // M10: Export Image…, Maze Router
   if (choose_m10_digital_item(item)) return;     // M10: the Digital menu's windows
   if (ops_screens_ && ops_screens_->choose(item.script)) return;  // New Project…, Privacy & Updates…
+  if (item.script == kSealRingScript && sealring_dialog_) {  // M13: Tapeout > Seal Ring…
+    sealring_dialog_->open();
+    return;
+  }
   // A PDK's menu text runs as a script (S-01); Magic's own wrapper items as GUI actions.
   (void)run_script_action(menu_item_script(item), item.pdk ? cmd::Origin::script : cmd::Origin::gui);
 }

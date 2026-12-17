@@ -19,7 +19,9 @@
 #include <utility>
 #include <vector>
 
+#include "hefesto/db/transform.hpp"
 #include "hefesto/tapeout/sealring/gf180/gf180.hpp"
+#include "hefesto/tapeout/sealring/place/place.hpp"
 #include "hefesto/ui/state.hpp"
 #include "reference_data.hpp"
 #include "sealring_fixture.hpp"
@@ -66,6 +68,25 @@ std::string gds_of(double w, double h, gf::StreamSpan* span = nullptr) {
     *span = written.value();
   }
   return bytes;
+}
+
+
+// The pinned gf180mcuD technology in the console, as its magicrc loads it
+// (`scalegrid 1 10`, `tech load`), with magic -dnull's layout window.
+void load_pinned_gf180(test::Console& c) {
+  const auto variant = hefesto::test::pinned_gf180mcud();
+  REQUIRE(variant.has_value());
+  const platform::Path magic{"/pdk/gf180mcuD/libs.tech/magic"};
+  platform::LocalFileSystem disk;
+  for (const std::string_view name : {"gf180mcuD.tech", "gf180mcuD-cifout.tech", "gf180mcuD-cifin.tech",
+                                      "gf180mcuD-drc.tech", "gf180mcuD-extract.tech"}) {
+    auto text = disk.read(*variant / "libs.tech/magic" / std::string{name});
+    REQUIRE(text.ok());
+    REQUIRE(c.fs().write_atomic(magic / std::string{name}, text.value()).ok());
+  }
+  (void)c.editor.windows.open_frame(nullptr);
+  REQUIRE(c.run("scalegrid 1 10").ok());
+  REQUIRE(c.run("tech load " + (magic / "gf180mcuD.tech").string()).ok());
 }
 
 }  // namespace
@@ -181,25 +202,14 @@ TEST_CASE("gds write copies the gf180mcu ring's vendor GDS", "[cap:tapeout-seal-
   // Q-TAPEOUT-301 (a), both modes: the ring cell is a GDS-backed vendor view
   // with no paint; `gds write` of the pinned gf180mcuD technology copies its
   // structure body verbatim, with the 1 nm database unit of Hefesto's stream.
-  const auto variant = hefesto::test::pinned_gf180mcud();
-  if (!variant) {
+  if (!hefesto::test::pinned_gf180mcud()) {
     SKIP("the pinned gf180mcuD data set is not in .cache/pdks");
   }
   for (const bool compat : {true, false}) {
     INFO("magic-compat " << compat);
     test::Console c{"gf180mcuD", false};
     c.compat(compat);
-    const platform::Path magic{"/pdk/gf180mcuD/libs.tech/magic"};
-    platform::LocalFileSystem disk;
-    for (const std::string_view name : {"gf180mcuD.tech", "gf180mcuD-cifout.tech", "gf180mcuD-cifin.tech",
-                                        "gf180mcuD-drc.tech", "gf180mcuD-extract.tech"}) {
-      auto text = disk.read(*variant / "libs.tech/magic" / std::string{name});
-      REQUIRE(text.ok());
-      REQUIRE(c.fs().write_atomic(magic / std::string{name}, text.value()).ok());
-    }
-    (void)c.editor.windows.open_frame(nullptr);  // magic -dnull's layout window
-    REQUIRE(c.run("scalegrid 1 10").ok());
-    REQUIRE(c.run("tech load " + (magic / "gf180mcuD.tech").string()).ok());
+    load_pinned_gf180(c);
     REQUIRE(c.run("sealring generate gf180mcuD 100 100 -outer -dir /r").ok());
     const std::string mag = c.file("/r/sealring.mag");
     CHECK(mag.find("rect ") == std::string::npos);  // no paint
@@ -217,5 +227,41 @@ TEST_CASE("gds write copies the gf180mcu ring's vendor GDS", "[cap:tapeout-seal-
     CHECK(out.find(body) != std::string::npos);
     // UNITS (0.001, 1e-9) of Hefesto's stream appear in the written library.
     CHECK(out.find(ring.substr(46, 20)) != std::string::npos);
+  }
+}
+
+TEST_CASE("Wrap a wafer.space chip", "[cap:tapeout-seal-ring][req:Wrap chip for every recipe][req:Native gf180mcu seal ring]") {
+  // Round 3 (task 8.1): a 3880 x 5070 um gf180mcuD chip wrapped with the
+  // native ring (26 um on each side, the wafer.space slot): the die is
+  // 3932 x 5122 um and the chip sits at (26, 26) um, in both modes.
+  if (!hefesto::test::pinned_gf180mcud()) {
+    SKIP("the pinned gf180mcuD data set is not in .cache/pdks");
+  }
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    test::Console c{"gf180mcuD", false};
+    c.compat(compat);
+    load_pinned_gf180(c);
+    REQUIRE(c.run("load chip").ok());
+    REQUIRE(c.run("box 0um 0um 3880um 5070um").ok());
+    REQUIRE(c.run("paint metal1").ok());
+    const cmd::CommandResult r = c.run("sealring wrap gf180mcuD");
+    INFO(test::first_code(r) << ": " << test::first_text(r));
+    REQUIRE(r.ok());
+    const db::CellDef* sealed = c.editor.cells.find("chip_sealed");
+    REQUIRE(sealed != nullptr);
+    const double nm = sr::place::nm_per_unit(c.editor);
+    const auto u = [nm](double v) { return static_cast<db::Coord>(v / nm); };
+    bool chip_at_26 = false;
+    for (const auto& use : sealed->uses()) {
+      if (use->def != nullptr && use->def->name() == "chip") {
+        chip_at_26 = use->transform == db::translation(u(26000), u(26000));
+      }
+    }
+    CHECK(chip_at_26);
+    const auto found = sr::place::find_seal_ring(c.editor, *sealed);
+    REQUIRE(found.has_value());
+    CHECK(found->recipe == "gf180mcuD");
+    CHECK(found->outer == db::Rect{0, 0, u(3932000), u(5122000)});
   }
 }
