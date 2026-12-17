@@ -417,7 +417,15 @@ sign-off adapters land; none of them can make a package `ready`.
   the stub fill port's `ensure`; same rule as 001.
 - `TAPEOUT-SHUTTLE-003`: `sign-off checklist not available in this build`.
   The stub sign-off port reports every profile check `not-run` with
-  `ready = false` and this reason (Q-TAPEOUT-25).
+  `ready = false` and this reason (Q-TAPEOUT-25). Since round 3 the sign-off port of
+  `shuttle export` and `hefesto-cli --shuttle` is the checklist adapter
+  (Q-TAPEOUT-330, -331), so 003 comes only from the stub ports.
+
+Round 3 (Q-TAPEOUT-332): in a `shuttle export` session whose technology has
+a seal-ring generator (sky130, ihp-sg13g2 with the PDK templates), the
+seal-ring adapter also answers `TAPEOUT-SHUTTLE-001` with `seal ring: ...`
+when it cannot place the generated ring in the assembled top; the
+generator's own `TAPEOUT-SEALRING-*` errors pass through unchanged.
 
 ### Profiles
 
