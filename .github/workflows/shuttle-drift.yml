@@ -38,6 +38,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Report
+        shell: bash
         run: |
           mkdir -p drift
           python3 -I tools/golden/shuttle_drift.py --work "$RUNNER_TEMP/programs" --json drift/drift.json \
