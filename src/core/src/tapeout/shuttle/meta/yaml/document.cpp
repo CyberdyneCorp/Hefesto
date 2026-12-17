@@ -10,6 +10,8 @@
 // Owner: META.
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -215,6 +217,32 @@ diag::Status Document::set(const Path& path, const Scalar& value) {
   }
   edited_ = true;
   return diag::Done{};
+}
+
+namespace {
+
+std::optional<std::int64_t> decimal_integer(std::string_view text) {
+  const std::string_view digits = text.starts_with('-') ? text.substr(1) : text;
+  if (digits.empty() || digits.size() > 18 ||
+      !std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+    return std::nullopt;
+  }
+  return std::stoll(std::string{text});
+}
+
+}  // namespace
+
+Scalar typed_scalar(const Node* existing, std::string_view text) {
+  if (existing != nullptr && existing->kind == NodeKind::scalar && existing->style != ScalarStyle::plain) {
+    return Scalar::string(text);
+  }
+  if (text == "true" || text == "false") {
+    return Scalar::of(text == "true");
+  }
+  if (const auto value = decimal_integer(text)) {
+    return Scalar::of(*value);
+  }
+  return Scalar::string(text);
 }
 
 std::string write(const Document& document) {
