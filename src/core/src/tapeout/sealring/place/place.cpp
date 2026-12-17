@@ -287,7 +287,12 @@ diag::Outcome<GeneratedRing> generate_ring(const Recipe& recipe, const RingReque
                                            const editor::EditorState& editor, sky130::GenerationHost& host,
                                            const CancelToken& cancel) {
   if (recipe.kind == Kind::native_gf180) {
-    return gf180::generate_gf180(request, *editor.technology, host, cancel);
+    // The die from this recipe's band (a program profile may have set it).
+    RingRequest die = request;
+    die.outer = true;
+    die.width = outer_side(recipe, request, request.width);
+    die.height = outer_side(recipe, request, request.height);
+    return gf180::generate_gf180(die, *editor.technology, host, cancel);
   }
   const sky130::PdkPaths pdk = sky130::pdk_paths_for(*editor.technology);
   if (pdk.magic_dir.empty()) {
