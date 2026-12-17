@@ -9,7 +9,7 @@ Reads the JSON shuttle_bench.py wrote and checks the D15 targets:
              (gds write + lef write of the same top); wall time <= 1.0 s (M3 Pro target, information
              on another machine);
   cf-export  the same ratio against gds + lef + def write; peak RSS of the export <= 1.2 x the peak
-             RSS of `gds write` alone;
+             RSS of those three writes in one session (Q-TAPEOUT-338; `gds write` alone is reported);
   hash       200 MB copied and hashed at >= 300 MB/s;
   zip        200 MB archived at >= 50 MB/s;
   validate   `shuttle validate` <= 200 ms;
@@ -61,11 +61,14 @@ def instruction_check(name: str, rows: dict, recorded: int | None) -> tuple[str,
 
 
 def rss_check(rows: dict) -> tuple[str, bool] | None:
-    if "export" not in rows or "gds" not in rows:
+    """Q-TAPEOUT-338: against the views' peak (gds + lef + def write); `gds write` alone for information."""
+    if "export" not in rows or "views" not in rows:
         return None
-    export, gds = rows["export"]["peak_rss"], rows["gds"]["peak_rss"]
-    return f"cf-export: peak RSS {export / 2**20:.1f} MiB = {export / gds:.2f} x gds write (<= {RSS_RATIO})", \
-        export <= gds * RSS_RATIO
+    export, views = rows["export"]["peak_rss"], rows["views"]["peak_rss"]
+    gds = rows.get("gds", {}).get("peak_rss")
+    alone = f", {export / gds:.2f} x gds write alone (information)" if gds else ""
+    return (f"cf-export: peak RSS {export / 2**20:.1f} MiB = {export / views:.2f} x the views (<= {RSS_RATIO}){alone}",
+            export <= views * RSS_RATIO)
 
 
 def wall_check(name: str, rows: dict, gated: bool) -> tuple[str, bool] | None:

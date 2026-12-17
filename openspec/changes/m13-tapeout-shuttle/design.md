@@ -235,7 +235,7 @@ Comparator `package_tree` (new): compares a package's sorted file list and per-f
 | Workload | Target |
 |---|---|
 | Tiny Tapeout sky130A 1x1 digital tile (≈ 20 000 shapes), `shuttle export` with the stub sign-off port | ≤ 1.0 s wall on the M3 Pro; callgrind instructions ≤ 1.10 × (GDS write + LEF write of the same top) |
-| ChipFoundry wrapper with 500 000 rectangles | ≤ 1.10 × the sum of its GDS, LEF and DEF writes (callgrind); peak RSS ≤ 1.2 × the GDS write alone |
+| ChipFoundry wrapper with 500 000 rectangles | ≤ 1.10 × the sum of its GDS, LEF and DEF writes (callgrind); peak RSS ≤ 1.2 × that of the GDS, LEF and DEF writes in one session (Q-TAPEOUT-338; was: the GDS write alone) |
 | Manifest hashing of a 200 MB package | ≥ 300 MB/s on the M3 Pro |
 | `.zip` of a 200 MB package | ≥ 50 MB/s on the M3 Pro |
 | `shuttle validate` of the Tiny Tapeout package | ≤ 200 ms |
@@ -322,4 +322,4 @@ All approved 2026-12-02 under the user's standing rule of 2026-12-02 (follow the
 - PERF (task 12.1): `bench/shuttle/shuttle_bench.py` and `shuttle_gate.py` (D15 workloads; instruction ratios on the runner, M3 Pro wall-time targets reported elsewhere), the `shuttle-bench` job appended to `perf.yml`, the ADDED requirement "Shuttle export throughput" of `hefesto-performance`.
 - INTEGRATION (task 11.3, Q-TAPEOUT-335): `.github/workflows/shuttle-drift.yml` and `tools/golden/shuttle_drift.py`.
 - PROFILE (task 11.2, Q-TAPEOUT-336): the PDK catalog has no `programs` index on main; `CatalogProfileSource` is a later item.
-- Decisions raised: Q-TAPEOUT-330 to -337, approved 2026-12-17 under the standing rule.
+- Decisions raised: Q-TAPEOUT-330 to -338, approved 2026-12-17 under the standing rule.

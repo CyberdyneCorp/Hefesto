@@ -13,7 +13,7 @@ and, with --callgrind, callgrind instructions). Workloads:
                `gds write` + `lef write` of the same top (the views alone);
   cf-export    a ChipFoundry `user_project_wrapper` holding 500 000 rectangles (an array of
                5 000 instances of a 100-rectangle cell): `shuttle export chipfoundry-caravel`
-               against `gds write` + `lef write` + `def write`; peak RSS against `gds write` alone;
+               against `gds write` + `lef write` + `def write`; peak RSS against those writes (Q-TAPEOUT-338);
   hash         the tt-export package with a 200 MB `docs/info.md` copied in: the extra cost of
                copying and hashing it (MANIFEST.sha256);
   zip          the same with `-zip`: the extra cost of the archive;
@@ -21,7 +21,7 @@ and, with --callgrind, callgrind instructions). Workloads:
   profiles     `shuttle profiles` (every built-in profile read and validated).
 
 Gates (shuttle_gate.py): tt-export instructions <= 1.10 x the views; cf-export instructions
-<= 1.10 x its views and peak RSS <= 1.2 x `gds write` alone; hash >= 300 MB/s; zip >= 50 MB/s;
+<= 1.10 x its views and peak RSS <= 1.2 x the views' (Q-TAPEOUT-338); hash >= 300 MB/s; zip >= 50 MB/s;
 validate <= 200 ms; profiles <= 20 ms. The wall-time targets are set for the M3 Pro; on the CI
 runner they are recorded, and the gate applies the recorded baseline + 2 % once one is recorded
 (baseline.json), the D15 targets until then (instruction ratios always).
@@ -80,19 +80,19 @@ def tech_dir(pdk_root: Path) -> Path:
 
 
 def preamble(tech: Path) -> str:
-    return f"tech load {tech / 'sky130A.tech'} -noprompt\ndrc off\nsnap internal\n"
+    return f"tech load {tech / 'sky130A.tech'} -noprompt\ndrc off\n"
 
 
 def tt_layout() -> str:
-    """`tt_um_bench`: 20 000 met1/met2 rectangles inside the 1x1 tile, in internal units (5 nm)."""
+    """`tt_um_bench`: 20 000 met1/met2 rectangles inside the 1x1 tile (161 x 111.52 um), in microns."""
     return ("load tt_um_bench\n"
             "for {set i 0} {$i < 100} {incr i} {\n"
             "  for {set j 0} {$j < 100} {incr j} {\n"
-            "    set x [expr {200 + $i * 300}]\n    set y [expr {200 + $j * 200}]\n"
-            "    box $x $y [expr {$x + 100}] [expr {$y + 60}]\n    paint metal1\n"
-            "    box $x [expr {$y + 100}] [expr {$x + 60}] [expr {$y + 160}]\n    paint metal2\n"
+            "    set x [expr {2.0 + $i * 1.5}]\n    set y [expr {2.0 + $j * 1.0}]\n"
+            "    box ${x}um ${y}um [expr {$x + 0.5}]um [expr {$y + 0.3}]um\n    paint metal1\n"
+            "    box ${x}um [expr {$y + 0.5}]um [expr {$x + 0.3}]um [expr {$y + 0.8}]um\n    paint metal2\n"
             "  }\n}\n"
-            "box 0 0 32200 22304\nproperty FIXED_BBOX {0 0 32200 22304}\nselect clear\n")
+            "box 0um 0um 161um 111.52um\nproperty FIXED_BBOX [box values]\nselect clear\n")
 
 
 def cf_layout() -> str:
@@ -100,13 +100,13 @@ def cf_layout() -> str:
     return ("load unit\n"
             "for {set i 0} {$i < 10} {incr i} {\n"
             "  for {set j 0} {$j < 10} {incr j} {\n"
-            "    box [expr {$i * 40}] [expr {$j * 40}] [expr {$i * 40 + 20}] [expr {$j * 40 + 20}]\n"
+            "    box [expr {$i * 2.0}]um [expr {$j * 2.0}]um [expr {$i * 2.0 + 1.0}]um [expr {$j * 2.0 + 1.0}]um\n"
             "    paint metal1\n"
             "  }\n}\n"
             "load user_project_wrapper\n"
-            "box 0 0 400 400\ngetcell unit\nidentify u\n"
+            "box 0um 0um 20um 20um\ngetcell unit\n"
             "array 50 100\n"
-            "box 0 0 20000 40000\nproperty FIXED_BBOX {0 0 20000 40000}\nselect clear\n")
+            "box 0um 0um 2920um 3520um\nproperty FIXED_BBOX [box values]\nselect clear\n")
 
 
 def info_yaml() -> str:
@@ -191,7 +191,7 @@ def callgrind_instructions(path: Path) -> int | None:
 
 def run_script(cli: str, script: Path, cwd: Path, callgrind: bool) -> Run:
     out_file = cwd / (script.stem + ".callgrind")
-    argv = [cli, "--no-log", "--magic", "-dnull", "-noconsole", "-norc", str(script)]
+    argv = [str(Path(cli).resolve()), "--no-log", "--magic", "-dnull", "-noconsole", "-norc", str(script)]
     if callgrind:
         argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", *argv]
     env = dict(os.environ, HEFESTO_STATE_DIR=str(cwd / (script.stem + ".state")))
@@ -237,6 +237,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--callgrind", action="store_true", help="also count instructions (valgrind on the PATH)")
     parser.add_argument("--machine-name", default="runner")
     parser.add_argument("--json")
+    parser.add_argument("--work", help="keep the scripts, logs and packages in this directory")
     args = parser.parse_args(argv)
     if args.repeat < 1:
         parser.error("--repeat must be at least 1")
@@ -251,7 +252,8 @@ def main(argv: list[str]) -> int:
         print(f"shuttle_bench: {error}", file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory(prefix="hefesto-shuttle-bench-") as tmp:
-        work = Path(tmp)
+        work = Path(args.work).resolve() if args.work else Path(tmp)
+        work.mkdir(parents=True, exist_ok=True)
         write_project(work / "proj-small", big=False)
         write_project(work / "proj-big", big=True)
         write_cf_project(work / "proj-cf")

@@ -68,8 +68,9 @@ class GateTest(unittest.TestCase):
         self.assertIn("tt-export: 1,050 instructions, baseline 1,000 + 2 %", rows)
         self.assertFalse(rows["tt-export: 1,050 instructions, baseline 1,000 + 2 %"])
 
-    def test_rss_above_1_2_times_gds_fails(self):
-        bad = report(**{"cf-export": {"base": row(rss=1), "views": row(rss=1), "gds": row(rss=100),
+    def test_rss_above_1_2_times_the_views_fails(self):
+        # Q-TAPEOUT-338: the views' peak (gds + lef + def), not gds write alone.
+        bad = report(**{"cf-export": {"base": row(rss=1), "views": row(rss=100), "gds": row(rss=10),
                                       "export": row(rss=121)}})
         failed = [text for text, ok in GATE.checks(bad, {}) if not ok]
         self.assertTrue(any("peak RSS" in text for text in failed), failed)

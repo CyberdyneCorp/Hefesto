@@ -90,7 +90,7 @@ How this plan runs:
 
 ## 12. PERF (R3)
 
-- [ ] 12.1 `bench/shuttle/` workloads and the `shuttle-bench` job of `perf.yml` (design D15); the ADDED "Shuttle export throughput" requirement of `hefesto-performance` (append-only). Verify a dispatch run within the targets and the baselines recorded. **Round 3 (2026-12-17):** `bench/shuttle/shuttle_bench.py`, `shuttle_gate.py`, `baseline.json` (empty until recorded) and their unit tests; the `shuttle-bench` job appended to `perf.yml`; "Shuttle export throughput" added to `hefesto-performance`. Dispatch 50028710508; the baseline is recorded from its artifact (`shuttle_gate.py --record`).
+- [ ] 12.1 `bench/shuttle/` workloads and the `shuttle-bench` job of `perf.yml` (design D15); the ADDED "Shuttle export throughput" requirement of `hefesto-performance` (append-only). Verify a dispatch run within the targets and the baselines recorded. **Round 3 (2026-12-17):** `bench/shuttle/shuttle_bench.py`, `shuttle_gate.py`, `baseline.json` (empty until recorded) and their unit tests; the `shuttle-bench` job appended to `perf.yml`; "Shuttle export throughput" added to `hefesto-performance`. Dispatch 50028710508 failed in the bench (a relative `--hefesto-cli` path; fixed). Checked on this Mac (debug build, a local copy of the pinned sky130A tech): every workload writes its package; the ChipFoundry peak-RSS reference changed to the views' (Q-TAPEOUT-338). A new dispatch records the baseline (`shuttle_gate.py --record`).
 
 ## 13. INTEGRATION: exit (R4)
 

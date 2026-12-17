@@ -1901,3 +1901,14 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). One LibreLane pin and image serve both changes, and the capture image stays small.
 - Implemented: not yet (later round); `shuttle_validate.py` reports `not-run` for `waferspace`.
 - Resolution: approved 2026-12-17 with (a); no Hefesto behaviour changes, so no scenario or test.
+
+### Q-TAPEOUT-338: Peak-memory reference of the ChipFoundry export workload
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PERF, task 12.1).
+- Finding: design D15 sets the ChipFoundry wrapper export's peak RSS at most 1.2 × that of `gds write` alone. The package also holds the LEF and DEF of the top, and those writers flatten a 500 000-rectangle top: on this Mac (debug build) `gds write` alone peaked at 128 MB, the three writes in one session at 272 MB and the export at 309 MB. No export that writes the required LEF and DEF can meet the D15 figure.
+- Options:
+  - (a) Compare the export's peak RSS with that of `gds write`, `lef write` and `def write` of the same top in one session, at most 1.2 ×; report the ratio to `gds write` alone for information.
+  - (b) Keep the D15 figure and leave the gate failing.
+- Recommendation: (a). It bounds what the export adds over the views it must write, which is what D15 means to catch.
+- Implemented: (a) (`bench/shuttle/shuttle_gate.py` `rss_check`; `hefesto-performance` "Shuttle export throughput").
+- Resolution: approved 2026-12-17 with (a): the requirement text and scenario "Wrapper export memory" of `hefesto-performance` say so; test `bench/shuttle/tests/test_shuttle_bench.py` "test_rss_above_1_2_times_the_views_fails".

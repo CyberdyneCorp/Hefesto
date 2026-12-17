@@ -2484,7 +2484,7 @@ jobs:
   # m13-tapeout-shuttle task 12.1 (design D15; hefesto-performance "Shuttle export throughput"):
   # bench/shuttle/shuttle_bench.py runs hefesto-cli (GCC 14 Release) on sky130A script pairs (base, op),
   # timed and under callgrind, and bench/shuttle/shuttle_gate.py checks the export against 1.10 x the views'
-  # instructions (then the recorded baseline + 2 %), the ChipFoundry export's peak RSS against 1.2 x gds write,
+  # instructions (then the recorded baseline + 2 %), the ChipFoundry export's peak RSS against 1.2 x its views' (Q-TAPEOUT-338),
   # and reports the M3 Pro wall-time and throughput targets (information on the runner). Artifact
   # "shuttle-bench" with the report and the baseline to record (shuttle_gate.py --record).
   shuttle-bench:

@@ -147,7 +147,7 @@ Compatibility: native
 ### Requirement: Shuttle export throughput
 Shuttle export (capability `tapeout-shuttle-packages`) SHALL meet these gates, tracked in CI (`perf.yml` job `shuttle-bench`, `bench/shuttle/`), each workload measured by subtraction (the script with the operation minus the same script without it):
 - **Tiny Tapeout tile.** `shuttle export tinytapeout-sky130A` of a 1x1 tile of about 20 000 rectangles, with the build's default ports, SHALL take at most 1.10 × the callgrind instructions of `gds write` plus `lef write` of the same top on the Linux x86_64 runner, and at most 1.0 s on the Apple M3 Pro.
-- **ChipFoundry wrapper.** `shuttle export chipfoundry-caravel` of a `user_project_wrapper` holding 500 000 rectangles SHALL take at most 1.10 × the callgrind instructions of its `gds write`, `lef write` and `def write`, and its peak resident set SHALL be at most 1.2 × that of `gds write` alone.
+- **ChipFoundry wrapper.** `shuttle export chipfoundry-caravel` of a `user_project_wrapper` holding 500 000 rectangles SHALL take at most 1.10 × the callgrind instructions of its `gds write`, `lef write` and `def write`, and its peak resident set SHALL be at most 1.2 × that of the same three writes in one session (the LEF and DEF writes of a flat top dominate; `gds write` alone is reported).
 - **Manifest and archive.** Copying and hashing a 200 MB package file into `MANIFEST.sha256` SHALL run at 300 MB/s or more, and writing it into the `.zip` archive at 50 MB/s or more, on the M3 Pro.
 - **Validation and profiles.** `shuttle validate` of the Tiny Tapeout package SHALL take at most 200 ms, loading every built-in profile at most 20 ms, and a wizard step change (view model) at most 100 ms, on the M3 Pro.
 
@@ -163,5 +163,5 @@ Compatibility: native
 - **THEN** the export's instruction count SHALL be at most 1.10 × that of the two writes
 
 #### Scenario: Wrapper export memory
-- **WHEN** the ChipFoundry wrapper workload is exported, and the same top is written with `gds write` alone
-- **THEN** the export's peak resident set SHALL be at most 1.2 × that of the GDS write
+- **WHEN** the ChipFoundry wrapper workload is exported, and the same top is written with `gds write`, `lef write` and `def write` in a second script
+- **THEN** the export's peak resident set SHALL be at most 1.2 × that of the three writes

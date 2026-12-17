@@ -10,7 +10,7 @@ The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-p
 | Entries raised by the round-1 review fix (Q-TAPEOUT-104 to -108) | 5 |
 | Entries raised by round 2 (Q-TAPEOUT-156 to -164) | 9 |
 | Entries raised by the round-2 review fix (Q-TAPEOUT-245, -246) | 2 |
-| Entries raised by round 3 (Q-TAPEOUT-330 to -337) | 8 |
+| Entries raised by round 3 (Q-TAPEOUT-330 to -338) | 9 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02; the round-2 rows (Q-TAPEOUT-156 to -164) approved 2026-12-06.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
@@ -128,6 +128,7 @@ All approved 2026-12-17 under the user's standing rule of 2026-12-02 (every prop
 | Q-TAPEOUT-335 | What the shuttle-drift job reports | (a) the listed facts per program at head against the pins; informative; fails only on an unreadable repository | approved 2026-12-17 (standing rule) | Runs 50028713145 (push) and 50029804021 (dispatch). | R3 INTEGRATION (`.github/workflows/shuttle-drift.yml`, `tools/golden/shuttle_drift.py`, task 11.3) | Program sources and verification |
 | Q-TAPEOUT-336 | Catalog profile source without a `programs` index | (a) a later item; registry keeps the catalog origin and precedence | approved 2026-12-17 (standing rule) | No catalog `programs` index on main; task 11.2 left open. | — | Program profile format |
 | Q-TAPEOUT-337 | Where gf180mcu-precheck runs in the capture image | (a) in the pinned LibreLane image, a later round; `not-run` until then | approved 2026-12-17 (standing rule) | It imports LibreLane; no venv can hold it. | — (task 8.6, later round) | Reproduced program prechecks |
+| Q-TAPEOUT-338 | Peak-memory reference of the ChipFoundry export workload | (a) at most 1.2 × the peak of gds + lef + def write of the same top; `gds write` alone reported | approved 2026-12-17 (standing rule) | D15's figure against `gds write` alone cannot be met by an export that writes the LEF and DEF. | R3 PERF (`bench/shuttle/shuttle_gate.py`, task 12.1) | hefesto-performance: Shuttle export throughput |
 
 ## Spec scenarios added in round 3
 
