@@ -68,6 +68,7 @@ its own commit with tests under `tests/unit/digital/hooks/` and
 | H4 GDS write check | `gds/write/validators.hpp` (`register_pre_write_validator`) | a validator that refuses `gds write` while an abstract-only block is in the written hierarchy (Q-DIGITAL-5, -45) |
 | H5 DRC supplementary findings | `drc/commands/reporting.hpp` | a provider whose halo intrusions are merged into DRC results as warnings |
 | H6 instance rename, remove and `.mag` read | `src/core/include/hefesto/db/use_observer.hpp` (called from `db::rename_use` and `db::remove_use` in `db/hierarchy.cpp` and at the end of a `.mag` read in `cell/mag_reader.cpp`) | an observer list, empty by default; the digital supply observer renames or drops the instance's `HEFESTO_BLOCK_SUPPLY` entry in the parent's undo step and prunes stale entries at load (task 5.3, Q-DIGITAL-15, -102) |
+| H7 bulk use removal | `db::remove_all_uses` in `db/hierarchy.cpp`; `CellDef::erase_indexed_use` in `db/cell.cpp` | removes every use of a cell newest first (undo record, id, index per use), filters each child's instance list once before any use is destroyed and calls H6 after every use is gone; used by `clear_cell` so clearing n uses is linear (D18). Changes existing db internals: the MODEL owner reviews it |
 
 A new hook follows the same rules: a list with an empty default in the owning
 area, a test that the area behaves as before with nothing registered, and a

@@ -107,6 +107,7 @@ Tests live in `tests/unit/digital/` (owned by the workstream of the module teste
 | H4 GDS write check | `gds/write` prepare | a pre-write validator list; the digital validator refuses while an abstract-only block is in the written hierarchy (Q-DIGITAL-5) |
 | H5 DRC supplementary findings | `drc` results | a supplementary-finding provider list merged into DRC results as warnings; the digital provider reports halo intrusions |
 | H6 instance rename/delete observer (round 3) | `db/hierarchy` (`rename_use`, `remove_use`), `cell/mag_reader` (end of a `.mag` read); list in `db/use_observer` | an observer list (empty by default) called after a use is renamed or removed and after a cell's `.mag` read; the digital supply observer moves or drops the `HEFESTO_BLOCK_SUPPLY` entry in the same undo group (through the parent's undo recorder, both magic-compat modes) and prunes stale entries at load with an information note (Q-DIGITAL-15, -102) |
+| H7 bulk use removal (round 3 integration) | `db/hierarchy` (`remove_use`, new `remove_all_uses`), `db/cell` (`CellDef::erase_indexed_use`) | `erase_indexed_use` searches the use list from the back and `remove_use` erases the first match in the child's instance list (same lists, same order); `remove_all_uses` removes every use of a cell newest first with each use's undo record, id and index, filters each child's instance list once before any use is destroyed, and calls H6 once every use is gone. Clearing n uses becomes linear (D18 switch to abstract); `clear_cell` in `digital/block/rep` calls it. Not additive: it changes existing db internals, so it needs the MODEL owner's review (requested on PR #197) |
 
 **Parallel efforts and shared files.** Running at the same time: the M13 fill round (PR #168, `src/core/**/tapeout/**`), and the other M13 tapeout changes. This change touches none of `tapeout/`; it only includes `hefesto/tapeout/signoff/klayout/klayout.hpp` for `read_lyrdb` (Q-DIGITAL-30).
 
@@ -354,7 +355,7 @@ Additive: a new area, new commands, new properties (`HEFESTO_BLOCK`, `HEFESTO_BL
 
 ## Open Questions
 
-None. Every question these capabilities cite is resolved (Q-DIGITAL-1..35). Later rounds raised and resolved Q-DIGITAL-36..94 (`docs/decisions/m10-digital-flow-decision-table.md`); the 2026-12-15 scan found no row left proposed.
+None. Every question these capabilities cite is resolved (Q-DIGITAL-1..35). Later rounds raised and resolved Q-DIGITAL-36..94 (`docs/decisions/m10-digital-flow-decision-table.md`); the 2026-12-15 scan found no row left proposed. Round 3 raised and approved Q-DIGITAL-97..118 on 2026-12-15 (104, 111 and 112 unused).
 
 ## Decisions this design depends on
 
