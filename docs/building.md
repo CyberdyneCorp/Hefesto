@@ -29,7 +29,7 @@ ctest --preset linux-debug
 | `linux-asan`, `macos-asan` | Linux / macOS | Debug with AddressSanitizer and UndefinedBehaviorSanitizer; CI configures `linux-asan` with `-gline-tables-only` (file:line in reports, a fraction of the disk of full debug info, which outgrew the runner) |
 | `linux-tsan` | Linux | Debug with ThreadSanitizer, desktop off (the background DRC worker and its race tests); add `-DHEFESTO_BUILD_DESKTOP=ON -B build/linux-tsan-desktop` to build the desktop DRC host's tests under TSan, as CI does. Tests that assert a wall-clock bound (e.g. a near-linear-time regression check) start with `HEFESTO_SKIP_UNDER_TSAN()` from `tests/unit/common/sanitizers.hpp`: TSan's 10-20x slowdown breaks the bound without a bug, and every other build keeps it |
 | `linux-fuzz` | Linux | Clang libFuzzer targets (Apple Clang has no libFuzzer) |
-| `ci-linux`, `ci-macos` | CI | RelWithDebInfo, warnings as errors; Linux takes the compiler from `CC`/`CXX` |
+| `ci-linux`, `ci-macos` | CI | RelWithDebInfo, warnings as errors; Linux takes the compiler from `CC`/`CXX`; the gcc-11 CI leg builds with `-g1` (line tables only), since full debug info for every target outgrew the runner's disk |
 | `linux-bench`, `macos-bench` | Linux / macOS | Release with the desktop app and canvas benchmark forced on (Vulkan required); reproduces the canvas spike |
 | `ci-linux-desktop` | CI | `ci-linux` with the desktop app and canvas benchmark forced on, and the window smoke tests registered (`HEFESTO_TEST_DESKTOP_WINDOW`) |
 | `ci-macos-desktop` | CI | `ci-macos` with the desktop app forced on (MoltenVK required) |
