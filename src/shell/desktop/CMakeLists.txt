@@ -144,6 +144,11 @@ target_sources(hefesto_shell_desktop PRIVATE
 target_sources(hefesto_shell_desktop PRIVATE
   src/sealring_dialog_model.cpp)
 
+# M13 shuttle export (openspec/changes/m13-tapeout-shuttle task 10.2, SHELL):
+# the Export for Shuttle wizard's view model.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/shuttle_wizard_model.cpp)
+
 # POSIX host services (fcntl locks, file ownership/ctime, process liveness,
 # posix_spawn process runner): hefesto::platform_posix, and the HTTPS Fetcher
 # (URLSession or libcurl): hefesto::platform_net, both added by the root
