@@ -103,6 +103,11 @@ ItemOutcome density_item_outcome(const fill::DensityReport& report, const ItemSp
   for (const fill::RuleResult& rule : report.rules) {
     add_rule_findings(rule, top, report.um_per_unit, out);
   }
+  // The density run's own notes (boundary fallback, violations, native
+  // results, rules stopped at a limit) are kept with their codes.
+  for (const diag::Diagnostic& note : report.notes) {
+    out.messages.push_back(Message{note.code, note.text, std::nullopt});
+  }
   out.result = report.pass ? Result::pass : failure_result(spec);
   out.fingerprint.set("density:rule_set", report.rule_set);
   return out;

@@ -90,6 +90,20 @@ Raised by `m13-tapeout-signoff` round 2 (2026-12-06) and recorded in `docs/decis
 | Q-TAPEOUT-197 | New input limits of round 2 | input-limit | (a) sidecar 1 MiB, depth 64 (309); `signoff` 64 words of 4 096 bytes (602). Pre-approved. | Sign-off input safety and limits ("Oversized command word") | R2 KLAYOUT, CMD | approved 2026-12-06: (a) |
 | Q-TAPEOUT-249 | Limits of the pin reader (review fix) | input-limit | (a) streamed tokens; files ≤ 256 MiB, ≤ 1 048 576 pins and shapes (460); fuzz target. Pre-approved. | Sign-off input safety and limits ("Pin input over a limit") | R2 review fix (PINS) | approved 2026-12-06: (a) |
 
+## Entries raised by round 3
+
+Raised by `m13-tapeout-signoff` round 3 (2026-12-17) in the range the round was given, Q-TAPEOUT-320..329, and recorded in `docs/decisions/open-questions/TAPEOUT.md`. Each is `Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option)` with a `Resolution:` line. All are native (no magic-compat branch); the tests that run in both modes are named in each row.
+
+| ID | Question | Kind | Approved option | Spec (scenario) | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-TAPEOUT-320 | Reading the shuttle change's program profiles | ambiguity | (a) `shuttle::read_profile` and the built-in program profiles mapped by `from_program_profile`; the checklist reader stays for the generic profiles until the program format carries the optional fields. | Checklist profiles ("Program profile by id") | R3 INTEGRATION (MODEL) | approved 2026-12-17: (a) |
+| Q-TAPEOUT-321 | Result of an item whose failures waivers cover | ambiguity | (a) reports show `waived`, keep `evaluated_result`, and list every waiver with its state (lapsed ones too). | Waiver store ("Lapsed waiver in the reports") | R3 REPORT | approved 2026-12-17: (a) |
+| Q-TAPEOUT-322 | Seal ring provider over `find_seal_ring` | ambiguity | (a) the query on the read-back, the record rule when it finds nothing or has no session. | Density, fill and seal ring items ("Seal ring found by the seal ring query") | R3 INTEGRATION (PROVIDERS) | approved 2026-12-17: (a) |
+| Q-TAPEOUT-323 | Density provider over `fill::check` | ambiguity | (a) the PDK's default rule set on the read-back; reports as evidence; `not-run` with the reason when the check cannot run. | Density, fill and seal ring items ("Density by the density check") | R3 INTEGRATION (PROVIDERS) | approved 2026-12-17: (a) |
+| Q-TAPEOUT-324 | Opening the panel from the menu and the DRC row | ambiguity | (a) `signoff panel` through `SignoffHost::open_panel`; TAPEOUT-SIGNOFF-606 without a panel. | Sign-off panel ("Open the panel from the menu") | R3 SHELL, CMD | approved 2026-12-17: (a) |
+| Q-TAPEOUT-325 | TAPEOUT-SIGNOFF-15's marker that Magic does not report | divergence | (a) keep Magic's behaviour; replay the waiver steps on -09's tile; GOLDEN regenerates the case. | — (replay test) | R3 WAIVE replay; GOLDEN (open) | approved 2026-12-17: (a) |
+| Q-TAPEOUT-326 | The panel as a secondary window until the main-window wiring | ambiguity | (a) a secondary window over `SignoffPanelSession`; docking with the main-window wiring (round 4). | — (Sign-off panel unchanged) | R3 SHELL | approved 2026-12-17: (a) |
+
 ## Cited entries already resolved
 
 | ID | Question | Decision | Design sections | Status |
