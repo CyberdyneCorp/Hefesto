@@ -98,6 +98,32 @@ TEST_CASE("Logs: follow mode reads what the log grew by and shows the end", LOG_
   CHECK(f.model.lines().back() == "451 ■ ERROR late");
 }
 
+TEST_CASE("Logs: follow mode with a filter shows matching lines the log grew by", LOG_REQ) {
+  // Review of PR #197: a filtered last page shorter than a page was never
+  // re-read, so new matching lines never appeared in follow mode.
+  LogFixture f;
+  f.service.log_growth = {LogLineView{451, LogLevel::error, "ERROR late"}};
+  f.open();
+  f.model.set_level(LogLevel::info, false);
+  f.model.set_level(LogLevel::warning, false);
+  f.model.set_follow(true);
+  REQUIRE(f.model.lines().size() == 18);  // errors only, one short page
+  f.model.refresh();
+  REQUIRE(f.model.lines().size() == 19);
+  CHECK(f.model.lines().back() == "451 ■ ERROR late");
+}
+
+TEST_CASE("Logs: follow mode with a filter that matched nothing shows the first new match", LOG_REQ) {
+  LogFixture f;
+  f.service.log_growth = {LogLineView{451, LogLevel::error, "ERROR late"}};
+  f.open();
+  f.model.set_text_filter("ERROR");
+  f.model.set_follow(true);
+  CHECK(f.model.lines().empty());
+  f.model.refresh();
+  CHECK(f.model.lines() == std::vector<std::string>{"451 ■ ERROR late"});
+}
+
 TEST_CASE("Logs: an unreadable log shows its finding", LOG_REQ) {
   LogFixture f;
   f.open("05-yosys-jsonheader/yosys-jsonheader.log");

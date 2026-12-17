@@ -154,7 +154,10 @@ bool DigitalRunLogModel::previous_page() {
 
 void DigitalRunLogModel::last_page() {
   if (!log_) return;
-  if (filtered()) {  // filtered: page forward to the last page of matches
+  if (filtered()) {
+    // Filtered: re-read the current page first so matches the log gained since
+    // it was shown appear, then page forward to the last page of matches.
+    show_page();
     while (next_page()) {
     }
     return;
