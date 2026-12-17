@@ -9,9 +9,10 @@
 //                             cell_info) for --seconds (default 10 s);
 //                             target <= 16.7 ms (hefesto-performance
 //                             "Interactive frame rate");
-//   desktop-approval-latency  frames between an edit call's arrival and the
-//                             first frame that shows its approval card;
-//                             target <= 1 frame.
+//   desktop-approval-latency  60 Hz frame periods between an edit call's
+//                             arrival at the endpoint and the first frame
+//                             that shows its approval card (the time,
+//                             rounded up, at least 1); target <= 1 frame.
 //
 // A desktop session as the main window builds it (McpWindowWiring over the
 // real McpEndpoint: the user's opt-in saved through the MCP Server sheet's
@@ -26,6 +27,14 @@
 // in the frame (the desktop shell's --bench mode measures that). While the
 // card waits, the approver pumps frames as the window does; the probe
 // answers Deny in the frame that shows the card.
+//
+// The approval-latency loop draws as the window does (mcp_window.cpp): a
+// frame only when the wiring wakes the UI thread (McpWiringHost::wake, the
+// window's posted redraw) or on a 1 s idle tick, never on a fixed beat. So
+// the row measures the whole path the window takes (the waker sees the
+// queued call, wakes the loop, the frame drains it, the card is drawn): a
+// waker that does not wake shows as a latency of about the idle tick, and
+// the probe reports an error when the call was drained by an idle tick.
 //
 // Prints exactly (stdout, and --output FILE):
 //   {"workloads": {"desktop-frame-time": {"status": "ok", "p99_s": ..., "median_s": ...,
@@ -93,6 +102,7 @@ using Clock = std::chrono::steady_clock;
 
 constexpr std::chrono::microseconds kFramePeriod{16'667};  // 60 frames per second
 constexpr std::chrono::milliseconds kWarmup{500};
+constexpr std::chrono::seconds kIdleTick{1};  // the approval loop's frame when nothing wakes it
 constexpr std::string_view kProject = "/work";
 constexpr std::string_view kPreferences = "/prefs/preferences.json";
 
@@ -432,11 +442,19 @@ struct Frame {
 /// The approval-latency probe's state, read by the pump.
 struct CardWatch {
   std::optional<Clock::time_point> sent;
-  bool arrived = false;       // the call is queued at the endpoint
-  int presented_at_arrival = 0;
-  int presented_at_send = 0;  // frames before the call was sent (arrival not seen before a drain)
+  std::optional<Clock::time_point> arrived;  // the call is queued at the endpoint (polled every 100 µs)
+  bool idle_drain = false;  // a frame of the idle tick, not a wake, drained the call
   std::optional<int> frames;
   std::optional<double> latency_s;
+
+  /// The pump drew a frame showing the card.
+  void card_shown() {
+    if (frames) return;
+    const Clock::time_point from = arrived ? *arrived : *sent;  // arrival not seen: from the send (an upper bound)
+    const Clock::duration latency = Clock::now() - from;
+    latency_s = seconds(latency);
+    frames = std::max<int>(1, static_cast<int>(std::ceil(seconds(latency) / seconds(kFramePeriod))));
+  }
 };
 
 // --- the two workloads -------------------------------------------------------------------------
@@ -478,23 +496,36 @@ void idle_frames(mcp::McpWindowWiring& wiring, Frame& frame, Clock::time_point u
   }
 }
 
-json approval_latency(mcp::McpWindowWiring& wiring, Client& client, Frame& frame, CardWatch& watch) {
+/// The window's wake (McpWiringHost::wake): the next loop turn draws a frame.
+struct Wake {
+  std::atomic<bool> requested{false};
+};
+
+/// Waits until the wiring wakes the loop or the idle tick comes, noting the
+/// call's arrival at the endpoint meanwhile. True when woken.
+bool wait_for_frame(mcp::McpWindowWiring& wiring, Wake& wake, CardWatch& watch, Clock::time_point idle_tick) {
+  for (;;) {
+    if (!watch.arrived && wiring.endpoint().pending() > 0) watch.arrived = Clock::now();
+    if (wake.requested.exchange(false)) return true;
+    if (Clock::now() >= idle_tick) return false;
+    std::this_thread::sleep_for(std::chrono::microseconds{100});
+  }
+}
+
+json approval_latency(mcp::McpWindowWiring& wiring, Client& client, Frame& frame, CardWatch& watch, Wake& wake) {
   // The frame-time workload's reads fill the connection's call-rate window
   // (Limits::max_calls_per_window per rate_window); a paint sent at once is
   // refused (rate limit) without a card. Let the window pass first.
   idle_frames(wiring, frame, Clock::now() + hefesto::mcp::Limits{}.rate_window + std::chrono::milliseconds{250});
   const int errors_before = client.errors();
-  watch.presented_at_send = frame.presented;
+  wake.requested.store(false);
   watch.sent = Clock::now();
   client.call(1, "paint", {{"layer", "metal1"}, {"rects", {{0, 0, 1, 1}}}});
   const Clock::time_point give_up = Clock::now() + std::chrono::seconds{10};
-  for (Clock::time_point tick = Clock::now(); !client.answered(1) && tick < give_up; tick += kFramePeriod) {
-    std::this_thread::sleep_until(tick);
-    if (!watch.arrived && wiring.endpoint().pending() > 0) {  // the request arrived before this frame
-      watch.arrived = true;
-      watch.presented_at_arrival = frame.presented;
-    }
-    (void)wiring.drain(false);
+  while (!client.answered(1) && Clock::now() < give_up) {
+    const bool woken = wait_for_frame(wiring, wake, watch, Clock::now() + kIdleTick);
+    const bool queued = wiring.endpoint().pending() > 0;
+    if (wiring.drain(false) > 0 && queued && !woken) watch.idle_drain = true;
     (void)frame.present();
   }
   if (!watch.frames && client.answered(1)) {
@@ -502,6 +533,7 @@ json approval_latency(mcp::McpWindowWiring& wiring, Client& client, Frame& frame
                  std::to_string(client.errors() - errors_before) + " error responses)");
   }
   if (!watch.frames) return error("the approval card was not shown within 10 s");
+  if (watch.idle_drain) return error("the waker did not wake the frame loop: an idle tick drained the call");
   return json{{"status", "ok"}, {"frames", *watch.frames}, {"latency_s", *watch.latency_s}};
 }
 
@@ -532,6 +564,7 @@ json run(const Options& o) {
   Frame frame;
   frame.canvas = canvas.get();
   CardWatch watch;
+  Wake wake;
   std::random_device rd;
   const std::filesystem::path sockets = std::filesystem::temp_directory_path() / ("hmd-" + std::to_string(rd() % 1000000U));
   mcp::McpWiringHost host;
@@ -549,12 +582,10 @@ json run(const Options& o) {
   mcp::McpWindowWiring* wiring_ptr = nullptr;
   host.pump = [&frame, &watch, &wiring_ptr] {  // a frame drawn while the card waits
     const bool card = frame.present();
-    if (card && !watch.frames) {  // arrival not seen: count from the send (an upper bound)
-      watch.frames = frame.presented - (watch.arrived ? watch.presented_at_arrival : watch.presented_at_send);
-      watch.latency_s = seconds(Clock::now() - *watch.sent);
-    }
+    if (card && watch.sent) watch.card_shown();
     if (card) (void)wiring_ptr->approvals().choose(mcp::ApprovalChoice::deny, wiring_ptr->now());
   };
+  host.wake = [&wake] { wake.requested.store(true); };  // the window posts a redraw
   mcp::McpWindowWiring wiring(std::move(host));
   wiring_ptr = &wiring;
   frame.wiring = &wiring;
@@ -569,7 +600,7 @@ json run(const Options& o) {
   client.send({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}});
   json frame_row = frame_time(wiring, client, frame, o);
   if (!canvas) frame_row = error("no Vulkan device: " + no_canvas);
-  json latency_row = approval_latency(wiring, client, frame, watch);
+  json latency_row = approval_latency(wiring, client, frame, watch, wake);
   std::error_code ec;
   std::filesystem::remove_all(sockets, ec);
   return json{{"workloads", {{"desktop-frame-time", frame_row}, {"desktop-approval-latency", latency_row}}}};
