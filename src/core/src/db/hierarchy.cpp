@@ -282,17 +282,39 @@ diag::Outcome<CellUse*> place(CellDef& parent, CellDef& child, const PlaceOption
 
 namespace {
 
-// remove_use's part on the parent's side: undo record, id, index, list, H6.
-void unlink_from_parent(CellDef& parent, CellUse& use) {
+// remove_use's part on the parent's side: undo record, id, index, list. The
+// use is destroyed; its identifier is returned for the H6 call.
+std::string unlink_from_parent(CellDef& parent, CellUse& use) {
   if (ChangeRecorder* r = parent.recorder()) {
     r->use_deleted(parent, use);
   }
   mark_modified(parent);
   parent.unlink_use_id(use.id);  // DBUnLinkCell
   parent.use_index().remove(use);  // dbInstanceUnplace's BPDelete
-  const std::string id = use.id;
+  std::string id = use.id;
   parent.erase_indexed_use(use);
+  return id;
+}
+
+void notify_removed(CellDef& parent, std::string_view id) {
   (void)notify_use_change(UseChange{UseChange::Kind::removed, &parent, id, {}});  // hook H6
+}
+
+// Drops every use of `parent` from its child's instance list, one filtering
+// pass per child (the uses are still alive).
+void drop_child_instances(const CellDef& parent) {
+  std::unordered_map<CellDef*, std::unordered_set<const CellUse*>> by_child;
+  for (const auto& use : parent.uses()) {
+    if (use->def != nullptr) {
+      by_child[use->def].insert(use.get());
+    }
+  }
+  for (const auto& entry : by_child) {  // no structured binding: clang 14 cannot capture one
+    const auto& uses = entry.second;
+    auto& inst = entry.first->instances();
+    inst.erase(std::remove_if(inst.begin(), inst.end(), [&uses](const CellUse* u) { return uses.contains(u); }),
+               inst.end());
+  }
 }
 
 }  // namespace
@@ -310,25 +332,23 @@ diag::Status remove_use(CellUse& use) {
   if (parent == nullptr) {
     return diag::make(codes::kUseNotFound, "instance \"" + use.id + "\" has no parent");
   }
-  unlink_from_parent(*parent, use);
+  const std::string id = unlink_from_parent(*parent, use);
+  notify_removed(*parent, id);
   return diag::Done{};
 }
 
 void remove_all_uses(CellDef& parent) {
-  // The pointers are only compared, never followed, after their use is gone.
-  std::unordered_map<CellDef*, std::unordered_set<const CellUse*>> gone;
-  while (!parent.uses().empty()) {
-    CellUse& use = *parent.uses().back();
-    if (use.def != nullptr) {
-      gone[use.def].insert(&use);
-    }
-    unlink_from_parent(parent, use);
+  // The child lists are filtered before any use is destroyed, and the H6
+  // observers run once every use is gone, so no observer sees a list that
+  // still holds a destroyed use.
+  drop_child_instances(parent);
+  std::vector<std::string> ids;
+  ids.reserve(std::as_const(parent).uses().size());
+  while (!std::as_const(parent).uses().empty()) {
+    ids.push_back(unlink_from_parent(parent, *std::as_const(parent).uses().back()));
   }
-  for (const auto& entry : gone) {  // no structured binding: clang 14 cannot capture one
-    const auto& uses = entry.second;
-    auto& inst = entry.first->instances();
-    inst.erase(std::remove_if(inst.begin(), inst.end(), [&uses](const CellUse* u) { return uses.contains(u); }),
-               inst.end());
+  for (const std::string& id : ids) {
+    notify_removed(parent, id);
   }
 }
 
