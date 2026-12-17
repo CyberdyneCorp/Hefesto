@@ -467,3 +467,20 @@ url = "https://files.pythonhosted.org/packages/f5/f4/e58bc33317c92a0203664daaf00
 sha256 = "666edb5009503e1047c9d60346a756f94b261f05cc2625f23d41c728ffc484d0"
 licence = "MIT"
 use = "ci-only"
+
+# The IHP layer properties the sealring PCell reads (m13-tapeout-sealring round 3, task 2.5; TAPEOUT-SEAL-07).
+# sg13g2_pycell_lib (sg13_tech.py) builds its layer table from libs.tech/klayout/tech/sg13g2.lyp, or from the
+# file $KLAYOUT_LYP_FILE names; without it the table is empty (sg13g2_tech.json has no "Layers"), every
+# Layer('<name>', '<purpose>') of the PCell raises KeyError inside PCellWrapper.produce, which prints the traceback
+# and leaves the cell empty: capture run 47678656056 wrote an empty `sealring` cell. The ihp-sealring data set
+# installs directories only (`pdk install -only` prefixes), so the one file comes from the IHP data set pin here
+# and the case points KLAYOUT_LYP_FILE at it. Run only in the capture image (P-18).
+[pdk_scripts.ihp_sealring_lyp]
+repo = "https://github.com/IHP-GmbH/IHP-Open-PDK"
+commit = "5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+licence = "Apache-2.0"
+paths = ["ihp-sg13g2/libs.tech/klayout/tech/sg13g2.lyp"]
+install = "/opt/ref/share/pdk_scripts/ihp_sealring_lyp"
+
+[pdk_scripts.ihp_sealring_lyp.sha256]
+"ihp-sg13g2/libs.tech/klayout/tech/sg13g2.lyp" = "c9fd698498f3f798c2d3dc40f1aa0e0fcf646bd0a6e9e7522a008200487d5222"
