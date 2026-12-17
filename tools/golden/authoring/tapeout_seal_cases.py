@@ -639,7 +639,7 @@ def seal_10() -> SealCase:
     outputs = [mag_output("sealring_complete.mag"), mag_output("sealring_side.mag"),
                mag_output("sealring_corner.mag"), *ring_outputs()]
     return ihp_assembly_case(
-        10, ["1000"], "sealring generate ihp-sg13g2 1000 -dir .",
+        10, ["1000"], "sealring generate ihp-sg13g2 1000 -magic -dir .",
         description="ihp-sg13g2 square frame: generate_seal.py 1000 (Q-TAPEOUT-33: iheight = iwidth + separation)",
         notes=["Q-TAPEOUT-33 (verify): the ring-closed report of sealring_complete.gds shows whether the "
                "reference ring is open or not square (extent.txt: internal units). Expected from the script: the "
@@ -655,7 +655,7 @@ def seal_11() -> SealCase:
     outputs = [Output("cells.mag.txt", "derived:files:*.mag", "mag-backup", MAG_MASKS),
                mag_output("sealring_complete.mag")]
     return ihp_assembly_case(
-        11, ["1000", "1000.0"], "sealring generate ihp-sg13g2 1000 1000.0 -dir .",
+        11, ["1000", "1000.0"], "sealring generate ihp-sg13g2 1000 1000.0 -magic -dir .",
         description="ihp-sg13g2 square frame typed two ways: generate_seal.py 1000 1000.0 (Q-TAPEOUT-34)",
         notes=["Q-TAPEOUT-34 (fix, both modes): the reference compares the argument strings, so `1000 1000.0` "
                "writes sealring_side_topbottom and sealring_side_leftright; Hefesto compares internal units and "
@@ -670,7 +670,7 @@ def seal_12() -> SealCase:
     outputs = [mag_output("sealring_complete.mag"), mag_output("sealring_side_topbottom.mag"),
                mag_output("sealring_side_leftright.mag"), mag_output("sealring_corner.mag"), *ring_outputs()]
     return ihp_assembly_case(
-        12, ["1000", "1500", "5"], "sealring generate ihp-sg13g2 1000 1500 -separation 5 -dir .",
+        12, ["1000", "1500", "5"], "sealring generate ihp-sg13g2 1000 1500 -separation 5 -magic -dir .",
         description="ihp-sg13g2 frame 1000 x 1500 um with extra separation 5 um: generate_seal.py 1000 1500 5 "
                     "(separation u2i(10.8 + 2*5))",
         notes=["Spec scenario \"Non-square IHP frame\" (with E = 5): sealring_side_topbottom (length iwidth - "
@@ -703,8 +703,13 @@ def seal_07() -> SealCase:
 
     body = [*magic_run("sq", "1917.8"), *magic_run("rect", "917.8", "2917.8"), pcell("sq", "2000", "2000"),
             pcell("rect", "1000", "3000"), xor("sq", "2000x2000"), xor("rect", "1000x3000")]
+    # Round 3 (task 6.4, Q-TAPEOUT-13 Verified): the default ring is the PCell (cell `sealring`, a GDS-backed
+    # vendor view), written as pcell.gds for both dies; `-magic` gives the Magic assembly for the square die.
     hef = ["set ::recipes [sealring recipes]", "file mkdir sq rect",
-           "sealring generate ihp-sg13g2 1917.8 -dir sq", "cd sq", "source ../input/post.tcl"]
+           "sealring generate ihp-sg13g2 1917.8 -dir sq", "sealring generate ihp-sg13g2 917.8 2917.8 -dir rect",
+           "load sq/sealring", "gds write sq/pcell", "load (UNNAMED)", "cellname delete sealring",
+           "load rect/sealring", "gds write rect/pcell",
+           "sealring generate ihp-sg13g2 1917.8 -magic -dir sq", "cd sq", "source ../input/post.tcl"]
     outputs = [Output("xor_2000x2000.txt", "xor_2000x2000.txt", "bytes"),
                Output("xor_1000x3000.txt", "xor_1000x3000.txt", "bytes"),
                *gds_outputs("sq/pcell.gds"), *gds_outputs("rect/pcell.gds"),
@@ -872,7 +877,7 @@ def seal_17() -> SealCase:
     return drc_case(
         17, description="ihp-sg13g2: Magic DRC of a 300 x 400 um test chip sealed by generate_seal.py 300 400",
         reference_head=[ihp_generate("300", "400")], rc=IHP_RC, hefesto_args=IHP_HEFESTO,
-        ring="sealring_complete", generate="sealring generate ihp-sg13g2 300 400 -dir .", chip=("300", "400"),
+        ring="sealring_complete", generate="sealring generate ihp-sg13g2 300 400 -magic -dir .", chip=("300", "400"),
         offset="16.1", external=[IHP_EXTERNAL], env=dict(IHP_ENV), blocked_by=[],
         notes=["The chip sits at (16.1 um, 16.1 um): the ring band is 2140 units (the cells' FIXED_BBOX from -1440 "
                "to 700) plus half the 10.8 um separation, 3220 units at 5 nm. A non-square frame avoids "
@@ -917,7 +922,7 @@ def seal_14() -> SealCase:
             *(f"python3 input/lyrdb_rules.py {pdk}.lyrdb > rules_{pdk}.txt"
               for pdk in ("sky130A", "ihp-sg13g2", "gf180mcuD"))]
     hef = ["set ::recipes [sealring recipes]", "sealring generate sky130A 1000 1000 -dir sky",
-           "file mkdir ihp", "sealring generate ihp-sg13g2 1917.8 -dir ihp",
+           "file mkdir ihp", "sealring generate ihp-sg13g2 1917.8 -magic -dir ihp",
            "set cell [sealring generate gf180mcuD 3932 5122 -outer -dir gf]", "load gf/$cell", "gds write gf180",
            "quit -noprompt"]
     outputs = [Output(f"rules_{pdk}.txt", f"rules_{pdk}.txt", "bytes")

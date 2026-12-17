@@ -33,6 +33,7 @@
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/tapeout/sealring/recipe/gds_stream.hpp"
 #include "hefesto/tapeout/sealring/recipe/recipe.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
 
@@ -49,20 +50,12 @@ inline constexpr int kEdgeWidthUm = 16;
 /// sealring.py `minimum_width`/`minimum_height` (3 x the band), µm.
 inline constexpr int kMinimumSideUm = 3 * kEdgeWidthUm;
 
-/// A GDS layer and datatype.
-struct GdsLayer {
-  std::int16_t layer = 0;
-  std::int16_t datatype = 0;
-
-  friend constexpr bool operator==(const GdsLayer&, const GdsLayer&) = default;
-};
+using sealring::ByteSink;
+using sealring::GdsLayer;
+using sealring::ShapeSink;
+using sealring::StreamSpan;
 
 inline constexpr GdsLayer kGuardRingMk{167, 5};
-
-/// Receives each shape of the ring in nm (a polygon's points without the
-/// closing repeat; a rectangle as its four corners counterclockwise from
-/// the lower left).
-using ShapeSink = std::function<void(GdsLayer, std::span<const db::Point>)>;
 
 /// Every shape of the flattened reference ring for a die of `width_um` x
 /// `height_um` (as the script's --die-width/--die-height floats), lower
@@ -74,17 +67,6 @@ void ring_shapes(double width_um, double height_um, const ShapeSink& sink);
 /// exposed for the unit tests.
 [[nodiscard]] std::int64_t via_rows(double edge_length_um, int column, double stagger_um, double pitch_um);
 
-/// The GDS_START/GDS_END offsets of the ring's structure body (after its
-/// STRNAME record, through ENDSTR) in the stream.
-struct StreamSpan {
-  std::int64_t start = 0;
-  std::int64_t end = 0;
-};
-
-/// Receives the GDS stream in order, in chunks of at most 1 MiB, so a ring
-/// at the 50 000 µm side limit never sits whole in memory (D16 peak memory).
-using ByteSink = std::function<diag::Status(std::string_view)>;
-
 /// The ring as a GDS stream: library `sealring`, one structure `sealring`
 /// holding every shape, database unit 1 nm, dates 1970-01-01 (the
 /// comparators mask them). Stops at the first sink failure or when
@@ -94,8 +76,8 @@ using ByteSink = std::function<diag::Status(std::string_view)>;
 
 /// The vendor view `sealring.mag` of a ring whose stream is `gds_file`,
 /// stamped `timestamp` (seconds since the epoch).
-[[nodiscard]] std::string ring_mag(std::string_view technology, std::int64_t timestamp, db::Coord width_nm, db::Coord height_nm,
-                                   std::string_view gds_file, const StreamSpan& span);
+[[nodiscard]] std::string ring_mag(std::string_view technology, std::int64_t timestamp, db::Coord width_nm,
+                                   db::Coord height_nm, std::string_view gds_file, const StreamSpan& span);
 
 /// The two output files of a request's folder: sealring.gds, sealring.mag.
 [[nodiscard]] std::array<platform::Path, 2> output_files(const RingRequest& request);

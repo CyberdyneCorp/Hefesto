@@ -46,7 +46,7 @@ PDKS = ("sky130A", "ihp-sg13g2", "gf180mcuD")
 # Hefesto's generation per PDK: the case whose hefesto-cli arguments (rc file, trust) it reuses, and its script.
 HEFESTO_RUNS = {
     "sky130A": ("TAPEOUT-SEAL-01", ["sealring generate sky130A 1000 1000 -dir sky", "quit -noprompt"]),
-    "ihp-sg13g2": ("TAPEOUT-SEAL-07", ["file mkdir ihp", "sealring generate ihp-sg13g2 1917.8 -dir ihp", "cd ihp",
+    "ihp-sg13g2": ("TAPEOUT-SEAL-07", ["file mkdir ihp", "sealring generate ihp-sg13g2 1917.8 -magic -dir ihp", "cd ihp",
                                        "source ../input/post.tcl"]),
     "gf180mcuD": ("TAPEOUT-SEAL-08", ["set cell [sealring generate gf180mcuD 3932 5122 -outer -dir gf]",
                                       "load gf/$cell", "gds write gf180", "quit -noprompt"]),

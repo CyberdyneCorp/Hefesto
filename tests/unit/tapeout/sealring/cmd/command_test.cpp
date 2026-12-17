@@ -189,7 +189,9 @@ TEST_CASE("an interrupt during generate writes nothing", "[cap:tapeout-seal-ring
 TEST_CASE("IHP needs its scripts; gf180mcu generates (round 3)", "[cap:tapeout-seal-ring][req:Seal ring command]") {
   // The test PDK holds no IHP seal ring scripts, so the version key does not
   // match and no interpreter is given: TAPEOUT-SEALRING-011, nothing written.
-  CHECK(both_modes("sealring generate ihp-sg13g2 1000", "ihp-sg13g2").code == "TAPEOUT-SEALRING-011");
+  CHECK(both_modes("sealring generate ihp-sg13g2 1000 -magic", "ihp-sg13g2").code == "TAPEOUT-SEALRING-011");
+  // The default IHP ring is the PCell (task 6.4): it needs no PDK script.
+  CHECK(both_modes("sealring generate ihp-sg13g2 1000", "ihp-sg13g2") == Outcome{true, false, "", ""});
   // Round 3 (task 7.1): gf180mcu no longer answers CORE-NOTIMPL-011.
   CHECK(both_modes("sealring generate gf180mcuD 3880 5070", "gf180mcuD") == Outcome{true, false, "", ""});
   // Validation runs first: limits hold for every recipe already.
