@@ -16,6 +16,7 @@
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/registry.hpp"
+#include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/cmd/support.hpp"
@@ -224,7 +225,7 @@ CommandResult attach_sub(cmd::CommandContext& ctx, const SignoffArguments& args)
 CommandResult panel_sub() {
   const SignoffHost& host = signoff_host();
   if (!host.open_panel) {
-    return CommandResult::failure(diag::make(cmd_codes::kNoPanel, "signoff panel: this host has no Sign-off panel"));
+    return CommandResult::failure(diag::make(diag::codes::kPlatformUnsupported, "signoff panel: this host has no Sign-off panel"));
   }
   host.open_panel();
   return CommandResult::success();

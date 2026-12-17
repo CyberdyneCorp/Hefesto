@@ -175,7 +175,7 @@ TEST_CASE("signoff attach applies a matching report and refuses a foreign one",
 
 // Q-TAPEOUT-324: `signoff panel` opens the host's Sign-off panel (Window >
 // Sign-off and the DRC panel's Sign-off row run it); a host without one
-// (hefesto-cli, headless scripts) answers TAPEOUT-SIGNOFF-606. Native: the
+// (hefesto-cli, headless scripts) answers PLATFORM-UNSUPPORTED-001. Native: the
 // same in both magic-compat modes.
 TEST_CASE("signoff panel opens the host's Sign-off panel or says the host has none",
           "[cap:tapeout-signoff-checklist][req:Sign-off panel]") {
@@ -184,7 +184,7 @@ TEST_CASE("signoff panel opens the host's Sign-off panel or says the host has no
     Console c;
     c.project.compat.magic_compat = compat;
     so::set_signoff_host(nullptr);
-    CHECK(first_code(c.signoff({"panel"})) == "TAPEOUT-SIGNOFF-606");
+    CHECK(first_code(c.signoff({"panel"})) == "PLATFORM-UNSUPPORTED-001");
     CHECK(first_code(c.signoff({"panel", "extra"})) == "TAPEOUT-SIGNOFF-601");
     int opened = 0;
     so::SignoffHost host;

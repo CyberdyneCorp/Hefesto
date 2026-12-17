@@ -1841,7 +1841,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
 - Finding: `tapeout::sealring::place::find_seal_ring` (on main) recognises a recipe top cell placed by the top cell on a loaded layout and gives its outer and inner rectangles, but not the gf180mcu `GUARD_RING_MK` 167/5 marker or the profile's own cell names, which the record-based rule of Q-TAPEOUT-42/-64 recognises.
 - Options:
-  - (a) `SealRingQueryProvider` asks `find_seal_ring` on the sign-off session's read-back (opened only when the profile requires a seal ring); a ring it finds passes with its recipe and instance (TAPEOUT-SIGNOFF-407) and the outer and inner rectangles as markers; otherwise, and without a session, the record rule decides, so the provider never recognises less than the fallback. Registered by `signoff run` and `hefesto-cli --signoff`.
+  - (a) `SealRingQueryProvider` asks `find_seal_ring` on the sign-off session's read-back (opened only when the profile requires a seal ring); a ring it finds passes with its recipe and instance (the "seal ring found" note TAPEOUT-SIGNOFF-143) and the outer and inner rectangles as markers; otherwise, and without a session, the record rule decides, so the provider never recognises less than the fallback. Registered by `signoff run` and `hefesto-cli --signoff`.
   - (b) The provider decides alone (the 167/5 marker and profile cells would fail).
 - Recommendation: (a).
 - Implemented: (a) (`providers/tapeout_providers.cpp`).
@@ -1852,7 +1852,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
 - Finding: `tapeout::fill::check` (on main) runs a density rule set on a loaded layout; the checklist's density item was `not-run` without a provider. A layout under the 700 um density grid of sky130 stops the check (TAPEOUT-DENSITY-001): with magic-compat OFF before measuring, ON after measuring the tiles, with the note in the report (Q-TAPEOUT-247).
 - Options:
-  - (a) `DensityCheckProvider` runs the PDK's default rule set (`fill::default_rule_set` of the catalog with the pinned PDK's pack) on the read-back: `pass` when the report passes, else the item's failure result, one TAPEOUT-SIGNOFF-408 message and the failing windows (markers) per failing rule, the report's notes kept; the density reports of Q-TAPEOUT-50 are written into the item's evidence folder. No rule set, no session, a stopped check, or a too-small layout make the item `not-run` with the reason (TAPEOUT-SIGNOFF-409) in both modes. Registered by `signoff run` and `hefesto-cli --signoff`.
+  - (a) `DensityCheckProvider` runs the PDK's default rule set (`fill::default_rule_set` of the catalog with the pinned PDK's pack) on the read-back: `pass` when the report passes, else the item's failure result, one TAPEOUT-DENSITY-005 message and the failing windows (markers) per failing rule, the report's notes kept; the density reports of Q-TAPEOUT-50 are written into the item's evidence folder. No rule set, no session, a stopped check, or a too-small layout make the item `not-run` with the reason under the density check's own code (TAPEOUT-DENSITY-001, -011, ...) in both modes. Registered by `signoff run` and `hefesto-cli --signoff`.
   - (b) Leave the density item `not-run` until the fill change registers its own provider.
 - Recommendation: (a). The item gives the check's verdict wherever the check can run.
 - Implemented: (a) (`providers/tapeout_providers.cpp` `DensityCheckProvider`, `density_item_outcome`).
@@ -1863,7 +1863,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (SHELL, 16.2).
 - Finding: design D15 says every panel action goes through the `signoff` command, but opening the panel had no command, and the menu and the DRC row would need hooks in the main window.
 - Options:
-  - (a) A tenth subcommand, `signoff panel`, opens the host's Sign-off panel through `SignoffHost::open_panel`; hosts without a panel (hefesto-cli, headless scripts) answer TAPEOUT-SIGNOFF-606. Window > Sign-off runs it as its menu script and the DRC row runs it through the console.
+  - (a) A tenth subcommand, `signoff panel`, opens the host's Sign-off panel through `SignoffHost::open_panel`; hosts without a panel (hefesto-cli, headless scripts) answer PLATFORM-UNSUPPORTED-001. Window > Sign-off runs it as its menu script and the DRC row runs it through the console.
   - (b) A desktop-only menu word intercepted by the main window.
 - Recommendation: (a). The console logs the action, scripts can open the panel, and the menu and the row need no main-window hook.
 - Implemented: (a) (`cmd/command.cpp` `panel_sub`; `src/shell/desktop/src/signoff_menu.*`, `drc_panel.cpp` Sign-off row, `signoff_tool_runner.hpp` `DesktopSignoffHost::set_open_panel`).

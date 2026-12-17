@@ -322,9 +322,6 @@ Provider fallbacks and the LVS adapter (`providers/`).
 | `TAPEOUT-SIGNOFF-404` | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
 | `TAPEOUT-SIGNOFF-405` | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
 | `TAPEOUT-SIGNOFF-406` | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
-| `TAPEOUT-SIGNOFF-407` | The seal ring query (tapeout-seal-ring `find_seal_ring`) found the ring on the sign-off read-back: its recipe and instance; markers give the outer and inner rectangles (Q-TAPEOUT-322). |
-| `TAPEOUT-SIGNOFF-408` | A density rule that fails on the sign-off read-back: its id, layer and global value or number of failing windows; markers give the failing windows (Q-TAPEOUT-323). |
-| `TAPEOUT-SIGNOFF-409` | (warning) The density check could not run on the sign-off read-back (no rule set for the PDK, a layout under the window size, a cancel); the density item is not-run with the reason (Q-TAPEOUT-323). |
 
 ### PINS
 
@@ -381,7 +378,6 @@ The `signoff` command and `hefesto-cli --signoff` (`cmd/`).
 | `TAPEOUT-SIGNOFF-603` | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
 | `TAPEOUT-SIGNOFF-604` | A sign-off run folder cannot be deleted. |
 | `TAPEOUT-SIGNOFF-605` | (warning) A sign-off run's profile.json, or its reports rewritten after a waiver change, could not be written; the results files may be stale. |
-| `TAPEOUT-SIGNOFF-606` | `signoff panel`: the host has no Sign-off panel (hefesto-cli, scripts run headless); the desktop opens the panel (Q-TAPEOUT-324). |
 
 ### VIEW
 
@@ -886,9 +882,6 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-404` | error | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
 | `TAPEOUT-SIGNOFF-405` | info | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
 | `TAPEOUT-SIGNOFF-406` | warning | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
-| `TAPEOUT-SIGNOFF-407` | info | The seal ring query (tapeout-seal-ring find_seal_ring) found the ring on the sign-off read-back: its recipe and instance; markers give the outer and inner rectangles (Q-TAPEOUT-322). |
-| `TAPEOUT-SIGNOFF-408` | info | A density rule that fails on the sign-off read-back: its id, layer and global value or number of failing windows; markers give the failing windows (Q-TAPEOUT-323). |
-| `TAPEOUT-SIGNOFF-409` | warning | The density check could not run on the sign-off read-back (no rule set for the PDK, a layout under the window size, a cancel); the density item is not-run with the reason (Q-TAPEOUT-323). |
 | `TAPEOUT-SIGNOFF-450` | info | The pin item is not-applicable because the profile has no pin template, or the power-pin item because the profile names no power pins. |
 | `TAPEOUT-SIGNOFF-451` | error | required file not provided: the profile needs a LEF or Verilog file that the run request does not give. |
 | `TAPEOUT-SIGNOFF-452` | error | A pin template DEF, LEF or Verilog file cannot be read or parsed. |
@@ -917,5 +910,4 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-603` | error | No sign-off run: latest.json names none, the run id has no results.json, or the run folder has no profile.json. |
 | `TAPEOUT-SIGNOFF-604` | error | A sign-off run folder cannot be deleted. |
 | `TAPEOUT-SIGNOFF-605` | warning | A sign-off run's profile.json, or its reports rewritten after a waiver change, could not be written; the results files may be stale. |
-| `TAPEOUT-SIGNOFF-606` | error | signoff panel: the host has no Sign-off panel (hefesto-cli, scripts run headless); the desktop opens the panel (Q-TAPEOUT-324). |
 <!-- END DIAGNOSTIC CODES -->

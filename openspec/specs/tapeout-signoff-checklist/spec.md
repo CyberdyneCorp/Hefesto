@@ -344,7 +344,7 @@ Compatibility: native
 #### Scenario: Density by the density check
 - **GIVEN** a sky130 layout smaller than the 700 um density grid
 - **WHEN** sign-off runs with the density provider
-- **THEN** the density item SHALL be `not-run` with TAPEOUT-SIGNOFF-409 naming TAPEOUT-DENSITY-001, in both magic-compat modes; on a layout the check measures, the item SHALL pass or fail with the check's verdict and link the density reports as evidence (see Q-TAPEOUT-323)
+- **THEN** the density item SHALL be `not-run` with the density check's TAPEOUT-DENSITY-001, in both magic-compat modes; on a layout the check measures, the item SHALL pass or fail with the check's verdict and link the density reports as evidence (see Q-TAPEOUT-323)
 
 ### Requirement: LVS item
 The LVS item SHALL run Hefesto's built-in LVS (capability `lvs-command`). It compares the netlist extracted from the submitted layout against the user's reference netlist, using the PDK's setup file. The item SHALL pass only on a unique match. The profile decides whether LVS is blocking. It is blocking for Caravel and wafer.space. It is optional for Tiny Tapeout digital tiles, because the program verifies them in its own flow. Hefesto SHALL treat KLayout LVS decks like DRC decks: an external desktop item with report import.
@@ -622,7 +622,7 @@ Hefesto SHALL provide the command `signoff` with these subcommands:
 - `list`, `report <run-id>`, `delete <run-id>` and `profiles`
 - `waive <item> [-rule <rule>] [-marker <n>] -reason <text>` and `unwaive <waiver-id>`
 - `attach <item> <report.lyrdb>`
-- `panel`, which opens the desktop Sign-off panel; a host without one SHALL answer TAPEOUT-SIGNOFF-606 (see Q-TAPEOUT-324)
+- `panel`, which opens the desktop Sign-off panel; a host without one SHALL answer PLATFORM-UNSUPPORTED-001 (see Q-TAPEOUT-324)
 
 The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--out <dir>]`. It SHALL run headless and exit with:
 - 0 when the run is `ready`
@@ -677,7 +677,7 @@ Compatibility: native
 #### Scenario: Open the panel from the menu
 - **GIVEN** the desktop app
 - **WHEN** the user chooses Window > Sign-off, or the Sign-off row of the DRC panel
-- **THEN** `signoff panel` SHALL run and open the Sign-off panel; in `hefesto-cli` the same command SHALL fail with TAPEOUT-SIGNOFF-606 (see Q-TAPEOUT-324)
+- **THEN** `signoff panel` SHALL run and open the Sign-off panel; in `hefesto-cli` the same command SHALL fail with PLATFORM-UNSUPPORTED-001 (see Q-TAPEOUT-324)
 
 ### Requirement: Sign-off input safety and limits
 Every file and argument the checklist reads SHALL be checked against these limits, in both `magic-compat` modes:

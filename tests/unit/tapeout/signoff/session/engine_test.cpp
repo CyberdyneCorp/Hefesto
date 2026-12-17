@@ -408,7 +408,7 @@ TEST_CASE("the seal ring adapter finds a recipe ring with find_seal_ring on the 
   }
   CHECK(item.result == so::Result::pass);
   REQUIRE_FALSE(item.messages.empty());
-  CHECK(item.messages.front().code == "TAPEOUT-SIGNOFF-407");
+  CHECK(item.messages.front().code == "TAPEOUT-SIGNOFF-143");
   CHECK(has_message(item, "advSeal_6um_gen"));
   REQUIRE(item.markers.size() == 2);  // outer and inner rectangles
   CHECK(item.markers[0].rule == "seal-ring-outer");
@@ -471,8 +471,8 @@ TEST_CASE("the density adapter runs the PDK's rule set and reports why it could 
     // keeps the reference log as evidence, Q-TAPEOUT-247).
     CHECK(density.result == so::Result::not_run);
     REQUIRE_FALSE(density.messages.empty());
-    CHECK(density.messages.front().code == "TAPEOUT-SIGNOFF-409");
-    CHECK(has_message(density, "TAPEOUT-DENSITY-001"));
+    CHECK(density.messages.front().code == "TAPEOUT-DENSITY-001");
+    CHECK(has_message(density, "700um"));
     for (const auto& file : density.evidence) {
       CHECK(fs::exists(scratch.path / "out" / run.run_id / file));
     }

@@ -93,7 +93,7 @@ void add_rule_findings(const fill::RuleResult& rule, const std::string& top, dou
   std::string text = rule.rule_id + " (" + rule.layer + "): ";
   text += rule.global_value ? "density " + fixed3(*rule.global_value) : std::to_string(failing) + " windows fail";
   text += rule.blocking ? "" : " (not blocking)";
-  out.messages.push_back(Message{std::string{provider_codes::kDensityRule}, std::move(text), std::nullopt});
+  out.messages.push_back(Message{std::string{fill::codes::kDensityViolation}, std::move(text), std::nullopt});
 }
 
 }  // namespace
@@ -210,7 +210,7 @@ ProviderOutcome DensityCheckProvider::run(const ProviderInput& input) {
   auto catalog = density_catalog(input);
   const fill::RuleSet* rules = catalog.ok() ? fill::default_rule_set(catalog.value(), input.request.pdk.variant) : nullptr;
   if (rules == nullptr) {
-    return with_message(Result::not_run, provider_codes::kDensityNotRun,
+    return with_message(Result::not_run, fill::codes::kNoRuleSet,
                         "not run: no density rule set for the PDK " + input.request.pdk.variant);
   }
   fill::DensityRequest request;
@@ -220,12 +220,11 @@ ProviderOutcome DensityCheckProvider::run(const ProviderInput& input) {
   request.controls.cancel = &input.cancel;
   auto report = fill::check(request);
   if (!report.ok()) {
-    return with_message(Result::not_run, provider_codes::kDensityNotRun,
-                        "not run: " + report.error().code + ": " + report.error().text);
+    return with_message(Result::not_run, report.error().code, "not run: " + report.error().text);
   }
   ItemOutcome out;
   if (const diag::Diagnostic* small = too_small_note(report.value())) {
-    out = with_message(Result::not_run, provider_codes::kDensityNotRun, "not run: " + small->code + ": " + small->text);
+    out = with_message(Result::not_run, small->code, "not run: " + small->text);
     out.fingerprint.set("density:rule_set", report.value().rule_set);
   } else {
     out = density_item_outcome(report.value(), input.spec != nullptr ? *input.spec : ItemSpec{}, input.top);

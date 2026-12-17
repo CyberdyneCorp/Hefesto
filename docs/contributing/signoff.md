@@ -16,7 +16,7 @@ signoff status                 ;# ready / not-ready and the blocking items
 signoff list                   ;# run ids
 signoff report <run-id>
 signoff profiles               ;# the generic profiles, then the program profiles
-signoff panel                  ;# the desktop's Sign-off panel (TAPEOUT-SIGNOFF-606 in hefesto-cli)
+signoff panel                  ;# the desktop's Sign-off panel (PLATFORM-UNSUPPORTED-001 in hefesto-cli)
 ```
 
 Each run writes `signoff/<run-id>/` with `results.json`, `results.md`, `results.xml` (JUnit, for CI) and each item's evidence (the Magic DRC text report, imported `.lyrdb` files, the density reports, the LVS files); `signoff/latest.json` names the newest complete run.
