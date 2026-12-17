@@ -93,11 +93,12 @@ def validate(pdk: str, reference: Path, hefesto: Path) -> tuple[bool, str]:
     return True, f"PASS {pdk}"
 
 
-def deck_command(pdk: str) -> list[str]:
-    """``klayout -b -r <deck> -rd ...`` for Hefesto's ring of ``pdk``, reporting to hefesto_<pdk>.lyrdb."""
+def deck_command(pdk: str, work: Path = Path(".")) -> list[str]:
+    """``klayout -b -r <deck> -rd ...`` for Hefesto's ring of ``pdk``, reporting to <work>/hefesto_<pdk>.lyrdb
+    (absolute: the decks write a relative report next to their input or their own file)."""
     deck, *options = DECKS[pdk]
     argv = ["klayout", "-b", "-r", deck]
-    for option in [*options, f"report=hefesto_{pdk}.lyrdb"]:
+    for option in [*options, f"report={work.resolve() / f'hefesto_{pdk}.lyrdb'}"]:
         argv += ["-rd", option]
     return argv
 
@@ -147,7 +148,7 @@ def check(out: Path) -> int:
     reference = subprocess.run(["sh", "input/reference.sh"], cwd=work, env=env, check=False)
     lines, ok = [f"reference.sh exit {reference.returncode}"], reference.returncode == 0
     for pdk in PDKS:
-        proc = subprocess.run(deck_command(pdk), cwd=work, env=env, capture_output=True, text=True, check=False)
+        proc = subprocess.run(deck_command(pdk, work), cwd=work, env=env, capture_output=True, text=True, check=False)
         (out / f"deck_{pdk}.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
         try:
             passed, line = validate(pdk, work / f"rules_{pdk}.txt", work / f"hefesto_{pdk}.lyrdb")

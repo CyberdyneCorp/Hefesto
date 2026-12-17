@@ -86,7 +86,7 @@ class SealringValidateTest(unittest.TestCase):
                 argv = sv.deck_command(pdk)
                 self.assertEqual(argv[:4], ["klayout", "-b", "-r", sv.DECKS[pdk][0]])
                 self.assertIn(f"-r {sv.DECKS[pdk][0]} ", reference)
-                self.assertEqual(argv[-1], f"report=hefesto_{pdk}.lyrdb")
+                self.assertEqual(argv[-1], f"report={Path('.').resolve() / f'hefesto_{pdk}.lyrdb'}")
         self.assertIn(sv.SKY_DECK, reference)
 
 

@@ -910,15 +910,16 @@ def seal_14() -> SealCase:
     sky_deck = SKY_DECK
     body = [sky_generate("1000", "1000", "sky", log="sky.log"),
             f"klayout -b -r {sky_deck} -rd input=sky/advSeal_6um_gen.gds -rd top_cell=advSeal_6um_gen "
-            "-rd report=sky130A.lyrdb -rd feol=true -rd beol=true -rd offgrid=true -rd seal=true "
+            "-rd report=$PWD/sky130A.lyrdb -rd feol=true -rd beol=true -rd offgrid=true -rd seal=true "
             "-rd floating_met=false",
             "mkdir -p ihp",
             f"(cd ihp && {ihp_generate('1917.8', up='../')} && {ihp_magic('input/post.tcl', up='../')})",
             f"klayout -b -r {IHP_KL}/tech/drc/ihp-sg13g2.drc -rd input=ihp/sealring_complete.gds "
-            "-rd topcell=sealring_complete -rd report=ihp-sg13g2.lyrdb -rd run_mode=deep",
-            gf_ring_command("gf180.gds", "3932x5122"),
+            "-rd topcell=sealring_complete -rd report=$PWD/ihp-sg13g2.lyrdb -rd run_mode=deep",
+            # The gf180mcu script reads PDK_ROOT and PDK (LibreLane sets both); the case sets only PDK_ROOT.
+            "PDK=gf180mcuD " + gf_ring_command("gf180.gds", "3932x5122"),
             f"klayout -b -r {GF_KL}/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top "
-            "-rd report=gf180mcuD.lyrdb -rd variant=D -rd run_mode=deep",
+            "-rd report=$PWD/gf180mcuD.lyrdb -rd variant=D -rd run_mode=deep",
             *(f"python3 input/lyrdb_rules.py {pdk}.lyrdb > rules_{pdk}.txt"
               for pdk in ("sky130A", "ihp-sg13g2", "gf180mcuD"))]
     hef = ["set ::recipes [sealring recipes]", "sealring generate sky130A 1000 1000 -dir sky",
