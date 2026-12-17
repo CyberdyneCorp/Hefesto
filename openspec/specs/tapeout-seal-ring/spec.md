@@ -196,11 +196,11 @@ Two behaviours of the reference are not reproduced, in either `magic-compat` mod
 - The reference decides "square" by comparing the argument strings, so `1000` and `1000.0` give two side cells (Q-TAPEOUT-34).
 - For a square frame, the reference computes `iheight` from `iwidth`, adding the separation a second time (Q-TAPEOUT-33). The golden capture confirmed that the reference ring is then open and taller than wide (TAPEOUT-SEAL-10), so Hefesto SHALL use `u2i(H) + separation` in both cases.
 
-Q-TAPEOUT-13 decides whether this assembly or IHP's KLayout PCell geometry is the default IHP ring.
+Q-TAPEOUT-13 decided, from the capture of TAPEOUT-SEAL-07, that IHP's KLayout `sealring` PCell geometry differs from this assembly, so the PCell geometry SHALL be the default IHP ring and this assembly SHALL be produced with `sealring generate ihp-sg13g2 … -magic`. The default ring SHALL be the PCell's shapes (sg13g2_pycell_lib `sealring_code.py`) for a die of W + 82.2 µm + 2·E by H + 82.2 µm + 2·E, so that its metal coincides with the assembly's, written as a GDS-backed vendor view named `sealring` with the PCell's two text labels; a chip wrapped by it SHALL sit at 41.1 µm + E (Q-TAPEOUT-302).
 
 Compatibility: exact
 
-(IHP ref: ihp-sg13g2/libs.tech/magic/generate_seal.py:96-200) (See Q-TAPEOUT-13, Q-TAPEOUT-32, Q-TAPEOUT-33, Q-TAPEOUT-34.)
+(IHP ref: ihp-sg13g2/libs.tech/magic/generate_seal.py:96-200; ihp-sg13g2/libs.tech/klayout/python/sg13g2_pycell_lib/ihp/sealring_code.py) (See Q-TAPEOUT-13, Q-TAPEOUT-32, Q-TAPEOUT-33, Q-TAPEOUT-34, Q-TAPEOUT-302.)
 
 #### Scenario: Non-square IHP frame
 - **WHEN** an IHP ring is requested for W = 1000, H = 1500, E = 0
@@ -209,6 +209,10 @@ Compatibility: exact
 #### Scenario: Square frame typed two ways
 - **WHEN** an IHP ring is requested for W = 1000 and H = 1000.0
 - **THEN** the frame SHALL be square, and `sealring_complete` SHALL use the single side cell `sealring_side`
+
+#### Scenario: Default IHP ring is the PCell
+- **WHEN** `sealring generate ihp-sg13g2 1917.8` runs, in either `magic-compat` mode
+- **THEN** it SHALL write `sealring.gds` and the vendor view `sealring.mag` of a 2000 µm × 2000 µm die whose geometry equals the KLayout PCell's (TAPEOUT-SEAL-07), needing no PDK script, and `-magic` SHALL write `sealring_complete` as above
 
 ### Requirement: Native gf180mcu seal ring
 For gf180mcu, Hefesto SHALL generate the seal ring natively. The generator takes the die width and height and produces the same layers and geometry as the PDK's KLayout `sealring.py` generator, which LibreLane runs as the `KLayout.SealRing` step. Conformance SHALL be shown by XOR with zero difference against reference GDS. The reference GDS is produced outside Hefesto and stored in the golden test set; a reference too large to commit is stored as its per-layer geometry digest, with the SHA-256 of the reference stream recorded (Q-TAPEOUT-300). The ring cell SHALL be a GDS-backed vendor view of Hefesto's own GDS stream of that geometry, with no paint, so that `gds write` copies the geometry verbatim (Q-TAPEOUT-301). The generated ring SHALL include the `GUARD_RING_MK` marker (167/5) over the ring, because the wafer.space precheck rejects a die without it. When used for wafer.space, the ring SHALL add 26 µm on each side of the user project area. The reference script, its path and its commit are pinned in the golden tooling (Q-TAPEOUT-37); outside a program profile the ring width is that script's default.
