@@ -31,6 +31,21 @@ diag::Diagnostic type_error(const ConfigPath& path, std::string_view what) {
                                             std::string{what});
 }
 
+// The offset of the start of the line holding `offset`.
+std::size_t line_start(std::string_view text, std::size_t offset) {
+  const std::size_t eol = offset == 0 ? std::string_view::npos : text.rfind('\n', offset - 1);
+  return eol == std::string_view::npos ? 0 : eol + 1;
+}
+
+// The members of `map` in block style with their keys at column 0.
+std::string yaml_block_entries(const ConfigNode& map, std::string_view source) {
+  std::string out;
+  for (const ConfigNode& item : map.items) {
+    out += (out.empty() ? "" : "\n") + detail::yaml_key(item, source) + ":" + render_yaml_value(item, source, 0);
+  }
+  return out;
+}
+
 std::string splice(std::string_view text, std::size_t begin, std::size_t end, std::string_view with) {
   std::string out{text.substr(0, begin)};
   out += with;
@@ -154,8 +169,11 @@ diag::Status ConfigDocument::insert(const ConfigPath& mapping, const std::string
     rewritten.block = true;
     rewritten.set_member(key, value);
     if (mapping.empty()) {
-      std::string block = render_yaml_value(rewritten, text_, 0).substr(1);  // entries at column 0
-      return reparse(splice(text_, parent->span.begin, parent->span.end, block));
+      // The entries go at column 0 in place of the whole line's start: an
+      // indented root (`  {}`) kept its indentation before the first entry
+      // only, so nested values landed at that entry's column (fuzz_flow_config).
+      const std::size_t from = line_start(text_, parent->span.begin);
+      return reparse(splice(text_, from, parent->span.end, yaml_block_entries(rewritten, text_)));
     }
     return set(mapping, rewritten);
   }
