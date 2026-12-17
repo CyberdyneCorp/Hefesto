@@ -105,9 +105,29 @@ TEST_CASE("fillgen clear removes the fill in one undo step", REGEN) {
   CHECK(empty.run("fillgen clear").value.to_string() == "none");
 }
 
-TEST_CASE("Fill status in a script, after fillgen run", "[cap:tapeout-fill-and-density][req:Fill and density commands]") {
+TEST_CASE("Fill status in a script, after fillgen run",
+          "[cap:tapeout-fill-and-density][req:Fill and density commands]") {
   FillConsole c;
   REQUIRE(c.fs().write_atomic("/work/chip.mag", kChip).ok());
   c.script_lines({"load /work/chip", "fillgen run /work/chip.mag", "box values 2000 100 2400 140", "paint metal1"});
+  CHECK(status(c) == "stale");
+}
+
+TEST_CASE("Stale across reopen, with the digest fillgen run stored",
+          "[cap:tapeout-fill-and-density][req:Fill staleness]") {
+  FillConsole c;
+  REQUIRE(c.fs().write_atomic("/work/chip.mag", kChip).ok());
+  c.script_lines({"load /work/chip", "fillgen run /work/chip.mag", "save chip"});
+  CHECK(c.file("/work/chip.mag").find(std::string{fill::kFillDigestProperty}) != std::string::npos);
+  // Reopened unchanged: current.
+  c.script_lines({"flush chip"});
+  CHECK(status(c) == "current");
+  // Edited outside Hefesto (a metal1 rectangle added to the file), then reopened: stale.
+  std::string text = c.file("/work/chip.mag");
+  const std::size_t at = text.find("rect 1200 1200 1800 1800\n");
+  REQUIRE(at != std::string::npos);
+  text.insert(at, "rect 100 100 300 300\n");
+  REQUIRE(c.fs().write_atomic("/work/chip.mag", text).ok());
+  c.script_lines({"flush chip"});
   CHECK(status(c) == "stale");
 }
