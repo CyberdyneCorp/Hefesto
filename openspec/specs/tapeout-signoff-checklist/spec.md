@@ -362,6 +362,11 @@ Compatibility: native
 - **WHEN** the LVS item reads it
 - **THEN** the item SHALL NOT pass; it passes only when every listed pair has equal device and net counts, no bad nets, bad elements or property errors and equal pin lists (see Q-TAPEOUT-193)
 
+#### Scenario: LVS file with device pin lists
+- **GIVEN** an `lvs -json` file that starts with the pin comparisons of the device classes (objects with only `pins`) and then the pair `buf` vs `buf` with a merged net
+- **WHEN** the LVS item reads it
+- **THEN** the device classes with equal pins SHALL carry no pair, and the item SHALL fail on the `buf` pair; a device class whose pins differ SHALL fail the item too (see Q-TAPEOUT-327)
+
 ### Requirement: Waivers
 A user MAY waive a failing item, or individual DRC markers, with a free-text reason. Waivers SHALL be stored in the project, keyed by item id, rule and marker geometry, and SHALL be shown in every report. A profile SHALL declare which items accept waivers. Items that the program's own precheck enforces SHALL NOT accept waivers toward `ready`. A waiver SHALL lapse when the waived marker no longer matches the input geometry.
 

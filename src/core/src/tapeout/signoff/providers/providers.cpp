@@ -62,6 +62,14 @@ void check_field(const json& pair, const char* key, bool ok, LvsPairSummary& sum
   }
 }
 
+bool pins_only(const json& entry) {
+  return entry.is_object() && entry.size() == 1 && entry.contains("pins");
+}
+
+bool pair_of_lists_equal(const json& pins) {
+  return pins.is_array() && pins.size() == 2 && pins[0] == pins[1];
+}
+
 diag::Outcome<LvsPairSummary> summarize_pair(const json& pair) {
   if (!pair.is_object() || !pair.contains("name") || !pair["name"].is_array() || pair["name"].size() != 2 ||
       !pair["name"][0].is_string() || !pair["name"][1].is_string()) {
@@ -147,6 +155,16 @@ diag::Outcome<std::vector<LvsPairSummary>> read_lvs_json(std::string_view text, 
   }
   std::vector<LvsPairSummary> pairs;
   for (const auto& entry : doc) {
+    // netgen (and Hefesto's lvs, which writes its format) lists the pin
+    // comparison of each device class as an object with only `pins` before
+    // the circuit pairs (Q-TAPEOUT-327): equal pins carry no pair; unequal
+    // ones are a problem of the run.
+    if (pins_only(entry)) {
+      if (!pair_of_lists_equal(entry["pins"])) {
+        pairs.push_back(LvsPairSummary{"(device pins)", "(device pins)", false, {"pins differ"}});
+      }
+      continue;
+    }
     auto pair = summarize_pair(entry);
     if (!pair.ok()) {
       return pair.error();

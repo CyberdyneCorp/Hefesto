@@ -1890,3 +1890,14 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a).
 - Implemented: (a) (`src/shell/desktop/src/signoff_panel.{hpp,cpp}`).
 - Resolution: approved 2026-12-17 with (a); "Sign-off panel" stays as written (dockable at the exit, 18.3).
+
+### Q-TAPEOUT-327: Device-class pin lists in the LVS JSON file
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (10.2, the TAPEOUT-SIGNOFF-14 replay).
+- Finding: netgen's `-json` file, and Hefesto's `lvs -json`, which writes the same format, start with one object per device class holding only its `pins` comparison (`{"pins": [["1","2","3","4"], ["1","2","3","4"]]}`), then the circuit pairs. The checklist's reader required a `name` pair in every object and refused such a file (TAPEOUT-SIGNOFF-404), so the LVS item of a real run was `not-run`.
+- Options:
+  - (a) An object with only `pins` carries no pair: equal pins are skipped; unequal pins are a problem of the run ("(device pins): pins differ"), so the item fails. Any other object without a `name` pair is still refused.
+  - (b) Skip every object without a name.
+- Recommendation: (a). It reads the reference format and still fails a run whose device pins differ.
+- Implemented: (a) (`providers/providers.cpp` `read_lvs_json`, `pins_only`).
+- Resolution: approved 2026-12-17 with (a): "LVS item" gains the scenario "LVS file with device pin lists"; test `tests/unit/tapeout/signoff/providers/providers_test.cpp` "TAPEOUT-SIGNOFF-14 replay: the LVS JSON of netgen and of lvs give the one mismatching pair" (fails without the fix). Native.
