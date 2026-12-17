@@ -629,7 +629,7 @@ def stage(staging: Path | list[Path], cases_dir: Path = CASES, if_built: bool = 
                    for plugin in case.plugins}
         missing = [plugin for plugin, source in sources.items() if source is None]
         if missing and if_built:
-            print(f"{case.id}: not staged, {', '.join(missing)} not built")
+            print(f"{case.id}: not staged, {', '.join(missing)} not built (its replay skips; not an error)")
             continue
         if missing:
             where = ", ".join(str(root / missing[0]) for root in roots)
