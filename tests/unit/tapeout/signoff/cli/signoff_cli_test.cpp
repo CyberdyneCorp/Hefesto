@@ -33,6 +33,7 @@
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/tapeout/signoff/cmd/command.hpp"
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "options.hpp"
 #include "signoff_mode.hpp"
@@ -510,4 +511,53 @@ TEST_CASE("TAPEOUT-SIGNOFF-15 replay: a waiver lapses and a Tiny Tapeout boundar
   REQUIRE_FALSE(refused.diagnostics.empty());
   CHECK(refused.diagnostics.front().code == "TAPEOUT-SIGNOFF-505");
   CHECK(refused.diagnostics.front().text.find("precheck") != std::string::npos);  // oracle run `tt`
+}
+
+// Round 3 (tasks.md 15.2): a deck item end to end through the POSIX runner,
+// with a stub `klayout` script that answers -v and writes the .lyrdb the
+// deck invocation names (`-rd report=...`); KLayout itself never runs here
+// (P-18). The desktop target runs the same test through its runner
+// (tests/unit/shell/signoff_shell_test.cpp).
+TEST_CASE("a deck item runs end to end with a stub klayout that writes a .lyrdb",
+          "[cap:tapeout-signoff-checklist][req:KLayout deck invocation and report import]") {
+  ScratchDir dir{"deck"};
+  write_file(dir.path / "top.gds", tiny_gds());
+  write_file(dir.path / "pdk/sky130A/libs.tech/magic/sky130A.tech", "tech\nend\n");
+  write_file(dir.path / "pdk/sky130A/libs.tech/klayout/drc/stub.drc", "# stub deck\n");
+  write_file(dir.path / "deck.json",
+             R"({"id": "deck", "version": 1, "pdk": {"family": "sky130", "variants": ["sky130A"]},
+                 "checks": [{"id": "top-cell"}, {"id": "klayout:stub", "deck": "libs.tech/klayout/drc/stub.drc",
+                             "variables": {"feol": "true"}}]})");
+  write_file(dir.path / "klayout",
+             "#!/bin/sh\n"
+             "if [ \"$1\" = \"-v\" ]; then echo 'KLayout 0.30.0'; exit 0; fi\n"
+             "report=''\n"
+             "for a in \"$@\"; do case \"$a\" in report=*) report=\"${a#report=}\";; esac; done\n"
+             "cat > \"$report\" <<'EOF'\n"
+             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+             "<report-database><top-cell>top</top-cell><categories><category><name>M2.b</name></category>"
+             "</categories><cells><cell><name>top</name></cell></cells><items><item><category>'M2.b'</category>"
+             "<cell>top</cell><values><value>box: (0,0;0.5,0.25)</value></values></item></items></report-database>\n"
+             "EOF\n");
+  fs::permissions(dir.path / "klayout", fs::perms::owner_all);
+  hefesto::platform::PortableServices services{
+      hefesto::platform::PortableOptions{{}, {dir.path / "pdk"}, false, true}};
+  CollectSink sink;
+  std::ostringstream printed;
+  so::KlayoutSettings klayout;
+  klayout.executable = (dir.path / "klayout").string();
+  klayout.timeout = std::chrono::seconds{60};
+  const int status = hefesto::cli::run_signoff_mode({dir.path / "top.gds", (dir.path / "deck.json").string(),
+                                                     dir.path / "out"},
+                                                    services.view(), true, klayout, sink, printed);
+  CHECK(status == 1);  // the deck reported a violation
+  const auto doc = latest_results(dir.path / "out");
+  const auto* deck = result_item(doc, "klayout:stub");
+  REQUIRE(deck != nullptr);
+  CHECK((*deck)["result"] == "fail");
+  REQUIRE((*deck)["markers"].size() == 1);
+  CHECK((*deck)["markers"][0]["rule"] == "M2.b");
+  CHECK((*deck)["markers"][0]["geometry"]["points"][1][0] == 500);  // 0.5 um in nm
+  CHECK((*deck)["fingerprint"].contains("klayout"));                // `klayout -v` recorded
+  so::set_signoff_host(nullptr);
 }
