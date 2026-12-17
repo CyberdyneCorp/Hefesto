@@ -211,16 +211,25 @@ Compatibility: exact
 - **THEN** the frame SHALL be square, and `sealring_complete` SHALL use the single side cell `sealring_side`
 
 ### Requirement: Native gf180mcu seal ring
-For gf180mcu, Hefesto SHALL generate the seal ring natively. The generator takes the die width and height and produces the same layers and geometry as the PDK's KLayout `sealring.py` generator, which LibreLane runs as the `KLayout.SealRing` step. Conformance SHALL be shown by XOR with zero difference against reference GDS. The reference GDS is produced outside Hefesto and stored in the golden test set. The generated ring SHALL include the `GUARD_RING_MK` marker (167/5) over the ring, because the wafer.space precheck rejects a die without it. When used for wafer.space, the ring SHALL add 26 µm on each side of the user project area. The reference script, its path and its commit are pinned in the golden tooling (Q-TAPEOUT-37); outside a program profile the ring width is that script's default.
+For gf180mcu, Hefesto SHALL generate the seal ring natively. The generator takes the die width and height and produces the same layers and geometry as the PDK's KLayout `sealring.py` generator, which LibreLane runs as the `KLayout.SealRing` step. Conformance SHALL be shown by XOR with zero difference against reference GDS. The reference GDS is produced outside Hefesto and stored in the golden test set; a reference too large to commit is stored as its per-layer geometry digest, with the SHA-256 of the reference stream recorded (Q-TAPEOUT-300). The ring cell SHALL be a GDS-backed vendor view of Hefesto's own GDS stream of that geometry, with no paint, so that `gds write` copies the geometry verbatim (Q-TAPEOUT-301). The generated ring SHALL include the `GUARD_RING_MK` marker (167/5) over the ring, because the wafer.space precheck rejects a die without it. When used for wafer.space, the ring SHALL add 26 µm on each side of the user project area. The reference script, its path and its commit are pinned in the golden tooling (Q-TAPEOUT-37); outside a program profile the ring width is that script's default.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; librelane ref: librelane/steps/klayout.py:898-1018; ws-precheck ref: scripts/klayout/check_size.py:8-16, scripts/klayout/check_size.py:64-73) (See Q-TAPEOUT-11, Q-TAPEOUT-37.)
+(Hefesto decision: docs/decisions/product.md#P-15; librelane ref: librelane/steps/klayout.py:898-1018; ws-precheck ref: scripts/klayout/check_size.py:8-16, scripts/klayout/check_size.py:64-73) (See Q-TAPEOUT-11, Q-TAPEOUT-37, Q-TAPEOUT-300, Q-TAPEOUT-301.)
 
 #### Scenario: wafer.space 1x1 die
 - **GIVEN** a gf180mcuD user project of 3880 µm × 5070 µm
 - **WHEN** the seal ring is generated for wafer.space
 - **THEN** the die SHALL be 3932 µm × 5122 µm, and layer 167/5 SHALL be non-empty
+
+#### Scenario: gf180mcu ring cell is a vendor view
+- **WHEN** `sealring generate gf180mcuD 100 100 -outer -dir r` runs, then `load r/sealring` and `gds write out`, in either `magic-compat` mode
+- **THEN** `r/sealring.mag` SHALL hold only `FIXED_BBOX`, `GDS_FILE sealring.gds`, `GDS_START` and `GDS_END`, and `out.gds` SHALL contain the structure body of `r/sealring.gds` byte for byte
+
+#### Scenario: Reference too large to commit
+- **GIVEN** the 40 MB reference stream of a 3932 µm × 5122 µm gf180mcuD ring
+- **WHEN** the golden capture stores it
+- **THEN** the expected output SHALL be its per-layer geometry digest, Hefesto's stream SHALL be compared through the same digest, and the stream's SHA-256 SHALL be recorded in the case's provenance
 
 ### Requirement: Seal ring input validation
 Requested dimensions SHALL be positive. After the recipe's ring width is added, they SHALL be multiples of the manufacturing grid. Otherwise Hefesto SHALL offer the nearest larger on-grid size. Each side SHALL be at least long enough for the recipe's corners and one slot pitch:

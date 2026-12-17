@@ -1810,3 +1810,28 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). Memory no longer grows with the tokens outside the pins, and the limits are far above a Tiny Tapeout or Caravel LEF.
 - Implemented: (a) (`pins/pins.cpp` `Cursor`, `parse_file`; `tests/fuzz/fuzz_signoff_pins.cpp`).
 - Resolution: approved 2026-12-06 with (a): "Sign-off input safety and limits" lists the pin limits; scenario "Pin input over a limit"; tests `tests/unit/tapeout/signoff/pins/pins_test.cpp` "pin inputs over a limit are refused" and "a LEF RECT with a MASK number reads its four coordinates".
+
+<!-- Q-TAPEOUT-300..309: m13-tapeout-sealring round 3 -->
+
+### Q-TAPEOUT-300: Storing gf180mcu seal ring references too large to commit
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-sealring` round 3 (GOLDEN, task 2.5).
+- Finding: the capture of TAPEOUT-SEAL-08 (run 47626531183) wrote five reference streams of 4 to 40 MB (120 MB in all) and TAPEOUT-SEAL-16 one of 40 MB; the largest golden file committed so far is about 10 MB. Most of each stream is the ring's vias (about 33 per micrometre of edge).
+- Options:
+  - (a) Commit a compact oracle instead of the stream: the `stream-geometry` canonical text summarised per layer (shape counts, twice the area, SHA-256 of the layer's canonical lines, SHA-256 of the whole text) as a new comparator `stream-geometry-digest`; the capture stores that digest in `expected/` and `provenance.json` keeps the SHA-256 of the raw stream, which any CI capture regenerates; the replay digests Hefesto's stream the same way, so a difference names its layers.
+  - (b) Commit the streams gzip-compressed (about 6 MB per 40 MB stream), compared after decompression.
+  - (c) Keep the streams out of the repository in a new external data set fetched by digest.
+- Recommendation: (a). The digest keeps the exact per-layer equality of `stream-geometry` (zero XOR) at a few hundred bytes per stream, needs no new storage, and a fresh capture in CI reproduces the raw stream whose SHA-256 is pinned; (b) still adds tens of MB per die size, (c) adds a data set for files only the golden tests read.
+- Implemented: (a) (`tools/golden/compare/geometry_digest.py`, registered in `compare/__init__.py` with `STORED_CANONICAL`; `tools/golden/capture.py` `stored_outputs`; TAPEOUT-SEAL-08 and -16 outputs use `stream-geometry-digest`).
+- Resolution: approved 2026-12-17 with (a): "Native gf180mcu seal ring" amended with scenario "Reference too large to commit"; tests `tools/golden/tests/test_geometry_digest.py` (digest lines, a digest equals its stream, fragmentation and order ignored, a differing layer named, the capture stores the digest). The behaviour is the golden tooling's; Hefesto's output is the same in both magic-compat modes.
+
+### Q-TAPEOUT-301: The Magic view of a generated gf180mcu ring
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option; a behaviour no row covered). Raised by `m13-tapeout-sealring` round 3 (GF, task 7.1).
+- Finding: the pinned reference writes a GDS ring with 45-degree corners and GUARD_RING_MK (167/5), which the gf180mcuD Magic technology cannot hold (its cifinput ignores 167/5, Q-TAPEOUT-198). Design D7 allows a GDS-backed vendor view for shapes with no Magic layer; it does not say whether the shapes that do map are also painted in the cell. Magic itself only ever sees the reference ring through `gds read` (TAPEOUT-SEAL-18), whose DRC reports nothing on the ring.
+- Options:
+  - (a) `sealring.mag` is a GDS-backed vendor view only (`FIXED_BBOX`, `GDS_FILE`, `GDS_START`, `GDS_END`, no paint), and `sealring.gds` is Hefesto's own stream of the ported geometry; `gds write` copies it verbatim, in both magic-compat modes.
+  - (b) Also paint the layers that map (metals, contacts, COMP) in the cell, Manhattan approximations of the corners included.
+- Recommendation: (a). The written GDS is then exactly the reference's geometry (TAPEOUT-SEAL-08 zero XOR on every layer), the ring is recognised by its cell (Q-TAPEOUT-198), and no approximate paint can add DRC results Magic does not report for the reference ring; (b) would need a cifinput-equivalent conversion of the non-Manhattan corners for display only.
+- Implemented: (a) (`src/core/src/tapeout/sealring/gf180/{ring,gf180}.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Native gf180mcu seal ring" amended with scenario "gf180mcu ring cell is a vendor view"; tests `tests/unit/tapeout/sealring/gf180/gf180_test.cpp` "gds write copies the gf180mcu ring's vendor GDS" and "wafer.space 1x1 die" (both modes).
