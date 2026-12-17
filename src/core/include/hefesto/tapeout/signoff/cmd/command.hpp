@@ -29,6 +29,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -118,8 +119,18 @@ struct RunOutcome {
   std::vector<diag::Diagnostic> warnings;
 };
 
+/// What a host that runs sign-off off its UI thread (the desktop panel,
+/// round 3) observes and controls: per-item progress, and the run's cancel
+/// flag, handed over when the run starts and taken back (nullptr) before
+/// run_with_arguments returns, so a cancel never reaches a finished run.
+struct RunControls {
+  ProgressCallback progress;
+  std::function<void(std::atomic<bool>* cancel)> cancel_flag;
+};
+
 /// Fails (no run folder) on an unknown profile or an unreadable input.
 [[nodiscard]] diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args,
-                                                           platform::PlatformServices services, bool magic_compat);
+                                                           platform::PlatformServices services, bool magic_compat,
+                                                           const RunControls& controls = {});
 
 }  // namespace hefesto::tapeout::signoff

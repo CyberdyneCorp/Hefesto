@@ -24,8 +24,14 @@
 #include <string>
 #include <thread>
 
+#include <nlohmann/json.hpp>
+
 #include "external_tool_runner_posix.hpp"
+#include "hefesto/cmd/all_commands.hpp"
+#include "hefesto/cmd/dispatcher.hpp"
+#include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/settings/project_settings.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "options.hpp"
@@ -77,6 +83,46 @@ std::string read_file(const fs::path& path) {
 void write_file(const fs::path& path, const std::string& text) {
   fs::create_directories(path.parent_path());
   std::ofstream(path, std::ios::binary) << text;
+}
+
+struct GdsRect {
+  int layer;
+  int datatype;
+  int x0, y0, x1, y1;
+};
+
+// One `top` cell with `rects` (hand-written GDS records, 0.001 um units).
+std::string rects_gds(const std::string& top, const std::vector<GdsRect>& rects) {
+  std::string g;
+  const auto rec = [&g](std::uint8_t type, std::uint8_t data, const std::string& body) {
+    const auto n = static_cast<std::uint16_t>(body.size() + 4);
+    g.push_back(static_cast<char>(n >> 8U));
+    g.push_back(static_cast<char>(n & 0xFFU));
+    g.push_back(static_cast<char>(type));
+    g.push_back(static_cast<char>(data));
+    g += body;
+  };
+  const auto i2 = [](int v) { return std::string{static_cast<char>((v >> 8) & 0xFF), static_cast<char>(v & 0xFF)}; };
+  const auto i4 = [&i2](int v) { return i2((v >> 16) & 0xFFFF) + i2(v & 0xFFFF); };
+  rec(0x00, 0x02, i2(600));
+  rec(0x01, 0x02, std::string(24, '\0'));
+  rec(0x02, 0x06, std::string{"lib", 4});
+  rec(0x03, 0x05, std::string{"\x3e\x41\x89\x37\x4b\xc6\xa7\xef\x39\x44\xb8\x2f\xa0\x9b\x5a\x54", 16});
+  rec(0x05, 0x02, std::string(24, '\0'));
+  std::string name = top;
+  if (name.size() % 2 != 0) name.push_back('\0');
+  rec(0x06, 0x06, name);
+  for (const GdsRect& r : rects) {
+    rec(0x08, 0x00, "");
+    rec(0x0d, 0x02, i2(r.layer));
+    rec(0x0e, 0x02, i2(r.datatype));
+    rec(0x10, 0x03, i4(r.x0) + i4(r.y0) + i4(r.x1) + i4(r.y0) + i4(r.x1) + i4(r.y1) + i4(r.x0) + i4(r.y1) + i4(r.x0) +
+                        i4(r.y0));
+    rec(0x11, 0x00, "");
+  }
+  rec(0x07, 0x00, "");
+  rec(0x04, 0x00, "");
+  return g;
 }
 
 // One `top` cell with a 1 x 1 um rectangle on 68/20 (hand-written GDS records).
@@ -304,4 +350,164 @@ TEST_CASE("TAPEOUT-SIGNOFF-16 replay: headless reports and exit codes",
   }
   CHECK(headless({input, "no-such-profile", dir.path / "bad"}, {root}, sink) == 2);
   CHECK_FALSE(fs::exists(dir.path / "bad"));
+}
+
+namespace {
+
+const fs::path kPinnedRoots = fs::path{HEFESTO_SOURCE_DIR} / ".cache/pdks/ciel";
+constexpr const char* kPin = "5740c4a81c42f9fe4af5ef2ee258a99151053d28";
+
+fs::path pinned_root(const char* family) { return kPinnedRoots / family / "versions" / kPin; }
+
+// The latest run's results.json under `out`.
+nlohmann::json latest_results(const fs::path& out) {
+  hefesto::platform::LocalFileSystem files;
+  const auto latest = so::read_latest(files, out);
+  REQUIRE(latest.ok());
+  REQUIRE(latest.value().has_value());
+  return nlohmann::json::parse(read_file(out / latest.value()->run_id / "results.json"));
+}
+
+const nlohmann::json* result_item(const nlohmann::json& doc, std::string_view id) {
+  for (const auto& item : doc["items"]) {
+    if (item["id"] == id) {
+      return &item;
+    }
+  }
+  return nullptr;
+}
+
+bool any_message_has(const nlohmann::json& item, std::string_view fragment) {
+  for (const auto& m : item["messages"]) {
+    if (m["text"].get<std::string>().find(fragment) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// A `signoff` console on the local file system with the pinned PDK roots.
+struct LocalConsole {
+  hefesto::platform::PortableServices services;
+  hefesto::settings::ProjectSettings project;
+  hefesto::cmd::ScriptSession script{project};
+  hefesto::cmd::CommandRegistry registry;
+  std::unique_ptr<hefesto::cmd::Dispatcher> dispatcher;
+
+  explicit LocalConsole(std::vector<fs::path> roots)
+      : services{hefesto::platform::PortableOptions{{}, std::move(roots), false, true}} {
+    REQUIRE(hefesto::cmd::register_all_commands(registry));
+    dispatcher = std::make_unique<hefesto::cmd::Dispatcher>(registry, services.view(), project, script);
+  }
+
+  hefesto::cmd::CommandResult signoff(std::vector<std::string> args) {
+    hefesto::cmd::Invocation inv;
+    inv.name = "signoff";
+    inv.args = std::move(args);
+    return dispatcher->execute(inv);
+  }
+};
+
+}  // namespace
+
+// Round 3 (tasks.md 8.3, 18.1): the program profile ids resolve through the
+// shuttle change's built-in program profiles (Q-TAPEOUT-320), so the case's
+// two runs replay with their own profiles. The layer item needs the pinned
+// PDK's .lyp files (KLayout technology folders), which CI's PDK cache has.
+TEST_CASE("TAPEOUT-SIGNOFF-04 replay: layer-map sanity with the program profiles",
+          "[cap:tapeout-signoff-checklist][req:Layer-map sanity]") {
+  const fs::path sky = pinned_root("sky130");
+  const fs::path gf = pinned_root("gf180mcu");
+  const fs::path tt_input = kGolden / "TAPEOUT-SIGNOFF-04/input/tt_um_layers.gds";
+  const fs::path ws_input = kGolden / "TAPEOUT-SIGNOFF-04/input/ws_metaltop.gds";
+  if (!fs::exists(sky / "sky130A/libs.tech/klayout/tech/sky130A.lyp") ||
+      !fs::exists(gf / "gf180mcuD/libs.tech/klayout/tech/gf180mcu.lyp") || !fs::exists(tt_input)) {
+    SKIP("pinned sky130A/gf180mcuD .lyp files or TAPEOUT-SIGNOFF-04 not available");
+  }
+  ScratchDir dir{"replay04"};
+  CollectSink sink;
+  CHECK(headless({tt_input, "tinytapeout-sky130A", dir.path / "tt"}, {sky}, sink) == 1);
+  const auto tt = latest_results(dir.path / "tt");
+  CHECK(tt["profile"]["id"] == "tinytapeout-sky130A");
+  const auto* layers = result_item(tt, "layers");
+  REQUIRE(layers != nullptr);
+  CHECK((*layers)["result"] == "fail");
+  CHECK(any_message_has(*layers, "(68, 99)"));
+  CHECK(any_message_has(*layers, "met5"));
+
+  CHECK(headless({ws_input, "waferspace-gf180mcu", dir.path / "ws"}, {gf}, sink) == 1);
+  const auto ws = latest_results(dir.path / "ws");
+  const auto* ws_layers = result_item(ws, "layers");
+  REQUIRE(ws_layers != nullptr);
+  CHECK((*ws_layers)["result"] == "fail");
+  CHECK(any_message_has(*ws_layers, "53, 0"));
+}
+
+// Round 3 (tasks.md 12.2, 18.1): the waiver lapse and the Tiny Tapeout
+// refusal. The case's `first` and `moved` runs share one project (one
+// waiver store), so both write under the same output folder here.
+//
+// The case's hand oracle expects a Magic DRC marker on its 0.10 um met1
+// strap at x = 20 um, but Magic does not flag a strap at that place: the
+// captured Magic report of TAPEOUT-SIGNOFF-09 (the same tile with straps at
+// x = 20, 30 and 40 um) lists only the straps at 30 and 40 um, and
+// Hefesto's Magic DRC, which replays that report byte for byte, finds none
+// on the case's file either. The waiver steps therefore run on
+// TAPEOUT-SIGNOFF-09's tile (straps at 20, 30 and 40 um; all moved by 5 nm
+// for `moved`); the case's own input is still checked for the refusal and
+// the DRC verdict. Both markers are waived, so the item reads `waived` as
+// the case's single marker would.
+// GOLDEN moves the strap in signoff_cases.py (open item of round 3).
+TEST_CASE("TAPEOUT-SIGNOFF-15 replay: a waiver lapses and a Tiny Tapeout boundary waiver is refused",
+          "[cap:tapeout-signoff-checklist][req:Waivers]") {
+  const fs::path sky = pinned_root("sky130");
+  const fs::path case_first = kGolden / "TAPEOUT-SIGNOFF-15/input/waive_a/tt_um_waive.gds";
+  if (!fs::exists(sky / "sky130A/libs.tech/magic/sky130A.tech") || !fs::exists(case_first)) {
+    SKIP("pinned sky130A or TAPEOUT-SIGNOFF-15 not available");
+  }
+  ScratchDir dir{"replay15"};
+  const auto tile = [](int shift) {
+    std::vector<GdsRect> rects{GdsRect{235, 4, 0, 0, 161000, 111520}, GdsRect{68, 20, 10000, 10000, 11000, 11000}};
+    for (int k = 0; k < 3; ++k) {  // TAPEOUT-SIGNOFF-09's straps: Magic flags the last two
+      rects.push_back(GdsRect{68, 20, 20000 + 10000 * k + shift, 20000, 20100 + 10000 * k + shift, 22000});
+    }
+    return rects_gds("tt_um_waive", rects);
+  };
+  write_file(dir.path / "a/tt_um_waive.gds", tile(0));
+  write_file(dir.path / "b/tt_um_waive.gds", tile(5));
+  const fs::path first = dir.path / "a/tt_um_waive.gds";
+  const fs::path moved = dir.path / "b/tt_um_waive.gds";
+  LocalConsole c{{sky}};
+  const std::string out = (dir.path / "out").string();
+  REQUIRE(c.signoff({"run", "-profile", "generic-sky130", "-out", (dir.path / "case").string(), case_first.string()}).ok());
+  CHECK((*result_item(latest_results(dir.path / "case"), "magic-drc"))["result"] == "pass");  // as Magic (see above)
+
+  REQUIRE(c.signoff({"run", "-profile", "generic-sky130", "-out", out, first.string()}).ok());
+  const auto before = latest_results(dir.path / "out");
+  REQUIRE(result_item(before, "magic-drc") != nullptr);
+  REQUIRE((*result_item(before, "magic-drc"))["result"] == "fail");
+  REQUIRE(c.signoff({"waive", "magic-drc", "-marker", "1", "-reason", "accepted narrow strap", "-out", out}).ok());
+  // One of the two markers waived: the item still fails.
+  CHECK((*result_item(latest_results(dir.path / "out"), "magic-drc"))["result"] == "fail");
+  REQUIRE(c.signoff({"waive", "magic-drc", "-marker", "2", "-reason", "accepted narrow strap", "-out", out}).ok());
+  const auto waived = latest_results(dir.path / "out");
+  CHECK((*result_item(waived, "magic-drc"))["result"] == "waived");  // oracle run `first`
+
+  REQUIRE(c.signoff({"run", "-profile", "generic-sky130", "-out", out, moved.string()}).ok());
+  const auto lapsed = latest_results(dir.path / "out");
+  const auto* drc = result_item(lapsed, "magic-drc");
+  REQUIRE(drc != nullptr);
+  CHECK((*drc)["result"] == "fail");  // oracle run `moved`
+  REQUIRE((*drc)["waivers"].size() == 2);  // both marker waivers, now lapsed
+  CHECK((*drc)["waivers"][0]["state"] == "lapsed");
+  CHECK((*drc)["waivers"][1]["state"] == "lapsed");
+  CHECK_FALSE(lapsed["ready"].get<bool>());
+
+  const std::string tt_out = (dir.path / "tt").string();
+  REQUIRE(c.signoff({"run", "-profile", "tinytapeout-sky130A", "-out", tt_out, case_first.string()}).ok());
+  const auto refused = c.signoff({"waive", "boundary", "-reason", "boundary checked by hand", "-out", tt_out});
+  REQUIRE_FALSE(refused.ok());
+  REQUIRE_FALSE(refused.diagnostics.empty());
+  CHECK(refused.diagnostics.front().code == "TAPEOUT-SIGNOFF-505");
+  CHECK(refused.diagnostics.front().text.find("precheck") != std::string::npos);  // oracle run `tt`
 }

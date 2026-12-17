@@ -11,6 +11,7 @@
 #include <charconv>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/context.hpp"
@@ -19,6 +20,7 @@
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/cmd/support.hpp"
 #include "hefesto/tapeout/signoff/klayout/evaluator.hpp"
+#include "hefesto/tapeout/signoff/profile/program.hpp"
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "tapeout/signoff/cmd/codes.hpp"
 
@@ -104,7 +106,13 @@ CommandResult delete_sub(cmd::CommandContext& ctx, const SignoffArguments& args)
   return CommandResult::success();
 }
 
-CommandResult profiles_sub() { return CommandResult::success(list_of(generic_profile_ids())); }
+// The generic profiles, then the built-in program profiles (Q-TAPEOUT-320).
+CommandResult profiles_sub() {
+  std::vector<std::string> ids = generic_profile_ids();
+  const std::vector<std::string> programs = builtin_program_profile_ids();
+  ids.insert(ids.end(), programs.begin(), programs.end());
+  return CommandResult::success(list_of(ids));
+}
 
 std::optional<std::size_t> marker_index(const std::optional<std::string>& text) {
   if (!text) {

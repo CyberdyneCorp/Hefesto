@@ -110,7 +110,10 @@ TEST_CASE("signoff profiles lists the generic profiles and run reads a profile f
   Console c;
   const auto profiles = c.signoff({"profiles"});
   REQUIRE(profiles.ok());
-  CHECK(profiles.value.to_string() == "generic-gf180mcu generic-ihp-sg13g2 generic-sky130");
+  // The generic profiles, then the built-in program profiles (Q-TAPEOUT-320).
+  CHECK(profiles.value.to_string().starts_with("generic-gf180mcu generic-ihp-sg13g2 generic-sky130 "));
+  CHECK(profiles.value.to_string().find(" tinytapeout-sky130A ") != std::string::npos);
+  CHECK(profiles.value.to_string().ends_with(" waferspace-gf180mcu"));
   c.write("/p/top.gds", text_of(one_rect_gds()));
   c.write("/p/mine.json", R"({"id": "mine", "version": 3, "pdk": {"family": "sky130", "variants": ["sky130A"]},
                               "checks": [{"id": "top-cell"}]})");

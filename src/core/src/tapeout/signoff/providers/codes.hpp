@@ -16,4 +16,7 @@ inline constexpr std::string_view kLvsTooLarge = "TAPEOUT-SIGNOFF-403";
 inline constexpr std::string_view kLvsMalformed = "TAPEOUT-SIGNOFF-404";
 inline constexpr std::string_view kLvsPair = "TAPEOUT-SIGNOFF-405";
 inline constexpr std::string_view kNoJson = "TAPEOUT-SIGNOFF-406";
+inline constexpr std::string_view kSealRingFound = "TAPEOUT-SIGNOFF-407";
+inline constexpr std::string_view kDensityRule = "TAPEOUT-SIGNOFF-408";
+inline constexpr std::string_view kDensityNotRun = "TAPEOUT-SIGNOFF-409";
 }  // namespace hefesto::tapeout::signoff::provider_codes

@@ -102,17 +102,31 @@ ItemOutcome run_provider(Provider* provider, ItemContext& item, structure::Struc
   return provider->run(provider_input(item, records_of(item, pass), session));
 }
 
+// The run's read-back session for a provider adapter that queries it (the
+// seal ring and density adapters, Q-TAPEOUT-322, -323); nullptr when it
+// cannot be opened (the adapter then falls back or reports not-run).
+SignoffSession* session_for(ItemContext& item, const std::shared_ptr<SessionCache>& sessions) {
+  if (!sessions) {
+    return nullptr;
+  }
+  auto got = sessions->get(item);
+  return got.ok() ? got.value() : nullptr;
+}
+
 void wrap_with_provider(RunContext& context, const std::string& kind, std::shared_ptr<structure::StructurePass> pass,
-                        bool fill) {
+                        std::shared_ptr<SessionCache> sessions, bool fill) {
   auto it = context.evaluators.find(kind);
   ItemEvaluator fallback = it == context.evaluators.end() ? ItemEvaluator{} : it->second;
-  context.evaluators[kind] = [fallback, pass, fill](ItemContext& item) {
+  context.evaluators[kind] = [fallback, pass, sessions, fill](ItemContext& item) {
     auto& providers = item.context.providers;
     if (fill && providers.fill_status() != nullptr) {
       return run_provider(providers.fill_status(), item, pass.get(), nullptr);
     }
     if (!fill && providers.seal_ring() != nullptr) {
-      return run_provider(providers.seal_ring(), item, pass.get(), nullptr);
+      // The session is opened only for a profile that requires a seal ring.
+      SignoffSession* session =
+          item.request.profile.requirements.seal_ring ? session_for(item, sessions) : nullptr;
+      return run_provider(providers.seal_ring(), item, pass.get(), session);
     }
     return fallback ? fallback(item) : not_available(item.spec);
   };
@@ -223,10 +237,10 @@ void add_provider_evaluators(RunContext& context, std::shared_ptr<structure::Str
                              std::shared_ptr<SessionCache> sessions) {
   for (const char* kind : {"density", "em-ir"}) {
     const bool density = std::string_view{kind} == "density";
-    context.evaluators[kind] = [pass, density](ItemContext& item) {
+    context.evaluators[kind] = [pass, density, sessions](ItemContext& item) {
       auto& providers = item.context.providers;
       if (density && providers.density() != nullptr) {
-        return run_provider(providers.density(), item, pass.get(), nullptr);
+        return run_provider(providers.density(), item, pass.get(), session_for(item, sessions));
       }
       if (!density && providers.reliability() != nullptr) {
         return run_provider(providers.reliability(), item, pass.get(), nullptr);
@@ -234,8 +248,8 @@ void add_provider_evaluators(RunContext& context, std::shared_ptr<structure::Str
       return not_available(item.spec);
     };
   }
-  wrap_with_provider(context, "fill", pass, true);
-  wrap_with_provider(context, "seal-ring", pass, false);
+  wrap_with_provider(context, "fill", pass, sessions, true);
+  wrap_with_provider(context, "seal-ring", pass, sessions, false);
   context.evaluators["lvs"] = [pass, sessions](ItemContext& item) {
     LvsProvider* provider = item.context.providers.lvs();
     if (provider == nullptr) {
