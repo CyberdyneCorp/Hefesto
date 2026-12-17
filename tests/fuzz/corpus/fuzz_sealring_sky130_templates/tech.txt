@@ -1,0 +1,10 @@
+tech
+ 30
+ sky130seal_ring
+end
+planes
+ plane48
+end
+types
+ plane48 type48
+end

@@ -132,6 +132,14 @@ foreach(_plugin_fuzz IN ITEMS manifest semver command_args abi_desc rect_csv sta
   endif()
 endforeach()
 
+# M13 seal ring (tapeout-seal-ring; m13-tapeout-sealring design D15, task
+# 13.1): the `sealring` command, the sky130 templates and the IHP scripts.
+foreach(_sealring_fuzz IN ITEMS fuzz_sealring_command fuzz_sealring_sky130_templates fuzz_sealring_ihp_scripts)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_sealring_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_sealring_fuzz})
+  endif()
+endforeach()
+
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)
   set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")
