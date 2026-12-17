@@ -41,11 +41,13 @@ endif()
 # R3 (tasks 7.2, 10.4, 13.3, 13.4): window smoke tests of the Digital windows. The
 # product app opens every Digital window through its window command (the same
 # names as the menu's scripts, Q-DIGITAL-105) and renders frames; the --input
-# script prints the run status, which names the last window opened. Labels and
+# script prints the run status, which names the last window opened. With no
+# flow design selected, Run… opens Flow Designs; the progress view needs a
+# started run and is not reached here (task 10.4 note). Labels and
 # option as the other window smoke tests (desktop-window-x11 / -wayland,
 # HEFESTO_TEST_DESKTOP_WINDOW), so the Linux desktop CI legs run them.
 if(TARGET hefesto AND HEFESTO_TEST_DESKTOP_WINDOW)
-  set(_digital_windows "hefesto::digital_blocks; hefesto::digital_supply; hefesto::digital_flow_designs; hefesto::digital_flow_installations; hefesto::digital_runs; hefesto::digital_export_macro")
+  set(_digital_windows "hefesto::digital_blocks; hefesto::digital_supply; hefesto::digital_flow_designs; hefesto::digital_flow_installations; hefesto::digital_flow_run; hefesto::digital_runs; hefesto::digital_compare_runs; hefesto::digital_export_macro")
   foreach(_system x11 wayland)
     add_test(NAME "hefesto: the Digital windows open (${_system})"
              COMMAND hefesto --rects 100 --run "${_digital_windows}" --input "wait 200"

@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <string>
 
 #include "hefesto/db/property.hpp"
@@ -280,5 +281,11 @@ TEST_CASE("Supply map entries of missing instances are dropped when the cell loa
     REQUIRE(top != nullptr);
     CHECK(supply_property(*top) == "{u_spm {VPWR vdda1}}");  // pruned at load, before any read of the map
     CHECK_FALSE(top->flags().modified);
+    // The information note names the dropped instance (H6 read observer).
+    const auto note = std::find_if(r.diagnostics.begin(), r.diagnostics.end(),
+                                   [](const auto& d) { return d.code == "DIGITAL-PLACE-007"; });
+    REQUIRE(note != r.diagnostics.end());
+    CHECK(note->severity == hefesto::diag::Severity::info);
+    CHECK(note->text.find("u_gone") != std::string::npos);
   }
 }
