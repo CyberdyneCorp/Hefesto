@@ -180,6 +180,9 @@ class VerilogReader {
   /// Counts one generate-loop iteration against the read's iteration limit
   /// (LVS-READ-028); false after failing the read.
   bool count_iteration(const Token& where);
+  /// Checks the tokens taken inside generate loops so far against the
+  /// read's limit (LVS-F1, LVS-READ-028); false after failing the read.
+  bool within_generate_work(const Token& where);
   /// Charges the tokens one iteration visited (its condition, step and
   /// body) against the read's generate-token limit, less
   /// kTokensPerElaboratedItem for each bit or instance it elaborated
@@ -226,6 +229,8 @@ class VerilogReader {
   std::uint64_t devices_ = 0;
   std::uint64_t iterations_ = 0;  // generate-loop iterations of the read
   std::uint64_t generate_tokens_ = 0;  // tokens those iterations visit
+  std::size_t generate_depth_ = 0;     // generate loops being expanded
+  std::uint64_t generate_work_ = 0;    // tokens taken inside them (LVS-F1)
   std::uint64_t elaborated_ = 0;  // bits of nets and connections elaborated by the read
   std::vector<PendingInstance> pending_;
   std::vector<std::pair<CellId, std::vector<std::pair<NetId, NetId>>>> aliases_;
