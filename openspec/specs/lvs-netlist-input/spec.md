@@ -546,7 +546,8 @@ The readers SHALL enforce these limits in both `netgen-compat` modes:
 - one logical line, after continuation lines are joined, 16 MiB;
 - one name 4 KiB;
 - 50 million devices in the netlist database, counted over every file read into it (`LVS-NET-001`);
-- 65,536 structural Verilog generate-loop iterations per read (`LVS-READ-028`; R8-14, standing rule of 2026-11-25; it was 16,777,216, which let a 354-byte loop that elaborates two instances per iteration run for minutes).
+- 65,536 structural Verilog generate-loop iterations per read (`LVS-READ-028`; R8-14, standing rule of 2026-11-25; it was 16,777,216, which let a 354-byte loop that elaborates two instances per iteration run for minutes);
+- 65,536 tokens taken inside structural Verilog generate loops per read, each token counted once however deeply the loops nest (a generate `if` inside a loop included) and with no credit for what the iterations elaborate (`LVS-READ-028`; LVS-F1, standing rule of 2026-11-25; at the iteration limit alone a 354-byte loop with an always-true condition ran for 15 s in a sanitizer build).
 
 Two guards follow from these limits and are not separate settings: one read SHALL stop with `LVS-READ-025` when it would perform more than 65,536 `.INCLUDE` reads, or when the files it includes hold more than 64 times the logical-line limit in bytes (1 GiB with the default limit), counting a file again each time it is included (Q-LVS-36, addition of 2026-11-26).
 
@@ -582,11 +583,16 @@ Compatibility: native
 - **THEN** the read of `a.spice` SHALL succeed, and the read of `b.spice` SHALL stop with `LVS-NET-001`
 
 #### Scenario: Generate-loop iterations per read
-- **GIVEN** the default limits (R8-14)
-- **WHEN** a module holding `for (genvar i = 0; i < 65537; i = i + 1) cell u (.a(x));` is read
-- **THEN** the read SHALL stop with `LVS-READ-028` naming the limit of 65536 generate-loop iterations per read, in both `netgen-compat` modes
+- **GIVEN** the generate-loop iteration limit lowered to 100 (R8-14; with the default limits the LVS-F1 token limit stops such a loop first)
+- **WHEN** a module holding `for (genvar i = 0; i < 101; i = i + 1) cell u (.a(x));` is read
+- **THEN** the read SHALL stop with `LVS-READ-028` naming the limit of 100 generate-loop iterations per read, in both `netgen-compat` modes
+
+#### Scenario: Tokens taken inside generate loops per read
+- **GIVEN** the default limits (LVS-F1)
+- **WHEN** a module holding `for (i = 0; !i < 3; i = i + 1) begin res r1 (x, y); res r2 (x, y); end` is read, or one holding two nested loops of 1,000,000 iterations each, a loop of 2,147,483,647 iterations, or a generate `if` inside an endless loop
+- **THEN** each read SHALL stop with `LVS-READ-028` naming the limit of 65536 tokens read inside generate loops per read, in both `netgen-compat` modes, and a loop of 10 iterations whose tokens stay within a limit lowered to 200 SHALL be read
 
 #### Scenario: Generate-loop tokens are charged only beyond what an iteration elaborates
-- **GIVEN** the default limits (M9 R6, R6-9: among the structural Verilog limits that stop a read with `LVS-READ-028`, 1,048,576 generate-loop tokens per read, where an iteration is charged the tokens of its condition, step and body less 64 for each bit or instance it elaborates)
-- **WHEN** a module holding `for (genvar i = 0; i < 65536; i = i + 1) cell u (.a(x[i]), .b(y[i]), .c(z[i]));` is read, and then, with the token limit lowered to 70, a module holding `for (genvar i = 0; !i < 3; i = i + 1) begin end`
-- **THEN** the first read SHALL succeed with 65,536 instances, and the second SHALL stop with `LVS-READ-028` naming the generate-loop token limit, in both `netgen-compat` modes
+- **GIVEN** the limits below (M9 R6, R6-9: among the structural Verilog limits that stop a read with `LVS-READ-028`, 1,048,576 generate-loop tokens per read, where an iteration is charged the tokens of its condition, step and body less 64 for each bit or instance it elaborates)
+- **WHEN** with the generate-loop token limit lowered to 1,024, a module holding `for (genvar i = 0; i < 1024; i = i + 1) cell u (.a(x[i]), .b(y[i]), .c(z[i]));` is read (about 41,000 tokens, within the LVS-F1 limit), and then, with the token limit lowered to 70, a module holding `for (genvar i = 0; !i < 3; i = i + 1) begin end`
+- **THEN** the first read SHALL succeed with 1,024 instances, and the second SHALL stop with `LVS-READ-028` naming the generate-loop token limit, in both `netgen-compat` modes
