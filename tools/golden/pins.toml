@@ -484,3 +484,17 @@ install = "/opt/ref/share/pdk_scripts/ihp_sealring_lyp"
 
 [pdk_scripts.ihp_sealring_lyp.sha256]
 "ihp-sg13g2/libs.tech/klayout/tech/sg13g2.lyp" = "c9fd698498f3f798c2d3dc40f1aa0e0fcf646bd0a6e9e7522a008200487d5222"
+
+# The sky130 KLayout DRC deck of TAPEOUT-SEAL-14 and the sealring-validate mode of golden-capture.yml
+# (m13-tapeout-sealring round 3, tasks 2.7 and 12.2; design D12): the Caravel precheck's deck, which open_pdks
+# installs byte for byte as sky130A/libs.tech/klayout/drc/sky130A_mr.drc (no data set holds it). Run only in the
+# capture image (P-18).
+[pdk_scripts.sealring_sky130_deck]
+repo = "https://github.com/efabless/mpw_precheck"
+commit = "0941bdc1b62b5c3f99c8683bd11199d330af2ef3"
+licence = "Apache-2.0"
+paths = ["checks/tech-files/sky130A_mr.drc"]
+install = "/opt/ref/share/pdk_scripts/sealring_sky130_deck"
+
+[pdk_scripts.sealring_sky130_deck.sha256]
+"checks/tech-files/sky130A_mr.drc" = "caf4a6b08cb12f78d6bb2d120737424c786b3bae8d6489234b9b269e91107bfc"

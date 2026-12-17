@@ -5,6 +5,6 @@ sealring generate sky130A 1000 1000 -dir sky
 file mkdir ihp
 sealring generate ihp-sg13g2 1917.8 -dir ihp
 set cell [sealring generate gf180mcuD 3932 5122 -outer -dir gf]
-load $cell
+load gf/$cell
 gds write gf180
 quit -noprompt

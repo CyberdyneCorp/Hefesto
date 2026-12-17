@@ -79,6 +79,8 @@ IHP_RC = f"{IHP_MAGIC}/ihp-sg13g2.magicrc"
 IHP_KL = f"{PDK}/ihp-sg13g2/libs.tech/klayout"
 # The pinned sg13g2.lyp in the capture image (pins.toml [pdk_scripts.ihp_sealring_lyp], round 3).
 IHP_LYP = "/opt/ref/share/pdk_scripts/ihp_sealring_lyp/ihp-sg13g2/libs.tech/klayout/tech/sg13g2.lyp"
+# The sky130 KLayout deck in the capture image (pins.toml [pdk_scripts.sealring_sky130_deck], round 3).
+SKY_DECK = "/opt/ref/share/pdk_scripts/sealring_sky130_deck/checks/tech-files/sky130A_mr.drc"
 GF_MAGIC = f"{PDK}/gf180mcuD/libs.tech/magic"
 GF_RC = f"{GF_MAGIC}/gf180mcuD.magicrc"
 GF_KL = f"{PDK}/gf180mcuD/libs.tech/klayout"
@@ -750,8 +752,10 @@ def seal_08() -> SealCase:
     hef = ["set ::recipes [sealring recipes]"]
     for die in GF_DIES:
         width, height = die.split("x")
-        hef += [f"set cell [sealring generate gf180mcuD {width} {height} -outer -dir d_{die}]", "load $cell",
-                f"gds write ring_{die}"]
+        # Each ring is a read-only vendor view named `sealring`: load it from its folder, write it, then
+        # leave it and delete it so the next folder's `sealring` is read (round 3).
+        hef += [f"set cell [sealring generate gf180mcuD {width} {height} -outer -dir d_{die}]",
+                f"load d_{die}/$cell", f"gds write ring_{die}", "load (UNNAMED)", "cellname delete $cell"]
     hef.append("quit -noprompt")
     outputs = [Output(f"ring_{die}.gds", f"ring_{die}.gds", DIGEST) for die in GF_DIES]
     return SealCase(8, [R_GF], description, SH, GF_HEFESTO, outputs,
@@ -898,7 +902,7 @@ def seal_14() -> SealCase:
     case_id = "TAPEOUT-SEAL-14"
     description = ("sealring-validate (CI only, task 2.7): the PDKs' KLayout DRC decks on the reference rings; "
                    "Hefesto's rings may report no rule these do not")
-    sky_deck = f"{PDK}/sky130A/libs.tech/klayout/drc/sky130A_mr.drc"
+    sky_deck = SKY_DECK
     body = [sky_generate("1000", "1000", "sky", log="sky.log"),
             f"klayout -b -r {sky_deck} -rd input=sky/advSeal_6um_gen.gds -rd top_cell=advSeal_6um_gen "
             "-rd report=sky130A.lyrdb -rd feol=true -rd beol=true -rd offgrid=true -rd seal=true "
@@ -914,12 +918,10 @@ def seal_14() -> SealCase:
               for pdk in ("sky130A", "ihp-sg13g2", "gf180mcuD"))]
     hef = ["set ::recipes [sealring recipes]", "sealring generate sky130A 1000 1000 -dir sky",
            "file mkdir ihp", "sealring generate ihp-sg13g2 1917.8 -dir ihp",
-           "set cell [sealring generate gf180mcuD 3932 5122 -outer -dir gf]", "load $cell", "gds write gf180",
+           "set cell [sealring generate gf180mcuD 3932 5122 -outer -dir gf]", "load gf/$cell", "gds write gf180",
            "quit -noprompt"]
     outputs = [Output(f"rules_{pdk}.txt", f"rules_{pdk}.txt", "bytes")
                for pdk in ("sky130A", "ihp-sg13g2", "gf180mcuD")]
-    sky_deck_reason = ("the sky130 deck sky130A_mr.drc (installed by open_pdks as sky130A/libs.tech/klayout/drc, "
-                       "mpw_precheck 0941bdc1 byte for byte) is in no data set yet")
     return SealCase(14, [R_DRC], description, SH, magic_args(SKY_RC, trust="sky130A"), outputs,
                     files={"reference.sh": shell(case_id, description, body),
                            "post.tcl": tcl(case_id, "extent and GDS of sealring_complete", IHP_POST),
@@ -928,12 +930,14 @@ def seal_14() -> SealCase:
                            "hefesto.tcl": tcl(case_id, "Hefesto's rings for the decks", hef)},
                     external=[SKY_EXTERNAL, IHP_EXTERNAL, GF_EXTERNAL, *kl_externals(IHP_KL_EXTERNAL, GF_KL_EXTERNAL, KL_DECK_EXTERNAL)],
                     env={"PDK_ROOT": "{work}/input/pdk", "MAGTYPE": "mag"},
-                    capture_blocked=blocked(BLOCKED_SETS, sky_deck_reason, "tools/golden/"
-                                            "sealring_validate.py and its golden-capture.yml step are task 2.7"),
-                    notes=["Not a replay case: tools/golden/sealring_validate.py (task 2.7) runs the same decks on "
-                           "the rings hefesto.tcl writes and fails when a rule is reported for Hefesto's ring and "
-                           "not in rules_<pdk>.txt (design D12). Deck options follow LibreLane's configurations "
-                           "and are settled with that task."],
+                    capture_blocked=blocked(BLOCKED_SETS),
+                    notes=["Not a replay case: the sealring-validate mode of golden-capture.yml "
+                           "(tools/golden/sealring_validate.py produce/check, round 3) runs the same decks on "
+                           "Hefesto's rings (hefesto.tcl's three generations, each in its own technology) and fails "
+                           "when a rule is reported for Hefesto's ring and not in rules_<pdk>.txt (design D12).",
+                           "The sky130 deck is mpw_precheck 0941bdc1 checks/tech-files/sky130A_mr.drc, which open_pdks "
+                           "installs byte for byte; the capture image holds it (pins.toml "
+                           "[pdk_scripts.sealring_sky130_deck])."],
                     inventory=("all: `sealring-validate` (CI only): the KLayout decks on the reference and Hefesto "
                                "rings", "rule names reported (Hefesto's a subset of the reference's)",
                                f"{R_DRC} (Q-TAPEOUT-43)"))

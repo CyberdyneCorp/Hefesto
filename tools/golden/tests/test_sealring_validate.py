@@ -69,6 +69,26 @@ class SealringValidateTest(unittest.TestCase):
         ok = self.write("ok.txt", "A 1\n")
         self.assertEqual(sv.main(["--pdk", "x", "--reference", str(bad), "--hefesto", str(ok)]), 2)
 
+    def test_hefesto_runs_use_their_cases_technology(self):
+        # Round 3 (sealring-validate mode): one hefesto-cli run per PDK, each with its own rc file.
+        for pdk, rc in (("sky130A", "sky130A.magicrc"), ("ihp-sg13g2", "ihp-sg13g2.magicrc"),
+                        ("gf180mcuD", "gf180mcuD.magicrc")):
+            with self.subTest(pdk=pdk):
+                argv = sv.hefesto_argv(Path("/cli"), pdk)
+                self.assertEqual(argv[0], "/cli")
+                self.assertTrue(argv[argv.index("-rcfile") + 1].endswith(rc))
+                self.assertEqual(argv[-1], f"input/hefesto_{pdk}.tcl")
+
+    def test_deck_commands_mirror_the_reference_run(self):
+        reference = (sv.SEAL_14 / "input" / "reference.sh").read_text(encoding="utf-8")
+        for pdk in sv.PDKS:
+            with self.subTest(pdk=pdk):
+                argv = sv.deck_command(pdk)
+                self.assertEqual(argv[:4], ["klayout", "-b", "-r", sv.DECKS[pdk][0]])
+                self.assertIn(f"-r {sv.DECKS[pdk][0]} ", reference)
+                self.assertEqual(argv[-1], f"report=hefesto_{pdk}.lyrdb")
+        self.assertIn(sv.SKY_DECK, reference)
+
 
 if __name__ == "__main__":
     unittest.main()
