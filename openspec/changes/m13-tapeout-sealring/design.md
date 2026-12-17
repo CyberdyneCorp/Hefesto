@@ -55,6 +55,8 @@ Two to four rounds: if R1 and R2 land fully, R3 and R4 merge into one round.
 
 **As landed in round 2 (2026-12-06), and what moved.** IHP (cells, assembly), WRAP (`sealring wrap`, `sealring find`) and CMD for sky130 and IHP landed, with the Seal Ring dialog's view model. GF (the gf180mcu generator, task 7.1) moved to **R3**: G1-KL is not met, since TAPEOUT-SEAL-07's PCell comes out empty in batch KLayout and SEAL-08/-16 are captured but not committed (their size is a user decision). The Seal Ring dialog's Raven view, menu entry and delegated board sign-off stay with SHELL in R3, and the IHP/gf180 golden SEAL replays wait for those captures (R3). The review fix made a forced wrap delete the old `<top>_sealed` only after the ring is generated, inside the same undo step.
 
+**As landed in round 3 (2026-12-17).** G1-KL: TAPEOUT-SEAL-07 captured (run 50025353256; the batch PCell needed IHP's `tech/sg13g2.lyp`, pinned as `[pdk_scripts.ihp_sealring_lyp]`), Q-TAPEOUT-13 Verified (the PCell differs), so IHP's default ring is the PCell geometry (task 6.4, Q-TAPEOUT-302) and `-magic` the assembly; SEAL-08 and -16 are kept as their `stream-geometry-digest` (Q-TAPEOUT-300). GF (task 7.1) landed: the pinned `sealring.py` ported, written as Hefesto's own GDS behind a GDS-backed vendor view (Q-TAPEOUT-301), zero XOR against the captured 500 × 500 and 1936 × 2531 µm rings. CLEAN: the `sealring-validate` mode of `golden-capture.yml` (task 2.7) and SEAL-18's decided console deviation (Q-TAPEOUT-303). FUZZ (task 13.1) and PERF (task 14.1: `bench/sealring`, `sealring-bench` job) landed; SHELL (task 11.2): the Raven dialog and "Tapeout > Seal Ring…" (the Tapeout menu created through `add_tapeout_menu_item`, which the other tapeout changes reuse). Still open: the three-platform replay of every case, the delegated GUI check of the dialog, the M3 Pro Release timings and Magic's callgrind count (D16), the IHP Tcl fallback (task 6.2), sky130B (SEAL-15), and the exit (R4).
+
 **Parallel efforts.** M9 rounds 7 (simulation) and 8 (LVS), M10 plot/route round 4, `m13-tapeout-fill`, `m13-tapeout-signoff` and `m13-tapeout-shuttle` run at the same time. This change owns no module of theirs; the shared files are:
 
 | Shared file | Other edits expected | This change's edit | Owner here |
@@ -319,6 +321,14 @@ The SEAL rows of `tests/golden/TAPEOUT/CASES.md` become TAPEOUT-SEAL-NN and are 
 - gf180mcu recognition is by the `sealring` cell only: the gf180mcuD Magic technology ignores 167/5 on GDS input (Q-TAPEOUT-198).
 - `sealring wrap` writes the ring files to the working folder (no `-dir`, as the spec's syntax) and uses the program profile's ring width for gf180mcu when the policy names one.
 - The dialog's view model lives in `src/shell/desktop/src/sealring_dialog_model.{hpp,cpp}` (the test includes it by path); with "Wrap chip after generating" it issues one `sealring wrap <recipe>` (Q-TAPEOUT-74).
+
+### Amendments as landed (round 3, 2026-12-17)
+
+- `recipe/gds_stream.hpp` (shared by GF and IHP): `GdsLayer`, `ShapeSink`, `StreamText`, `StreamSpan`, `write_gds_stream`, `write_gds_file` (chunked through `<file>.part`, renamed when complete) and `vendor_mag`; one structure, 1 nm, dates 1970-01-01.
+- GF: `gf180::ring_shapes`, `via_rows`, `write_ring_gds`, `ring_mag(technology, timestamp, …)`, `output_files` (`sealring.gds`, `sealring.mag`), `die_nm`; `place::generate_ring` passes the die (`-outer`) computed from the recipe's band.
+- IHP: `ihp::pcell_shapes`, `pcell_texts`, `pcell_die_nm` (W + 82.2 µm + 2·E), `pcell_output_files`, `generate_ihp_pcell`; the recipe's top cell is `sealring`; `place::ring_cell_band_nm` knows `sealring` (36.4 µm) and `sealring_complete`; `inner_offset_nm` is 41.1 µm + E for the PCell.
+- SHELL: `sealring_dialog.{hpp,cpp}`, `seal_ring_input(editor)`; the model gains `set_magic`/`magic_applies`; `add_tapeout_menu_item(view, label, script)` and `kSealRingScript` in `menu_bar_model.hpp`; the main window builds, syncs and opens the dialog.
+- Golden tooling: `compare/geometry_digest.py` (`stream-geometry-digest`, `STORED_CANONICAL`), `capture.py stored_outputs`, `sealring_validate.py produce|check`.
 
 ## Risks / Trade-offs
 
