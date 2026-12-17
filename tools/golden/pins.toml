@@ -400,6 +400,25 @@ build_args = { WITH_PROGRAM_TOOLS = "1" }
 root = "/opt/programs"
 apt_packages = ["python3-yaml"]  # at base_image.apt_snapshot
 
+# m13-tapeout-shuttle round 3 (task 8.6): the complete-CoB input of TAPEOUT-SHUTTLE-12. One set of
+# [program_tools.*] rows serves the shuttle and sign-off changes.
+[program_tools.gf180mcu_project_template]
+repo = "https://github.com/wafer-space/gf180mcu-project-template"
+commit = "d99f6e1ba14e549e80d5d83e113fbd82ed37ed5c"
+licence = "Apache-2.0"
+use = "capture-image (WITH_PROGRAM_TOOLS=1)"
+
+# The prechecks' Python (Q-TAPEOUT-101 (a)): CPython 3.12 from python-build-standalone, one virtual
+# environment per program with that program's pins (Containerfile program-tool stage, round 3).
+[program_tools_python]
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20250317/cpython-3.12.9%2B20250317-x86_64-unknown-linux-gnu-install_only.tar.gz"
+sha256 = "ef382fb88cbb41a3b0801690bd716b8a1aec07a6c6471010bcc6bd14cd575226"
+version = "3.12.9"
+licence = "PSF-2.0"
+tt_requirements = "tt-support-tools precheck/requirements.txt at its pin, klayout==0.30.8"
+cf_requirements = ["klayout==0.29.12", "numpy==1.26.4", "pyyaml==6.0.1", "requests==2.32.3", "rich==13.9.4",
+                   "strsimpy==0.2.1", "pyverilog==1.3.0", "hatchling==1.27.0"]
+
 # LibreLane, the reference of the DIGITAL fixtures (openspec/changes/m10-digital-flow design D2, D16, task 6.3;
 # Q-DIGITAL-32, -19, -20, -21). CI only: golden-capture.yml's librelane-fixtures job runs the official container
 # image (by its manifest-list digest; the job runs on Linux x86_64) on the examples `spm` and
