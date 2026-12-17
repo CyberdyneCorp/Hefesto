@@ -21,7 +21,9 @@
 //   - the command loop (design D7): drain() runs queued agent calls on the
 //     UI thread between user commands, never while one runs (or inside a
 //     call), for at most a short slice per frame; a waker thread asks the
-//     UI thread for a frame while calls are queued;
+//     UI thread for a frame while calls are queued. The waker polls only
+//     while the endpoint listens (started through port()); while MCP is
+//     off (the default) it sleeps on a condition variable;
 //   - the Agent menu's actions (set_agent_actions) and the status chip.
 //
 // Toolkit-free (no Raven): the Raven screens (mcp_screens.hpp) and the
@@ -32,6 +34,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -63,7 +66,8 @@ namespace hefesto::shell::mcp {
 /// At most this long of agent calls per drain() (at least one call runs),
 /// so a burst of calls keeps the frame time (design D20).
 inline constexpr std::chrono::milliseconds kDrainSlice{4};
-/// How often the waker looks for queued calls while the endpoint runs.
+/// How often the waker looks for queued calls while the endpoint listens
+/// (it does not poll while the endpoint is off).
 inline constexpr std::chrono::milliseconds kWakePoll{2};
 
 /// What the wiring needs from the window.
@@ -118,6 +122,9 @@ class McpWindowWiring {
   /// the approval card). The number of calls run.
   std::size_t drain(bool busy);
   [[nodiscard]] bool in_call() const noexcept { return in_call_; }
+  /// How many times the waker looked for queued calls (tests: none while
+  /// the endpoint is off).
+  [[nodiscard]] std::uint64_t waker_polls() const noexcept { return waker_polls_.load(); }
 
   [[nodiscard]] McpEndpointSnapshot snapshot() const;
   /// The status-bar chip: off, listening, n clients, waiting for approval.
@@ -129,6 +136,7 @@ class McpWindowWiring {
   [[nodiscard]] time_point now() const;
 
   [[nodiscard]] McpEndpoint& endpoint() noexcept { return endpoint_; }
+  /// The MCP Server sheet's port: the endpoint's, and it starts and stops the waker.
   [[nodiscard]] McpEndpointPort& port() noexcept { return port_; }
   [[nodiscard]] McpOptInStore& store() noexcept { return store_; }
   [[nodiscard]] McpApprovalModel& approvals() noexcept { return approvals_; }
@@ -152,6 +160,20 @@ class McpWindowWiring {
   void annotate(std::uint64_t connection, hefesto::mcp::AuditRecord& record);
 
  private:
+  /// The endpoint's port; the waker polls while the endpoint listens.
+  class WakingPort final : public McpEndpointPort {
+   public:
+    WakingPort(McpWindowWiring& wiring, EndpointPortAdapter::OptionsFactory options);
+    [[nodiscard]] diag::Status enable(const McpEnableOptions& options) override;
+    void disable() override;
+    [[nodiscard]] McpEndpointSnapshot snapshot() const override { return inner_.snapshot(); }
+    void disconnect(std::string_view connection_id) override { inner_.disconnect(connection_id); }
+
+   private:
+    McpWindowWiring& wiring_;
+    EndpointPortAdapter inner_;
+  };
+
   [[nodiscard]] McpEndpointOptions base() const;
   [[nodiscard]] McpEndpointOptions endpoint_options();
   [[nodiscard]] std::shared_ptr<McpConnectionApprover> approver_for(std::uint64_t connection);
@@ -159,13 +181,15 @@ class McpWindowWiring {
   void forget(std::uint64_t connection);
   void pump_or_wait() const;
   void wake_loop();
+  void poll_queue();
+  void arm_waker(bool listening);
 
   McpWiringHost host_;
   platform::LocalFileSystem local_files_;
   platform::FileSystem& files_;
   std::thread::id ui_thread_;
   McpEndpoint endpoint_;
-  EndpointPortAdapter port_;
+  WakingPort port_;
   app::SettingsStack settings_;  // what the opt-in store reads (refreshed at each load)
   SettingsOptInStore store_;
   McpApprovalModel approvals_;
@@ -175,7 +199,11 @@ class McpWindowWiring {
   std::atomic<bool> without_asking_{false};
   std::atomic<std::uint64_t> generation_{0};
   std::atomic<bool> wake_posted_{false};
-  std::atomic<bool> stop_{false};
+  std::atomic<std::uint64_t> waker_polls_{0};
+  std::mutex waker_mutex_;  // armed_, stop_
+  std::condition_variable waker_cv_;
+  bool armed_ = false;  // the endpoint listens: the waker polls
+  bool stop_ = false;
   bool in_call_ = false;
   std::thread waker_;
 };

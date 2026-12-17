@@ -14,6 +14,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <thread>
@@ -128,6 +129,62 @@ TEST_CASE("A burst of calls keeps the frame: the slice spreads them over frames"
   CHECK(h.wiring().drain(false) == 1);
   CHECK(h.wiring().endpoint().pending() == 0);
   for (int id = 1; id <= 3; ++id) CHECK(c->response(id));
+}
+
+// Q-AGENT-75 (approved option 1, not option 2's one call per frame): every
+// queued call that fits in the slice runs in the same frame.
+TEST_CASE("A burst of calls keeps the frame: the calls that fit in the slice run in one frame", ORDERING_TAGS) {
+  STATIC_REQUIRE(kDrainSlice == 4ms);
+  WiringHost h{1s};  // a slice the three cheap calls fit in
+  h.enable({}, false);
+  auto c = h.client();
+  REQUIRE(h.wait_clients(1));
+  for (int id = 1; id <= 3; ++id) {
+    c->send({{"jsonrpc", "2.0"}, {"id", id}, {"method", "tools/call"},
+             {"params", {{"name", "list_cells"}, {"arguments", JsonValue::object()}}}});
+  }
+  for (int i = 0; i < 400 && h.wiring().endpoint().pending() < 3; ++i) std::this_thread::sleep_for(5ms);
+  REQUIRE(h.wiring().endpoint().pending() == 3);
+  CHECK(h.wiring().drain(false) == 3);  // one frame: the whole burst
+  CHECK(h.wiring().endpoint().pending() == 0);
+  for (int id = 1; id <= 3; ++id) CHECK(c->response(id));
+}
+
+// A frame drawn while a user command runs drains nothing; the waker asks
+// for another frame, so the queued call does not wait for unrelated input.
+TEST_CASE("a call queued behind a user command is woken again after the busy frame", ENDPOINT_TAGS) {
+  WiringHost h;
+  h.enable({}, false);
+  auto c = h.client();
+  REQUIRE(h.wait_clients(1));
+  c->send({{"jsonrpc", "2.0"}, {"id", 1}, {"method", "tools/call"},
+           {"params", {{"name", "list_cells"}, {"arguments", JsonValue::object()}}}});
+  for (int i = 0; i < 400 && h.wakes() == 0; ++i) std::this_thread::sleep_for(5ms);
+  REQUIRE(h.wakes() > 0);  // the frame the waker asked for ...
+  const int before = h.wakes();
+  CHECK(h.wiring().drain(/*busy=*/true) == 0);  // ... is drawn while a user command runs
+  for (int i = 0; i < 400 && h.wakes() == before; ++i) std::this_thread::sleep_for(5ms);
+  CHECK(h.wakes() > before);  // the waker asks for the next frame
+  CHECK(h.wiring().drain(false) == 1);
+  CHECK(c->response(1));
+}
+
+// The waker polls only while the endpoint listens: with MCP off (the
+// default) a desktop session has no thread waking every poll.
+TEST_CASE("the waker does not poll while the server is off", ENDPOINT_TAGS) {
+  WiringHost h;
+  std::this_thread::sleep_for(50ms);  // 25 polls of the old always-on waker
+  CHECK(h.wiring().waker_polls() == 0);
+  h.enable({}, false);
+  for (int i = 0; i < 400 && h.wiring().waker_polls() == 0; ++i) std::this_thread::sleep_for(5ms);
+  CHECK(h.wiring().waker_polls() > 0);
+  h.sheet().set(SheetToggle::enabled, false);
+  REQUIRE(h.sheet().apply().ok());
+  REQUIRE_FALSE(h.wiring().snapshot().enabled);
+  std::this_thread::sleep_for(10ms);  // a poll that had started ends
+  const std::uint64_t settled = h.wiring().waker_polls();
+  std::this_thread::sleep_for(50ms);
+  CHECK(h.wiring().waker_polls() == settled);
 }
 
 // Q-AGENT-74: while an approval card waits, the frames are drawn with the

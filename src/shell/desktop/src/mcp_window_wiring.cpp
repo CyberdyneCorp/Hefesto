@@ -49,7 +49,7 @@ McpWindowWiring::McpWindowWiring(McpWiringHost host)
       files_(host_.files != nullptr ? *host_.files : local_files_),
       ui_thread_(std::this_thread::get_id()),
       endpoint_(host_.session),
-      port_(endpoint_, [this] { return endpoint_options(); }),
+      port_(*this, [this] { return endpoint_options(); }),
       store_(files_, host_.preferences, [this]() -> const app::SettingsStack& {
         settings_ = base().settings;  // the preferences file as it is now
         return settings_;
@@ -60,7 +60,11 @@ McpWindowWiring::McpWindowWiring(McpWiringHost host)
 
 McpWindowWiring::~McpWindowWiring() {
   set_agent_actions({});
-  stop_.store(true);
+  {
+    const std::lock_guard lock{waker_mutex_};
+    stop_ = true;
+  }
+  waker_cv_.notify_all();
   if (waker_.joinable()) waker_.join();
   endpoint_.disable();
 }
@@ -105,8 +109,11 @@ McpWindowWiring::time_point McpWindowWiring::now() const {
 // --- command loop (design D7) -------------------------------------------------------
 
 std::size_t McpWindowWiring::drain(bool busy) {
-  if (busy || in_call_) return 0;  // the flag stays set: the frame after the command drains
+  if (in_call_) return 0;  // the outer drain wakes again when it ends (below)
+  // A user command runs: nothing drains, and the waker may ask for a frame
+  // again, so the queued calls run even if no other frame follows the command.
   wake_posted_.store(false);
+  if (busy) return 0;
   const auto until = std::chrono::steady_clock::now() + host_.drain_slice;
   std::size_t ran = 0;
   in_call_ = true;
@@ -116,12 +123,45 @@ std::size_t McpWindowWiring::drain(bool busy) {
   return ran;
 }
 
+// While the endpoint is off (MCP's default) the waker sleeps until the
+// sheet starts it; while it listens, it looks for queued calls every poll.
 void McpWindowWiring::wake_loop() {
-  while (!stop_.load()) {
-    std::this_thread::sleep_for(host_.wake_poll);
-    if (!endpoint_.enabled() || endpoint_.pending() == 0 || !host_.wake) continue;
-    if (!wake_posted_.exchange(true)) host_.wake();
+  std::unique_lock lock{waker_mutex_};
+  while (!stop_) {
+    waker_cv_.wait(lock, [this] { return stop_ || armed_; });
+    if (waker_cv_.wait_for(lock, host_.wake_poll, [this] { return stop_ || !armed_; })) continue;
+    lock.unlock();
+    poll_queue();
+    lock.lock();
   }
+}
+
+void McpWindowWiring::poll_queue() {
+  waker_polls_.fetch_add(1);
+  if (!endpoint_.enabled() || endpoint_.pending() == 0 || !host_.wake) return;
+  if (!wake_posted_.exchange(true)) host_.wake();
+}
+
+void McpWindowWiring::arm_waker(bool listening) {
+  {
+    const std::lock_guard lock{waker_mutex_};
+    armed_ = listening;
+  }
+  waker_cv_.notify_all();
+}
+
+McpWindowWiring::WakingPort::WakingPort(McpWindowWiring& wiring, EndpointPortAdapter::OptionsFactory options)
+    : wiring_(wiring), inner_(wiring.endpoint_, std::move(options)) {}
+
+diag::Status McpWindowWiring::WakingPort::enable(const McpEnableOptions& options) {
+  auto status = inner_.enable(options);
+  wiring_.arm_waker(wiring_.endpoint_.enabled());  // a refused enable leaves the previous state
+  return status;
+}
+
+void McpWindowWiring::WakingPort::disable() {
+  inner_.disable();
+  wiring_.arm_waker(false);
 }
 
 // --- state --------------------------------------------------------------------------
