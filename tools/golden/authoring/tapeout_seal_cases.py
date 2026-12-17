@@ -113,6 +113,8 @@ GF_ENV = {"PDK_ROOT": "{work}/input/pdk", "PDK": "gf180mcuD"}
 KL_UTF8_ENV = {"PYTHONUTF8": "1", "LC_ALL": "C.UTF-8"}
 
 GDS_MASKS = ("gds-dates",)
+# Q-TAPEOUT-300: the gf180mcu references (4 to 40 MB) are kept as their stream-geometry digest (round 3).
+DIGEST = "stream-geometry-digest"
 MAG_MASKS = ("mag-timestamp",)
 # The DRC cases run different scripts (Magic input/commands.tcl, hefesto-cli input/hefesto.tcl), and both
 # print `Loading "<script>" from command line.` after the technology's messages, where the magic-console
@@ -751,7 +753,7 @@ def seal_08() -> SealCase:
         hef += [f"set cell [sealring generate gf180mcuD {width} {height} -outer -dir d_{die}]", "load $cell",
                 f"gds write ring_{die}"]
     hef.append("quit -noprompt")
-    outputs = [Output(f"ring_{die}.gds", f"ring_{die}.gds", "stream-geometry", GDS_MASKS) for die in GF_DIES]
+    outputs = [Output(f"ring_{die}.gds", f"ring_{die}.gds", DIGEST) for die in GF_DIES]
     return SealCase(8, [R_GF], description, SH, GF_HEFESTO, outputs,
                     files={"reference.sh": shell(case_id, description, body), "gf180_sealring.py": GF_SEALRING_PY,
                            "chip_top.gds": empty_top_gds("chip_top"),
@@ -759,7 +761,10 @@ def seal_08() -> SealCase:
                     external=[GF_EXTERNAL, *kl_externals(GF_KL_EXTERNAL)], env=dict(GF_ENV),
                     capture_blocked=blocked(BLOCKED_SETS),
                     notes=["Q-TAPEOUT-11: Hefesto's ring XORs to zero against each reference on every layer "
-                           "(stream-geometry), GUARD_RING_MK 167/5 included and non-empty. The slot sizes are "
+                           "(stream-geometry), GUARD_RING_MK 167/5 included and non-empty. Q-TAPEOUT-300: the "
+                           "references are 4 to 40 MB, so expected/ keeps their stream-geometry-digest (per-layer "
+                           "counts, area and SHA-256 of the stream-geometry text) and provenance.json the SHA-256 "
+                           "of each raw stream. The slot sizes are "
                            "DIE_AREA of librelane/slots/slot_{1x1,0p5x1,1x0p5,0p5x0p5}.yaml of the template "
                            "d99f6e1b. The input layout is one empty cell, chip_top, which the script places the "
                            "ring cell `sealring` in at (0, 0)."],
@@ -778,14 +783,15 @@ def seal_16() -> SealCase:
             "box 100um 100um 200um 200um", "paint metal1"]
     hef = ["set ::recipes [sealring recipes]", *proj, "set ::sealed [sealring wrap gf180mcuD]",
            "load $::sealed", "gds write sealed", "quit -noprompt"]
-    outputs = [Output("sealed.gds", "sealed.gds", "stream-geometry", GDS_MASKS)]
+    outputs = [Output("sealed.gds", "sealed.gds", DIGEST)]
     return SealCase(16, [R_GF, R_WRAP], description, SH, GF_HEFESTO, outputs,
                     files={"reference.sh": shell(case_id, description, body), "gf180_sealring.py": GF_SEALRING_PY,
                            "extent.py": EXTENT_PY, "proj_sealed.gds": proj_gds(),
                            "hefesto.tcl": tcl(case_id, "sealring wrap gf180mcuD", hef)},
                     external=[GF_EXTERNAL, *kl_externals(GF_KL_EXTERNAL)], env=dict(GF_ENV),
                     capture_blocked=blocked(BLOCKED_SETS),
-                    notes=["Spec scenario \"Wrap a wafer.space chip\": extent 3932 x 5122 um (extent.txt is the "
+                    notes=["Q-TAPEOUT-300: the 40 MB reference is compared through its stream-geometry-digest.",
+                           "Spec scenario \"Wrap a wafer.space chip\": extent 3932 x 5122 um (extent.txt is the "
                            "reference's; Hefesto's extent is part of the geometry comparison). The ring of the "
                            "pinned script is 16 um wide (draw_sealring.py sealring_edge_width); the wafer.space "
                            "26 um per side is the ring and the space inside it."],
