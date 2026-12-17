@@ -126,11 +126,14 @@ struct Services {
   /// a pool the host uses for its own work: a plugin may keep 64 tasks
   /// running on it. Exporters run on a delegate thread of their own.
   platform::TaskExecutor* tasks = nullptr;
-  /// The crash breadcrumb span (desktop and hefesto-cli map
-  /// `<app state>/plugins/breadcrumb`); null: kept in memory. Read the
-  /// previous session (fault::check_previous_session) before creating the
-  /// Runtime: it starts a new session in the span.
-  BreadcrumbStore* breadcrumbs = nullptr;
+  /// The crash breadcrumb file (desktop and hefesto-cli map
+  /// `<app state>/plugins/breadcrumb`), opened when the first native plugin
+  /// loads, just before its library is loaded: the session writes in memory
+  /// until then, so a session without native plugins holds no file. Called
+  /// at most once, on the command thread; the store must outlive the
+  /// Runtime. Empty, or a null result: kept in memory. Read the previous
+  /// session (fault::check_previous_session) before creating the Runtime.
+  std::function<BreadcrumbStore*()> breadcrumbs;
   /// Loads manifest kind `script` (the SCRIPT workstream's factory); empty:
   /// a script plugin fails with PLUGIN-LOAD-018.
   InstanceFactory script_factory;
@@ -258,6 +261,7 @@ class Runtime {
   void verify(Record& record);
   [[nodiscard]] std::optional<hefesto::diag::Diagnostic> check_grants(Record& record) const;
   void load_one(Record& record);
+  void open_breadcrumb_file(const Record& record);
   [[nodiscard]] const Record* prefix_holder(const Record& record) const;
   void shut_down(Record& record);
   void drop_ui(const Record& record);
@@ -274,8 +278,9 @@ class Runtime {
   Options options_;
   // Before records_: the slots' commands and formats refer to these, and
   // the slots are destroyed first.
-  std::unique_ptr<MemoryBreadcrumbStore> own_breadcrumbs_;
+  MemoryBreadcrumbStore own_breadcrumbs_;  // until the file opens (Services::breadcrumbs)
   fault::Breadcrumb breadcrumb_;
+  bool breadcrumb_file_asked_ = false;
   thread::Threads threads_;
   bridge::Session bridge_session_;
   io::FormatRegistry formats_;

@@ -95,25 +95,51 @@ std::string_view callback_kind_name(CallbackKind kind) noexcept {
   return "command";
 }
 
-Breadcrumb::Breadcrumb(std::span<std::byte> span) noexcept : span_(span.first(std::min(span.size(), kBreadcrumbBytes))) {}
+namespace {
+
+std::byte* usable(std::span<std::byte> span) noexcept {
+  return span.size() >= kBreadcrumbBytes ? span.data() : nullptr;
+}
+
+void start_in(std::span<std::byte> span) noexcept {
+  std::fill(span.begin(), span.end(), std::byte{0});
+  std::copy(kMagic.begin(), kMagic.end(), span.begin());
+  span[kLayoutOffset] = kLayout;
+}
+
+}  // namespace
+
+Breadcrumb::Breadcrumb(std::span<std::byte> span) noexcept : base_(usable(span)) {}
+
+std::span<std::byte> Breadcrumb::span() const noexcept {
+  std::byte* base = base_.load(std::memory_order_acquire);
+  return base != nullptr ? std::span<std::byte>{base, kBreadcrumbBytes} : std::span<std::byte>{};
+}
 
 void Breadcrumb::start_session() noexcept {
-  if (span_.size() < kBreadcrumbBytes) {
+  if (const auto span_now = span(); !span_now.empty()) {
+    start_in(span_now);
+  }
+}
+
+void Breadcrumb::rebind(std::span<std::byte> span) noexcept {
+  std::byte* base = usable(span);
+  if (base == nullptr) {
     return;
   }
-  std::fill(span_.begin(), span_.end(), std::byte{0});
-  std::copy(kMagic.begin(), kMagic.end(), span_.begin());
-  span_[kLayoutOffset] = kLayout;
+  start_in({base, kBreadcrumbBytes});
+  base_.store(base, std::memory_order_release);  // the new span is started before a writer sees it
 }
 
 void Breadcrumb::mark_clean() noexcept {
-  if (span_.size() == kBreadcrumbBytes) {
-    span_[kCleanOffset] = std::byte{1};
+  if (const auto span_now = span(); !span_now.empty()) {
+    span_now[kCleanOffset] = std::byte{1};
   }
 }
 
 Breadcrumb::Ticket Breadcrumb::open(std::string_view id, std::string_view version, CallbackKind kind) noexcept {
-  if (span_.size() < kBreadcrumbBytes) {
+  const std::span<std::byte> span_now = span();
+  if (span_now.empty()) {
     return kNone;
   }
   std::uint32_t claimed = claimed_.load(std::memory_order_relaxed);
@@ -126,7 +152,7 @@ Breadcrumb::Ticket Breadcrumb::open(std::string_view id, std::string_view versio
     bit = static_cast<std::uint32_t>(std::countr_zero(free));
   } while (!claimed_.compare_exchange_weak(claimed, claimed | (1U << bit), std::memory_order_acquire,
                                           std::memory_order_relaxed));
-  const std::span<std::byte> slot = slot_of(span_, bit);
+  const std::span<std::byte> slot = slot_of(span_now, bit);
   const std::size_t id_length = std::min(id.size(), kBreadcrumbIdBytes);
   const std::size_t version_length = std::min(version.size(), kBreadcrumbVersionBytes);
   const std::uint64_t sequence = sequence_.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -146,7 +172,9 @@ void Breadcrumb::close(Ticket ticket) noexcept {
   if (ticket >= kBreadcrumbSlots) {
     return;
   }
-  slot_of(span_, ticket)[kOpenOffset] = std::byte{0};
+  if (const auto span_now = span(); !span_now.empty()) {
+    slot_of(span_now, ticket)[kOpenOffset] = std::byte{0};
+  }
   claimed_.fetch_and(~(1U << ticket), std::memory_order_release);
 }
 

@@ -268,8 +268,9 @@ Every cap is the same with `magic-compat` ON and OFF.
   <id>`, to start without it`. hefesto-cli prints it and still loads the
   plugin unless `--no-plugins` or `--safe-mode` is given.
 - `PLUGIN-FAULT-003` (warning): the breadcrumb file could not be created or
-  mapped; the session keeps its breadcrumbs in memory only (a crash is then
-  not attributed at the next launch).
+  mapped when the session's first native plugin loaded (the file is opened
+  then, not at startup); the session keeps its breadcrumbs in memory only (a
+  crash is then not attributed at the next launch).
   A second session started while another holds the file (an exclusive lock
   that ends with the process) also keeps its breadcrumbs in memory, without
   this warning, and reports nothing of the other session's open records.

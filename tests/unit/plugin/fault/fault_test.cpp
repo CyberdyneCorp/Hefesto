@@ -7,6 +7,8 @@
 // Owner: FAULT.
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <array>
 #include <catch2/generators/catch_generators.hpp>
 
 #include <cstring>
@@ -186,6 +188,36 @@ TEST_CASE("Crash attribution: the previous session's record is reported and kept
   next.mark_clean();
   CHECK_FALSE(fault::check_previous_session(store).has_value());
   CHECK_FALSE(hefesto::plugin::last_breadcrumb().has_value());
+}
+
+// Regression (CI of PR #198): the session held the breadcrumb file from
+// startup, so hefesto-cli's `*files` listed one descriptor more than Magic;
+// the writer now starts in memory and moves to the file with the first
+// native plugin.
+TEST_CASE("Rebind moves the breadcrumb writer to another span", COUNTER_TAGS) {
+  hefesto::plugin::MemoryBreadcrumbStore memory;
+  hefesto::plugin::MemoryBreadcrumbStore file;
+  Breadcrumb crumb{memory.bytes()};
+  crumb.start_session();
+  const auto early = crumb.open("org.example.script", "1.0.0", CallbackKind::script);
+  REQUIRE(early != Breadcrumb::kNone);
+  crumb.rebind(file.bytes());
+  CHECK_FALSE(Breadcrumb::read_open(file.bytes()).has_value());  // started there: header written, every slot closed
+  const auto late = crumb.open("org.example.viafix", "1.2.0", CallbackKind::init);
+  REQUIRE(late != Breadcrumb::kNone);
+  CHECK(late != early);  // the slot claimed before the move is still taken
+  REQUIRE(Breadcrumb::read_open(file.bytes()).has_value());
+  CHECK(Breadcrumb::read_open(file.bytes())->id == "org.example.viafix");
+  crumb.close(early);  // closes nothing open in the new span
+  CHECK(Breadcrumb::read_open(file.bytes())->id == "org.example.viafix");
+  crumb.close(late);
+  crumb.mark_clean();
+  CHECK_FALSE(Breadcrumb::read_open(file.bytes()).has_value());
+  CHECK(Breadcrumb::read_open(memory.bytes())->id == "org.example.script");  // the old span is left as it was
+
+  std::array<std::byte, 16> small{};
+  crumb.rebind(small);  // too small: ignored
+  CHECK(crumb.open("org.example.viafix", "1.2.0", CallbackKind::command) != Breadcrumb::kNone);
 }
 
 TEST_CASE("Every callback kind has its name", COUNTER_TAGS) {

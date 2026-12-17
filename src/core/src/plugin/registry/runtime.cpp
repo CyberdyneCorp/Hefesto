@@ -90,8 +90,7 @@ Runtime* runtime_for(const hefesto::cmd::CommandRegistry& registry) noexcept {
 Runtime::Runtime(Services services, Options options)
     : services_(std::move(services)),
       options_(std::move(options)),
-      own_breadcrumbs_(services_.breadcrumbs == nullptr ? std::make_unique<MemoryBreadcrumbStore>() : nullptr),
-      breadcrumb_(services_.breadcrumbs != nullptr ? services_.breadcrumbs->bytes() : own_breadcrumbs_->bytes()),
+      breadcrumb_(own_breadcrumbs_.bytes()),
       threads_(services_.tasks),
       panels_(panel::Registry::Options{.headless = services_.panel_dispatcher == nullptr,
                                        .dispatcher = services_.panel_dispatcher,
@@ -446,7 +445,20 @@ const Runtime::Record* Runtime::prefix_holder(const Record& record) const {
   return nullptr;
 }
 
+// The first native plugin moves the breadcrumb from memory to the host's
+// file (Services::breadcrumbs), before its library runs any code.
+void Runtime::open_breadcrumb_file(const Record& record) {
+  if (breadcrumb_file_asked_ || record.plugin.manifest.kind != manifest::Kind::native || !services_.breadcrumbs) {
+    return;
+  }
+  breadcrumb_file_asked_ = true;
+  if (BreadcrumbStore* file = services_.breadcrumbs(); file != nullptr) {
+    breadcrumb_.rebind(file->bytes());
+  }
+}
+
 void Runtime::load_one(Record& record) {
+  open_breadcrumb_file(record);
   if (!record.instance) {
     static hefesto::diag::NullSink dropped;
     auto made = services_.factory(LoadRequest{record.plugin, record.granted, services_.commands,

@@ -22,11 +22,14 @@
 // disable <id>` runs without a session (install, remove, verify and update
 // come with packages, R3/R4).
 //
-// Crash breadcrumbs (task 12.4, Q-PLUGIN-21): a session maps
-// `<app state>/plugins/breadcrumb` (plugin_breadcrumb_posix.hpp); an open
-// record left by the previous session is reported first (PLUGIN-FAULT-002,
-// naming the plugin) and the plugins still load unless --no-plugins or
-// --safe-mode says otherwise. With --no-plugins the file is only read.
+// Crash breadcrumbs (task 12.4, Q-PLUGIN-21): an open record left by the
+// previous session in `<app state>/plugins/breadcrumb`
+// (plugin_breadcrumb_posix.hpp) is reported first (PLUGIN-FAULT-002, naming
+// the plugin) and the plugins still load unless --no-plugins or --safe-mode
+// says otherwise. With --no-plugins the file is only read. The session maps
+// and locks the file when its first native plugin loads and keeps it until
+// it ends; before that, and in a session without native plugins, it holds
+// no descriptor (Magic's `*files` lists the same descriptors as Magic).
 //
 // Owner: LOADER (m13-plugins design D3).
 
@@ -117,7 +120,9 @@ class PluginSession {
   [[nodiscard]] plugin::Runtime* runtime() noexcept { return runtime_.get(); }
 
  private:
-  std::unique_ptr<plugin::BreadcrumbStore> breadcrumbs_;  // before runtime_, which writes into it
+  // Before runtime_, which writes into it; opened with the first native
+  // plugin (Services::breadcrumbs).
+  std::unique_ptr<plugin::BreadcrumbStore> breadcrumbs_;
   std::unique_ptr<plugin::NativeLoader> loader_;
   std::unique_ptr<plugin::perm::StateStore> state_;
   std::unique_ptr<plugin::Runtime> runtime_;

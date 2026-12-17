@@ -196,34 +196,47 @@ void bind_state_store(plugin::Services& services, plugin::perm::StateStore& stor
 
 namespace {
 
-// The previous session's open breadcrumb is reported (PLUGIN-FAULT-002);
-// the store this session writes is returned (null with --no-plugins, or
-// when the file cannot be mapped: PLUGIN-FAULT-003, kept in memory; null
-// without a warning when another running session holds the file, whose
-// open records are no crash).
-std::unique_ptr<plugin::BreadcrumbStore> open_breadcrumbs(const PluginCliOptions& options,
-                                                          hefesto::diag::DiagnosticSink& sink) {
-  const std::filesystem::path path = breadcrumb_path();
+// The previous session's open breadcrumb is reported (PLUGIN-FAULT-002).
+// With --no-plugins the file is only read. Otherwise it is held for a moment:
+// a reported record is marked seen (the span is started and marked clean, as
+// the session that held it for its whole run used to do), and the file is
+// closed again: the session writes in memory until its first native plugin
+// loads (open_breadcrumb_file). A file another running session holds reports
+// nothing: its open records are no crash.
+void report_previous_session(const PluginCliOptions& options, const std::filesystem::path& path,
+                             hefesto::diag::DiagnosticSink& sink) {
   std::unique_ptr<plugin::BreadcrumbStore> store;
   if (options.no_plugins) {
     store = PosixBreadcrumbStore::read(path);  // read only: nothing loads, nothing is written
   } else {
-    auto opened = PosixBreadcrumbStore::open(path);
-    if (opened.busy) {
-      return nullptr;  // another session writes the file: its open records are not this one's crash
-    }
-    if (!opened.store) {
-      sink.emit(hefesto::diag::make(plugin::fault::codes::kNoBreadcrumbFile,
-                                    "plugin breadcrumbs are kept in memory only: " + opened.error));
-    }
-    store = std::move(opened.store);
+    store = PosixBreadcrumbStore::open(path).store;  // busy or failing: nothing to report
   }
-  if (store) {
-    if (const auto previous = plugin::fault::check_previous_session(*store)) {
-      sink.emit(plugin::fault::previous_session_warning(*previous));
-    }
+  if (!store) {
+    return;
   }
-  return options.no_plugins ? nullptr : std::move(store);
+  const auto previous = plugin::fault::check_previous_session(*store);
+  if (!previous) {
+    return;
+  }
+  sink.emit(plugin::fault::previous_session_warning(*previous));
+  if (!options.no_plugins) {
+    plugin::fault::Breadcrumb seen{store->bytes()};
+    seen.start_session();
+    seen.mark_clean();
+  }
+}
+
+// Services::breadcrumbs: the file this session writes from its first native
+// plugin on, locked until the session ends; null when another session holds
+// it, or when it cannot be mapped (PLUGIN-FAULT-003): kept in memory.
+std::unique_ptr<plugin::BreadcrumbStore> open_breadcrumb_file(const std::filesystem::path& path,
+                                                              hefesto::diag::DiagnosticSink& sink) {
+  auto opened = PosixBreadcrumbStore::open(path);
+  if (!opened.store && !opened.busy) {
+    sink.emit(hefesto::diag::make(plugin::fault::codes::kNoBreadcrumbFile,
+                                  "plugin breadcrumbs are kept in memory only: " + opened.error));
+  }
+  return std::move(opened.store);
 }
 
 }  // namespace
@@ -231,9 +244,9 @@ std::unique_ptr<plugin::BreadcrumbStore> open_breadcrumbs(const PluginCliOptions
 PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSystem& files,
                              hefesto::cmd::CommandRegistry& registry, hefesto::diag::DiagnosticSink& sink,
                              platform::TaskExecutor* tasks)
-    : breadcrumbs_(open_breadcrumbs(options, sink)),
-      loader_(std::make_unique<PosixNativeLoader>()),
+    : loader_(std::make_unique<PosixNativeLoader>()),
       state_(std::make_unique<plugin::perm::StateStore>(files, host_app_data())) {
+  report_previous_session(options, breadcrumb_path(), sink);
   if (const auto stored = state_->load(); !stored) {
     sink.emit(stored.error());  // an unreadable state.json is ignored, never overwritten silently
   }
@@ -255,7 +268,10 @@ PluginSession::PluginSession(const PluginCliOptions& options, platform::FileSyst
   services.script_factory = plugin::script::make_factory(std::move(script_host));
   bind_state_store(services, *state_);
   services.tasks = tasks;
-  services.breadcrumbs = breadcrumbs_.get();
+  services.breadcrumbs = [this, &sink, path = breadcrumb_path()]() -> plugin::BreadcrumbStore* {
+    breadcrumbs_ = open_breadcrumb_file(path, sink);
+    return breadcrumbs_.get();
+  };
   auto policy = runtime_options(options);
   runtime_ = std::make_unique<plugin::Runtime>(std::move(services),
                                                policy ? std::move(policy).value() : plugin::Options{});

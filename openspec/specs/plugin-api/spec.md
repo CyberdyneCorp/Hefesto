@@ -655,7 +655,7 @@ Until the core diagnostic record has an origin field, the origin SHALL be writte
 ### Requirement: Fault counter and breadcrumbs
 The host SHALL keep one consecutive-error counter per plugin, across all its callbacks. A callback that returns `HF_E_INTERNAL`, or a status outside the documented set, SHALL increment it; any other return SHALL reset it to 0. At 5, the plugin SHALL be disabled for the session with `PLUGIN-FAULT-001`. The user MAY enable it again in the same session, which resets the counter and re-runs `init`. This disabled state SHALL NOT be stored.
 
-On desktop and in `hefesto-cli`, the breadcrumb SHALL be a 4 KiB file `<app state>/plugins/breadcrumb`, mapped once at startup. Before each native plugin callback the host SHALL write the plugin id, version, callback kind and a sequence number into it and mark it open; after the callback it SHALL mark it closed. A clean exit SHALL mark the file `clean`. At launch, an open breadcrumb without `clean` SHALL trigger the prompt of Requirement "Fault handling". The plugin area SHALL expose the last breadcrumb to the crash reporter (capability `hefesto-product-operations`) through one function, and SHALL NOT write crash reports itself.
+On desktop and in `hefesto-cli`, the breadcrumb SHALL be a 4 KiB file `<app state>/plugins/breadcrumb`, mapped once, when the session's first native plugin loads; a session without native plugins SHALL hold no descriptor for it after startup. Before each native plugin callback the host SHALL write the plugin id, version, callback kind and a sequence number into it and mark it open; after the callback it SHALL mark it closed. A clean exit SHALL mark the file `clean`. At launch, an open breadcrumb without `clean` SHALL trigger the prompt of Requirement "Fault handling". The plugin area SHALL expose the last breadcrumb to the crash reporter (capability `hefesto-product-operations`) through one function, and SHALL NOT write crash reports itself.
 
 Compatibility: native
 
@@ -680,6 +680,11 @@ Compatibility: native
 - **GIVEN** a `hefesto-cli` session inside a plugin callback, with its breadcrumb record open
 - **WHEN** a second session starts with the same app state folder
 - **THEN** the second session SHALL NOT report `PLUGIN-FAULT-002` and SHALL NOT change the file: one session at a time holds the breadcrumb file (an exclusive lock that ends with its process), and a session that cannot take it keeps its breadcrumbs in memory, without a warning
+
+#### Scenario: Session without native plugins
+- **GIVEN** a `hefesto-cli` session that loads no native plugin
+- **WHEN** it runs `*files`
+- **THEN** the breadcrumb file SHALL NOT be among the descriptors listed, so the output matches Magic's; a session that has loaded a native plugin lists it
 
 ### Requirement: Snapshot paint enumeration
 A plugin SHALL read paint by pulling batches of rectangles: it opens an iterator for a cell, a layer type and an optional clip area, calls the next-batch function with its own buffer until the host returns zero rectangles, and releases the iterator. The rectangles SHALL be the tiles of that layer in the cell's own paint (not flattened), clipped to the area, in the canonical tile enumeration order of the plane, so that the same snapshot always gives the same sequence. An iterator SHALL be valid only for the lifetime of its snapshot.

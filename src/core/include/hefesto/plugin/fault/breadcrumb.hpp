@@ -8,11 +8,13 @@
 // Before each native plugin callback the host writes the plugin id, version,
 // callback kind and a sequence number into a 4 KiB byte span and marks the
 // record open; after the callback it marks it closed; a clean exit marks the
-// span `clean`. The span is mapped once at startup by the host
-// (plugin::BreadcrumbStore: src/cli/plugin_breadcrumb_posix.cpp maps
-// `<app state>/plugins/breadcrumb` for hefesto-cli and the desktop; iPadOS and
-// the tests use MemoryBreadcrumbStore), so a record survives a crash. The core
-// never maps files.
+// span `clean`. A session starts in memory; the host maps the file when the
+// first native plugin loads (plugin::Services::breadcrumbs;
+// src/cli/plugin_breadcrumb_posix.cpp maps `<app state>/plugins/breadcrumb`
+// for hefesto-cli and the desktop; iPadOS and the tests stay in
+// MemoryBreadcrumbStore) and the writer moves there (Breadcrumb::rebind), so
+// a record survives a crash and a session without native plugins holds no
+// file. The core never maps files.
 //
 // Layout (little-endian; Q-PLUGIN-53): a 256-byte header ("HFBC", layout 1,
 // the clean byte) and 15 record slots of 256 bytes. Callbacks run on several
@@ -104,6 +106,11 @@ class Breadcrumb {
   /// Starts this session: header written, `clean` cleared, every slot closed.
   /// Read the previous session (read_open) before calling it.
   void start_session() noexcept;
+  /// Moves the writer to `span` (kBreadcrumbBytes, outliving the writer) and
+  /// starts the session there; later records go to `span`. A callback open
+  /// at the time closes its slot in `span` (already closed there). The old
+  /// span must stay alive: a callback may still be writing its record.
+  void rebind(std::span<std::byte> span) noexcept;
   /// A clean exit: marks the span `clean`.
   void mark_clean() noexcept;
 
@@ -121,7 +128,9 @@ class Breadcrumb {
   [[nodiscard]] static std::optional<BreadcrumbRecord> read_open(std::span<const std::byte> span);
 
  private:
-  std::span<std::byte> span_;
+  [[nodiscard]] std::span<std::byte> span() const noexcept;
+
+  std::atomic<std::byte*> base_;  // kBreadcrumbBytes; null: too small a span, nothing is written
   std::atomic<std::uint32_t> claimed_{0};  // one bit per slot (in memory only)
   std::atomic<std::uint64_t> sequence_{0};
 };

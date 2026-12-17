@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -111,13 +112,15 @@ struct Child {
   std::string output;
 };
 
-/// Runs hefesto-cli with HEFESTO_STATE_DIR=`state` and the crash fixture's
-/// root, collecting stdout and stderr.
-Child run_cli(const fs::path& state, const std::string& extra) {
+/// Runs hefesto-cli with HEFESTO_STATE_DIR, HOME and XDG_DATA_HOME in
+/// `state` (no installed plugin is found) and, with `fixture`, the crash
+/// fixture's root, collecting stdout and stderr.
+Child run_cli(const fs::path& state, const std::string& extra, bool fixture = true) {
   const fs::path out = state / "out.txt";
-  const std::string command = "HEFESTO_STATE_DIR='" + state.string() + "' '" + HEFESTO_CLI_EXE +
-                              "' --no-log --developer-mode --plugin-path '" + HEFESTO_CRASH_FIXTURE_ROOT + "' " +
-                              extra + " > '" + out.string() + "' 2>&1";
+  const std::string root = fixture ? std::string{"--developer-mode --plugin-path '"} + HEFESTO_CRASH_FIXTURE_ROOT + "' " : "";
+  const std::string command = "HEFESTO_STATE_DIR='" + state.string() + "' HOME='" + state.string() +
+                              "' XDG_DATA_HOME='" + (state / "data").string() + "' '" + HEFESTO_CLI_EXE +
+                              "' --no-log " + root + extra + " > '" + out.string() + "' 2>&1";
   Child child;
   child.status = std::system(command.c_str());  // NOLINT(cert-env33-c,concurrency-mt-unsafe): the test's own child
   child.output = read_file(out);
@@ -154,6 +157,28 @@ TEST_CASE("Crash attribution (PLUGIN-FLT-01)", FAULT_TAGS) {
   // A session that ended cleanly leaves nothing to report.
   const Child after = run_cli(state.path, "-c 'puts again'");
   CHECK(after.output.find("PLUGIN-FAULT-002") == std::string::npos);
+}
+
+// Regression (CI of PR #198, golden UI-G-081): every session kept the
+// locked breadcrumb file open from startup, so `*files` listed a descriptor
+// Magic does not have. A session holds it only once a native plugin loads.
+TEST_CASE("A session without native plugins holds no breadcrumb descriptor", COUNTER_TAGS) {
+  TempDir state;
+  const Child plain = run_cli(state.path, "-c '*files'", false);
+  REQUIRE(plain.status == 0);
+  const fs::path file = state.path / "plugins" / "breadcrumb";
+  struct stat info {};
+  REQUIRE(::stat(file.c_str(), &info) == 0);  // created when the previous session was checked
+  const std::string inode = "inode number " + std::to_string(info.st_ino) + ")";
+  INFO(plain.output);
+  CHECK(plain.output.find("file descriptor 0: open") != std::string::npos);
+  CHECK(plain.output.find(inode) == std::string::npos);
+
+  // A session with a native plugin holds the file (locked) until it ends; *files lists it.
+  const Child loaded = run_cli(state.path, "--plugin org.example.crash -c 'puts [nullcrash::ok]; *files'");
+  REQUIRE(loaded.status == 0);
+  INFO(loaded.output);
+  CHECK(loaded.output.find(inode) != std::string::npos);
 }
 
 #endif
