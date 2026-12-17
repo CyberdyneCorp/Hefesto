@@ -51,8 +51,8 @@ class CommandRegistry;
 namespace hefesto::tapeout::signoff {
 
 /// The subcommands of Q-TAPEOUT-67, in the spec's order.
-inline constexpr std::array<std::string_view, 9> kSignoffSubcommands = {
-    "run", "status", "list", "report", "waive", "unwaive", "attach", "delete", "profiles"};
+inline constexpr std::array<std::string_view, 10> kSignoffSubcommands = {
+    "run", "status", "list", "report", "waive", "unwaive", "attach", "delete", "profiles", "panel"};
 
 /// Registers `signoff`; false when the name is already taken.
 [[nodiscard]] bool register_signoff_command(cmd::CommandRegistry& registry);
@@ -88,6 +88,9 @@ struct SignoffHost {
   KlayoutSettings klayout;
   std::function<std::optional<ExportRecord>()> export_record;
   std::function<std::optional<std::vector<std::string>>()> dropped_types;
+  /// `signoff panel` (Q-TAPEOUT-324): opens the desktop Sign-off panel;
+  /// empty in hosts without one (hefesto-cli), where the subcommand fails.
+  std::function<void()> open_panel;
 };
 
 /// The host of this process (not owned; nullptr restores the default:

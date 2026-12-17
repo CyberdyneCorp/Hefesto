@@ -55,7 +55,7 @@ std::pair<std::size_t, std::size_t> positional_range(std::string_view sub) noexc
   if (sub == "attach") {
     return {2, 2};
   }
-  return {0, 0};  // list, profiles
+  return {0, 0};  // list, profiles, panel
 }
 
 diag::Diagnostic usage(std::string text) { return diag::make(cmd_codes::kUsage, "usage: " + std::move(text)); }
@@ -105,7 +105,7 @@ diag::Outcome<SignoffArguments> parse_signoff_arguments(const std::vector<std::s
   if (args.empty() || std::find(kSignoffSubcommands.begin(), kSignoffSubcommands.end(), args.front()) ==
                           kSignoffSubcommands.end()) {
     return diag::make(diag::codes::kCmdUsage,
-                      "usage: signoff run|status|list|report|waive|unwaive|attach|delete|profiles [args]");
+                      "usage: signoff run|status|list|report|waive|unwaive|attach|delete|profiles|panel [args]");
   }
   SignoffArguments out;
   out.subcommand = args.front();
