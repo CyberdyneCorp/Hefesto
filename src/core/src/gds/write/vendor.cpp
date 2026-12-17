@@ -254,25 +254,37 @@ bool sane_header(const VendorIo& io, const db::CellDef& def, ByteSource& source,
   return span.old_style ? check_old_style(io, source, span.start) : check_structure_name(io, def, source, span.start);
 }
 
+// A cell's use cells, once each, in search order.
+std::vector<const db::CellDef*> use_cells(const VendorIo& io, const db::CellDef& def) {
+  std::vector<const db::CellDef*> out;
+  std::unordered_set<const db::CellDef*> seen;
+  for (const db::CellUse* use : db::uses_in_search_order(def, io.prepared.compat)) {
+    if (use->def != nullptr && seen.insert(use->def).second) {
+      out.push_back(use->def);
+    }
+  }
+  return out;
+}
+
 // The children whose structures the copied SNAMEs may name: each use's
 // cell and, for a magnified copy, its GDS_MAG_SOURCE cell, once each, in
-// the order of their first use (a block places a few cells a million
-// times; the first child in search order wins a name either way).
+// the order of their first use (the first child in search order wins a
+// name either way). The use cells come from the traversal of the children
+// when it ran.
 std::vector<const db::CellDef*> referenced_children(const VendorIo& io, const db::CellDef& def) {
+  const auto recorded = io.used_children.find(&def);
+  const std::vector<const db::CellDef*> used =
+      recorded != io.used_children.end() ? recorded->second : use_cells(io, def);
   std::vector<const db::CellDef*> out;
   std::unordered_set<const db::CellDef*> listed;
-  std::unordered_set<const db::CellDef*> used;
   const auto add = [&](const db::CellDef* child) {
     if (listed.insert(child).second) {
       out.push_back(child);
     }
   };
-  for (const db::CellUse* use : db::uses_in_search_order(def, io.prepared.compat)) {
-    if (use->def == nullptr || !used.insert(use->def).second) {
-      continue;  // what it adds was added at its first use
-    }
-    add(use->def);
-    const db::PropertyValue* source = use->def->properties().find("GDS_MAG_SOURCE");
+  for (const db::CellDef* child : used) {
+    add(child);
+    const db::PropertyValue* source = child->properties().find("GDS_MAG_SOURCE");
     const auto* name = source != nullptr ? std::get_if<std::string>(source) : nullptr;
     if (name != nullptr) {
       if (const db::CellDef* original = io.prepared.editor->cells.find(*name)) {
@@ -424,7 +436,7 @@ Walk walk_records(std::span<const std::byte> bytes, Visit&& visit) {
     if (step > n - at) {
       return Walk::unframed;
     }
-    if (!visit(RecordView{p[at + 2], p[at + 3], bytes.subspan(at + 4, step - 4)})) {
+    if (!visit(RecordView{p[at + 2], p[at + 3], std::span<const std::byte>{bytes.data() + at + 4, step - 4}})) {
       return Walk::stopped;
     }
     at += step;

@@ -53,6 +53,9 @@ struct VendorIo {
   /// Each vendor child's structure name in its GDS_FILE (Q-MASK-216 OFF),
   /// read once per write; nullopt when it cannot be read.
   std::unordered_map<const db::CellDef*, std::optional<std::string>> original_names{};
+  /// Each vendor cell's use cells, once each in search order, recorded by
+  /// the traversal of its children (a block's million uses are walked once).
+  std::unordered_map<const db::CellDef*, std::vector<const db::CellDef*>> used_children{};
   /// The vendor files opened in this write, most recent first (at most
   /// kOpenedFiles): every cell of a block names the same GDS_FILE, which
   /// is read once per write instead of once per cell.

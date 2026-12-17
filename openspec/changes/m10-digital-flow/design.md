@@ -303,6 +303,8 @@ Fuzz targets, 10 minutes each in the nightly job with no crash, leak or timeout:
 
 A gate that is not met blocks the exit; recording a baseline does not waive it. M1 Mac and iPad numbers are recorded, not gated.
 
+`gds write` of the top meets its gate through the GDS writer itself (round 3): a vendor GDS is read once per write and its structures are copied from memory, and the child traversal and subtree load do constant work per repeated placement (tasks.md 15.2). The gate, its reference and its statistic are unchanged.
+
 ### D19. Diagnostic codes
 
 Unimplemented paths answer `CORE-NOTIMPL-012` (the next free code at plan time; SCAFFOLD re-checks and takes the next free one if another change took it), retired at this change's exit. Codes raised by a Q-DIGITAL row take that row's number in their group; the others are numbered from 001:
