@@ -53,6 +53,10 @@ struct VendorIo {
   /// Each vendor child's structure name in its GDS_FILE (Q-MASK-216 OFF),
   /// read once per write; nullopt when it cannot be read.
   std::unordered_map<const db::CellDef*, std::optional<std::string>> original_names{};
+  /// The vendor files opened in this write, most recent first (at most
+  /// kOpenedFiles): every cell of a block names the same GDS_FILE, which
+  /// is read once per write instead of once per cell.
+  std::vector<std::pair<platform::Path, std::shared_ptr<ByteSource>>> opened{};
 
   [[nodiscard]] platform::FileSystem& files() const;
   [[nodiscard]] StructureContext context(const db::CellDef& def) const;
@@ -63,11 +67,15 @@ struct VendorIo {
 
 /// An opened vendor GDS file.
 struct VendorFile {
-  platform::Path path;  // the file opened (Magic's retfilename)
-  std::unique_ptr<ByteSource> source;
+  platform::Path path;                  // the file opened (Magic's retfilename)
+  std::shared_ptr<ByteSource> source;  // at offset 0, shared with VendorIo::opened
 };
 
-/// CalmaOpenVendorGDS(def, name): nullopt when no candidate opens.
+/// The vendor files VendorIo::opened keeps.
+inline constexpr std::size_t kOpenedFiles = 4;
+
+/// CalmaOpenVendorGDS(def, name): nullopt when no candidate opens. A file
+/// already opened in this write is reused, at offset 0 as if just opened.
 [[nodiscard]] std::optional<VendorFile> open_vendor_gds(VendorIo& io, const db::CellDef& def,
                                                         const std::string& name);
 

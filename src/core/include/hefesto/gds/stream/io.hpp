@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -58,17 +59,26 @@ class ByteSink {
   [[nodiscard]] virtual diag::Status finish() = 0;
 };
 
-/// A source over `bytes` (tests, fuzzing, verbatim copy).
+/// A source over `bytes` (tests, fuzzing, verbatim copy), or over the text
+/// of a file read whole (open_source keeps it as it was read, uncopied).
 class MemorySource final : public ByteSource {
  public:
-  explicit MemorySource(std::vector<std::byte> bytes) : bytes_(std::move(bytes)) {}
+  explicit MemorySource(std::vector<std::byte> bytes)
+      : bytes_(std::move(bytes)), view_(std::as_bytes(std::span{bytes_})) {}
+  explicit MemorySource(std::string text) : text_(std::move(text)), view_(std::as_bytes(std::span{text_})) {}
 
   [[nodiscard]] diag::Outcome<std::size_t> read(std::span<std::byte> out) override;
   [[nodiscard]] std::uint64_t position() const noexcept override { return offset_; }
   [[nodiscard]] diag::Status seek(std::uint64_t offset) override;
 
+  /// Every byte of the stream, without a copy (the verbatim copy of
+  /// read-only cells reads its structure from here).
+  [[nodiscard]] std::span<const std::byte> bytes() const noexcept { return view_; }
+
  private:
   std::vector<std::byte> bytes_;
+  std::string text_;
+  std::span<const std::byte> view_;
   std::uint64_t offset_ = 0;
 };
 
