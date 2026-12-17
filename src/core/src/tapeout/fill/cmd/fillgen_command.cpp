@@ -162,6 +162,10 @@ bool is_mag_file(const std::string& word) {
 diag::Outcome<db::CellDef*> layout_top(cmd::CommandContext& ctx, editor::EditorState& editor,
                                        const std::string& layout) {
   const std::string stem = layout_stem(layout);
+  if (!ctx.services().files.exists(std::filesystem::path{layout})) {
+    // `load` of a missing file would make an empty cell to fill.
+    return diag::make(codes::kNoRecipe, "fillgen run: no layout file '" + layout + "'.");
+  }
   if (db::CellDef* top = editor.cells.find(stem); top != nullptr) {
     return top;
   }
