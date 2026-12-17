@@ -12,11 +12,20 @@
 
 #pragma once
 
+#include <filesystem>
 #include <memory>
 
 #include "hefesto/tapeout/shuttle/ports/fill_port.hpp"
 #include "hefesto/tapeout/shuttle/ports/sealring_port.hpp"
 #include "hefesto/tapeout/shuttle/ports/signoff_port.hpp"
+
+namespace hefesto::cmd {
+class CommandContext;
+}
+
+namespace hefesto::editor {
+struct EditorState;
+}
 
 namespace hefesto::tapeout::shuttle {
 
@@ -29,8 +38,18 @@ struct ShuttlePorts {
 /// StubSignoffPort, StubSealRingPort and StubFillPort.
 [[nodiscard]] ShuttlePorts stub_ports();
 
-/// The ports of this build: the adapters that have landed, stubs for the
-/// rest. Today every port is a stub.
+/// The ports of this build without a session (hefesto-cli --shuttle): the
+/// sign-off checklist adapter (ChecklistSignoffPort, task 11.1) without the
+/// session items, and the seal-ring and fill stubs.
 [[nodiscard]] ShuttlePorts default_ports();
+
+/// The ports of a running command (`shuttle export`, the wizard): the
+/// sign-off checklist adapter with the session's services, the seal-ring
+/// adapter on the session (SealRingSessionPort, writing the ring under
+/// `ring_dir`), and the fill stub: m13-tapeout-fill's generation is not on
+/// main, so FillPort stays the stub, which can never make a package ready
+/// (task 11.1, Q-TAPEOUT-332).
+[[nodiscard]] ShuttlePorts session_ports(cmd::CommandContext& ctx, editor::EditorState& editor,
+                                         const std::filesystem::path& ring_dir);
 
 }  // namespace hefesto::tapeout::shuttle

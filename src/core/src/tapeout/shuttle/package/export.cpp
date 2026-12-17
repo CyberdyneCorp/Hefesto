@@ -94,6 +94,19 @@ void report_stale(const TargetInfo& target, const std::vector<PackageFile>& file
   }
 }
 
+/// The checklist's run folder base (Q-TAPEOUT-331): `<project>/signoff`, or
+/// `<folder>.signoff` beside the package folder; never inside the package.
+std::filesystem::path signoff_base(const ExportRequest& request) {
+  if (!request.project_dir.empty()) {
+    return request.project_dir / "signoff";
+  }
+  std::filesystem::path folder = request.folder.lexically_normal();
+  if (folder.filename().empty()) {
+    folder = folder.parent_path();
+  }
+  return folder.parent_path() / (folder.filename().string() + ".signoff");
+}
+
 SignoffSummary run_signoff(const ExportRequest& request, const std::vector<PackageFile>& files,
                            const std::string& pdk) {
   const auto layout = std::find_if(files.begin(), files.end(),
@@ -101,7 +114,8 @@ SignoffSummary run_signoff(const ExportRequest& request, const std::vector<Packa
   if (request.ports.signoff == nullptr || layout == files.end()) {
     return map_signoff(request.profile, not_run_summary(request.profile, kSignoffUnavailable), pdk);
   }
-  SignoffRequest signoff{request.folder / layout->path, sha256_hex(layout->bytes), request.pdk_pin, request.profile};
+  SignoffRequest signoff{request.folder / layout->path, sha256_hex(layout->bytes), request.pdk_pin, request.profile,
+                         signoff_base(request)};
   if (layout->keep) {
     signoff.gds_sha256.clear();
   }
