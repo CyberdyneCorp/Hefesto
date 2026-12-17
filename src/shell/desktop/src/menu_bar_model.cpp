@@ -17,6 +17,7 @@
 #include "hefesto/ui/input.hpp"
 #include "hefesto/ui/macros.hpp"
 #include "ops_menu.hpp"
+#include "shuttle_wizard_model.hpp"
 
 namespace hefesto::shell {
 
@@ -253,6 +254,7 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   // M10 (tasks 13.2, 13.3): Options > Maze Router and File > Export Image….
   MenuBarView view = menu_bar_view(wrapper, editor.script.menu_model, editor.script.gencell.menus, inputs);
   add_export_image_item(view);
+  add_export_shuttle_item(view);  // M13 shuttle (task 10.2): File > Export for Shuttle…
   // M10 digital flow (task 7.2, Q-DIGITAL-33): the Digital menu; Show Halo's
   // option also switches the halo overlay (read here, as every check item).
   const bool halo = inputs.option(digital::kDigitalHaloVariable).value_or(false);
