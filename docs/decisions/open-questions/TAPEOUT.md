@@ -1810,3 +1810,94 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). Memory no longer grows with the tokens outside the pins, and the limits are far above a Tiny Tapeout or Caravel LEF.
 - Implemented: (a) (`pins/pins.cpp` `Cursor`, `parse_file`; `tests/fuzz/fuzz_signoff_pins.cpp`).
 - Resolution: approved 2026-12-06 with (a): "Sign-off input safety and limits" lists the pin limits; scenario "Pin input over a limit"; tests `tests/unit/tapeout/signoff/pins/pins_test.cpp` "pin inputs over a limit are refused" and "a LEF RECT with a MASK number reads its four coordinates".
+
+<!-- Q-TAPEOUT-330..339: m13-tapeout-shuttle round 3 -->
+
+### Q-TAPEOUT-330: Program checks run as sign-off checklist items
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.1).
+- Finding: the shuttle profiles name each check by the program's id (`pin-check`, `check-size`, `topcell-check`, `klayout-feol`), while the sign-off checklist (`m13-tapeout-signoff`) evaluates items by its own stable ids (`pins`, `boundary`, `top-cell`, `klayout:<deck>`) and reports results the shuttle model has no word for (`warning`, `not-applicable`). The SignoffPort adapter needs a rule for both.
+- Options:
+  - (a) A check with a KLayout deck runs as `klayout:<id>`; a check whose id is a checklist id keeps it; a fixed table maps the program's structural ids to the checklist item with the same semantics (`topcell-check`/`check-top-level` -> `top-cell`, `boundary-check`/`check-size` -> `boundary`, `layer-check` -> `layers`, `cell-name-check`/`illegal-cellname-check` -> `cell-names`, `pin-check` -> `pins`, `power-pin-check` -> `power-pins`, `zero-area-polygons` -> `zero-area`, `seal-ring-present` -> `seal-ring`, `fillers-included` -> `fill`, `klayout-offgrid` without a deck -> `off-grid`); any other check keeps its id and is `not-run`. `warning` and `not-applicable` are `pass` with a message; `ready` is the checklist's own readiness of a complete run. Both modes.
+  - (b) Only exact ids; every program-named check stays `not-run`.
+- Recommendation: (a). The structural checks Hefesto evaluates natively then show their real result under the program's name, as "Reproduced program prechecks" asks; the program's CI still runs its own check.
+- Implemented: (a) (`tapeout/shuttle/ports/signoff_adapter.cpp` `checklist_item_id`, `to_checklist_profile`, `ChecklistSignoffPort`).
+- Resolution: approved 2026-12-17 with (a): scenario "Checklist items under the program's names" in "Reproduced program prechecks"; tests `tests/unit/tapeout/shuttle/ports/adapters_test.cpp` "program check ids run as checklist items", "every built-in profile is a valid checklist profile", "the checklist adapter runs the checklist on the written GDS" and "the checklist adapter reports a failing structural check" (both modes).
+
+### Q-TAPEOUT-331: Where shuttle export's sign-off run folder goes
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.1).
+- Finding: the checklist writes a run folder (reports, evidence) under an output base. Inside the package folder it would be shipped to the program and read by its precheck; the port request carried no base.
+- Options:
+  - (a) `SignoffRequest::report_base` (additive): `<project>/signoff` (the checklist's own default folder) when the export has a project, else `<folder>.signoff` beside the package folder; never inside the package. Both modes.
+  - (b) A temporary folder, removed after the export.
+- Recommendation: (a). The reports stay with the project, where `signoff status` and the Checks step find them.
+- Implemented: (a) (`package/export.cpp` `signoff_base`, `ports/signoff_port.hpp`).
+- Resolution: approved 2026-12-17 with (a): scenario "Sign-off reports outside the package" in "Submission readiness summary"; tests `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle export writes the package and returns its summary" and `adapters_test.cpp` "the checklist adapter runs the checklist on the written GDS" (both modes).
+
+### Q-TAPEOUT-332: Port adapters on main and existing seal-ring and fill cells
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.1).
+- Finding: on origin/main the sign-off run API (`tapeout/signoff/run`) and the seal-ring placement (`tapeout/sealring/place::seal_into`) are available; the native gf180mcu ring generator still answers CORE-NOTIMPL-011 (m13-tapeout-sealring task 7.1) and the fill generation lands in parallel this round. With an available seal-ring port, assembly placed a second ring around a design that already holds one.
+- Options:
+  - (a) The sign-off checklist adapter is the default sign-off port (CLI and command); the seal-ring adapter serves the command's session where the technology's ring generator runs (sky130 and ihp-sg13g2 with the PDK's `libs.tech/magic`), and is unavailable for gf180mcu until its generator lands; FillPort stays the stub, which can never make a package ready. A cell matching the profile's `seal_ring_cell` or `fill_cell` patterns passes its step even when the port is available. Both modes.
+  - (b) Keep every stub until all three adapters can land together.
+- Recommendation: (a). Packages get real sign-off results and generated rings now; the existing-cell rule keeps a user's own ring.
+- Implemented: (a) (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp` `plan_steps`).
+- Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session keeps the stub seal-ring behaviour", `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs".
+
+### Q-TAPEOUT-333: File > "Export for Shuttle…" before the wizard window is wired
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (SHELL, tasks 10.2, 10.3).
+- Finding: the wizard's view model landed (task 10.2), but the main window's menu dispatch (`m4_window.cpp`, outside this change's files) does not open a wizard window yet, and a menu item's script that the window does not handle runs as Tcl.
+- Options:
+  - (a) Add the item after "Export Image…" with the script `hefesto::export_shuttle`, shown disabled with a tooltip ("the wizard window is not wired in this build; use the shuttle command") until the dispatch opens the wizard; `add_export_shuttle_item(view, true)` enables it then.
+  - (b) Leave the item out until the window lands.
+  - (c) Add it enabled (its sentinel would run as an unknown Tcl command).
+- Recommendation: (a). The menu shows where the feature lives without running anything wrong.
+- Implemented: (a) (`src/shell/desktop/src/shuttle_wizard_model.cpp` `add_export_shuttle_item`, one call in `menu_bar_model.cpp`).
+- Resolution: approved 2026-12-17 with (a): scenario "Menu entry before the wizard window" in "Export for Shuttle wizard"; test `tests/unit/shell/shuttle_wizard_model_test.cpp` "File > Export for Shuttle… follows Export Image…". No magic-compat difference (a native menu).
+
+### Q-TAPEOUT-334: Types of `shuttle metadata set` values in `info.yaml`
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (SHELL, task 10.2; found by the wizard's metadata form).
+- Finding: `shuttle metadata <profile> <folder> set project.uses_vapwr true` wrote `uses_vapwr: "true"`, a string. PyYAML (and so tt-support-tools) and `tt::validate` read it as a string, not a boolean, so the VAPWR rule never fired; integers such as `analog_pins` had the same problem.
+- Options:
+  - (a) `yaml::typed_scalar`: a value replacing a quoted scalar stays a string; otherwise `true`/`false` are written as plain booleans and a decimal integer (optional `-`, at most 18 digits) as a plain integer; anything else a double-quoted string. Both modes.
+  - (b) A type argument on `shuttle metadata set`.
+- Recommendation: (a). It writes what a person editing the file would, keeps quoted fields quoted, and needs no new argument.
+- Implemented: (a) (`meta/yaml/document.cpp` `typed_scalar`; `cmd/commands.cpp` `yaml_set`; the wizard's metadata form).
+- Resolution: approved 2026-12-17 with (a): scenario "Typed metadata values" in "Tiny Tapeout metadata"; regression test `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle metadata set keeps booleans and integers plain" (both modes).
+
+### Q-TAPEOUT-335: What the weekly shuttle-drift job reports
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.3).
+- Finding: Q-TAPEOUT-21 asks for an informative weekly job; it does not say which facts it compares, whether a change fails it, or how a change to the job itself is checked.
+- Options:
+  - (a) `tools/golden/shuttle_drift.py` reads tt-support-tools, cf-precheck, gf180mcu-precheck and Open-Silicon-MPW at their heads (blob-less clones; files read as data, no program code run) and compares with the `[program_tools.*]` pins: tile tables, pin-template names, the precheck check list and `yaml_version` (tt-support-tools), `ALL_CHECKS` (cf-precheck), `precheck.py` (gf180mcu-precheck), the IP categories, the `info.json` keys and the TRL templates (Open-Silicon-MPW), plus the changed files under those paths. A change never fails the job; an unreadable repository does. Weekly, on dispatch, and on a push that changes the job or its script.
+  - (b) Fail the job on any change.
+- Recommendation: (a). Drift is work for the re-verification of task 13.1, not a broken build.
+- Implemented: (a) (`.github/workflows/shuttle-drift.yml`, `tools/golden/shuttle_drift.py`).
+- Resolution: approved 2026-12-17 with (a): scenario "Weekly drift report" in "Program sources and verification"; runs 50028713145 (push) and 50029804021 (dispatch). The first report lists the tt-support-tools precheck check list as changed (19 -> 24 entries at head a329b99e), for task 13.1.
+
+### Q-TAPEOUT-336: Catalog profile source without a `programs` index
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PROFILE, task 11.2).
+- Finding: Q-TAPEOUT-22 plans `CatalogProfileSource` "once the catalog has a `programs` index". On origin/main the PDK catalog (`hefesto/pdk/`) has no `programs` field or index.
+- Options:
+  - (a) Record the catalog source as a later item: the registry keeps `ProfileOrigin::catalog` and its precedence (project > catalog > built-in); the adapter is written with the catalog change that adds the additive optional `programs` field, with a signed-catalog fixture.
+  - (b) Add the `programs` field to the catalog in this change.
+- Recommendation: (a). The catalog schema belongs to the PDK capability; adding a field from this change would edit another capability's files.
+- Implemented: (a) (no code; task 11.2 left open with this row).
+- Resolution: approved 2026-12-17 with (a): no behaviour change, so no scenario or test; open item for the PDK catalog owner.
+
+### Q-TAPEOUT-337: Where gf180mcu-precheck runs in the capture image
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (GOLDEN, task 8.6).
+- Finding: gf180mcu-precheck @ `9b4e7dab` imports LibreLane (`from librelane.flows ...`) and runs its steps; a Python virtual environment as in Q-TAPEOUT-101 cannot hold it, while LibreLane is already pinned for the digital fixtures (`pins.toml` `[tools.librelane]`, run as its official image).
+- Options:
+  - (a) Run gf180mcu-precheck inside the pinned LibreLane image in the shuttle-validate job (a later round, with the wafer.space captures of TAPEOUT-SHUTTLE-11 and -12); until then its verdicts are `not-run` with the reason.
+  - (b) Install LibreLane into the capture image.
+- Recommendation: (a). One LibreLane pin and image serve both changes, and the capture image stays small.
+- Implemented: not yet (later round); `shuttle_validate.py` reports `not-run` for `waferspace`.
+- Resolution: approved 2026-12-17 with (a); no Hefesto behaviour changes, so no scenario or test.
