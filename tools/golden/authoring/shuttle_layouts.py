@@ -5,8 +5,9 @@
 Two kinds of layout:
 
 * ``.mag`` cells on ``shuttle130.tech``, a small Magic technology whose GDS layer numbers are sky130's
-  (met1 68/20 ... met5 72/20, pin labels on the drawing layers, prBoundary 235/4) and whose LEF section
-  names the layers ``met1`` ... ``met5`` as the Tiny Tapeout template DEFs do. Magic reads the template
+  (met1 68/20 ... met5 72/20, prBoundary 235/4; met4 labels as sky130A writes them, text on 71/5 and port
+  geometry on 71/16, for the Tiny Tapeout precheck) and whose LEF section names the layers ``met1`` ... ``met5``
+  (the canonical LEF names, written by `lef write`) as the Tiny Tapeout template DEFs do. Magic reads the template
   DEFs with it (TAPEOUT-SHUTTLE-02) and writes GDS and LEF of the assembled tiles (TAPEOUT-SHUTTLE-06).
   One internal unit is 10 nm, so every template coordinate is on the grid.
 * GDS streams written with ``gdsgen.py`` for the cases whose program reads GDS only (Caravel macro,
@@ -116,8 +117,13 @@ style gdsii
         squares 5 20 20
         calma 70 44
     layer M4 metal4,via3,via4
-        labels metal4
         calma 71 20
+    layer M4TXT
+        labels metal4
+        calma 71 5
+    layer M4PIN
+        labels metal4 port
+        calma 71 16
     layer VIA4 via4
         squares 5 20 20
         calma 71 44
@@ -136,11 +142,11 @@ end
 
 lef
     masterslice poly poly
-    routing metal1 metal1 met1
-    routing metal2 metal2 met2
-    routing metal3 metal3 met3
-    routing metal4 metal4 met4
-    routing metal5 metal5 met5
+    routing metal1 met1 metal1
+    routing metal2 met2 metal2
+    routing metal3 met3 metal3
+    routing metal4 met4 metal4
+    routing metal5 met5 metal5
     cut via1 via1 via
     cut via2 via2
     cut via3 via3
