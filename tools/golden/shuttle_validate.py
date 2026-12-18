@@ -53,6 +53,10 @@ MAGIC_TIMEOUT_S = 300
 TOOL_TIMEOUT_S = 1800
 
 TT = "tt-support-tools"
+# The prechecks' own Python environments (Q-TAPEOUT-101 (a), round 3): CPython 3.12 from
+# python-build-standalone with one virtual environment per program and its pinned requirements.
+TT_VENV = "venv-tt"
+CF_VENV = "venv-cf"
 OSMPW = "Open-Silicon-MPW"
 
 SELECTION_START = '    project_cfg = yaml_data.get("project", {})'
@@ -420,8 +424,23 @@ def normalise_cf_project(json_text: str) -> list[dict]:
     return [{"check": name, "verdict": str(entry.get("status", "unknown"))} for name, entry in checks.items()]
 
 
-def missing_modules(names: tuple[str, ...]) -> list[str]:
-    return [name for name in names if importlib.util.find_spec(name.split(".")[0]) is None]
+def missing_modules(names: tuple[str, ...], python: Path | None = None) -> list[str]:
+    """The modules of `names` the interpreter cannot import (this one, or `python` in a subprocess)."""
+    if python is None:
+        return [name for name in names if importlib.util.find_spec(name.split(".")[0]) is None]
+    if not python.is_file():
+        return list(names)
+    missing = []
+    for name in names:
+        probe = subprocess.run([str(python), "-I", "-c", f"import {name}"], capture_output=True, timeout=120,
+                               check=False)
+        if probe.returncode != 0:
+            missing.append(name)
+    return missing
+
+
+def venv_python(programs: Path, venv: str) -> Path:
+    return programs / venv / "bin" / "python3"
 
 
 def not_run(check: str, reason: str) -> dict:
@@ -440,32 +459,35 @@ def validate_tinytapeout(package: Path, programs: Path, tech: str) -> list[dict]
     selection = run_selection(programs, data, tech)
     verdicts = [{"check": "info.yaml loader", "verdict": "pass" if loader["verdict"] == "accepted" else "fail"},
                 {"check": "template selection", "verdict": "fail" if "error" in selection else "pass"}]
-    missing = missing_modules(("gdstk", "klayout.db", "yaml"))
+    python = venv_python(programs, TT_VENV)
+    missing = missing_modules(("gdstk", "klayout.db", "yaml"), python)
     if missing:
-        return verdicts + [not_run("precheck.py", f"missing Python modules {missing} (R2, task 8.6)")]
-    return verdicts + run_tt_precheck(package, programs, tech, top)
+        return verdicts + [not_run("precheck.py", f"missing Python modules {missing} in {python} (task 8.6)")]
+    return verdicts + run_tt_precheck(package, programs, tech, top, python)
 
 
-def run_tt_precheck(package: Path, programs: Path, tech: str, top: str) -> list[dict]:
+def run_tt_precheck(package: Path, programs: Path, tech: str, top: str, python: Path) -> list[dict]:
     """The full tt-support-tools precheck, from a writable copy (it writes precheck/reports/)."""
     with tempfile.TemporaryDirectory(prefix="tt-precheck-") as scratch:
         tree = Path(scratch) / TT
         shutil.copytree(programs / TT, tree, ignore=shutil.ignore_patterns(".git"))
         (tree / "precheck" / "reports").mkdir(exist_ok=True)
         gds = package.resolve() / "gds" / f"{top}.gds"
-        subprocess.run([sys.executable, "precheck.py", "--gds", str(gds), "--tech", tech], cwd=tree / "precheck",
-                       capture_output=True, timeout=TOOL_TIMEOUT_S, check=False)
+        run = subprocess.run([str(python), "precheck.py", "--gds", str(gds), "--tech", tech], cwd=tree / "precheck",
+                             capture_output=True, text=True, timeout=TOOL_TIMEOUT_S, check=False)
         report = tree / "precheck" / "reports" / "results.xml"
         if not report.is_file():
-            return [not_run("precheck.py", "no reports/results.xml written")]
+            tail = (run.stderr or run.stdout).strip().splitlines()[-1:] or ["no output"]
+            return [not_run("precheck.py", f"no reports/results.xml written (exit {run.returncode}: {tail[0]})")]
         return normalise_tt_results(report.read_text(encoding="utf-8"))
 
 
 def validate_chipfoundry(package: Path, programs: Path, tech: str) -> list[dict]:
     del tech
-    if shutil.which("cf-precheck") is None:
-        return [not_run("cf-precheck", "cf-precheck and its Python dependencies are not installed (R2, task 8.6)")]
-    subprocess.run(["cf-precheck", "-i", str(package), "-p", os.environ.get("PDK_PATH", ""),
+    tool = programs / CF_VENV / "bin" / "cf-precheck"
+    if not tool.is_file():
+        return [not_run("cf-precheck", f"{tool} is not installed (task 8.6)")]
+    subprocess.run([str(tool), "-i", str(package), "-p", os.environ.get("PDK_PATH", ""),
                     "-c", str(programs / "caravel")], capture_output=True, timeout=TOOL_TIMEOUT_S, check=False)
     project = package / ".cf" / "project.json"
     if not project.is_file():
@@ -480,6 +502,8 @@ def validate_pending(program: str):
     return run
 
 
+# gf180mcu-precheck runs LibreLane steps (`from librelane...`): it needs the LibreLane image, not a
+# virtual environment (round 3 note, task 8.6).
 VALIDATORS = {"tinytapeout": validate_tinytapeout, "chipfoundry": validate_chipfoundry,
               "waferspace": validate_pending("gf180mcu-precheck"), "ihp": validate_pending("Open-Silicon-MPW")}
 

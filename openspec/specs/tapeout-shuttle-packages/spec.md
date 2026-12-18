@@ -184,6 +184,11 @@ Compatibility: behavioral
 - **WHEN** `hefesto-cli --shuttle tinytapeout-sky130A -o out/` runs without `--top`
 - **THEN** the top SHALL be `tt_um_x`, the project's `info.yaml` SHALL be written to the package with only the values that differ changed, and with no `info.yaml` in the target or the project a yaml_version 6 file SHALL be generated (Q-TAPEOUT-164)
 
+#### Scenario: Typed metadata values
+- **GIVEN** an `info.yaml` with `uses_vapwr: false`, `analog_pins: 0` and `title: "Counter"`
+- **WHEN** `shuttle metadata <profile> <folder> set` sets `project.uses_vapwr` to `true`, `project.analog_pins` to `0` and `project.title` to `42`, with `magic-compat` ON or OFF
+- **THEN** the file SHALL read `uses_vapwr: true` and `analog_pins: 0` (plain, so PyYAML reads a boolean and an integer) and `title: "42"` (the replaced value was quoted, so it stays a string) (Q-TAPEOUT-334)
+
 ### Requirement: Tiny Tapeout pin template selection
 For Tiny Tapeout, the pin template DEF SHALL be chosen as the program's tools choose it. `def_root` is `tech/<pdk>/def`.
 - **Analog** (`analog_pins > 0`): use `<def_root>/analog/tt_analog_<tiles>`.
@@ -269,6 +274,16 @@ Compatibility: native
 - **WHEN** the two packages are compared
 - **THEN** the GDS files, the manifests and the `.zip` archives SHALL be byte-identical, every GDS date being 1970-01-01 00:00:00 UTC (Q-TAPEOUT-162)
 
+#### Scenario: Existing seal ring with an available port
+- **GIVEN** a design cell that already holds a cell matching the profile's `seal_ring_cell` patterns, and a seal-ring port that is available
+- **WHEN** the package is assembled
+- **THEN** the existing ring SHALL pass the seal-ring step, no second ring SHALL be generated and no scratch cell SHALL be made for it; the same holds for `fill_cell` and the fill step (Q-TAPEOUT-332)
+
+#### Scenario: Seal ring generated in the session
+- **GIVEN** a sky130A session whose PDK provides the seal-ring templates, and a design cell of 1000 × 1000 µm (FIXED_BBOX)
+- **WHEN** a profile that requires a seal ring is exported with the package top `chip_top`
+- **THEN** `chip_top` SHALL hold the ring at the origin and the design cell at the recipe's inner offset (6 µm for sky130), the generator's own `chip_top_sealed` SHALL not remain, and the previous edit cell SHALL be restored; a gf180mcu session, whose native generator is not available, SHALL keep the stub behaviour (Q-TAPEOUT-332)
+
 ### Requirement: Generated companion views
 For profiles that require them, Hefesto SHALL generate:
 - the LEF abstract of the top cell (capability `lef-write`), with pins on the profile's pin layers and power pins marked `USE POWER` or `USE GROUND`
@@ -317,6 +332,11 @@ Compatibility: behavioral
 - **WHEN** a ChipFoundry Caravel package is checked
 - **THEN** the results SHALL be keyed by cf-precheck's `__ref__` names, for example `klayout_zeroarea` and `klayout_met_min_ca_density`, with `lvs` before `oeb`, so that they match the keys of cf-precheck's own results (Q-TAPEOUT-104)
 
+#### Scenario: Checklist items under the program's names
+- **GIVEN** a profile check `pin-check` (Tiny Tapeout "Pin check"), a check `klayout-feol` with a KLayout deck, and a check no checklist item evaluates
+- **WHEN** the package is checked through the sign-off checklist
+- **THEN** `pin-check` SHALL carry the result of the checklist item `pins` and `klayout-feol` that of `klayout:klayout-feol`, each under the program's name and in the program's order; the third check SHALL be `not-run`; a checklist `warning` or `not-applicable` result SHALL be shown as `pass` with a message (Q-TAPEOUT-330)
+
 ### Requirement: Submission readiness summary
 After export, Hefesto SHALL show a readiness summary with:
 - the package folder
@@ -342,6 +362,11 @@ Compatibility: native
 - **WHEN** a package is exported with any built-in profile
 - **THEN** every check item of the profile SHALL be `not-run`, the package SHALL NOT be ready, and the summary SHALL say "sign-off checklist not available in this build"
 
+#### Scenario: Sign-off reports outside the package
+- **GIVEN** `shuttle export` with `-project <dir>`
+- **WHEN** the sign-off checklist runs on the written package GDS
+- **THEN** its run folder SHALL be written under `<dir>/signoff`, or under `<folder>.signoff` beside the package folder when the export has no project, and never inside the package folder (Q-TAPEOUT-331)
+
 ### Requirement: Program sources and verification
 Every program profile SHALL carry a `verification` record with:
 - the source of each program fact it states: a URL, plus a commit hash for a repository
@@ -358,6 +383,11 @@ Compatibility: native
 - **GIVEN** the built-in `ihp-openmpw` profile, whose die-area limit is unverified
 - **WHEN** a package is exported with it
 - **THEN** the readiness summary SHALL name the die-area limit as unverified and link `https://github.com/IHP-GmbH/Open-Silicon-MPW`
+
+#### Scenario: Weekly drift report
+- **GIVEN** the programs' repositories at their heads and the `[program_tools.*]` pins
+- **WHEN** the weekly `shuttle-drift` job runs
+- **THEN** its summary SHALL list, per program, whether the tile tables, pin-template names, check lists, `yaml_version`, `info.json` keys, IP categories and TRL templates changed since the pin; a change SHALL not fail the job (Q-TAPEOUT-335)
 
 ### Requirement: IHP Open-Silicon-MPW metadata
 For the `ihp-openmpw` profile, Hefesto SHALL create and edit an IP repository named `IHP__<abbrev><NNNN>`. `<abbrev>` is a subcategory abbreviation from the program's category table (for example `OPA`, `ADC` or `LNA`), which is profile data. `<NNNN>` is four decimal digits. Hefesto SHALL propose four random digits, as the program's generator does, and SHALL let the user keep or change them. The repository SHALL hold:
@@ -416,6 +446,11 @@ Compatibility: native
 - **GIVEN** a Tiny Tapeout export in the wizard with `uses_vapwr` set and `analog_pins` 0
 - **WHEN** the user reaches the Export step
 - **THEN** the Export button SHALL be disabled, and the Metadata step SHALL show "Projects with VAPWR power need at least one analog pin"
+
+#### Scenario: Menu entry before the wizard window
+- **GIVEN** a desktop build whose main window does not yet open the wizard window
+- **WHEN** the File menu is built
+- **THEN** "Export for Shuttle…" SHALL follow "Export Image…" and SHALL be disabled, with a tooltip naming the `shuttle` command, so that choosing it never runs its script as Tcl (Q-TAPEOUT-333)
 
 ### Requirement: Package input limits
 Hefesto SHALL bound every file and value that shuttle export reads, in both `magic-compat` modes:

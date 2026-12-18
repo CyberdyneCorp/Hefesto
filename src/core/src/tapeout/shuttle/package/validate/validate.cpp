@@ -11,8 +11,6 @@
 #include <cmath>
 #include <cstdint>
 #include <set>
-#include <fstream>
-#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -21,6 +19,7 @@
 #include "hefesto/tapeout/shuttle/meta/yaml/yaml.hpp"
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
 #include "hefesto/tapeout/shuttle/package/fs/paths.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/read.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
 #include "hefesto/tapeout/shuttle/package/views/assemble.hpp"
 #include "hefesto/tapeout/shuttle/package/views/verilog.hpp"
@@ -46,11 +45,7 @@ std::optional<std::string> read_file(const fs::path& path) {
   if (!regular_file(path) || fs::file_size(path, ec) > kMaxReadBytes) {
     return std::nullopt;
   }
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
-    return std::nullopt;
-  }
-  return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  return read_whole_file(path);
 }
 
 const PackageEntry* layout_entry(const ProgramProfile& profile) {

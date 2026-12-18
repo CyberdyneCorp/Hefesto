@@ -183,29 +183,36 @@ std::string mark_power_pins(std::string_view lef, std::span<const PowerPin> pins
   for (const PowerPin& pin : pins) {
     by_name[pin.name] = &pin;
   }
+  // A power pin's USE line is replaced where the writer put it (after
+  // DIRECTION, as Magic's lef write orders a pin); a pin without one gets it
+  // before its first other statement (regression: TAPEOUT-SHUTTLE-06 LEF
+  // replay, where USE came before DIRECTION).
   std::string out;
   const PowerPin* current = nullptr;
+  std::string pin_indent;
   std::size_t at = 0;
   while (at < lef.size()) {
     const std::size_t end = std::min(lef.find('\n', at), lef.size());
     const std::string_view line = lef.substr(at, end - at);
     const std::string body = trim_left(line);
-    const std::string indent{line.substr(0, line.size() - body.size())};
+    const std::string use_line = current == nullptr ? std::string{} : pin_indent + "  USE " + std::string{use_word(*current)} + " ;";
     if (body.starts_with("PIN ")) {
       const auto it = by_name.find(body.substr(4));
       current = it == by_name.end() ? nullptr : it->second;
-      out.append(line).append("\n");
-      if (current != nullptr) {
-        out += indent + "  USE " + std::string{use_word(*current)} + " ;\n";
-      }
-    } else if (current == nullptr || !body.starts_with("USE ")) {  // a power pin's USE line is replaced
-      if (body.starts_with("END ")) {
-        current = nullptr;
-      }
+      pin_indent = std::string{line.substr(0, line.size() - body.size())};
       out.append(line);
-      if (end < lef.size()) {
-        out += '\n';
-      }
+    } else if (current != nullptr && body.starts_with("USE ")) {
+      out += use_line;
+      current = nullptr;  // done with this pin
+    } else if (current != nullptr && !body.starts_with("DIRECTION ")) {
+      out += use_line + "\n";
+      out.append(line);
+      current = nullptr;
+    } else {
+      out.append(line);
+    }
+    if (end < lef.size()) {
+      out += '\n';
     }
     at = end + 1;
   }
