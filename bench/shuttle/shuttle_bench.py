@@ -198,7 +198,9 @@ def rss_bytes(ru_maxrss: int) -> int:
 # D15 measures the export "with the stub sign-off port": the checklist run the build's default port starts
 # (m13-tapeout-signoff's cost, gated by that change) is left out of the count. Collection is on from the start
 # and toggled off on entry to the adapter's virtual `run` (never inlined) and on again on its return.
-SIGNOFF_TOGGLE = "--toggle-collect=*ChecklistSignoffPort::run*"
+# --toggle-collect implies --collect-atstart=no, so collection is switched on again after it (perf run
+# 50266987797 counted only the sign-off run otherwise).
+SIGNOFF_TOGGLE = ("--toggle-collect=*ChecklistSignoffPort::run*", "--collect-atstart=yes")
 
 CALLGRIND_TOTAL = re.compile(r"^(?:summary|totals):\s+(\d+)", re.MULTILINE)
 
@@ -212,7 +214,7 @@ def run_script(cli: str, script: Path, cwd: Path, callgrind: bool) -> Run:
     out_file = cwd / (script.stem + ".callgrind")
     argv = [str(Path(cli).resolve()), "--no-log", "--magic", "-dnull", "-noconsole", "-norc", str(script)]
     if callgrind:
-        argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", SIGNOFF_TOGGLE, *argv]
+        argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", *SIGNOFF_TOGGLE, *argv]
     env = dict(os.environ, HEFESTO_STATE_DIR=str(cwd / (script.stem + ".state")))
     start = time.perf_counter()
     with open(cwd / (script.stem + ".log"), "w", encoding="utf-8") as log:

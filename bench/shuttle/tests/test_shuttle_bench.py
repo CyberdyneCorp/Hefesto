@@ -62,6 +62,17 @@ class GateTest(unittest.TestCase):
         failed = [text for text, ok in GATE.checks(bad, {}) if not ok]
         self.assertTrue(any(text.startswith("tt-export") for text in failed), failed)
 
+    def test_views_counted_as_nothing_fails(self):
+        # Regression (perf run 50266987797): callgrind counted 0 instructions for the views and the
+        # ratio check was dropped, so the gate passed with no instruction check at all.
+        zero = {"base": row(ins=0), "views": row(ins=0), "export": row(ins=500)}
+        failed = [text for text, ok in GATE.checks(report(**{"tt-export": zero}), {}) if not ok]
+        self.assertTrue(any(text.startswith("tt-export: no instruction count") for text in failed), failed)
+        # Without --callgrind there is nothing to check.
+        timed = {"base": row(), "views": row(), "export": row()}
+        rows = GATE.checks(report(**{"tt-export": timed}), {})
+        self.assertFalse(any(text.startswith("tt-export: no instruction") for text, _ in rows))
+
     def test_recorded_baseline_replaces_the_ratio(self):
         baseline = {"runner": {"instructions": {"tt-export": 1000, "cf-export": 10_500}}}
         rows = dict(GATE.checks(report(), baseline))
@@ -135,6 +146,11 @@ class BenchTest(unittest.TestCase):
                 BENCH.best_of = original
             self.assertEqual([rows[n]["status"] for n in ("base", "ok", "bad")], [0, 0, BENCH.MISSING_OUTPUT])
             self.assertEqual(rows["bad"]["missing"], "absent")
+
+    def test_signoff_toggle_keeps_collection_on(self):
+        # Regression (perf run 50266987797): --toggle-collect alone starts with collection off.
+        self.assertEqual(BENCH.SIGNOFF_TOGGLE[-1], "--collect-atstart=yes")
+        self.assertTrue(BENCH.SIGNOFF_TOGGLE[0].startswith("--toggle-collect="))
 
     def test_callgrind_total(self):
         with tempfile.TemporaryDirectory() as tmp:

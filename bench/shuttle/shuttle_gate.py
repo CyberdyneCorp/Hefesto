@@ -51,8 +51,11 @@ def delta(rows: dict, op: str, key: str = "s") -> float | None:
 
 def instruction_check(name: str, rows: dict, recorded: int | None) -> tuple[str, bool] | None:
     export, views = delta(rows, "export", "instructions"), delta(rows, "views", "instructions")
-    if export is None or views is None or views <= 0:
-        return None
+    if export is None and views is None:
+        return None  # a run without --callgrind
+    if export is None or views is None or export <= 0 or views <= 0:
+        # Perf run 50266987797: callgrind counted nothing outside the export; a ratio of nothing is no pass.
+        return f"{name}: no instruction count of the export or the views (callgrind)", False
     if recorded:
         ok = export <= recorded * BASELINE_MARGIN
         return f"{name}: {export:,.0f} instructions, baseline {recorded:,} + 2 %", ok
