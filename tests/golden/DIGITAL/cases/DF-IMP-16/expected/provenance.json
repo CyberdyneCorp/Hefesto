@@ -9,7 +9,7 @@
   "runner": "container",
   "reference_captured": true,
   "image": "hefesto-golden:ci",
-  "image_id": "sha256:1fd61f2f9eb47e1ea4f58b20dedb9a4a1472f7605d2b84ee1a3f9a95925a36de",
+  "image_id": "sha256:a33e93f70f851d61a293cfbb266214efdc1e67dbe9389b9edbe1885047a6cddd",
   "image_repo_digests": [],
   "image_manifest": {
     "schema": 1,
@@ -38,10 +38,10 @@
     "TZ": "UTC",
     "LC_ALL": "C"
   },
-  "captured_at": "2026-12-04T04:16:41Z",
+  "captured_at": "2026-12-16T06:07:42Z",
   "outputs": {
-    "abstract.mag": "ccccc6026f837e524b63e0686b3051b2b1c9a4ea849df6b7742202935825dd24",
+    "abstract.mag": "81575c28f3eb131b4a240a39bebd4e38d04769fa74cabbabd93655d4e346131e",
     "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "stdout.txt": "58a51e16da40e28357f9a267009bc36541ed20e97cabfe951aa9697b9eed4ac4"
+    "stdout.txt": "bbe663dbef18c8ea960679bb7c05f61053ec42d015112fe7f847a7e657f23d13"
   }
 }

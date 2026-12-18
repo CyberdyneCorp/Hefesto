@@ -198,6 +198,15 @@ Compatibility: native
 - **WHEN** a new run is started with `-tag baseline`
 - **THEN** the tag SHALL be `baseline_2`, the same suffix rule as for a generated tag, and the existing run SHALL NOT be resumed (Q-DIGITAL-69)
 
+#### Scenario: Desktop launch with a warning the sheet showed
+- **GIVEN** the desktop launch sheet showing warning `DIGITAL-RUN-005` (the store's PDK commit differs from the installation's `pdk_hashes.yaml`) under the argument vector, and consent already given
+- **WHEN** the user presses Run
+- **THEN** the warning SHALL count as confirmed and the run SHALL start; a question the sheet did not show SHALL be declined and the run SHALL be refused with its code, nothing started (Q-DIGITAL-107)
+
+#### Scenario: Desktop start off the user-interface thread
+- **WHEN** the user accepts the consent dialog on the desktop
+- **THEN** the version query and the launch SHALL run on a background job, the sheet SHALL show "Starting LibreLane…" until the process has started, and the progress view SHALL then open on the new run
+
 ### Requirement: Resuming a run
 Hefesto SHALL let the user resume an incomplete run. Resuming SHALL launch with `--run-tag <existing tag>` and, when the user chose a starting step, `--from <step id>`. Hefesto SHALL state, before launching, that LibreLane continues after the last step that wrote `state_out.json`. Resuming SHALL be refused for a run whose recorded installation version or PDK commit differs from the current ones, unless the user confirms.
 
@@ -486,6 +495,10 @@ Compatibility: native
 - **GIVEN** a `config.yaml` whose `pdk::sky130*` section holds `FP_CORE_UTIL: 45`
 - **WHEN** `flow config set pdk::sky130*.FP_CORE_UTIL 40 -config config.yaml` runs
 - **THEN** only that value SHALL change to 40
+
+#### Scenario: Digital windows opened by command
+- **WHEN** a desktop script runs `hefesto::digital_flow_designs`, `hefesto::digital_flow_installations`, `hefesto::digital_flow_run`, `hefesto::digital_runs`, `hefesto::digital_compare_runs` or `hefesto::digital_export_macro`
+- **THEN** the window the Digital menu item of the same script opens SHALL open, and the command SHALL return "<window> window opened"; in `hefesto-cli` these commands SHALL not exist (Q-DIGITAL-105)
 
 ### Requirement: LibreLane mechanisms (informative)
 Hefesto SHALL treat this requirement as a description of LibreLane, not as a constraint on Hefesto. LibreLane is a Python package (entry point `librelane`) distributed through Nix and PyPI, with an option to re-run itself in a container. Each step invokes its tool as a subprocess; Magic steps run `magic -dnull -noconsole -rcfile <MAGICRC> <wrapper.tcl>` with the step script passed in an environment variable; Netgen LVS runs `lvs` with `-blackbox -json`. Tools report metrics to LibreLane by printing lines `%OL_METRIC`, `%OL_METRIC_I` or `%OL_METRIC_F` followed by a name and value. Hefesto MAY differ from these mechanisms; they are recorded so that Hefesto's parsing and future compatibility work (Q-DIGITAL-7) have a reference.

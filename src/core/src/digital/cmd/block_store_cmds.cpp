@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// `block import | update | detach | list | info | representation` and
+// `block import | update | detach | list | info | representation |
+// extraction` and
 // `hefesto-cli --block-import` (digital-flow-block-import "Block commands";
 // Q-DIGITAL-11). `list` and `info` answer Tcl lists; every failure is a
 // coded diagnostic raised as a Tcl error; warnings (abstract-only, checks
@@ -214,6 +215,30 @@ CommandResult run_representation(cmd::CommandContext& ctx, const cmd::Invocation
   return with_notes(CommandResult::success(), record.value()->notes);
 }
 
+CommandResult run_extraction(cmd::CommandContext& ctx, const cmd::Invocation& inv) {
+  auto editor = cmd::require_editor(ctx);
+  if (!editor) {
+    return detail::fail(editor.error());
+  }
+  const bool set = inv.args.size() == 3;
+  if ((inv.args.size() != 2 && !set) || (set && inv.args[2] != "abstract" && inv.args[2] != "transistor")) {
+    return detail::usage("Usage: block extraction <name> [abstract|transistor]");
+  }
+  auto record = named_block(ctx, *editor.value(), inv.args[1]);
+  if (!record) {
+    return detail::fail(record.error());
+  }
+  if (set) {
+    const Extraction wanted = inv.args[2] == "transistor" ? Extraction::transistor : Extraction::abstract;
+    if (auto changed = set_extraction(*editor.value(), inv.args[1], wanted); !changed) {
+      return detail::fail(changed.error());
+    }
+  }
+  const BlockRecord& now = *record.value();
+  const std::string name = now.manifest ? std::string{extraction_name(now.manifest->extraction)} : "abstract";
+  return with_notes(CommandResult::success(cmd::Value{name}), set ? now.notes : std::vector<diag::Diagnostic>{});
+}
+
 // --- update, detach ----------------------------------------------------------------------
 
 cmd::Value::List update_summary(const UpdatePlan& plan) {
@@ -286,6 +311,7 @@ std::vector<Subcommand> block_store_subcommands() {
       {"list", "", run_list},
       {"info", "<name>", run_info},
       {"representation", "<name> abstract|full", run_representation},
+      {"extraction", "<name> [abstract|transistor]", run_extraction},
   };
 }
 

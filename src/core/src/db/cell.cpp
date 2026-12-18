@@ -14,6 +14,7 @@
 #include "hefesto/db/cell.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -40,7 +41,12 @@ CellDef::CellDef(std::string name, std::size_t plane_count)
 CellDef::~CellDef() = default;
 
 void CellDef::erase_indexed_use(const CellUse& use) {
-  uses_.erase(std::remove_if(uses_.begin(), uses_.end(), [&](const auto& u) { return u.get() == &use; }), uses_.end());
+  // Searched from the back: clearing a cell removes its last use each time,
+  // which a forward scan makes quadratic (1 M uses in a block representation).
+  const auto it = std::find_if(uses_.rbegin(), uses_.rend(), [&](const auto& u) { return u.get() == &use; });
+  if (it != uses_.rend()) {
+    uses_.erase(std::next(it).base());
+  }
 }
 
 void set_modified_flag(CellDef& def) {

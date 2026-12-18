@@ -111,6 +111,7 @@ foreach(_mcp_fuzz IN ITEMS fuzz_mcp_arguments fuzz_mcp_uri)
   endif()
 endforeach()
 list(APPEND HEFESTO_FUZZ_TARGETS fuzz_run_dir)  # run-directory and .hefesto files (digital-flow-run; m10-digital-flow D17)
+list(APPEND HEFESTO_FUZZ_TARGETS fuzz_digital_commands)  # crafted block/flow command lines, recording process host (m10-digital-flow D17)
 
 # M13 operations (openspec/changes/m13-operations design D20): each target
 # joins once its source exists, so the workstreams of rounds 1-3 add a

@@ -115,7 +115,7 @@ class LibraryWriter {
   [[nodiscard]] VendorVisit vendor_structure(const db::CellDef& def, const CellKind& kind);
   [[nodiscard]] std::optional<Visit> oasis_vendor_structure(const db::CellDef& def);
   [[nodiscard]] VendorVisit full_dump(const db::CellDef& def, ByteSource& source, const std::string& file);
-  [[nodiscard]] db::CellDef& magnified_source(db::CellDef& def);
+  [[nodiscard]] db::CellDef& magnified_source(db::CellDef& def, bool& reported);
   [[nodiscard]] bool append_undefined();
   [[nodiscard]] Visit check_kind(const db::CellDef& def, const CellKind& kind);
   [[nodiscard]] diag::Status structure(const db::CellDef& def, const mask::HierarchyOptions& options);

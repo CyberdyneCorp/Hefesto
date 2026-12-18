@@ -1,0 +1,16 @@
+2flow design new /p/d -name spm -verilog /p/src/final/nl/spm.nl.v -clock-port clk -clock-period 10
+flow config get DESIGN_NAME -design /p/d
+flow config set CLOCK_PERIOD 12.5 -design /p/d
+flow macro add spm u_spm 10 20 N -design /p/d
+flow install add /usr/local/bin/librelane
+flow install list
+flow install check
+flow run /p/d -tag RUN_1 -to OpenROAD.Floorplan
+flow status /p/d/runs/RUN_1
+flow runs /p/d
+flow label /p/d/runs/RUN_1 first
+flow keep /p/d/runs/RUN_1
+flow results /p/d/runs/RUN_1 -json
+flow resume /p/d/runs/RUN_1 -from Yosys.Synthesis
+flow cancel /p/d/runs/RUN_1
+flow cleanup /p/d 1

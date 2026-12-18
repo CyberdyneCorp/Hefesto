@@ -80,8 +80,16 @@ class DigitalBlockInspectorModel {
   bool show(const std::optional<std::string>& block);
   [[nodiscard]] const std::optional<InspectorView>& view() const noexcept { return view_; }
 
+  // Round 3 (task 4.8 desktop part): the inspector's buttons.
+  /// Reveal file: the stored file of view row `row` as an absolute path ("" when none).
+  [[nodiscard]] std::string reveal_path(std::size_t row) const;
+  /// Open DEF view: the read-only `<block>__def` cell in the layout window;
+  /// refused when the block has no DEF view.
+  ServiceResult open_def();
+
  private:
   DigitalBlockService& service_;
+  std::optional<std::string> block_;
   std::optional<InspectorView> view_;
 };
 

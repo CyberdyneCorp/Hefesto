@@ -118,3 +118,54 @@ TEST_CASE("A missing or oversized attachment is reported, not read",
   CHECK(warnings[0].text.find("larger than the view-file limit") != std::string::npos);
   CHECK(warnings[2].text.find("cannot be read") != std::string::npos);
 }
+
+// Round 3 (tasks.md 4.8): attachments are hashed in pieces, so a large view
+// is verified with one piece in memory instead of the whole file.
+TEST_CASE("An attachment larger than the hash piece is hashed in pieces",
+          "[cap:digital-flow-block-import][req:Attached views]") {
+  const Scratch dir;
+  std::string text;
+  for (std::size_t i = 0; text.size() < 3 * digital::kAttachmentHashChunk + 517; ++i) {
+    text += "cell (c" + std::to_string(i) + ") { area : " + std::to_string(i % 97) + " ; }\n";
+  }
+  digital::test::write_file(dir.dir / "big.lib", text);
+  hefesto::platform::LocalFileSystem local;
+  const auto streamed = digital::attachment_sha256(local, dir.dir / "big.lib", text.size());
+  REQUIRE(streamed.ok());
+  CHECK(streamed.value() == sha(text));
+  // In memory: the same digest from the whole file.
+  hefesto::platform::MemoryFileSystem memory;
+  REQUIRE(memory.write_atomic("/m/big.lib", text).ok());
+  const auto whole = digital::attachment_sha256(memory, "/m/big.lib", text.size());
+  REQUIRE(whole.ok());
+  CHECK(whole.value() == streamed.value());
+  // A file longer than the limit (grown after its size was checked) is not hashed.
+  const auto capped = digital::attachment_sha256(local, dir.dir / "big.lib", text.size() - 1);
+  REQUIRE_FALSE(capped.ok());
+  CHECK(capped.error().text.find("longer than") != std::string::npos);
+  CHECK_FALSE(digital::attachment_sha256(local, dir.dir / "missing.lib", 10).ok());
+}
+
+TEST_CASE("Modified attachment larger than the hash piece",
+          "[cap:digital-flow-block-import][req:Attached views]") {
+  PlaceSession s;
+  const Scratch dir;
+  std::string text(2 * digital::kAttachmentHashChunk + 3, 'x');
+  digital::BlockRecord record;
+  record.name = "att_large";
+  record.dir = dir.dir;
+  digital::Manifest m;
+  m.name = "att_large";
+  digital::ViewEntry spef;
+  spef.files = {stored(dir, "spef/att_large.spef", text)};
+  m.views = {{"spef", spef}};
+  record.manifest = m;
+  digital::block_store(s.editor).put(std::move(record));
+  digital::BlockStore& store = digital::block_store(s.editor);
+  CHECK(digital::verify_block_attachments(store, "att_large").empty());
+  text.back() = 'y';  // the last piece differs
+  digital::test::write_file(dir.dir / "spef/att_large.spef", text);
+  const auto warnings = digital::verify_block_attachments(store, "att_large");
+  REQUIRE(warnings.size() == 1);
+  CHECK(warnings[0].text.find("no longer matches the manifest") != std::string::npos);
+}

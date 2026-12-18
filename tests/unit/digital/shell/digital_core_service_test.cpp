@@ -24,6 +24,7 @@
 #include "hefesto/shell/digital_block_inspector_model.hpp"
 #include "hefesto/shell/digital_blocks_model.hpp"
 #include "hefesto/shell/digital_core_service.hpp"
+#include "hefesto/shell/digital_export_core_service.hpp"
 #include "hefesto/shell/digital_import_model.hpp"
 #include "hefesto/shell/digital_job_host.hpp"
 
@@ -240,4 +241,48 @@ TEST_CASE("the hash check stops between blocks when cancelled", ATTACH_REQ) {
   REQUIRE(a.import("spm_final").ok);
   const std::atomic<bool> cancel{true};
   CHECK(sd::check_attachment_hashes(a.s.project, {}, cancel).empty());
+}
+
+// Regression (m10-digital-flow round 3, task 16.3): without a command runner
+// the adapter answered CORE-NOTIMPL-012, which CORE retires; an edit now
+// fails with CMD-SESSION-001 naming the line, and nothing is run.
+TEST_CASE("an edit without a command runner fails with CMD-SESSION-001", REP_REQ) {
+  BlockSession s;
+  sd::CoreDigitalBlockService service{s.editor(), {}};
+  (void)service.open_project(s.project);
+  const sd::ServiceResult r = service.set_representation("spm", sd::Representation::full);
+  CHECK_FALSE(r.ok);
+  REQUIRE_FALSE(r.findings.empty());
+  CHECK(r.findings[0].code == "CMD-SESSION-001");
+  CHECK(r.findings[0].message.find("block representation spm full") != std::string::npos);
+}
+
+TEST_CASE("microns text of internal units is exact decimal", SUPPLY_REQ) {
+  CHECK(sd::microns_text(100, 10, 1) == "1");
+  CHECK(sd::microns_text(2001, 5, 1) == "10.005");
+  CHECK(sd::microns_text(-1, 10, 2) == "-0.005");  // a half unit (the centre of an odd box)
+  CHECK(sd::microns_text(0, 10, 1) == "0");
+  CHECK(sd::microns_text(1, 1, 3) == "0.000333");  // not terminating: six decimals
+}
+
+TEST_CASE("adapter: PDN entries, the selected block instance and the LVS evidence of a placed block", SUPPLY_REQ) {
+  AdapterSession a;
+  REQUIRE(a.import("spm_final").ok);
+  a.top();
+  CHECK_FALSE(a.service.selected_instance().has_value());
+  REQUIRE(a.service.place(sd::PlacementRequest{"spm", "0", "0", "N", "u_spm"}).result.ok);
+  std::vector<sd::Finding> warnings;
+  const auto entries = a.service.pdn_entries(warnings);
+  REQUIRE_FALSE(entries.empty());
+  CHECK(entries[0].find("u_spm") != std::string::npos);
+  REQUIRE(a.s.session.run("select cell u_spm").ok());
+  CHECK(a.service.selected_instance() == std::optional<std::string>{"u_spm"});
+  REQUIRE(a.s.session.run("box 0 0 10 10").ok());
+  CHECK(a.service.box_center_um().has_value());
+  CHECK(a.service.stored_path("spm", "../x").empty());
+  CHECK(a.service.stored_path("spm", "lef/spm.lef").ends_with("blocks/spm/lef/spm.lef"));
+  sd::CoreMacroExportService exporter{a.s.editor(), a.s.store().files(), {}};
+  const auto evidence = sd::lvs_evidence_lines(exporter, "");
+  REQUIRE(evidence.size() == 2);
+  CHECK(evidence[1].rfind("  spm: ", 0) == 0);
 }
