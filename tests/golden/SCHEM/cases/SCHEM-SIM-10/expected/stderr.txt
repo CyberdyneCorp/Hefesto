@@ -1,0 +1,3 @@
+Raw file data read: /work/out/delay.raw
+points=10, vars=2, datasets=1 sim_type=foo
+free_rawfile(): clearing data

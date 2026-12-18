@@ -1,0 +1,9 @@
+netlist -> 0 0
+Simulation started: execution ID: 0
+callback raw loaded -> 0 -1
+callback raw_read -> 0 1
+callback v(out) -> 0 1.2
+simulate -> 0 {}
+callback done: 1
+after raw loaded -> 0 0
+after raw sim_type -> 0 op

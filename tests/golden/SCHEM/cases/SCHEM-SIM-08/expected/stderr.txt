@@ -1,0 +1,10 @@
+Raw file data read: /work/out/sim08.raw
+points=9, vars=6, datasets=1 sim_type=dc
+free_rawfile(): clearing data
+Raw file data read: /work/out/sim08.raw
+points=1, vars=5, datasets=1 sim_type=op
+free_rawfile(): clearing data
+Raw file data read: /work/out/sim08.raw
+points=1, vars=5, datasets=1 sim_type=op
+free_rawfile(): clearing data
+raw_read(): failed to open file /work/out/missing.raw for reading

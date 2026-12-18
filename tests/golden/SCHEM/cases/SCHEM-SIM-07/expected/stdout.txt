@@ -1,0 +1,28 @@
+placed M1 sky130_fd_pr/nfet_01v8.sym
+placed Q1 sky130_fd_pr/npn_05v5.sym
+placed annot_M1 /pdk/sky130A/libs.tech/xschem/sky130_fd_pr/annotate_fet_params.sym
+no symbol matches */annotate_bip_params.sym
+netlist 1
+annotate_op -> 0 /work/out/schem_sim_07.raw
+raw loaded -> 0 -1
+M1 text 1: M1
+M1 text 2: S
+M1 text 3: D
+M1 text 4: B
+M1 text 5: G
+M1 text 6: nfet_01v8
+M1 text 7: {1 x 1 / 0.15}
+M1 text 8: nf=1
+M1 text 9: id=-
+M1 text 10: gm=-
+M1 text 11: {vgs= -  
+vds= -  }
+Q1 text 1: npn_05v5_w1p00l2p00
+Q1 text 2: Q1
+Q1 text 3: e
+Q1 text 4: c
+Q1 text 5: b
+Q1 text 6: s
+annot_M1 text 1: {?
+}
+annot_M1 text 2: M1

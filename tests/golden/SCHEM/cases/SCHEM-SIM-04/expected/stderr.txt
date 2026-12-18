@@ -1,0 +1,47 @@
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM2\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM3\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM4\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM5\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM6\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM7\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM8\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM9\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM10\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM11\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM12\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM13\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM14\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM15\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM16\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM17\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM18\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM19\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM20\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM21\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM22\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM23\.m0\[id])}]]])}: extra characters after close-brace
+Raw file data read: /work/out/schem_sim_04.raw
+points=1, vars=25, datasets=1 sim_type=op
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM2\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM3\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM4\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM5\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM6\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM7\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM8\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM9\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM10\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM11\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM12\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM13\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM14\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM15\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM16\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM17\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM18\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM19\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM20\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM21\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM22\.m0\[id])}]]])}: extra characters after close-brace
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM23\.m0\[id])}]]])}: extra characters after close-brace
+free_rawfile(): clearing data

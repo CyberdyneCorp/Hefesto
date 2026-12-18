@@ -1,0 +1,6 @@
+Raw file data read: /work/out/dc_lv_nmos.raw
+points=1, vars=9, datasets=1 sim_type=op
+free_rawfile(): clearing data
+Raw file data read: /work/out/dc_lv_nmos.raw
+points=968, vars=10, datasets=1 sim_type=dc
+free_rawfile(): clearing data

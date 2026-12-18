@@ -1,0 +1,5 @@
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM1\.m0\[id])}]]])}: extra characters after close-brace
+Raw file data read: /work/out/schem_sim_05.raw
+points=1, vars=8, datasets=1 sim_type=op
+tclvareval(): error executing tclpropeval2 {tcleval(id=[to_eng [ngspice::get_node [subst -nocommand {i(\{path}XM1\.m0\[id])}]]])}: extra characters after close-brace
+free_rawfile(): clearing data
