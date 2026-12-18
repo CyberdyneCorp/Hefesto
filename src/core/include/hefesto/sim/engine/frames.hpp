@@ -46,6 +46,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -219,16 +220,22 @@ inline void encode_event_kind(Writer& w, EventKind kind) {
 /// A vec frame's body from borrowed values (hefesto-simd encodes straight
 /// from the engine's arrays, without a VecChunk copy first). `imag` is
 /// written only when `complex`, and must then have real.size() values.
-inline void encode_vec(Writer& w, std::string_view name, std::string_view type, bool complex, std::uint64_t length,
-                       std::uint64_t offset, std::span<const double> real, std::span<const double> imag) {
-  w.reserve(64 + name.size() + type.size() + (real.size() + (complex ? imag.size() : 0)) * sizeof(double));
+/// The fields of a vec frame before its values (the count is real.size()).
+inline void encode_vec_header(Writer& w, std::string_view name, std::string_view type, bool complex,
+                              std::uint64_t length, std::uint64_t offset, std::size_t count) {
   w.u8(static_cast<std::uint8_t>(Kind::vec));
   w.str(name);
   w.str(type);
   w.u8(complex ? 1 : 0);
   w.u64(length);
   w.u64(offset);
-  w.u32(static_cast<std::uint32_t>(real.size()));
+  w.u32(static_cast<std::uint32_t>(count));
+}
+
+inline void encode_vec(Writer& w, std::string_view name, std::string_view type, bool complex, std::uint64_t length,
+                       std::uint64_t offset, std::span<const double> real, std::span<const double> imag) {
+  w.reserve(64 + name.size() + type.size() + (real.size() + (complex ? imag.size() : 0)) * sizeof(double));
+  encode_vec_header(w, name, type, complex, length, offset, real.size());
   w.doubles(real);
   if (complex) {
     w.doubles(imag);
@@ -315,6 +322,20 @@ struct EncodeVisitor {
   return w.take();
 }
 
+/// The part of a vec frame's body before its values: the body is these bytes
+/// followed by `count` doubles of the real parts and, when `complex`, `count`
+/// of the imaginary parts, each 8 little-endian bytes. On a little-endian
+/// host hefesto-simd sends the engine's arrays after it as they are, without
+/// copying them into a body first (M9 R10 sim-bench: a 1 000-node `tran`
+/// result is ~40 MB).
+[[nodiscard]] inline std::vector<std::byte> encode_vec_header(std::string_view name, std::string_view type,
+                                                              bool complex, std::uint64_t length, std::uint64_t offset,
+                                                              std::size_t count) {
+  detail::Writer w;
+  detail::encode_vec_header(w, name, type, complex, length, offset, count);
+  return w.take();
+}
+
 /// Splits a deck into load frames of at most kLoadChunkBytes of text each
 /// (a line longer than that is a frame of its own). The first carries the
 /// seed and init commands; the last has kLoadLast set.
@@ -366,6 +387,39 @@ inline void append_length(std::vector<std::byte>& out, std::span<const std::byte
 
 namespace detail {
 
+/// Reads unaligned 8-byte doubles in host byte order, one per step, so a
+/// vector can be constructed from frame bytes without value-initialising it
+/// first.
+class LeDoubles {
+ public:
+  using iterator_category = std::forward_iterator_tag;
+  using value_type = double;
+  using difference_type = std::ptrdiff_t;
+  using pointer = const double*;
+  using reference = double;
+
+  LeDoubles() = default;
+  explicit LeDoubles(const std::byte* at) : at_(at) {}
+  double operator*() const {
+    double v = 0;
+    std::memcpy(&v, at_, sizeof v);
+    return v;
+  }
+  LeDoubles& operator++() {
+    at_ += sizeof(double);  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    return *this;
+  }
+  LeDoubles operator++(int) {
+    LeDoubles before = *this;
+    ++*this;
+    return before;
+  }
+  friend bool operator==(const LeDoubles& a, const LeDoubles& b) noexcept { return a.at_ == b.at_; }
+
+ private:
+  const std::byte* at_ = nullptr;
+};
+
 /// Bounds-checked reader: every read past the end sets failed() and returns
 /// a zero value; nothing is read outside the span.
 class Reader {
@@ -404,20 +458,20 @@ class Reader {
       failed_ = true;
       return {};
     }
-    std::vector<double> values(count);
     static_assert(sizeof(double) == 8);
     if constexpr (std::endian::native == std::endian::little) {
-      if (count == 0) {
-        return values;
-      }
-      std::memcpy(values.data(), bytes_.data() + pos_, std::size_t{count} * sizeof(double));
+      // Built from the bytes in one pass: no zero-filled vector written over
+      // by a memcpy after it (M9 R10 sim-bench).
+      const std::byte* first = bytes_.data() + pos_;
       pos_ += std::size_t{count} * sizeof(double);
+      return std::vector<double>(LeDoubles{first}, LeDoubles{first + std::size_t{count} * sizeof(double)});
     } else {
+      std::vector<double> values(count);
       for (double& v : values) {
         v = f64();
       }
+      return values;
     }
-    return values;
   }
   [[nodiscard]] bool failed() const noexcept { return failed_; }
   [[nodiscard]] std::size_t remaining() const noexcept { return bytes_.size() - pos_; }

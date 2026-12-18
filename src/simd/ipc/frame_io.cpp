@@ -8,6 +8,7 @@
 #include <sys/uio.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 
@@ -28,14 +29,21 @@ bool read_exact(int fd, std::byte* data, std::size_t size) {
   return true;
 }
 
-// Writes `head` then `body` with writev, continuing after a short write.
-bool write_all_v(int fd, std::span<const std::byte> head, std::span<const std::byte> body) {
-  std::array<iovec, 2> parts{};
-  parts[0] = iovec{const_cast<std::byte*>(head.data()), head.size()};  // NOLINT(cppcoreguidelines-pro-type-const-cast): writev does not write
-  parts[1] = iovec{const_cast<std::byte*>(body.data()), body.size()};  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+// A frame's body parts and its length prefix.
+constexpr std::size_t kMaxIovecs = FrameWriter::kMaxParts + 1;
+
+// Writes every piece in order with writev (at most kMaxIovecs), continuing
+// after a short write.
+bool write_all_v(int fd, std::span<const std::span<const std::byte>> pieces) {
+  std::array<iovec, kMaxIovecs> parts{};
+  const std::size_t count = std::min(pieces.size(), kMaxIovecs);
+  for (std::size_t i = 0; i < count; ++i) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): writev does not write
+    parts[i] = iovec{const_cast<std::byte*>(pieces[i].data()), pieces[i].size()};
+  }
   std::size_t first = 0;
-  while (first < parts.size()) {
-    const ssize_t n = ::writev(fd, &parts[first], static_cast<int>(parts.size() - first));
+  while (first < count) {
+    const ssize_t n = ::writev(fd, &parts[first], static_cast<int>(count - first));
     if (n < 0) {
       if (errno == EINTR) {
         continue;
@@ -43,11 +51,11 @@ bool write_all_v(int fd, std::span<const std::byte> head, std::span<const std::b
       return false;
     }
     auto left = static_cast<std::size_t>(n);
-    while (first < parts.size() && left >= parts[first].iov_len) {
+    while (first < count && left >= parts[first].iov_len) {
       left -= parts[first].iov_len;
       ++first;
     }
-    if (first < parts.size()) {
+    if (first < count) {
       parts[first].iov_base = static_cast<std::byte*>(parts[first].iov_base) + left;
       parts[first].iov_len -= left;
     }
@@ -62,13 +70,28 @@ bool FrameWriter::write(const sim::frames::Message& message) {
 }
 
 bool FrameWriter::write_body(std::span<const std::byte> body) {
+  const std::array<std::span<const std::byte>, 1> parts{body};
+  return write_parts(parts);
+}
+
+bool FrameWriter::write_parts(std::span<const std::span<const std::byte>> parts) {
+  if (parts.size() > kMaxParts) {
+    return false;
+  }
+  std::size_t total = 0;
+  for (const auto& part : parts) {
+    total += part.size();
+  }
   std::array<std::byte, 4> prefix{};  // the little-endian body length (frames.hpp)
-  const auto size = static_cast<std::uint32_t>(body.size());
+  const auto size = static_cast<std::uint32_t>(total);
   for (std::size_t i = 0; i < prefix.size(); ++i) {
     prefix[i] = static_cast<std::byte>((size >> (8U * i)) & 0xFFU);
   }
+  std::array<std::span<const std::byte>, kMaxIovecs> all{};
+  all[0] = prefix;
+  std::copy(parts.begin(), parts.end(), all.begin() + 1);
   std::lock_guard lock{mutex_};
-  return write_all_v(fd_, prefix, body);
+  return write_all_v(fd_, std::span{all}.first(parts.size() + 1));
 }
 
 ReadResult read_frame(int fd, std::vector<std::byte>& body, std::string& detail, std::uint32_t limit) {

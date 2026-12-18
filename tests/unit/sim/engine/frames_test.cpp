@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -121,6 +122,33 @@ TEST_CASE("a vec frame encoded from borrowed values equals the VecChunk encoding
   CHECK(frames::encode_vec_chunk("time", "time", false, 3, 0, real, imag) == frames::encode(real_chunk));
   const frames::VecChunk empty{"v", "t", false, 0, 0, {}, {}};
   CHECK(frames::encode_vec_chunk("v", "t", false, 0, 0, {}, {}) == frames::encode(empty));
+}
+
+// M9 R10 (sim-bench overhead): hefesto-simd sends a vec frame as its header
+// followed by the engine's arrays, uncopied; the bytes are the chunk's, and
+// they decode wherever the values fall in the body (an odd-length name puts
+// them off an 8-byte boundary).
+TEST_CASE("a vec frame header followed by the raw values equals the VecChunk encoding",
+          "[cap:simulation-engine-embedding][req:Worker channel limits]") {
+  const std::vector<double> real{1.0, -0.0, 3e-300, 42.5};
+  const std::vector<double> imag{0.5, 2.0, -1.0, 7.0};
+  for (const bool complex : {false, true}) {
+    std::vector<std::byte> body = frames::encode_vec_header("v(n1)", "voltage", complex, 9, 5, real.size());
+    const auto values = std::as_bytes(std::span{real});
+    body.insert(body.end(), values.begin(), values.end());
+    if (complex) {
+      const auto parts = std::as_bytes(std::span{imag});
+      body.insert(body.end(), parts.begin(), parts.end());
+    }
+    CHECK(body == frames::encode_vec_chunk("v(n1)", "voltage", complex, 9, 5, real, imag));
+    const frames::Decoded decoded = frames::decode(body);
+    REQUIRE(decoded.error == frames::Error::none);
+    const auto& chunk = std::get<frames::VecChunk>(*decoded.message);
+    CHECK(chunk.real == real);
+    CHECK(chunk.imag == (complex ? imag : std::vector<double>{}));
+    CHECK(chunk.offset == 5);
+    CHECK(chunk.length == 9);
+  }
 }
 
 TEST_CASE("a zero or oversize length is refused",

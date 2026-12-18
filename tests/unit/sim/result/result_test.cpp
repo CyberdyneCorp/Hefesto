@@ -368,6 +368,33 @@ TEST_CASE("A streamed raw file equals the rendered one, in bounded pieces",
   CHECK(refused.error().code == "SIM-RESULT-009");
 }
 
+// M9 R10 (sim-bench overhead): the next 1 MiB piece is transposed on a
+// helper thread while the sink takes the current one. Every piece holds the
+// right points (the ladder's 503 vectors make 260-point pieces), and a sink
+// that refuses a piece ends the stream without waiting for the rest.
+TEST_CASE("Binary raw pieces rendered ahead hold the right points",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const std::vector<sim::Vector> vectors = ladder_vectors(1000);
+  std::string streamed;
+  REQUIRE(sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view piece) {
+            streamed.append(piece);
+            return true;
+          }).ok());
+  const std::size_t data = streamed.find("Binary:\n") + 8;
+  REQUIRE(streamed.size() == data + 1000 * vectors.size() * 8);
+  for (const std::size_t p : {std::size_t{0}, std::size_t{259}, std::size_t{260}, std::size_t{520}, std::size_t{999}}) {
+    for (const std::size_t k : {std::size_t{0}, std::size_t{1}, std::size_t{502}}) {
+      double got = 0;
+      std::memcpy(&got, streamed.data() + data + (p * vectors.size() + k) * 8, 8);  // little-endian hosts
+      CHECK(got == vectors[k].real[p]);
+    }
+  }
+  std::size_t taken = 0;
+  const auto refused = sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view) { return ++taken < 3; });
+  CHECK(refused.error().code == "SIM-RESULT-009");
+  CHECK(taken == 3);  // the header, "Binary:", then the first piece is refused
+}
+
 // Regression (M9 R10 sim-bench, PR #190): ResultStore::write_raw rendered
 // the whole result.raw (~40 MB for rc1000) into one string before writing
 // it. It must stream: no whole-file write, no piece above 1 MiB.

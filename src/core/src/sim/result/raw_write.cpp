@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <future>
+#include <system_error>
 
 #include "hefesto/sim/result/raw.hpp"
 
@@ -105,8 +107,34 @@ void fill_block(char* data, const PlotView& plot, bool complex, std::size_t firs
   }
 }
 
+// Renders points [first, min(first + block_points, points)) into `block`.
+void render_block(std::string& block, const PlotView& plot, bool complex, std::size_t first, std::size_t block_points) {
+  const std::size_t points = plot.vectors.front().real.size();
+  const std::size_t last = std::min(points, first + block_points);
+  const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
+  block.resize((last - first) * stride);
+  fill_block(block.data(), plot, complex, first, last);
+}
+
+// Starts rendering the block at `first` on another thread, so it overlaps the
+// sink's write of the block before it (M9 R10 sim-bench: a 1 000-node `tran`
+// result is ~40 MB, transposed point by point). Renders it here, returning
+// no future, when no thread can be started.
+std::future<void> render_ahead(std::string& block, const PlotView& plot, bool complex, std::size_t first,
+                               std::size_t block_points) {
+  try {
+    return std::async(std::launch::async,
+                      [&block, &plot, complex, first, block_points] {
+                        render_block(block, plot, complex, first, block_points);
+                      });
+  } catch (const std::system_error&) {
+    render_block(block, plot, complex, first, block_points);
+    return {};
+  }
+}
+
 // The binary block in pieces of at most kBlockBytes (at least one point),
-// one reused buffer.
+// two buffers: the next piece is rendered while the sink takes this one.
 bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
   const std::size_t points = plot.vectors.front().real.size();
   const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
@@ -114,14 +142,25 @@ bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& 
   if (!sink("Binary:\n")) {
     return false;
   }
-  std::string block;
+  std::string current;
+  std::string next;
+  if (points > 0) {
+    render_block(current, plot, complex, 0, block_points);
+  }
   for (std::size_t first = 0; first < points; first += block_points) {
-    const std::size_t last = std::min(points, first + block_points);
-    block.resize((last - first) * stride);
-    fill_block(block.data(), plot, complex, first, last);
-    if (!sink(block)) {
+    const std::size_t following = first + block_points;
+    std::future<void> rendering;
+    if (following < points) {
+      rendering = render_ahead(next, plot, complex, following, block_points);
+    }
+    const bool taken = sink(current);
+    if (rendering.valid()) {
+      rendering.get();
+    }
+    if (!taken) {
       return false;
     }
+    std::swap(current, next);
   }
   return true;
 }

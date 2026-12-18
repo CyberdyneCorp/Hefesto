@@ -8,6 +8,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <iterator>
 #include <span>
 #include <string_view>
@@ -26,6 +28,25 @@ struct VectorSink {
   std::uint32_t count = 0;
 };
 
+// One chunk of a vector: its frame header, then the values straight from the
+// engine's arrays on a little-endian host (M9 R10 sim-bench: no copy of a
+// ~40 MB 1 000-node result into frame bodies), else an encoded body.
+bool send_chunk(FrameWriter& out, const hefesto_engine_vector& vector, bool complex, std::size_t offset,
+                std::size_t count) {
+  const std::string_view name = vector.name != nullptr ? vector.name : "";
+  const std::string_view type = vector.type != nullptr ? vector.type : "";
+  const std::span<const double> real{vector.real + offset, count};
+  const std::span<const double> imag = complex ? std::span<const double>{vector.imag + offset, count}
+                                               : std::span<const double>{};
+  if constexpr (std::endian::native == std::endian::little) {
+    const std::vector<std::byte> header = frames::encode_vec_header(name, type, complex, vector.length, offset, count);
+    const std::array<std::span<const std::byte>, 3> parts{header, std::as_bytes(real), std::as_bytes(imag)};
+    return out.write_parts(parts);
+  } else {
+    return out.write_body(frames::encode_vec_chunk(name, type, complex, vector.length, offset, real, imag));
+  }
+}
+
 // Sends one vector as chunks of at most kVectorChunkValues values.
 void send_vector(void* user, const hefesto_engine_vector* vector) {
   auto& sink = *static_cast<VectorSink*>(user);
@@ -33,14 +54,7 @@ void send_vector(void* user, const hefesto_engine_vector* vector) {
   std::size_t offset = 0;
   do {
     const std::size_t count = std::min(frames::kVectorChunkValues, vector->length - offset);
-    // M9 R10 (sim-bench overhead): encoded straight from the engine's
-    // arrays; a VecChunk copy of ~40 MB per 1 000-node result is gone.
-    const std::span<const double> real{vector->real + offset, count};
-    const std::span<const double> imag = complex ? std::span<const double>{vector->imag + offset, count}
-                                                 : std::span<const double>{};
-    sink.out.write_body(frames::encode_vec_chunk(vector->name != nullptr ? vector->name : "",
-                                                 vector->type != nullptr ? vector->type : "", complex,
-                                                 vector->length, offset, real, imag));
+    (void)send_chunk(sink.out, *vector, complex, offset, count);
     offset += count;
   } while (offset < vector->length);
   ++sink.count;
