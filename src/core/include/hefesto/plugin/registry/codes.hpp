@@ -28,5 +28,7 @@ inline constexpr std::string_view kLoadPrefixTaken = "PLUGIN-LOAD-012";
 inline constexpr std::string_view kLoadState = "PLUGIN-LOAD-014";
 inline constexpr std::string_view kLoadDependentDisabled = "PLUGIN-LOAD-016";
 inline constexpr std::string_view kLoadDeveloperGrant = "PLUGIN-LOAD-017";
+/// A script plugin on a host without a script-plugin factory (round 2).
+inline constexpr std::string_view kLoadNoScripts = "PLUGIN-LOAD-018";
 
 }  // namespace hefesto::plugin::registry::codes

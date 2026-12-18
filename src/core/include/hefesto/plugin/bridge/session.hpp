@@ -16,8 +16,12 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <functional>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -60,6 +64,28 @@ class Session {
   [[nodiscard]] editor::EditorState* editor() const noexcept;
   /// The calling thread is the command thread.
   [[nodiscard]] bool on_command_thread() const noexcept;
+
+  // ---- delegation (Q-PLUGIN-51: exporters run on a worker) ----
+  //
+  // While the command thread waits in run_delegated() for a callback that
+  // runs on a worker (an exporter), that worker is the delegate: its
+  // run_command calls are carried out by the command thread
+  // (call_on_command_thread), inside the waiting command's callback scope,
+  // and it may use the streams the host gave the callback.
+
+  /// The calling thread is the current delegate.
+  [[nodiscard]] bool on_delegate_thread() const noexcept;
+  /// The command thread, or its current delegate.
+  [[nodiscard]] bool acts_for_command_thread() const noexcept { return on_command_thread() || on_delegate_thread(); }
+  /// Command thread: runs `work` on a thread of its own as the delegate and
+  /// serves its call_on_command_thread() requests until it returns. The
+  /// thread is never a worker plugin tasks share, so tasks that fill those
+  /// workers cannot keep `work` from starting (the command thread would wait
+  /// forever). An exception `work` throws is rethrown here.
+  void run_delegated(const std::function<void()>& work);
+  /// Delegate: runs `fn` on the command thread (waiting in run_delegated)
+  /// and returns once it has run; an exception `fn` throws is rethrown here.
+  void call_on_command_thread(const std::function<void()>& fn);
 
   /// One plugin callback (a command handler, an importer or an exporter)
   /// on the command thread: its command budget, from 0. Callbacks nest when a handler runs
@@ -123,6 +149,16 @@ class Session {
   int depth_ = 0;
   int read_only_ = 0;
   std::vector<std::uint64_t> budgets_;
+
+  void serve_delegate();
+
+  std::atomic<std::thread::id> delegate_{};
+  std::mutex delegate_mutex_;
+  std::condition_variable delegate_cv_;
+  const std::function<void()>* delegated_call_ = nullptr;  // waiting to run on the command thread
+  bool delegated_done_ = false;                           // the delegate's work returned
+  bool served_ = false;                                   // the last delegated call ran
+  std::exception_ptr served_failure_;                     // what the last delegated call threw
 };
 
 }  // namespace hefesto::plugin::bridge

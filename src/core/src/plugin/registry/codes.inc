@@ -21,3 +21,4 @@ HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-012", error, "A plugin's prefix is already used
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-014", error, "The plugin set cannot do this in the current state (no plugin runtime, or no state store).")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-016", warning, "A plugin was disabled because a plugin it depends on was disabled.")
 HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-017", warning, "A development-root plugin was granted its declared permissions without a consent sheet (desktop developer mode, until the consent sheet lands).")
+HEFESTO_PLUGIN_CODE("PLUGIN-LOAD-018", error, "A script plugin cannot load: this host has no script-plugin support (no script factory); the plugin is `failed`.")

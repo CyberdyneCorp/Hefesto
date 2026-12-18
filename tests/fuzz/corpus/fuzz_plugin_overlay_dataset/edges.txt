@@ -1,0 +1,1 @@
+[dataset id e name Current unit mA kind edges range [-1 1] colour-map diverging cell top items [[[0 0 100 -50] 3.5]]]

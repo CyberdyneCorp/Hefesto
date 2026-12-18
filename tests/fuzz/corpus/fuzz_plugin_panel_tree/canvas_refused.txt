@@ -1,0 +1,1 @@
+[panel id c root [canvas id x]]

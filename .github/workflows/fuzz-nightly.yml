@@ -26,6 +26,10 @@ on:
         description: "Seconds per fuzz target"
         required: false
         default: "600"
+      targets:
+        description: "Only the targets whose name matches this extended regex (empty: all)"
+        required: false
+        default: ""
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -53,8 +57,19 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     env:
       FUZZ_SECONDS: ${{ github.event.inputs.seconds || '600' }}
+      FUZZ_TARGETS: ${{ github.event.inputs.targets || '' }}
     steps:
       - uses: actions/checkout@v5
+      # The linux-fuzz build fills the runner's disk at link time since m13-plugins round 2 ("No
+      # space left on device"), as in ci.yml's fuzz and linux-asan jobs: drop the unused toolchains.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/share/powershell /usr/share/swift /usr/local/lib/node_modules \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/node \
+            /opt/microsoft /opt/google /usr/lib/jvm
+          df -h /
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -93,6 +108,10 @@ jobs:
               continue
             fi
             name="${names[$i]}"
+            # A dispatch may name a subset (a new target's 10-minute run without the whole set).
+            if [ -n "$FUZZ_TARGETS" ] && ! printf '%s\n' "$name" | grep -Eq -- "$FUZZ_TARGETS"; then
+              continue
+            fi
             target="build/linux-fuzz/tests/fuzz/$name"
             # A corpus without its executable means the libFuzzer probe or a build failed: fail,
             # never pass silently (as ci.yml's `fuzz` job).

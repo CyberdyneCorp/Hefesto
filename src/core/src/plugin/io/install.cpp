@@ -16,6 +16,7 @@
 #include "hefesto/plugin/abi/host_installers.hpp"
 #include "hefesto/plugin/abi/strings.hpp"
 #include "hefesto/plugin/abi/struct_reader.hpp"
+#include "hefesto/plugin/bridge/invoke.hpp"
 #include "hefesto/plugin/bridge/registration.hpp"
 #include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/io/codes.hpp"
@@ -65,14 +66,14 @@ std::vector<hefesto::diag::Diagnostic> records_of(std::vector<plugin::diag::Plug
 }
 
 template <typename Call>
-bridge::PluginReply call_plugin(abi::PluginSlot& slot, Call&& call) {
+bridge::PluginReply call_plugin(abi::PluginSlot& slot, fault::CallbackKind kind, Call&& call) {
   bridge::PluginReply reply;
   if (!abi::may_call_host(slot.state)) {
     reply.status = HF_E_STATE;
     return reply;
   }
   slot.emitter.begin_callback();
-  reply.status = call();
+  reply.status = bridge::invoke(slot, kind, std::forward<Call>(call));
   reply.diagnostics = records_of(slot.emitter.end_callback());
   reply.ok = reply.status == HF_OK;
   return reply;
@@ -81,7 +82,7 @@ bridge::PluginReply call_plugin(abi::PluginSlot& slot, Call&& call) {
 ImportFn native_import(abi::PluginSlot& slot, hf_import_fn run, void* user) {
   return [&slot, run, user](HostIStream& input, hefesto::cmd::CommandContext&) {
     hf_istream_s handle{&input};
-    return call_plugin(slot, [&] { return run(slot.ctx(), user, &handle); });
+    return call_plugin(slot, fault::CallbackKind::importer, [&] { return run(slot.ctx(), user, &handle); });
   };
 }
 
@@ -89,7 +90,8 @@ ExportFn native_export(abi::PluginSlot& slot, hf_export_fn run, void* user) {
   return [&slot, run, user](const snapshot::Snapshot& snap, std::uint32_t cell, HostOStream& output) {
     hf_snapshot_s snapshot{snap};  // borrowed for the callback, not released by the plugin
     hf_ostream_s handle{&output};
-    return call_plugin(slot, [&] { return run(slot.ctx(), user, &snapshot, cell_handle(cell), &handle); });
+    return call_plugin(slot, fault::CallbackKind::exporter,
+                       [&] { return run(slot.ctx(), user, &snapshot, cell_handle(cell), &handle); });
   };
 }
 
@@ -143,7 +145,8 @@ hf_status register_format(hf_ctx ctx, const Desc* raw, abi::ExtensionKind kind, 
                                                    native_import(slot, desc->run, desc->user)));
   } else {
     return finish(slot, kind, formats.add_exporter(slot.prefix, std::move(info).value(),
-                                                   native_export(slot, desc->run, desc->user)));
+                                                   native_export(slot, desc->run, desc->user),
+                                                   slot.command_thread_only));
   }
 }
 
@@ -155,11 +158,12 @@ hf_status register_exporter_impl(hf_ctx ctx, const hf_exporter_desc* desc) {
   return register_format(ctx, desc, abi::ExtensionKind::exporter, "register_exporter");
 }
 
-// --- streams (command-thread) ---------------------------------------------
+// --- streams (command-thread; an exporter's worker is the command thread's
+// delegate while the export waits for it, Q-PLUGIN-51) ----------------------
 
 bool on_command_thread(hf_ctx ctx) {
   const bridge::Services* services = bridge::services_of(*abi::slot_of(ctx));
-  return services != nullptr && services->session != nullptr && services->session->on_command_thread();
+  return services != nullptr && services->session != nullptr && services->session->acts_for_command_thread();
 }
 
 hf_status istream_read_impl(hf_ctx ctx, hf_istream stream, void* buffer, std::uint64_t capacity, std::uint64_t* got) {

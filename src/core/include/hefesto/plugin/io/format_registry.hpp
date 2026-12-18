@@ -92,7 +92,10 @@ class FormatRegistry {
   /// Refusals: PLUGIN-IO-050 (bad descriptor), PLUGIN-IO-051 (duplicate
   /// id), PLUGIN-REG-004 (cap; the status is HF_E_LIMIT).
   [[nodiscard]] hefesto::diag::Status add_importer(std::string_view prefix, FormatInfo info, ImportFn run);
-  [[nodiscard]] hefesto::diag::Status add_exporter(std::string_view prefix, FormatInfo info, ExportFn run);
+  /// `command_thread`: the exporter must run on the command thread (a script
+  /// plugin's), never on a worker.
+  [[nodiscard]] hefesto::diag::Status add_exporter(std::string_view prefix, FormatInfo info, ExportFn run,
+                                                   bool command_thread = false);
   /// Removes every format of plugin `prefix` (disable).
   void remove(std::string_view prefix);
 
@@ -105,6 +108,7 @@ class FormatRegistry {
     std::string prefix;
     FormatInfo info;
     ExportFn run;
+    bool command_thread = false;
   };
   [[nodiscard]] const Importer* find_importer(std::string_view id) const;
   [[nodiscard]] const Exporter* find_exporter(std::string_view id) const;
