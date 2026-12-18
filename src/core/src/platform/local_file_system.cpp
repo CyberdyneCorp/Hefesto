@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -125,6 +126,17 @@ std::optional<diag::Diagnostic> open_regular(const Path& path, std::ifstream& in
   return std::nullopt;
 }
 
+// Copies [offset, offset + out.size()) of `text` into `out`.
+std::size_t copy_range(std::string_view text, std::uint64_t offset, std::span<std::byte> out) {
+  if (offset >= text.size()) {
+    return 0;
+  }
+  const std::size_t start = offset;  // LP64: no cast (GCC -Wuseless-cast)
+  const std::size_t count = std::min(out.size(), text.size() - start);
+  std::memcpy(out.data(), text.data() + start, count);
+  return count;
+}
+
 }  // namespace
 
 StreamRead FileSystem::read_stream(const Path& path) {
@@ -145,6 +157,14 @@ diag::Outcome<std::string> FileSystem::read_at_most(const Path& path, std::size_
   return text;
 }
 
+diag::Outcome<std::size_t> FileSystem::read_range(const Path& path, std::uint64_t offset, std::span<std::byte> out) {
+  auto text = read(path);
+  if (!text.ok()) {
+    return text.error();
+  }
+  return copy_range(text.value(), offset, out);
+}
+
 std::optional<fs::file_time_type> FileSystem::modified_time(const Path& /*path*/) {
   return std::nullopt;
 }
@@ -158,6 +178,22 @@ diag::Outcome<bool> FileSystem::create_directory_new(const Path& directory) {
     return made.error();
   }
   return true;
+}
+
+diag::Outcome<std::size_t> LocalFileSystem::read_range(const Path& path, std::uint64_t offset,
+                                                       std::span<std::byte> out) {
+  std::ifstream in;
+  if (auto error = open_regular(path, in)) {
+    return *error;
+  }
+  if (!in.seekg(static_cast<std::streamoff>(offset))) {
+    return std::size_t{0};  // past the end
+  }
+  in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
+  if (in.bad()) {
+    return io_error(codes::kPlatformRead, "cannot read", path);
+  }
+  return static_cast<std::size_t>(in.gcount());
 }
 
 diag::Outcome<std::string> LocalFileSystem::read_at_most(const Path& path, std::size_t max_bytes) {

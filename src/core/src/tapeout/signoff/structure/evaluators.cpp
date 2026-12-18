@@ -64,7 +64,7 @@ StructureInputs inputs_of(platform::FileSystem& files, const RunRequest& request
 
 diag::Outcome<StructureTable> scan(platform::FileSystem& files, const RunRequest& request,
                                    const StructureInputs& inputs) {
-  auto source = gds::open_source(files, request.input);
+  auto source = gds::open_streaming_source(files, request.input);
   if (!source.ok()) {
     return source.error();
   }

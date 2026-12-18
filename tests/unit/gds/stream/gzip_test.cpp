@@ -8,11 +8,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "hefesto/diag/codes.hpp"
 #include "hefesto/gds/stream/gzip.hpp"
 #include "hefesto/gds/stream/io.hpp"
 #include "hefesto/gds/stream/records.hpp"
@@ -268,4 +272,85 @@ TEST_CASE("security fix M5-S1: gzip input is inflated only up to the inflate siz
     auto source = gds::make_gzip_source(bomb);
     CHECK(read_all(*source, std::size_t{64} * 1024).size() == zeros.size());
   }
+}
+
+namespace {
+
+/// MemoryFileSystem that counts the bytes its reads return, to tell a
+/// ranged read from a whole one.
+class CountingFileSystem final : public platform::FileSystem {
+ public:
+  explicit CountingFileSystem(bool ranged) : ranged_(ranged) {}
+  hefesto::diag::Outcome<std::string> read(const platform::Path& p) override {
+    auto text = base.read(p);
+    whole_reads += text.ok() ? 1 : 0;
+    return text;
+  }
+  hefesto::diag::Outcome<std::size_t> read_range(const platform::Path& p, std::uint64_t offset,
+                                                 std::span<std::byte> out) override {
+    return ranged_ ? base.read_range(p, offset, out) : platform::FileSystem::read_range(p, offset, out);
+  }
+  [[nodiscard]] bool ranged_reads() const noexcept override { return ranged_; }
+  hefesto::diag::Status write_atomic(const platform::Path& p, std::string_view d) override {
+    return base.write_atomic(p, d);
+  }
+  hefesto::diag::Status append(const platform::Path& p, std::string_view d) override { return base.append(p, d); }
+  bool exists(const platform::Path& p) override { return base.exists(p); }
+  hefesto::diag::Outcome<std::uint64_t> size(const platform::Path& p) override { return base.size(p); }
+  hefesto::diag::Outcome<std::vector<platform::Path>> list(const platform::Path& d) override { return base.list(d); }
+  hefesto::diag::Status create_directories(const platform::Path& d) override { return base.create_directories(d); }
+  hefesto::diag::Status rename(const platform::Path& a, const platform::Path& b) override { return base.rename(a, b); }
+  hefesto::diag::Status remove(const platform::Path& p) override { return base.remove(p); }
+
+  platform::MemoryFileSystem base;
+  int whole_reads = 0;
+
+ private:
+  bool ranged_;
+};
+
+std::string as_text(const Bytes& b) {
+  return {reinterpret_cast<const char*>(b.data()), b.size()};
+}
+
+}  // namespace
+
+TEST_CASE("a streaming source reads a plain file in ranges, and gzip or a whole-read file system as open_source",
+          "[cap:gds-read][req:Record framing and primitive data types]") {
+  // Larger than the 4 MiB block, so reads cross blocks and one bypasses them.
+  const Bytes plain = pattern((std::size_t{9} << 20) + 12345, 7);
+  CountingFileSystem ranged{true};
+  REQUIRE(ranged.write_atomic("big.gds", as_text(plain)).ok());
+  REQUIRE(ranged.write_atomic("big.gds.gz", as_text(gzip(plain))).ok());
+  auto source = gds::open_streaming_source(ranged, "big.gds");
+  REQUIRE(source.ok());
+  CHECK(read_all(*source.value(), 100000) == plain);
+  CHECK(ranged.whole_reads == 0);
+  REQUIRE(source.value()->seek(5).ok());
+  CHECK(read_n(*source.value(), 3) == slice(plain, 5, 3));
+  CHECK(source.value()->position() == 8);
+  Bytes big(std::size_t{5} << 20);  // a block or more goes straight into the caller's buffer
+  REQUIRE(source.value()->read(big).ok());
+  CHECK(big == slice(plain, 8, big.size()));
+  CHECK(source.value()->seek(plain.size()).ok());
+  CHECK(read_n(*source.value(), 10).empty());
+  const auto past = source.value()->seek(plain.size() + 1);
+  REQUIRE_FALSE(past.ok());
+  CHECK(past.error().code == "GDS-STREAM-003");
+
+  auto gz = gds::open_streaming_source(ranged, "big.gds.gz");
+  REQUIRE(gz.ok());
+  CHECK(read_all(*gz.value(), 100000) == plain);
+  CHECK(ranged.whole_reads == 1);
+
+  CountingFileSystem whole{false};
+  REQUIRE(whole.write_atomic("big.gds", as_text(plain)).ok());
+  auto fallback = gds::open_streaming_source(whole, "big.gds");
+  REQUIRE(fallback.ok());
+  CHECK(read_all(*fallback.value(), 100000) == plain);
+  CHECK(whole.whole_reads == 1);
+
+  const auto missing = gds::open_streaming_source(ranged, "missing.gds");
+  REQUIRE_FALSE(missing.ok());
+  CHECK(missing.error().code == hefesto::diag::codes::kPlatformNotFound);
 }
