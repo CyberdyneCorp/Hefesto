@@ -1209,11 +1209,20 @@ jobs:
       # outgrew the runner's ~118 GB once M10 digital flow round 2 merged
       # (2026-12-15: "No space left on device" at link, or the runner dropping
       # off); the local presets keep full debug info.
+      # HEFESTO_SHARED_CORE: the ~290 test and fuzz executables load one shared,
+      # instrumented libhefesto_core.so instead of each linking its own static
+      # copy. With the static core the build reached 83-86 GB on 2026-12-18 and
+      # the runner dropped off ("received a shutdown signal") while linking the
+      # fuzz targets; every test still runs, under the same sanitizers.
       - run: >-
           cmake --preset linux-asan
           -DCMAKE_C_FLAGS_DEBUG=-gline-tables-only
           -DCMAKE_CXX_FLAGS_DEBUG=-gline-tables-only
-      - run: cmake --build --preset linux-asan && df -h / && du -sh build/linux-asan
+          -DHEFESTO_SHARED_CORE=ON
+      - run: |
+          cmake --build --preset linux-asan
+          df -h /
+          du -sh build/linux-asan build/linux-asan/src/core build/linux-asan/tests/unit build/linux-asan/tests/fuzz
       - run: ctest --preset linux-asan -LE 'golden-slow|golden-gds-rt'
 
   # m3-drc design D8 (Q-DRC-12): the background DRC worker reads the database under the shared lock while
