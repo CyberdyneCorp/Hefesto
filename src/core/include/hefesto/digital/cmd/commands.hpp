@@ -8,6 +8,7 @@
 //   block import <source> [-macro <name>] [-view <file> <view id>]... [-name <n>]
 //   block update <name> [-yes] | detach <name> <new name> | list | info <name>
 //         | representation <name> abstract|full
+//         | extraction <name> [abstract|transistor]      (Q-DIGITAL-97)
 //   block place | halo | supply | check | pdn          (digital-flow-mixed-signal)
 //   block symbol | export                              (digital-flow-mixed-signal, R3)
 //   flow install add|remove|list|check | design new | config get|set
@@ -15,8 +16,9 @@
 //        | delete | cleanup | results | report | compare | open
 // The subcommand handlers live in one file per owner (src/core/src/digital/
 // cmd/block_store_cmds.cpp, block_place_cmds.cpp, block_export_cmds.cpp,
-// flow_cmds.cpp); a subcommand whose workstream has not landed answers
-// CORE-NOTIMPL-012. `help block` and `help flow` list every subcommand.
+// flow_cmds.cpp). Every subcommand is landed (the scaffold's
+// not-implemented code is retired). `help block` and `help flow` list every
+// subcommand.
 //
 // Owner: SCAFFOLD (skeleton); each workstream its subcommands.
 

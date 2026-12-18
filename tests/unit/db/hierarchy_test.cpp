@@ -7,6 +7,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
+#include <chrono>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,6 +20,7 @@
 #include "hefesto/db/labels.hpp"
 #include "hefesto/db/paint.hpp"
 #include "hefesto/db/use_index.hpp"
+#include "hefesto/db/use_observer.hpp"
 #include "hefesto/hints/hints.hpp"
 #include "hefesto/tech/loader.hpp"
 #include "hefesto/util/magic_hash_table.hpp"
@@ -153,6 +157,93 @@ TEST_CASE("security fix M5-S3: place and remove do not make the use index rescan
   CHECK_FALSE(top->take_uses_touched());
   CHECK(top->use_index().size() == 1);
   CHECK(top->uses().size() == 1);
+}
+
+namespace {
+
+// `n` uses of `child` in `parent`, spread as a block's instances are.
+void place_spread(db::CellDef& parent, db::CellDef& child, std::size_t n) {
+  db::PlaceOptions o;
+  o.link_id = false;
+  for (std::size_t i = 0; i < n; ++i) {
+    o.transform.c = static_cast<db::Coord>(i % 500) * 10;
+    o.transform.f = static_cast<db::Coord>(i / 500) * 10;
+    (void)db::place(parent, child, o);
+  }
+}
+
+// Seconds db::remove_all_uses takes on a cell of `n` spread uses (best of three).
+double clear_seconds(std::size_t n) {
+  double best = 1e9;
+  for (int run = 0; run < 3; ++run) {
+    db::CellLibrary lib;
+    auto* top = make(lib, "top");
+    auto* inv = make(lib, "inv");
+    place_spread(*top, *inv, n);
+    const auto start = std::chrono::steady_clock::now();
+    db::remove_all_uses(*top);
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
+    REQUIRE(top->uses().empty());
+    REQUIRE(inv->instances().empty());
+    best = std::min(best, took.count());
+  }
+  return best;
+}
+
+}  // namespace
+
+TEST_CASE("removing uses keeps the lists in order", HI "[req:Cell instances]") {
+  db::CellLibrary lib;
+  auto* top = make(lib, "top");
+  auto* inv = make(lib, "inv");
+  constexpr std::size_t kUses = 1000;
+  place_spread(*top, *inv, kUses);
+  REQUIRE(top->uses().size() == kUses);
+  db::CellUse* middle = top->uses()[1].get();
+  db::CellUse* last = top->uses()[2].get();
+  REQUIRE(db::remove_use(*middle).ok());
+  CHECK(top->uses()[1].get() == last);
+  CHECK(inv->instances().size() == kUses - 1);
+  CHECK(std::find(inv->instances().begin(), inv->instances().end(), middle) == inv->instances().end());
+  CHECK(inv->instances()[kUses - 3] == last);  // most recently placed first
+  db::remove_all_uses(*top);
+  CHECK(top->uses().empty());
+  CHECK(top->use_index().size() == 0);
+  CHECK(inv->instances().empty());
+}
+
+TEST_CASE("removing all uses of a cell is linear", HI "[req:Cell instances]") {
+  // Regression (m10-digital-flow D18 rep-to-abstract): clearing a cell removed
+  // its last use each time, and each removal scanned the parent's whole use
+  // list: O(n^2) (133 s for 1 M uses on the runner). Four times the uses must
+  // take well under the sixteen times a quadratic clear takes; the shorter
+  // time is floored at 2 ms so timer noise cannot inflate the ratio.
+  const double small = clear_seconds(25000);
+  const double large = clear_seconds(100000);
+  INFO("25,000 uses " << small << " s, 100,000 uses " << large << " s");
+  CHECK(large / std::max(small, 0.002) < 8.0);
+}
+
+TEST_CASE("observers of a cleared cell see no destroyed use in the child lists", HI "[req:Cell instances]") {
+  // Review of PR #197: remove_all_uses ran the H6 observers while the child's
+  // instance list still held the uses already destroyed.
+  db::CellLibrary lib;
+  auto* top = make(lib, "top");
+  auto* inv = make(lib, "inv");
+  place_spread(*top, *inv, 4);
+  std::vector<std::size_t> seen;  // the child's list size at each removal call
+  db::set_use_observer("test", [&](const db::UseChange& change) -> std::optional<hefesto::diag::Diagnostic> {
+    if (change.kind == db::UseChange::Kind::removed && change.parent == top) {
+      seen.push_back(inv->instances().size());
+      for (const db::CellUse* u : inv->instances()) {
+        CHECK(u->parent != nullptr);  // a destroyed use would be read here (ASan)
+      }
+    }
+    return std::nullopt;
+  });
+  db::remove_all_uses(*top);
+  db::clear_use_observer("test");
+  CHECK(seen == std::vector<std::size_t>(4, 0));
 }
 
 TEST_CASE("library path stripped from base", HI "[req:Instance identifier assignment]") {

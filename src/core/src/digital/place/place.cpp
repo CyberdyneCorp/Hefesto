@@ -19,7 +19,9 @@
 #include "hefesto/db/read_only_hook.hpp"
 #include "hefesto/digital/block/properties.hpp"
 #include "hefesto/digital/block/store/store.hpp"
+#include "hefesto/digital/block/rep/rep.hpp"
 #include "hefesto/digital/codes.hpp"
+#include "hefesto/digital/supply/supply.hpp"
 #include "hefesto/drc/commands/reporting.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/lef/session.hpp"
@@ -109,13 +111,19 @@ tech::TypeMask routing_types(const editor::EditorState& editor) {
 }
 
 std::optional<diag::Diagnostic> explain_block_cell(const db::CellDef& def) {
-  const std::optional<std::string> block = block_name_of(def);
-  if (!block) {
+  if (const std::optional<std::string> block = block_name_of(def)) {
+    return diag::make(codes::kBlockEdit, def.name() + " is a read-only imported block (block " + *block +
+                                             "); use \"block detach " + *block +
+                                             " <new name>\" for an editable copy.");
+  }
+  // A subcell of a full representation names the block it was read with.
+  const db::PropertyValue* of = def.properties().find(kBlockOfProperty);
+  if (of == nullptr) {
     return std::nullopt;
   }
-  return diag::make(codes::kBlockEdit, def.name() + " is a read-only imported block (block " + *block +
-                                           "); use \"block detach " + *block +
-                                           " <new name>\" for an editable copy.");
+  const std::string block = db::property_text(*of);
+  return diag::make(codes::kBlockEdit, def.name() + " is a read-only cell of imported block " + block +
+                                           "; use \"block detach " + block + " <new name>\" for an editable copy.");
 }
 
 std::vector<drc::SupplementaryFinding> halo_provider(editor::EditorState& editor, const db::CellDef& root,
@@ -357,6 +365,7 @@ std::vector<HaloOutline> halo_outlines(const editor::EditorState& editor, const 
 void install_place_hooks() {
   db::set_read_only_explainer(std::string{kExplainerKey}, explain_block_cell);
   drc::set_supplementary_provider(std::string{kProviderKey}, halo_provider);
+  install_supply_hooks();  // hook H6
 }
 
 }  // namespace hefesto::digital

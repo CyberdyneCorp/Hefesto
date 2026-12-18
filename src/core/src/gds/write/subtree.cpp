@@ -17,6 +17,8 @@
 #include <map>
 #include <memory>
 #include <tuple>
+#include <unordered_map>
+#include <utility>
 
 #include "cell/io_session.hpp"
 #include "hefesto/db/array_overlap.hpp"
@@ -39,6 +41,13 @@ namespace {
 // the cells read, their order, the index states and the result stay
 // Magic's, and the walk is polynomial in the number of distinct (cell,
 // area) pairs instead of exponential in the depth.
+//
+// A cell without uses that one visit left unchanged is a leaf until the
+// state changes: any later visit only reports whether the area covers it,
+// whatever the area, so a block placing a few cells a million times needs
+// no remembered pair per placement. Nothing but a visit can change an
+// index, so a parent rechecks its own index's generation only after a
+// visit ran.
 class ReadArea {
  public:
   ReadArea(const SubtreeLoader& loader, bool halt, const compat::CompatSettings& compat)
@@ -47,17 +56,11 @@ class ReadArea {
   // dbReadAreaFunc: 1 to stop (an error or a cancellation), 2 when `area`
   // covers the whole definition, else 0.
   int read_area(db::CellDef& def, const db::Rect& area, std::size_t depth) {
-    if (depth > kMaxSubtreeDepth) {
-      result_.failed = &def;
-      result_.too_deep = true;
+    if (!enter(def, depth)) {
       return 1;
     }
-    if (loader_.tick) {
-      loader_.tick();
-    }
-    if (loader_.cancel != nullptr && loader_.cancel->load(std::memory_order_relaxed)) {
-      result_.cancelled = true;
-      return 1;
+    if (known_leaf(def)) {
+      return db::surround(area, def.bbox()) ? 2 : 0;
     }
     const Key key{&def, area.x0, area.y0, area.x1, area.y1};
     if (const auto known = done_.find(key);
@@ -67,7 +70,11 @@ class ReadArea {
     const std::uint64_t epoch = epoch_;
     const int result = visit(def, area, depth);
     if (result != 1 && epoch_ == epoch) {
-      done_[key] = Done{epoch_, depth, result};
+      if (std::as_const(def).uses().empty()) {
+        leaves_[&def] = epoch_;
+      } else {
+        done_[key] = Done{epoch_, depth, result};
+      }
     }
     return result;
   }
@@ -82,7 +89,32 @@ class ReadArea {
     int result = 0;
   };
 
+  // The start of every dbReadAreaFunc call: false to stop (too deep or
+  // cancelled).
+  bool enter(db::CellDef& def, std::size_t depth) {
+    if (depth > kMaxSubtreeDepth) {
+      result_.failed = &def;
+      result_.too_deep = true;
+      return false;
+    }
+    if (loader_.tick) {
+      loader_.tick();
+    }
+    if (loader_.cancel != nullptr && loader_.cancel->load(std::memory_order_relaxed)) {
+      result_.cancelled = true;
+      return false;
+    }
+    return true;
+  }
+
+  // A cell found to be a leaf in the current state.
+  [[nodiscard]] bool known_leaf(const db::CellDef& def) const {
+    const auto leaf = leaves_.find(&def);
+    return leaf != leaves_.end() && leaf->second == epoch_;
+  }
+
   int visit(db::CellDef& def, const db::Rect& area, std::size_t depth) {
+    ++visits_;
     if (!def.flags().available && !read(def)) {
       if (halt_) {
         result_.failed = &def;
@@ -99,8 +131,12 @@ class ReadArea {
       }
     };
     int stop = 0;
+    std::uint64_t checked = ~std::uint64_t{0};  // visits_ when the generation was last checked
     (void)db::uses_overlapping(def, area, compat_, [&](db::CellUse& use) {
-      note_index_change();
+      if (checked != visits_) {
+        note_index_change();
+        checked = visits_;
+      }
       stop = read_use(use, area, depth);
       return stop == 0;
     });
@@ -121,8 +157,11 @@ class ReadArea {
     if (use.def == nullptr) {
       return 0;
     }
-    const db::ElementRange r = db::array_overlap(use, area);
     const bool array = use.array.is_array();
+    if (!array && known_leaf(*use.def)) {
+      return enter(*use.def, depth + 1) ? 0 : 1;  // whatever its area, a leaf's visit ends here
+    }
+    const db::ElementRange r = db::array_overlap(use, area);
     for (std::int64_t y = r.ylo; y <= r.yhi; ++y) {
       for (std::int64_t x = r.xlo; x <= r.xhi; ++x) {
         const db::Transform t = db::element_transform(use, static_cast<std::int32_t>(x), static_cast<std::int32_t>(y));
@@ -142,8 +181,10 @@ class ReadArea {
   bool halt_;
   compat::CompatSettings compat_;
   SubtreeResult result_;
-  std::uint64_t epoch_ = 0;  // grows with every read attempt and index change
+  std::uint64_t epoch_ = 0;   // grows with every read attempt and index change
+  std::uint64_t visits_ = 0;  // visits made (a leaf answered from leaves_ is none)
   std::map<Key, Done> done_;
+  std::unordered_map<const db::CellDef*, std::uint64_t> leaves_;  // leaf -> epoch_ it was found unchanged in
 };
 
 }  // namespace

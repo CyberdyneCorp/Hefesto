@@ -132,6 +132,11 @@ Compatibility: native
 - **WHEN** the user opens it
 - **THEN** the viewer SHALL open it in paged mode, and memory use SHALL NOT grow by the file size
 
+#### Scenario: Filtered pages and follow mode
+- **GIVEN** an open `flow.log` of 450 lines shown 200 lines per page, every 10th line a warning
+- **WHEN** the user hides info lines
+- **THEN** the page SHALL show the first 200 matching lines, Next SHALL continue after the last match shown, and Previous SHALL return to the page before; with follow mode on, lines the run appends SHALL be read and the last page SHALL stay shown (Q-DIGITAL-108)
+
 ### Requirement: Opening the final layout
 Hefesto SHALL open a run's final layout from `final/gds/`, using the run's PDK technology from the PDK store. When `final/gds/` holds one file, that file SHALL be opened; when it holds several, the one whose name starts with the design name SHALL be opened. The layout SHALL be opened read-only, as by capability `gds-read` with read-only vendor views, and SHALL be closed without saving. The user MAY instead open `final/def/` through capability `def-read` with the PDK's LEF files and net annotation, or `final/mag/` as Magic cells.
 
@@ -288,6 +293,11 @@ Compatibility: native
 - **GIVEN** baseline `resolved.json` with `"FP_CORE_UTIL": 45` and the other with `"FP_CORE_UTIL": 40`
 - **WHEN** the runs are compared
 - **THEN** the configuration section SHALL list `FP_CORE_UTIL` as changed from 45 to 40
+
+#### Scenario: Choosing the runs and the baseline on the desktop
+- **GIVEN** the Compare tab of the Runs window listing runs `RUN_A` and `RUN_B`
+- **WHEN** the user adds `RUN_B`, then `RUN_A`, and compares
+- **THEN** `RUN_B` SHALL be the baseline (the first run added, marked ★), the table SHALL show one column per run with each other run's delta, "Changed only" SHALL hide the rows whose values all equal the baseline's, and Compare layouts SHALL stay disabled with the notice (Q-DIGITAL-109, Q-DIGITAL-29)
 
 ### Requirement: Results input limits
 Reading run results SHALL enforce these limits in both `magic-compat` modes (Q-DIGITAL-18). At a limit Hefesto SHALL stop reading that file with `DIGITAL-RESULT-018`, naming the limit and the value, SHALL keep what was read before it marked as truncated, and SHALL show the rest of the run.

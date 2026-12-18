@@ -10,7 +10,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <atomic>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -139,12 +143,79 @@ class FakeFlowRunService final : public FlowRunService {
   std::string key(const LaunchRequest& r) const { return version_of(r.installation) + "|" + r.design_dir; }
 };
 
+/// An in-memory log: lines with their levels; `grow` lines appear on follow().
+class FakeRunLog final : public RunLog {
+ public:
+  std::vector<LogLineView> lines;
+  std::vector<LogLineView> grow;
+  bool is_paged = false;
+
+  std::uint64_t line_count() override { return lines.size(); }
+  bool paged() const override { return is_paged; }
+  std::vector<LogLineView> page(std::uint64_t first, std::size_t count) override {
+    std::vector<LogLineView> out;
+    for (std::uint64_t i = first; i < lines.size() && out.size() < count; ++i) out.push_back(lines[i]);
+    return out;
+  }
+  std::vector<LogLineView> find(const std::vector<LogLevel>& levels, const std::string& text, std::uint64_t from,
+                                std::size_t max) override {
+    std::vector<LogLineView> out;
+    for (std::uint64_t i = from; i < lines.size() && out.size() < max; ++i) {
+      const LogLineView& l = lines[i];
+      const bool level = levels.empty() || std::find(levels.begin(), levels.end(), l.level) != levels.end();
+      if (level && l.text.find(text) != std::string::npos) out.push_back(l);
+    }
+    return out;
+  }
+  std::uint64_t follow() override {
+    for (LogLineView& l : grow) lines.push_back(std::move(l));
+    grow.clear();
+    return lines.size();
+  }
+};
+
+/// `n` numbered lines; every 10th a warning, every 25th an error.
+inline std::vector<LogLineView> numbered_lines(std::size_t n) {
+  std::vector<LogLineView> out;
+  for (std::size_t i = 1; i <= n; ++i) {
+    const LogLevel level = i % 25 == 0 ? LogLevel::error : (i % 10 == 0 ? LogLevel::warning : LogLevel::info);
+    out.push_back(LogLineView{i, level, "line " + std::to_string(i)});
+  }
+  return out;
+}
+
 class FakeFlowResultsService final : public FlowResultsService {
  public:
   std::vector<RunRow> run_rows;
   std::map<std::string, RunSummary> summaries;
   std::map<std::string, std::vector<MetricValue>> metric_sets;
   std::atomic<int> summary_calls{0};
+  // Round 3: logs, reports, comparison.
+  std::vector<std::string> log_names{"flow.log", "05-yosys-jsonheader/yosys-jsonheader.log"};
+  std::vector<LogLineView> log_lines = numbered_lines(450);
+  std::vector<LogLineView> log_growth;
+  std::vector<ReportRow> report_rows;
+  ViolationReport report;
+  std::optional<ComparisonView> comparison;
+  std::vector<std::vector<std::string>> compared;  // the tags of each compare() call
+
+  std::vector<std::string> logs(const RunHandle&) override { return log_names; }
+  std::unique_ptr<RunLog> open_log(const RunHandle&, const std::string& name, std::vector<Finding>& findings) override {
+    if (name != "flow.log") {
+      findings.push_back(Finding{"DIGITAL-RESULT-001", Severity::error, "cannot read " + name});
+      return nullptr;
+    }
+    auto log = std::make_unique<FakeRunLog>();
+    log->lines = log_lines;
+    log->grow = log_growth;
+    return log;
+  }
+  std::vector<ReportRow> reports(const RunHandle&) override { return report_rows; }
+  ViolationReport violations(const ReportRow&) override { return report; }
+  std::optional<ComparisonView> compare(const std::string&, const std::vector<std::string>& tags, std::size_t) override {
+    compared.push_back(tags);
+    return comparison;
+  }
 
   std::vector<RunRow> runs(const std::string&) override { return run_rows; }
   std::optional<RunSummary> summary(const RunHandle& run) override {

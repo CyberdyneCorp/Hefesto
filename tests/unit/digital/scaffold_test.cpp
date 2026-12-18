@@ -5,7 +5,8 @@
 // 2.2): the digital code area and CORE-NOTIMPL-012 exist, every DIGITAL code
 // of design D19 is declared, `block` and `flow` are registered with every
 // subcommand of Q-DIGITAL-11 and `help block` / `help flow` list them, and
-// a subcommand whose workstream has not landed answers CORE-NOTIMPL-012.
+// round 3 (tasks.md 16.3) retired CORE-NOTIMPL-012: every subcommand is
+// landed and the code's row stays, never reused.
 //
 // Owner: SCAFFOLD.
 
@@ -19,7 +20,6 @@
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
 #include "hefesto/digital/codes.hpp"
-#include "hefesto/digital/not_implemented.hpp"
 
 namespace diag = hefesto::diag;
 namespace digital = hefesto::digital;
@@ -29,18 +29,15 @@ using hefesto::digital::test::Session;
 #define BLOCK_COMMANDS "[cap:digital-flow-block-import][req:Block commands]"
 #define FLOW_COMMANDS "[cap:digital-flow-run][req:Flow commands]"
 
-TEST_CASE("CORE-NOTIMPL-012 and the digital code area are declared", "[m10-digital-scaffold]") {
+TEST_CASE("CORE-NOTIMPL-012 is retired and the digital code area is declared", "[m10-digital-scaffold]") {
   const auto code = diag::find_code("CORE-NOTIMPL-012");
-  REQUIRE(code.has_value());
+  REQUIRE(code.has_value());  // the row stays: a retired code is never reused
   CHECK(code->severity == diag::Severity::error);
-  CHECK(diag::codes::kDigitalNotImplemented == "CORE-NOTIMPL-012");
+  CHECK(code->summary.starts_with("Retired in M10, never reused."));
   const auto area = diag::find_code_area("digital");
   REQUIRE(area.has_value());
   CHECK(area->prefix == "DIGITAL");
   CHECK(area->doc == "docs/diagnostics/codes/digital.md");
-  const auto made = digital::not_implemented("digital::x");
-  CHECK(made.code == "CORE-NOTIMPL-012");
-  CHECK(made.text == "not implemented yet: digital::x");
 }
 
 TEST_CASE("every DIGITAL code of design D19 is declared", "[m10-digital-scaffold]") {
@@ -86,7 +83,8 @@ TEST_CASE("block and flow are registered once with the subcommands of Q-DIGITAL-
     INFO(sub);
     CHECK(std::find(block.begin(), block.end(), sub) != block.end());
   }
-  CHECK(block.size() == 13);
+  CHECK(std::find(block.begin(), block.end(), "extraction") != block.end());  // Q-DIGITAL-97 (round 3)
+  CHECK(block.size() == 14);
 }
 
 TEST_CASE("flow lists every subcommand of Q-DIGITAL-11", FLOW_COMMANDS) {
@@ -129,5 +127,24 @@ TEST_CASE("every flow subcommand is landed: none answers CORE-NOTIMPL-012", FLOW
     const auto bare = s.run("block");
     CHECK_FALSE(bare.ok());
     CHECK(hefesto::digital::test::first_error_code(bare) == "CMD-USAGE-001");
+  }
+}
+
+// Task 16.3: no `block` or `flow` subcommand answers the retired code, in
+// either magic-compat mode, with or without arguments.
+TEST_CASE("no block or flow subcommand answers CORE-NOTIMPL-012", BLOCK_COMMANDS) {
+  for (const bool compat : {true, false}) {
+    Session s{compat, /*in_memory=*/true};
+    for (const std::string_view sub : digital::block_subcommands()) {
+      for (const std::string& args : {std::string{}, std::string{" x"}, std::string{" x y z"}}) {
+        INFO("block " << sub << args);
+        const auto result = s.run("block " + std::string{sub} + args);
+        CHECK(hefesto::digital::test::first_error_code(result) != "CORE-NOTIMPL-012");
+      }
+    }
+    for (const std::string_view sub : digital::flow_subcommands()) {
+      INFO("flow " << sub);
+      CHECK(hefesto::digital::test::first_error_code(s.run("flow " + std::string{sub} + " x")) != "CORE-NOTIMPL-012");
+    }
   }
 }

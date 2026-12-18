@@ -7,7 +7,9 @@
 #include "hefesto/shell/digital_flow_launch_model.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -232,7 +234,7 @@ std::vector<std::string> DigitalFlowLaunchModel::finding_lines() const {
 
 bool DigitalFlowLaunchModel::can_run() const {
   const Installation* i = installation();
-  return phase_ != LaunchPhase::started && i != nullptr && i->usable && !preview_.argv.empty() &&
+  return phase_ != LaunchPhase::started && phase_ != LaunchPhase::starting && i != nullptr && i->usable && !preview_.argv.empty() &&
          !has_error(preview_.findings);
 }
 
@@ -297,11 +299,43 @@ void DigitalFlowLaunchModel::decline() {
   facts_.reset();
 }
 
+DigitalFlowLaunchModel::~DigitalFlowLaunchModel() {
+  if (host_ != nullptr && phase_ == LaunchPhase::starting) host_->wait();  // the start itself is not cancelled
+}
+
 LaunchPhase DigitalFlowLaunchModel::start() {
   facts_.reset();
   start_findings_.clear();
-  started_ = service_.start(request_, start_findings_);
-  return phase_ = started_ ? LaunchPhase::started : LaunchPhase::refused;
+  if (host_ == nullptr) {
+    std::vector<Finding> findings;
+    std::optional<RunHandle> handle = service_.start(request_, findings);
+    started(std::move(handle), std::move(findings));
+    return phase_;
+  }
+  struct Result {
+    std::optional<RunHandle> handle;
+    std::vector<Finding> findings;
+  };
+  auto result = std::make_shared<Result>();
+  FlowRunService& service = service_;
+  const LaunchRequest request = request_;
+  const bool queued = host_->start(
+      "Starting LibreLane",
+      [&service, request, result](const ProgressSink&, const std::atomic<bool>&) {
+        result->handle = service.start(request, result->findings);
+      },
+      {}, [this, result](bool) { started(std::move(result->handle), std::move(result->findings)); });
+  if (!queued) {
+    started(std::nullopt, {Finding{"DIGITAL-RUN-006", Severity::error, "Another job is running; try again."}});
+    return phase_;
+  }
+  return phase_ = LaunchPhase::starting;
+}
+
+void DigitalFlowLaunchModel::started(std::optional<RunHandle> handle, std::vector<Finding> findings) {
+  started_ = std::move(handle);
+  start_findings_ = std::move(findings);
+  phase_ = started_ ? LaunchPhase::started : LaunchPhase::refused;
 }
 
 }  // namespace hefesto::shell::digital

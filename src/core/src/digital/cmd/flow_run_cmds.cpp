@@ -510,7 +510,8 @@ cmd::Handler flow_run_handler(std::string_view name) {
       return handler;
     }
   }
-  return not_implemented_handler("flow", std::string{name});
+  const std::string usage_text = "Usage: flow " + std::string{name};  // not a run subcommand (none is unregistered)
+  return [usage_text](cmd::CommandContext&, const cmd::Invocation&) { return usage(usage_text); };
 }
 
 }  // namespace hefesto::digital::detail

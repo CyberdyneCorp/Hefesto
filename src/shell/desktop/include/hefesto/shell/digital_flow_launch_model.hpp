@@ -77,7 +77,9 @@ class DigitalFlowInstallationsModel {
 
 // --- launch sheet and consent ------------------------------------------------------------------
 
-enum class LaunchPhase : std::uint8_t { editing, untested_warning, consent, started, refused };
+/// `starting`: the run service's start() runs on the job host (it re-queries
+/// the version before the launch, so it never runs on the UI thread).
+enum class LaunchPhase : std::uint8_t { editing, untested_warning, consent, started, refused, starting };
 
 struct ConsentDialog {
   std::string title;              // "Run LibreLane on spm?"
@@ -93,6 +95,12 @@ struct ConsentDialog {
 class DigitalFlowLaunchModel {
  public:
   explicit DigitalFlowLaunchModel(FlowRunService& service) : service_(service) {}
+  /// With a job host, start() runs on its worker (phase `starting` until the
+  /// UI thread's poll delivers the end); without one it runs inline (tests).
+  DigitalFlowLaunchModel(FlowRunService& service, DigitalJobHost& host) : service_(service), host_(&host) {}
+  ~DigitalFlowLaunchModel();
+  DigitalFlowLaunchModel(const DigitalFlowLaunchModel&) = delete;
+  DigitalFlowLaunchModel& operator=(const DigitalFlowLaunchModel&) = delete;
 
   /// Opens the sheet for a design's configuration with the default choices.
   void open(const std::string& design_dir, const std::string& config_file);
@@ -136,7 +144,10 @@ class DigitalFlowLaunchModel {
   LaunchPhase consent_or_start();
   LaunchPhase start();
 
+  void started(std::optional<RunHandle> handle, std::vector<Finding> findings);
+
   FlowRunService& service_;
+  DigitalJobHost* host_ = nullptr;
   LaunchRequest request_;
   std::vector<Installation> installs_;
   std::vector<PdkOption> pdks_;

@@ -9,7 +9,14 @@ The M10 digital-flow change (`openspec/changes/m10-digital-flow`: `digital-flow-
 | New entries raised by round 1 (Q-DIGITAL-36 to -54; approved 2026-12-04) | 19 |
 | New entries raised by the round 1 review fix pass (Q-DIGITAL-55, -56; approved 2026-12-04) | 2 |
 | New entries raised by round 2 CONFIG (Q-DIGITAL-57 to -64; approved 2026-12-05) | 8 |
-| Total rows below | 63 |
+| New entries raised by round 2 RUN, integration and review fix (Q-DIGITAL-65 to -74; approved 2026-12-05) | 10 |
+| New entries raised by round 2 RESULTS-MIXED and review fix (Q-DIGITAL-77 to -85; approved 2026-12-05) | 9 |
+| New entries raised by round 2 SHELL (Q-DIGITAL-89 to -94; approved 2026-12-05) | 6 |
+| New entries raised by round 3 core (Q-DIGITAL-97 to -103; approved 2026-12-15) | 7 |
+| New entries raised by round 3 shell (Q-DIGITAL-105 to -110; approved 2026-12-15) | 6 |
+| New entries raised by round 3 perflive (Q-DIGITAL-113 to -118; approved 2026-12-15) | 6 |
+| Unused numbers (Q-DIGITAL-75, -76, -86 to -88, -95, -96, -104, -111, -112) | 0 |
+| Total rows below | 107 |
 
 **Status: approved 2026-12-03.** Every row was approved with its recommended option on 2026-12-03 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-DIGITAL-18 is also an input-limit row, which the user's standing rule for crafted-input resource limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/DIGITAL.md`; the living specs carry the answers (G0, design D1). `python3 scripts/check_milestone_readiness.py --milestone M10` reports no `digital-flow-*` entry.
 
@@ -115,6 +122,25 @@ The **Implemented by** column names the round of design D1 and the workstream of
 | Q-DIGITAL-92 | When configuration edits are written | Staged edits written on Save, all or nothing. | approved 2026-12-05 | R2 SHELL |
 | Q-DIGITAL-93 | Import Block commit and the command log | Commit the off-thread plan; echo the command, not logged. | approved 2026-12-05 | R2 SHELL |
 | Q-DIGITAL-94 | Unavailable blocks in the Blocks panel | Listed with a warning and their diagnostic. | approved 2026-12-05 | R2 SHELL |
+| Q-DIGITAL-97 | How the user enables transistor-level extraction of a block | `block extraction <name> [abstract|transistor]`, manifest written before the record changes. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-98 | Transistor extraction while the abstract representation is shown | Setting `transistor` switches to full in one undo group; abstract shown extracts as an abstract view. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-99 | Diagnostic when transistor extraction is refused without GDS | `DIGITAL-BLOCK-004` raised as an error; manifest unchanged. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-100 | Naming the block when a subcell of a full block is edited | `HEFESTO_BLOCK_OF <block>` on every subcell; H3 names the block. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-101 | Piece size of the attachment hash | 64 KiB pieces from the local disk. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-102 | Where supply maps follow instance renames and deletes, and when stale entries are pruned | Hook H6 in `db::rename_use`/`remove_use` and the `.mag` read; recorded in the parent's undo step; pruned at load. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-103 | Input limits of `fuzz_digital_commands` | 16 lines, 256 bytes per line, 6 digits, no Tcl substitution, `block`/`flow` only. | approved 2026-12-15 | R3 core |
+| Q-DIGITAL-105 | Opening the Digital windows from scripts | Each window action is a desktop-only command of the same name. | approved 2026-12-15 | R3 shell |
+| Q-DIGITAL-106 | What Reveal file does in the block inspector | Path to the console and the clipboard; no process. | approved 2026-12-15 | R3 shell |
+| Q-DIGITAL-107 | Launch warnings on the desktop | Shown in the launch sheet; Run confirms them; other questions declined. | approved 2026-12-15 | R3 shell |
+| Q-DIGITAL-108 | Paging a filtered log and follow mode | 200-line pages of matches; follow keeps the last page. | approved 2026-12-15 | R3 shell |
+| Q-DIGITAL-109 | Choosing runs and the baseline in the Compare tab | Click to add/remove; first added is the baseline; Changed only. | approved 2026-12-15 | R3 shell |
+| Q-DIGITAL-110 | Canvas pick in the Supply panel | Use selection and Use box centre (exact-decimal µm). | approved 2026-12-15 | R3 shell |
+| Q-DIGITAL-113 | Tolerance of the live-case metrics comparison | `digital-json:tol=1e-6/1e-9` by value. | approved 2026-12-15 | R3 perflive |
+| Q-DIGITAL-114 | Power pins of the DF-MS-09 ldo test macro | Signal pins only; ldo in `IGNORE_DISCONNECTED_MODULES`. | approved 2026-12-15 | R3 perflive |
+| Q-DIGITAL-115 | Wire content of the synthetic 200 MiB block | Random overlapping met1/met2 segments, seed 20261215; target reviewed at exit. | approved 2026-12-15 | R3 perflive |
+| Q-DIGITAL-116 | How the run-watcher latency is measured | `state_out.json` appearance to the counting `RunWatcher` poll. | approved 2026-12-15 | R3 perflive |
+| Q-DIGITAL-117 | gds write instruction gate once a baseline exists | min(Magic's count, baseline + 2 %). | approved 2026-12-15 | R3 perflive |
+| Q-DIGITAL-118 | D18 rows named for the M3 Pro, when run on the CI runner | Information on the runner; gated only on an `m3pro` record. | approved 2026-12-15 | R3 perflive |
 
 ## Round 1 summary
 
@@ -135,3 +161,10 @@ The **Implemented by** column names the round of design D1 and the workstream of
 - **Raised by round 2 RESULTS-MIXED (Q-DIGITAL-77 to -84):** approved 2026-12-05 under the standing rule (-78 under the input-limit pre-approval) and implemented. Q-DIGITAL-85 (gate count limit) was raised by the review fix pass under the input-limit pre-approval and implemented; -86 to -88 unused.
 - **Raised by round 2 SHELL (Q-DIGITAL-89 to -94):** approved 2026-12-05 under the standing rule and implemented in the desktop view models. Q-DIGITAL-95 and -96 unused.
 - None of the round-2 rows has a magic-compat branch: the digital flow is a native capability (design D5).
+
+## Round 3 summary
+
+- **DECIDE (2026-12-15).** The user decided on 2026-12-15 that every row of this table and of `docs/decisions/open-questions/DIGITAL.md` still marked proposed is approved with its recommended option. A scan of both files found none: Q-DIGITAL-2 to -94 all read `Status: approved 2026-12-03`, `-04` or `-05` with a `- Resolution:` line (Q-DIGITAL-1 was resolved on 2026-11-07), and no entry is awaiting the user. No status, resolution or spec scenario changed. `python3 scripts/check_milestone_readiness.py --milestone M10` lists no `digital-flow-*` entry (its 17 blocking entries are `router-maze-iroute` and `reliability-*` rows).
+- **Reserved numbers for rows round 3 raises** (appended by the round 3 integration, each approved under the user's decision of 2026-12-15 or the standing rule, with its spec scenario): Q-DIGITAL-97 to -104 for the core workstream, Q-DIGITAL-105 to -112 for the shell workstream, Q-DIGITAL-113 to -118 for the perflive workstream (live cases and performance). Numbers a workstream does not use stay unused.
+- **Round 3 implements** the open tasks of `openspec/changes/m10-digital-flow/tasks.md` toward the exit list of design D20; the rows above keep their round and workstream.
+- **Raised by round 3 (appended at integration, 2026-12-16):** core Q-DIGITAL-97 to -103 (block extraction mode, H6 supply maps, `HEFESTO_BLOCK_OF`, hash piece, fuzz limits), shell Q-DIGITAL-105 to -110 (window commands, Reveal file, launch warnings, log paging, Compare baseline, supply picks), perflive Q-DIGITAL-113 to -118 (live-case tolerance, ldo power pins, bench workload, watcher latency, gds write gate, M3 Pro rows). Each is approved 2026-12-15 with its recommended option (-101 and -103 also under the input-limit pre-approval), implemented, and carried by a spec scenario where it changes behaviour. -104, -111 and -112 are unused. None has a magic-compat branch.

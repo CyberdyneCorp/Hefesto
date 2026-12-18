@@ -7,12 +7,16 @@
 // calmaProcessDef, Copyright (C) 1985, 1990 Regents of the University of
 // California (see THIRD_PARTY_NOTICES.md).
 //
+// The structure's bytes are read once, as Magic's one fread: a plain
+// vendor file is held in memory by its source, and [start, end) is a view
+// of it; a gzip one is inflated into a buffer. Each vendor file is opened
+// once per write (VendorIo::opened), not once per cell. The SNAME passes
+// walk the records of that view without copying them.
+//
 // Differences from Magic, for malformed or huge input only:
-// - the copied bytes are streamed in 64 KiB chunks (Magic reads the whole
-//   structure into one buffer), and the SNAME passes stream the records
-//   without keeping them; a first pass checks that [start, end) is
-//   readable and ends with ENDSTR, so nothing is written before every
-//   check has passed, as in Magic;
+// - nothing is written before every check has passed, as in Magic; a
+//   buffer holds only the bytes the stream has, never the size GDS_END
+//   claims;
 // - a negative GDS_START is a bad reference (Magic allocates a negative
 //   size);
 // - Magic's two "Size of data requested" / "Length of data read" lines have
@@ -24,6 +28,7 @@
 #include <functional>
 #include <span>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "codes.hpp"
 #include "hefesto/cell/search_path.hpp"
@@ -181,45 +186,57 @@ bool check_old_style(const VendorIo& io, ByteSource& source, std::int64_t start)
   return true;
 }
 
-// The readable length of [start, end) and its last four bytes.
-struct Measured {
-  std::uint64_t length = 0;
-  std::array<std::uint8_t, 4> tail{};
+// The bytes of [start, end): a view of a memory source, else read into
+// `owned`. Shorter than the span when the stream ends early, empty when it
+// cannot be read.
+struct Body {
+  std::vector<std::byte> owned;
+  std::span<const std::byte> bytes;
 };
 
-diag::Outcome<Measured> measure(ByteSource& source, const CopySpan& span) {
-  if (diag::Status s = source.seek(static_cast<std::uint64_t>(span.start)); !s.ok()) {
-    return Measured{};
+void read_body(ByteSource& source, const CopySpan& span, Body& body) {
+  if (!source.seek(static_cast<std::uint64_t>(span.start)).ok()) {
+    return;
   }
-  Measured m;
-  std::vector<std::byte> chunk(kChunk);
-  while (m.length < span.size()) {
-    const std::size_t want = std::min<std::uint64_t>(kChunk, span.size() - m.length);  // <= kChunk
-    diag::Outcome<std::size_t> got = read_up_to(source, std::span<std::byte>{chunk}.first(want));
+  while (body.owned.size() < span.size()) {
+    const std::size_t at = body.owned.size();
+    const std::size_t want = std::min<std::uint64_t>(kChunk, span.size() - at);  // <= kChunk
+    body.owned.resize(at + want);
+    diag::Outcome<std::size_t> got = read_up_to(source, std::span<std::byte>{body.owned}.subspan(at, want));
     if (!got.ok()) {
-      return got.error();
+      body.owned.clear();
+      return;
     }
-    for (std::size_t i = 0; i < got.value(); ++i) {
-      m.tail = {m.tail[1], m.tail[2], m.tail[3], byte_at(chunk, i)};
-    }
-    m.length += got.value();
+    body.owned.resize(at + got.value());
     if (got.value() < want) {
-      break;
+      return;
     }
   }
-  return m;
 }
 
-bool check_content(const VendorIo& io, ByteSource& source, const CopySpan& span) {
-  diag::Outcome<Measured> measured = measure(source, span);
-  const Measured m = measured.ok() ? measured.value() : Measured{};
-  if (m.length != span.size()) {
-    io.report(codes::kVendorCheck, "Calma output error:  Can't read cell from vendor GDS.  Using magic's internal "
-                                   "definition\nSize of data requested: " +
-                                       std::to_string(span.size()) + "Length of data read: " + std::to_string(m.length));
+void load_body(ByteSource& source, const CopySpan& span, Body& body) {
+  if (const auto* memory = dynamic_cast<const MemorySource*>(&source)) {
+    const std::span<const std::byte> all = memory->bytes();
+    const std::size_t start = std::min<std::uint64_t>(static_cast<std::uint64_t>(span.start), all.size());
+    body.bytes = all.subspan(start, std::min<std::uint64_t>(span.size(), all.size() - start));
+    return;
+  }
+  read_body(source, span, body);
+  body.bytes = body.owned;
+}
+
+bool check_content(const VendorIo& io, const CopySpan& span, std::span<const std::byte> bytes) {
+  if (bytes.size() != span.size()) {
+    io.report(codes::kVendorCheck,
+              "Calma output error:  Can't read cell from vendor GDS.  Using magic's internal definition\nSize of data "
+              "requested: " +
+                  std::to_string(span.size()) + "Length of data read: " + std::to_string(bytes.size()));
     return false;
   }
-  if (m.tail != std::array<std::uint8_t, 4>{0x00, 0x04, 0x07, 0x00}) {
+  const std::size_t n = bytes.size();
+  const std::array<std::uint8_t, 4> tail{byte_at(bytes, n - 4), byte_at(bytes, n - 3), byte_at(bytes, n - 2),
+                                         byte_at(bytes, n - 1)};
+  if (tail != std::array<std::uint8_t, 4>{0x00, 0x04, 0x07, 0x00}) {
     fallback(io, "Calma output error:  Structure end definition not found at GDS file position " +
                      std::to_string(span.end));
     return false;
@@ -227,30 +244,51 @@ bool check_content(const VendorIo& io, ByteSource& source, const CopySpan& span)
   return true;
 }
 
-bool sane(const VendorIo& io, const db::CellDef& def, ByteSource& source, const CopySpan& span) {
+// The checks before the structure's bytes are read: the reference and the
+// structure header.
+bool sane_header(const VendorIo& io, const db::CellDef& def, ByteSource& source, const CopySpan& span) {
   if (span.start < 0 || span.end < span.start || span.end - span.start < 4) {
     io.report(codes::kVendorCheck, "Calma output error:  Bad vendor GDS file reference!");
     return false;
   }
-  const bool header_ok =
-      span.old_style ? check_old_style(io, source, span.start) : check_structure_name(io, def, source, span.start);
-  return header_ok && check_content(io, source, span);
+  return span.old_style ? check_old_style(io, source, span.start) : check_structure_name(io, def, source, span.start);
+}
+
+// A cell's use cells, once each, in search order.
+std::vector<const db::CellDef*> use_cells(const VendorIo& io, const db::CellDef& def) {
+  std::vector<const db::CellDef*> out;
+  std::unordered_set<const db::CellDef*> seen;
+  for (const db::CellUse* use : db::uses_in_search_order(def, io.prepared.compat)) {
+    if (use->def != nullptr && seen.insert(use->def).second) {
+      out.push_back(use->def);
+    }
+  }
+  return out;
 }
 
 // The children whose structures the copied SNAMEs may name: each use's
-// cell and, for a magnified copy, its GDS_MAG_SOURCE cell.
+// cell and, for a magnified copy, its GDS_MAG_SOURCE cell, once each, in
+// the order of their first use (the first child in search order wins a
+// name either way). The use cells come from the traversal of the children
+// when it ran.
 std::vector<const db::CellDef*> referenced_children(const VendorIo& io, const db::CellDef& def) {
+  const auto recorded = io.used_children.find(&def);
+  const std::vector<const db::CellDef*> used =
+      recorded != io.used_children.end() ? recorded->second : use_cells(io, def);
   std::vector<const db::CellDef*> out;
-  for (const db::CellUse* use : db::uses_in_search_order(def, io.prepared.compat)) {
-    if (use->def == nullptr) {
-      continue;
+  std::unordered_set<const db::CellDef*> listed;
+  const auto add = [&](const db::CellDef* child) {
+    if (listed.insert(child).second) {
+      out.push_back(child);
     }
-    out.push_back(use->def);
-    const db::PropertyValue* source = use->def->properties().find("GDS_MAG_SOURCE");
+  };
+  for (const db::CellDef* child : used) {
+    add(child);
+    const db::PropertyValue* source = child->properties().find("GDS_MAG_SOURCE");
     const auto* name = source != nullptr ? std::get_if<std::string>(source) : nullptr;
     if (name != nullptr) {
       if (const db::CellDef* original = io.prepared.editor->cells.find(*name)) {
-        out.push_back(original);
+        add(original);
       }
     }
   }
@@ -340,6 +378,17 @@ class ChildNames {
     }
   }
 
+  // What the copied SNAME payload `raw` names, remembered by payload (a
+  // block's SNAMEs repeat a few names). `raw` must outlive this object.
+  [[nodiscard]] Match find_payload(std::span<const std::byte> raw) const {
+    const std::string_view key{reinterpret_cast<const char*>(raw.data()), raw.size()};
+    const auto [it, inserted] = by_payload_.try_emplace(key);
+    if (inserted) {
+      it->second = find(string_value(raw));
+    }
+    return it->second;
+  }
+
   // What the copied `sname` names.
   [[nodiscard]] Match find(const std::string& sname) const {
     if (const auto it = by_original_.find(sname); it != by_original_.end()) {
@@ -359,111 +408,109 @@ class ChildNames {
   std::unordered_map<std::string, Match> by_original_;
   std::unordered_map<std::string, const db::CellDef*> by_written_;
   std::unordered_map<std::string, const db::CellDef*> by_cell_;
+  mutable std::unordered_map<std::string_view, Match> by_payload_;
 };
 
 enum class Walk : std::uint8_t { framed, unframed, stopped };
 
-// Streams the records of [start, end) to `visit` (false stops the walk);
-// unframed when they do not end exactly at `end`. Nothing is kept.
-Walk walk_records(ByteSource& source, const CopySpan& span, const std::function<bool(const Record&)>& visit) {
-  if (!source.seek(static_cast<std::uint64_t>(span.start)).ok()) {
-    return Walk::unframed;
-  }
-  RecordReader reader(source);
-  auto at = static_cast<std::uint64_t>(span.start);
-  while (at < static_cast<std::uint64_t>(span.end)) {
-    diag::Outcome<std::optional<Record>> next = reader.next();
-    if (!next.ok() || !next.value()) {
+// One record of a structure's bytes, its payload a view of them.
+struct RecordView {
+  std::uint8_t type = 0;
+  std::uint8_t data_type = 0;
+  std::span<const std::byte> data;
+};
+
+// Walks the records of `bytes` (RecordReader's framing: a length below 4
+// is a bare header) to `visit` (false stops the walk); unframed when they
+// do not end exactly at the end of `bytes`.
+template <typename Visit>
+Walk walk_records(std::span<const std::byte> bytes, Visit&& visit) {
+  const auto* p = reinterpret_cast<const std::uint8_t*>(bytes.data());
+  const std::size_t n = bytes.size();
+  std::size_t at = 0;
+  while (at < n) {
+    if (n - at < 4) {
       return Walk::unframed;
     }
-    at += 4 + next.value()->data.size();
-    if (!visit(*next.value())) {
+    const std::size_t step = std::max<std::size_t>((std::size_t{p[at]} << 8U) | p[at + 1], 4);
+    if (step > n - at) {
+      return Walk::unframed;
+    }
+    if (!visit(RecordView{p[at + 2], p[at + 3], std::span<const std::byte>{bytes.data() + at + 4, step - 4}})) {
       return Walk::stopped;
     }
+    at += step;
   }
-  return at == static_cast<std::uint64_t>(span.end) ? Walk::framed : Walk::unframed;
+  return Walk::framed;
 }
 
-bool is_sname(const Record& r) {
+bool is_sname(const RecordView& r) {
   return r.type == static_cast<std::uint8_t>(RecordType::sname);
 }
 
-// The warning pass: each SNAME that names none of the children.
-void warn_unknown_snames(const VendorIo& io, const db::CellDef& def, ByteSource& source, const CopySpan& span,
-                         const ChildNames& children) {
-  (void)walk_records(source, span, [&](const Record& r) {
-    if (is_sname(r)) {
-      const std::string sname = string_value(r.data);
-      if (children.find(sname).child == nullptr) {
-        io.report_native(codes::kVendorSname, "Warning: the copied structure of cell " + def.name() +
-                                                  " references \"" + sname +
-                                                  "\", which is not the structure name of any of its children.");
-      }
-    }
-    return true;
-  });
+void warn_unknown_sname(const VendorIo& io, const db::CellDef& def, const std::string& sname) {
+  io.report_native(codes::kVendorSname, "Warning: the copied structure of cell " + def.name() + " references \"" +
+                                            sname + "\", which is not the structure name of any of its children.");
 }
 
 // The rewrite pass (Q-MASK-216 OFF): the records, each SNAME naming a
 // child replaced by the child's output name.
-diag::Status rewrite_snames(VendorIo& io, ByteSource& source, const CopySpan& span, const ChildNames& children,
+diag::Status rewrite_snames(VendorIo& io, std::span<const std::byte> bytes, const ChildNames& children,
                             ElementWriter& out) {
   diag::Status status = diag::Done{};
-  const Walk walk = walk_records(source, span, [&](const Record& r) {
+  (void)walk_records(bytes, [&](const RecordView& r) {
     const auto type = static_cast<RecordType>(r.type);
-    const ChildNames::Match match = is_sname(r) ? children.find(string_value(r.data)) : ChildNames::Match{};
+    const ChildNames::Match match = is_sname(r) ? children.find_payload(r.data) : ChildNames::Match{};
     const db::CellDef* child = match.kept ? nullptr : match.child;
     status = child != nullptr ? out.string_record(type, io.names.name_of(out, *child, io.id_of(*child)))
                               : io.records.write(type, static_cast<DataType>(r.data_type), r.data);
     return status.ok();
   });
-  if (status.ok() && walk != Walk::framed) {
-    return diag::make(codes::kVendorWrite, "short read");
-  }
   return status;
 }
 
-diag::Status copy_raw(VendorIo& io, ByteSource& source, const CopySpan& span) {
+diag::Status copy_raw(VendorIo& io, std::span<const std::byte> bytes) {
   if (diag::Status s = io.records.flush(); !s.ok()) {
     return s;
   }
-  if (diag::Status s = source.seek(static_cast<std::uint64_t>(span.start)); !s.ok()) {
-    return s;
-  }
-  std::vector<std::byte> chunk(kChunk);
-  std::uint64_t left = span.size();
-  while (left > 0) {
-    const std::size_t want = std::min<std::uint64_t>(kChunk, left);  // <= kChunk
-    diag::Outcome<std::size_t> got = read_up_to(source, std::span<std::byte>{chunk}.first(want));
-    if (!got.ok() || got.value() != want) {
-      return diag::make(codes::kVendorWrite, "short read");
-    }
-    if (diag::Status s = io.raw.write(std::span<const std::byte>{chunk}.first(want)); !s.ok()) {
-      return s;
-    }
-    left -= want;
-  }
-  return diag::Done{};
+  return io.raw.write(bytes);
 }
 
 // Q-MASK-216: with magic-compat ON the copy is verbatim, with a warning
 // for each SNAME that names none of the children's structures; with it OFF
 // each SNAME naming a child is rewritten to the child's output name. The
-// records are streamed, once to check that they frame [start, end) (else
-// the bytes are copied as they are, without warnings), once for the
-// warnings and once for the copy.
-diag::Status copy_body(VendorIo& io, const db::CellDef& def, ByteSource& source, const CopySpan& span,
-                       ElementWriter& out) {
-  const bool framed = walk_records(source, span, [](const Record&) { return true; }) == Walk::framed;
-  const bool rewrite = !io.prepared.compat.magic_compat && framed;
-  if (framed) {
-    const ChildNames children(io, out, referenced_children(io, def), rewrite);
-    warn_unknown_snames(io, def, source, span, children);
-    if (rewrite) {
-      return rewrite_snames(io, source, span, children, out);
+// records must frame [start, end), else the bytes are copied as they are,
+// without warnings. ON checks the framing and the SNAMEs in one walk (the
+// warnings wait for the framing); OFF walks once for the framing, once for
+// the warnings and once for the copy.
+diag::Status copy_body(VendorIo& io, const db::CellDef& def, std::span<const std::byte> bytes, ElementWriter& out) {
+  if (io.prepared.compat.magic_compat) {
+    const ChildNames children(io, out, referenced_children(io, def), false);
+    std::vector<std::string> unknown;
+    const Walk walk = walk_records(bytes, [&](const RecordView& r) {
+      if (is_sname(r) && children.find_payload(r.data).child == nullptr) {
+        unknown.push_back(string_value(r.data));
+      }
+      return true;
+    });
+    if (walk == Walk::framed) {
+      for (const std::string& sname : unknown) {
+        warn_unknown_sname(io, def, sname);
+      }
     }
+    return copy_raw(io, bytes);
   }
-  return copy_raw(io, source, span);
+  if (walk_records(bytes, [](const RecordView&) { return true; }) != Walk::framed) {
+    return copy_raw(io, bytes);
+  }
+  const ChildNames children(io, out, referenced_children(io, def), true);
+  (void)walk_records(bytes, [&](const RecordView& r) {
+    if (is_sname(r) && children.find_payload(r.data).child == nullptr) {
+      warn_unknown_sname(io, def, string_value(r.data));
+    }
+    return true;
+  });
+  return rewrite_snames(io, bytes, children, out);
 }
 
 }  // namespace
@@ -491,16 +538,34 @@ std::optional<VendorFile> open_vendor_gds(VendorIo& io, const db::CellDef& def, 
   if (!path) {
     return std::nullopt;
   }
+  const auto known = std::find_if(io.opened.begin(), io.opened.end(), [&](const auto& f) { return f.first == *path; });
+  if (known != io.opened.end()) {
+    std::rotate(io.opened.begin(), known, known + 1);  // most recent first
+    if (io.opened.front().second->seek(0).ok()) {
+      return VendorFile{*path, io.opened.front().second};
+    }
+    io.opened.erase(io.opened.begin());
+  }
   diag::Outcome<std::unique_ptr<ByteSource>> source = open_source(io.files(), *path);
   if (!source.ok()) {
     return std::nullopt;
   }
-  return VendorFile{*path, std::move(source.value())};
+  std::shared_ptr<ByteSource> shared = std::move(source.value());
+  io.opened.emplace(io.opened.begin(), *path, shared);
+  if (io.opened.size() > kOpenedFiles) {
+    io.opened.pop_back();
+  }
+  return VendorFile{*path, std::move(shared)};
 }
 
 CopyResult copy_vendor_structure(VendorIo& io, const db::CellDef& def, ByteSource& source) {
   const CopySpan span = copy_span(def);
-  if (oasis_units_refused(io, def, source) || !sane(io, def, source, span)) {
+  if (oasis_units_refused(io, def, source) || !sane_header(io, def, source, span)) {
+    return CopyResult::fallback;
+  }
+  Body body;
+  load_body(source, span, body);
+  if (!check_content(io, span, body.bytes)) {
     return CopyResult::fallback;
   }
   ElementWriter out(io.records, io.context(def), &io.sink);
@@ -517,7 +582,7 @@ CopyResult copy_vendor_structure(VendorIo& io, const db::CellDef& def, ByteSourc
       return CopyResult::failed;
     }
   }
-  if (diag::Status s = copy_body(io, def, source, span, out); !s.ok()) {
+  if (diag::Status s = copy_body(io, def, body.bytes, out); !s.ok()) {
     io.report(codes::kVendorWrite,
               "Calma output error:  Failed to write cell \"" + def.name() + "\" from vendor GDS.  Output is invalid!");
     if (s.error().code != codes::kVendorWrite) {

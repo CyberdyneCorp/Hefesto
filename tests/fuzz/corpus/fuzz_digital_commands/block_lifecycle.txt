@@ -1,0 +1,16 @@
+0block list
+block import /p/src/final
+block info spm
+block representation spm abstract
+block extraction spm
+block extraction spm transistor
+block place spm 0 0 N -name u_spm
+block halo spm 0.5
+block supply map u_spm VPWR vccd1 VGND vssd1
+block supply check
+block check
+block pdn
+block symbol spm
+block export top /p/out
+block update spm
+block detach spm spm_copy

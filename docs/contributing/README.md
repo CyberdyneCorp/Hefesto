@@ -8,6 +8,7 @@ This page covers the day-to-day workflow: building, running each kind of test, a
 - Changes to scripting, the sandbox, consent or any command a script can reach follow [the scripting security model](security.md) (sandbox, trust, review findings, "Adding a command safely").
 - Hefesto is licensed under Apache-2.0 (decision P-9). Read the [clean-room rule](#clean-room-rule) before touching LVS, schematic or OASIS code, and the [schematic clean-room process](cleanroom.md) before taking any M8 task.
 - Plotting, view export and maze routing (M10): the areas, owners and test directories, the `magic-cairo` capture variant, the five fuzz targets and the Lanczos table generator are described in [plot-route.md](plot-route.md).
+- Digital flow (M10): the areas, owners and hooks H1–H6, the fake `librelane`, the LibreLane fixture job and capture flow, how a LibreLane version joins the tested set, golden replay, fuzz targets and `digital-bench` are described in [digital-flow.md](digital-flow.md).
 - Supported compilers: GCC 11+, Clang 14+, Apple Clang 15+ (Xcode 15). CMake 3.25+ and Ninja.
 
 ## Build

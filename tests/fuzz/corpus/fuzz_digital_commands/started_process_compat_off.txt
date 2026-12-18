@@ -1,0 +1,9 @@
+3flow design new /p/e -name spm -verilog /p/src/final/nl/spm.nl.v
+flow install add /opt/librelane/bin/librelane
+flow run /p/e -tag T1 -flow Classic -skip Magic.DRC -j 2 -pdk sky130A
+flow status /p/e/runs/T1
+flow run /p/e -tag T1
+flow cancel /p/e/runs/T1
+block import /p/src/final -name spm2
+block place spm2 1 1 S
+block supply check top
