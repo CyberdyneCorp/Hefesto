@@ -262,6 +262,26 @@ Compatibility: native
 - **WHEN** it is opened on macOS and on iPadOS
 - **THEN** both shells SHALL show the field and the button, and pressing the button SHALL issue the same command in both
 
+#### Scenario: Image from PNG bytes
+- **GIVEN** a panel `image` node whose `png` value holds the bytes of a 3 x 5 PNG
+- **WHEN** the panel is registered
+- **THEN** it SHALL be accepted with width 3 and height 5 (See Q-PLUGIN-61.)
+
+#### Scenario: Button command with a string variable
+- **GIVEN** a panel variable `note` with the value `two words` and a button running `note $note`
+- **WHEN** the button is pressed
+- **THEN** the command issued SHALL be `note {two words}` (See Q-PLUGIN-63.)
+
+#### Scenario: Button command with a form feed in a variable
+- **GIVEN** a panel variable `note` whose value is `a`, a form feed, then `b`, and a button running `note $note`
+- **WHEN** the button is pressed
+- **THEN** the value SHALL reach the command as one word (brace-quoted), because Tcl separates words at a form feed or a vertical tab as at a space (See Q-PLUGIN-63.)
+
+#### Scenario: Refused update changes nothing
+- **GIVEN** a panel variable `pitch` with the value 0.5
+- **WHEN** `panel_set` sets `pitch` to 0.9 and an unknown variable in one update
+- **THEN** it SHALL return `HF_E_NOT_FOUND` with `PLUGIN-PANEL-003`, and `pitch` SHALL stay 0.5 (See Q-PLUGIN-64.)
+
 ### Requirement: Importers and exporters
 An importer or exporter SHALL declare:
 - a format id (`<prefix>.<name>`)
@@ -379,6 +399,26 @@ Compatibility: native
 - **WHEN** the same check calls `host->post_command("paint m1")`
 - **THEN** the paint SHALL run later on the command thread as its own undo group, and SHALL be logged
 
+#### Scenario: Posted command refused when it runs
+- **GIVEN** a plugin granted `layout.read` only that posts `paint m1` from a worker
+- **WHEN** the command thread reaches the line between two commands
+- **THEN** the line SHALL NOT run, the layout SHALL be unchanged, and `PLUGIN-THR-001` SHALL name the line and the `PLUGIN-SEC-001` refusal (See Q-PLUGIN-52.)
+
+#### Scenario: Exporter served by the command thread
+- **GIVEN** a native exporter running on a worker
+- **WHEN** it calls `host->run_command("box")`, then `host->run_command("paint m1")`
+- **THEN** the first call SHALL run on the command thread and return its result, and the second SHALL return `HF_E_PERMISSION` with `PLUGIN-SEC-001`; a script plugin's exporter SHALL run on the command thread (See Q-PLUGIN-51.)
+
+#### Scenario: Export while the plugin's tasks fill the workers
+- **GIVEN** a plugin with as many tasks running as the task workers, each waiting until it is cancelled
+- **WHEN** the user runs `export` with that plugin's native exporter
+- **THEN** the export SHALL complete while the tasks keep running: an exporter SHALL run on a thread of its own, never on a worker that plugin tasks share (See Q-PLUGIN-51.)
+
+#### Scenario: Script plugin's posted lines dropped when it is disabled
+- **GIVEN** a script plugin with one posted line waiting
+- **WHEN** the plugin is disabled
+- **THEN** the line SHALL be dropped with `PLUGIN-THR-004` and SHALL NOT run, also after the plugin is enabled again (See Q-PLUGIN-52.)
+
 ### Requirement: Fault handling
 The host SHALL treat plugin faults as follows:
 - **Errors.** An error status from a plugin callback SHALL be reported as diagnostics attributed to the plugin. The host SHALL continue.
@@ -397,6 +437,11 @@ Compatibility: native
 - **WHEN** Hefesto is started again
 - **THEN** it SHALL show that the previous session ended during a call into `org.example.viafix` 1.2.0, and offer "start with this plugin disabled"
 
+#### Scenario: Nested callbacks name the innermost plugin
+- **GIVEN** a command of plugin A that runs a command of plugin B, and B crashes
+- **WHEN** Hefesto is started again
+- **THEN** the report SHALL name plugin B, the open breadcrumb record with the highest sequence (See Q-PLUGIN-53.)
+
 ### Requirement: Script plugins
 A script plugin SHALL use the same manifest, extension points and permissions as a native plugin. Its implementation is Tcl that runs in a dedicated interpreter of the sandbox of capability `hefesto-scripting`. The interpreter SHALL provide a `hefesto::plugin` namespace that mirrors the C API one to one:
 - `register_command`, `register_check`, `register_panel`, `register_importer`, `register_exporter`, `register_overlay` and `register_pdk_item`
@@ -414,6 +459,10 @@ Compatibility: native
 - **GIVEN** a script plugin with prefix `hello` whose entry script calls `hefesto::plugin::register_command greet {name string required} {return "hi $name"}`
 - **WHEN** a script runs `hello::greet -name ada`
 - **THEN** the result SHALL be the string `hi ada`
+
+#### Scenario: Refused call is a Tcl error
+- **WHEN** a script plugin's entry script runs `hefesto::plugin::register_command Bad {} {}`
+- **THEN** the call SHALL raise a Tcl error that starts with `hefesto::plugin::register_command:` and contains `PLUGIN-REG-002`, which the script MAY catch (See Q-PLUGIN-57.)
 
 ### Requirement: Plugins in headless runs
 `hefesto-cli` SHALL load enabled plugins as the GUI does. It SHALL provide `--no-plugins` and `--plugin <id>[@<version>]` (repeatable) to control the set. In headless runs, the following SHALL be inert, and registering them SHALL succeed:
@@ -542,10 +591,14 @@ Manifests and every value a plugin passes to the host SHALL be treated as untrus
 | Extensions per format | 32 | `PLUGIN-IO-050` |
 | Diagnostics per callback | 10 000 | the rest dropped; one `PLUGIN-DIAG-002` with the count |
 | Commands run by one callback | 1 000 000 | `HF_E_LIMIT`, `PLUGIN-CMD-005` |
+| Posted lines waiting, tasks queued or running, per plugin | 10 000 lines; 64 tasks | `HF_E_LIMIT`, `PLUGIN-THR-002` / `PLUGIN-THR-003` |
+| Script plugin calls | `snapshot_paint` 1 000 000 rectangles, and at most the plugin's memory limit / 512 bytes (32 768 at the 16 MiB minimum); `istream_read` 16 MiB per call | Tcl error, `PLUGIN-SCR-005` |
+| Panel tree | 1024 variables, 256 table columns, 256 choice values of 64 bytes; per tree 100 000 table cells, 16 000 000 plot points, 64 MiB of images | `HF_E_LIMIT`, `PLUGIN-PANEL-002` |
+| Overlay dataset | 4 194 304 points (a net counts one), 4096 polygon vertices, 1024 time steps, 16 777 216 samples, 4 KiB strings | `HF_E_LIMIT`, `PLUGIN-OVL-002` |
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-16, Q-PLUGIN-36.)
+(Hefesto decision: docs/decisions/product.md#P-20) (See Q-PLUGIN-16, Q-PLUGIN-36, Q-PLUGIN-50, Q-PLUGIN-58, Q-PLUGIN-60, Q-PLUGIN-62.)
 
 #### Scenario: Too many commands
 - **GIVEN** a plugin whose `init` registers 1025 commands
@@ -560,6 +613,30 @@ Compatibility: native
 #### Scenario: Duplicate manifest key
 - **WHEN** a manifest contains the key `prefix` twice
 - **THEN** it SHALL be refused with `PLUGIN-MAN-002` naming `prefix`
+
+#### Scenario: Too many posted commands
+- **GIVEN** a plugin with 10 000 posted lines waiting
+- **WHEN** it posts one more
+- **THEN** `post_command` SHALL return `HF_E_LIMIT` with `PLUGIN-THR-002`; likewise the 65th task queued or running SHALL be refused with `PLUGIN-THR-003` (See Q-PLUGIN-50.)
+
+#### Scenario: Script read past its cap
+- **WHEN** a script plugin calls `hefesto::plugin::istream_read $in 16777217`
+- **THEN** it SHALL raise a Tcl error naming the 16777216-byte cap (`PLUGIN-SCR-005`), while a count of 16777216 SHALL be accepted (See Q-PLUGIN-58.)
+
+#### Scenario: Script paint past its memory-limit cap
+- **GIVEN** a script plugin with a 16 MiB memory limit and a cell with 32 769 separate `m1` rectangles
+- **WHEN** it calls `hefesto::plugin::snapshot_paint` for `m1` in that cell
+- **THEN** it SHALL raise a Tcl error naming the 32 768-rectangle cap (`PLUGIN-SCR-005`), while 32 768 rectangles SHALL be returned (See Q-PLUGIN-58.)
+
+#### Scenario: Panel tree past a cap
+- **GIVEN** a panel with 1025 variables
+- **WHEN** it is registered
+- **THEN** `register_panel` SHALL return `HF_E_LIMIT` with `PLUGIN-PANEL-002`, while 1024 variables SHALL be accepted (See Q-PLUGIN-60.)
+
+#### Scenario: Overlay dataset past a cap
+- **GIVEN** an overlay time series of 1025 steps
+- **WHEN** it is published
+- **THEN** `overlay_publish` SHALL return `HF_E_LIMIT` with `PLUGIN-OVL-002`, while 1024 steps SHALL be accepted (See Q-PLUGIN-62.)
 
 ### Requirement: Diagnostics from plugins
 Every diagnostic a plugin emits SHALL carry the plugin id and version as its origin. Its code SHALL match `<PREFIX>-<WORD>-<nnn>`, where `<PREFIX>` is the manifest prefix upper-cased, `<WORD>` matches `[A-Z][A-Z0-9]{0,15}`, and `<nnn>` is three digits. The host SHALL replace a code that does not match with `PLUGIN-DIAG-001`, keeping the severity and putting the original code in the text. A severity other than `info`, `warning` or `error` SHALL be recorded as `error`.
@@ -578,7 +655,7 @@ Until the core diagnostic record has an origin field, the origin SHALL be writte
 ### Requirement: Fault counter and breadcrumbs
 The host SHALL keep one consecutive-error counter per plugin, across all its callbacks. A callback that returns `HF_E_INTERNAL`, or a status outside the documented set, SHALL increment it; any other return SHALL reset it to 0. At 5, the plugin SHALL be disabled for the session with `PLUGIN-FAULT-001`. The user MAY enable it again in the same session, which resets the counter and re-runs `init`. This disabled state SHALL NOT be stored.
 
-On desktop and in `hefesto-cli`, the breadcrumb SHALL be a 4 KiB file `<app state>/plugins/breadcrumb`, mapped once at startup. Before each native plugin callback the host SHALL write the plugin id, version, callback kind and a sequence number into it and mark it open; after the callback it SHALL mark it closed. A clean exit SHALL mark the file `clean`. At launch, an open breadcrumb without `clean` SHALL trigger the prompt of Requirement "Fault handling". The plugin area SHALL expose the last breadcrumb to the crash reporter (capability `hefesto-product-operations`) through one function, and SHALL NOT write crash reports itself.
+On desktop and in `hefesto-cli`, the breadcrumb SHALL be a 4 KiB file `<app state>/plugins/breadcrumb`, mapped once, when the session's first native plugin loads; a session without native plugins SHALL hold no descriptor for it after startup. Before each native plugin callback the host SHALL write the plugin id, version, callback kind and a sequence number into it and mark it open; after the callback it SHALL mark it closed. A clean exit SHALL mark the file `clean`. At launch, an open breadcrumb without `clean` SHALL trigger the prompt of Requirement "Fault handling". The plugin area SHALL expose the last breadcrumb to the crash reporter (capability `hefesto-product-operations`) through one function, and SHALL NOT write crash reports itself.
 
 Compatibility: native
 
@@ -592,7 +669,22 @@ Compatibility: native
 #### Scenario: Re-enable after faults
 - **GIVEN** a plugin disabled with `PLUGIN-FAULT-001`
 - **WHEN** the user runs `plugin enable <id>` in the same session
-- **THEN** `init` SHALL run again, and the plugin SHALL be active with its counter at 0
+- **THEN** `init` SHALL run again, and the plugin SHALL be active with its counter at 0; a script plugin likewise, so five more faults disable it again (See Q-PLUGIN-54.)
+
+#### Scenario: Faulted plugin disabled between commands
+- **GIVEN** a plugin whose fifth consecutive faulting callback is a task, and a plugin that depends on it
+- **WHEN** the command thread reaches the next boundary between two commands
+- **THEN** both SHALL be disabled for the session, and `state.json` SHALL be unchanged (See Q-PLUGIN-54.)
+
+#### Scenario: Two sessions at once
+- **GIVEN** a `hefesto-cli` session inside a plugin callback, with its breadcrumb record open
+- **WHEN** a second session starts with the same app state folder
+- **THEN** the second session SHALL NOT report `PLUGIN-FAULT-002` and SHALL NOT change the file: one session at a time holds the breadcrumb file (an exclusive lock that ends with its process), and a session that cannot take it keeps its breadcrumbs in memory, without a warning
+
+#### Scenario: Session without native plugins
+- **GIVEN** a `hefesto-cli` session that loads no native plugin
+- **WHEN** it runs `*files`
+- **THEN** the breadcrumb file SHALL NOT be among the descriptors listed, so the output matches Magic's; a session that has loaded a native plugin lists it
 
 ### Requirement: Snapshot paint enumeration
 A plugin SHALL read paint by pulling batches of rectangles: it opens an iterator for a cell, a layer type and an optional clip area, calls the next-batch function with its own buffer until the host returns zero rectangles, and releases the iterator. The rectangles SHALL be the tiles of that layer in the cell's own paint (not flattened), clipped to the area, in the canonical tile enumeration order of the plane, so that the same snapshot always gives the same sequence. An iterator SHALL be valid only for the lifetime of its snapshot.

@@ -104,6 +104,11 @@ Compatibility: native
 - **WHEN** it runs with the default limit
 - **THEN** after 10 s the command SHALL fail with `plugin time limit exceeded`, and the host SHALL stay responsive
 
+#### Scenario: Time limit outside its range
+- **GIVEN** the setting `plugins.script.timeLimitSeconds.<id>` = 601
+- **WHEN** the plugin loads
+- **THEN** its limit SHALL be 600 s, and a `PLUGIN-SCR-004` warning SHALL name the key (See Q-PLUGIN-55.)
+
 ### Requirement: Native plugin hardening on desktop
 The desktop host SHALL apply these measures to native plugins:
 - **Location.** It SHALL load native code only from an installed `bin/<platform>/` path inside a plugin root, after verifying the hashes (capability `plugin-packaging-and-distribution`).
@@ -279,3 +284,13 @@ Compatibility: native
 - **GIVEN** a script plugin with a 64 MiB limit whose command appends to a string in a loop
 - **WHEN** the command runs
 - **THEN** it SHALL fail with `plugin memory limit exceeded`, the host SHALL stay responsive, and a following call to another of the plugin's commands SHALL run in a fresh interpreter
+
+#### Scenario: Memory limit outside its range
+- **GIVEN** the setting `plugins.script.memoryLimitMiB.<id>` = 8
+- **WHEN** the plugin loads
+- **THEN** its limit SHALL be 16 MiB, and a `PLUGIN-SCR-004` warning SHALL name the key (See Q-PLUGIN-56.)
+
+#### Scenario: Commands survive a reset
+- **GIVEN** a script plugin whose interpreter was reset after passing its memory limit
+- **WHEN** another of its commands runs
+- **THEN** the command SHALL still be registered and SHALL run in the fresh interpreter (See Q-PLUGIN-59.)

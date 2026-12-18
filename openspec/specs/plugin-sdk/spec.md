@@ -120,6 +120,35 @@ Compatibility: native
 - **WHEN** the harness runs it against the `minimum` technology fixture
 - **THEN** it SHALL exit 0 if the saved `inv` equals the golden file byte for byte, and otherwise SHALL print the first differing line
 
+### Requirement: Test harness sessions
+`hefesto-plugin-test` SHALL run each test file in its own headless session, in a fresh copy of the test file's folder that is the session's working directory, so a test's fixtures and golden files are read from that copy and nothing is written next to the test sources. The plugin under test SHALL be given in installed form (`<root>/<id>/<version>/`); its dependencies SHALL be found in its own root and in roots named with `--plugin-path`; the enabled set SHALL be the plugin and its dependencies, granted the permissions they declare unless `--yes-permissions` is given (Q-PLUGIN-65).
+
+The assertions SHALL compare as follows (Q-PLUGIN-66):
+- `expect_layout_equal` compares the saved cell with the golden `.mag` byte for byte except the `timestamp` line, and on a difference SHALL print the line number and both lines.
+- `expect_diagnostics` compares the diagnostics emitted since the previous `expect_diagnostics` (or the start of the test file) with the golden JSON Lines file in order: each golden object's members SHALL equal the same members of the emitted diagnostic, and the counts SHALL be equal.
+- `expect_error <code>` SHALL pass when the script raises a Tcl error naming the code or emits a diagnostic with that code.
+
+`--fuzz-importer` SHALL be a time-bounded mutation loop run through the harness's own session with `import -format <format-id>`, deterministic for a given `--seed` and corpus apart from the time bound; a crash, a sanitizer report or a hang SHALL fail the run, and refused inputs SHALL NOT (Q-PLUGIN-67). `--sanitize` in a harness built without the sanitizers SHALL run `hefesto-plugin-test-sanitize` from the same folder, or SHALL exit with status 2 naming the missing sanitizer build (Q-PLUGIN-68).
+
+Compatibility: native
+
+(Hefesto decision: docs/decisions/product.md#P-20)
+
+#### Scenario: Two test files in one run
+- **GIVEN** a run of `import.tcl`, which passes, and `mismatch.tcl`, whose golden `.mag` differs on line 7
+- **WHEN** both run in one `hefesto-plugin-test` process
+- **THEN** `import.tcl` SHALL pass, `mismatch.tcl` SHALL fail naming line 7 with both lines, and the exit status SHALL be 1
+
+#### Scenario: Timestamp line ignored
+- **GIVEN** a golden `.mag` saved at another time than the cell under test, equal in every other line
+- **WHEN** `expect_layout_equal` compares them
+- **THEN** the assertion SHALL pass
+
+#### Scenario: Sanitize without a sanitizer build
+- **GIVEN** a harness built without AddressSanitizer and no `hefesto-plugin-test-sanitize` next to it
+- **WHEN** it is run with `--sanitize`
+- **THEN** it SHALL exit with status 2 and name the sanitizer build it needs, running no test
+
 ### Requirement: Conformance suite
 The conformance suite SHALL check, for any plugin:
 1. `hf_plugin_entry` is the only exported symbol (native).

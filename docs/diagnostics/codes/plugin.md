@@ -64,6 +64,11 @@ locations", "Grant and state store", "Native plugin hardening on desktop"):
 - `PLUGIN-LOAD-017` (warning): desktop developer mode granted a
   development-root plugin its declared permissions without a consent sheet
   (design D13; removed when the consent sheet lands).
+- `PLUGIN-LOAD-018`: a plugin of manifest kind `script` on a host without a
+  script-plugin factory (`registry::Services::script_factory` empty): `<id>
+  <version> is a script plugin; script plugins are not available on this
+  host`; the plugin is `failed` (round 2; the SCRIPT workstream installs the
+  factory).
 
 LOADER (loader, 100-199; Requirement "Native library dependency
 resolution"):
@@ -219,6 +224,146 @@ Registration caps (64 importers, 64 exporters, 4 KiB strings) answer
 - `PLUGIN-SNAP-002`: `snapshot_paint_begin` names no layer of the
   technology the snapshot was taken with (`HF_E_NOT_FOUND`).
 
+### THR: plugin threads (THREAD; Requirement "Threading rules")
+
+- `PLUGIN-THR-001`: a command a plugin queued with `post_command` did not run,
+  or failed, when the command thread reached it (between two commands). The
+  text names the line, the plugin and the first diagnostic, e.g. the
+  `PLUGIN-SEC-001` of a class the plugin's grants do not cover (the class is
+  checked when the line runs, Q-PLUGIN-52) or `invalid command name`.
+- `PLUGIN-THR-002`: `post_command` while 10 000 lines of the plugin already
+  wait (`HF_E_LIMIT`; Q-PLUGIN-50). A line longer than 1 MiB or not UTF-8
+  without NUL is refused at once with `PLUGIN-CMD-002`, as for `run_command`.
+- `PLUGIN-THR-003`: `submit_task` while 64 tasks of the plugin are queued or
+  running (`HF_E_LIMIT`; Q-PLUGIN-50).
+- `PLUGIN-THR-004` (info): lines a plugin posted were dropped because the
+  plugin stopped (disabled, faulted or the session ended); the text gives the
+  count.
+- `PLUGIN-THR-005`: `task_progress` or `task_cancelled` with a task that is not
+  running for this plugin, or a fraction outside 0 to 1 (`HF_E_INVALID_ARG`).
+- `PLUGIN-THR-006`: a task returned an error status other than
+  `HF_E_CANCELLED` (the status also feeds the fault counter).
+
+Every cap is the same with `magic-compat` ON and OFF.
+
+### PERF: long callbacks (THREAD)
+
+- `PLUGIN-PERF-001` (warning): a plugin callback ran longer than 2 s on the
+  command thread (the UI thread on the desktop), measured with the monotonic
+  clock around each callback (`bridge::invoke`): `plugin <id> <version>:
+  <kind> callback ran <s> s on the command thread (longer than 2 s); move long
+  work to a task (submit_task)`. Callbacks on workers (tasks, exporters) are
+  not timed.
+
+### FAULT: faults and crash breadcrumbs (FAULT; Requirements "Fault handling", "Fault counter and breadcrumbs")
+
+- `PLUGIN-FAULT-001` (warning): the plugin returned `HF_E_INTERNAL`, or a
+  status outside the documented set, from 5 consecutive callbacks of any kind
+  (Q-PLUGIN-20). It is disabled for the session between two commands, not
+  stored; `plugin enable <id>` re-runs `init` with the counter at 0.
+- `PLUGIN-FAULT-002` (warning): the previous session ended during a call into
+  a plugin (an open breadcrumb in `<app state>/plugins/breadcrumb` without
+  `clean`, Q-PLUGIN-21): `the previous session ended during a call into <id>
+  <version> (<kind> callback); start with --safe-mode, or run `plugin disable
+  <id>`, to start without it`. hefesto-cli prints it and still loads the
+  plugin unless `--no-plugins` or `--safe-mode` is given.
+- `PLUGIN-FAULT-003` (warning): the breadcrumb file could not be created or
+  mapped when the session's first native plugin loaded (the file is opened
+  then, not at startup); the session keeps its breadcrumbs in memory only (a
+  crash is then not attributed at the next launch).
+  A second session started while another holds the file (an exclusive lock
+  that ends with the process) also keeps its breadcrumbs in memory, without
+  this warning, and reports nothing of the other session's open records.
+
+### SCR: script plugins (SCRIPT)
+
+Script plugins run in their own sandboxed Tcl interpreter and call the host
+through the `hefesto::plugin` namespace (`src/sdk/tcl/hefesto-plugin.tcl`),
+which uses the native host table: permission, argument and result refusals
+keep their own groups (`PLUGIN-SEC-001`, `PLUGIN-CMD-002`, `PLUGIN-REG-*`),
+and the Tcl error a refused call raises starts with
+`hefesto::plugin::<command>: <HF_E_* status>` followed by that record's
+code and text.
+
+- `PLUGIN-SCR-001`: a callback raised a Tcl error; the text names the
+  callback (`<prefix>::<command>`, `importer <id>`, `init`, `shutdown`),
+  the message and the entry script with Tcl's line. A command fails
+  (`HF_E_INTERNAL`) and its edits are undone.
+- `PLUGIN-SCR-002`: text `plugin time limit exceeded: <callback> of <id> ran
+  longer than <n> s` (Requirement "Script plugin sandbox"); `catch` cannot
+  absorb it. The limit is `plugins.script.timeLimitSeconds.<id>`, 10 s by
+  default.
+- `PLUGIN-SCR-003`: text `plugin memory limit exceeded: ...` (Requirement
+  "Script plugin memory accounting", Q-PLUGIN-27): the bytes the plugin's
+  callbacks hold through Tcl's allocator passed
+  `plugins.script.memoryLimitMiB.<id>` (512 MiB by default). The call fails
+  at the next command boundary, and once no callback of the plugin runs the
+  interpreter is recreated and the entry script run again.
+- `PLUGIN-SCR-004` (warning): a limit setting outside its range (1-600 s,
+  16-16384 MiB) is clamped to the nearest bound; one that is not a whole
+  number is ignored and the default applies (Q-PLUGIN-55, -56).
+- `PLUGIN-SCR-005`: a `hefesto::plugin::*` call with malformed words: a
+  wrong word count, an unknown option, handle or severity, a number that
+  does not parse, more than 1 000 000 rectangles from `snapshot_paint` (or
+  more than the plugin's memory limit holds at 512 bytes a rectangle, 32 768
+  at the 16 MiB minimum) or more than 16 MiB asked of `istream_read`
+  (Q-PLUGIN-58).
+- `PLUGIN-SCR-006`: the script loader refused the plugin: not of kind
+  `script`, no entry script, or no session (dispatcher, file system) to run
+  it in.
+- `PLUGIN-SCR-007`: a developer-mode reload outside developer mode.
+- `PLUGIN-SCR-008`: the entry script failed again after a memory reset;
+  the plugin answers `HF_E_STATE` until it is reloaded or re-enabled.
+
+### PANEL: plugin panels (PANEL)
+
+Requirement "Panels and views" (design D20; the layout of a panel tree is
+the comment of `src/core/include/hefesto/plugin/panel/tree.hpp`). Each
+refusal text starts with the host function (`register_panel`, `panel_set`).
+
+- `PLUGIN-PANEL-001`: a malformed panel tree or update (`HF_E_INVALID_ARG`):
+  a node type outside the fixed set (a `canvas` node is refused,
+  Q-PLUGIN-6), an unknown or repeated key, a missing key, a value of the
+  wrong kind, a duplicate node or panel id, a field bound to an undeclared
+  variable or one of another type, a button without an id or whose command
+  uses an undeclared `$name`, a choice value that is not listed, a table row
+  of another width, image bytes that are not `width * height * 4` or not a
+  PNG header, plot series with different x and y counts.
+- `PLUGIN-PANEL-002`: a panel past a cap (`HF_E_LIMIT`): 10 000 nodes, depth
+  32, 100 000 table cells per tree, images of 4096 pixels a side or 16 MiB
+  of PNG, plots of 16 series of 1 000 000 points (design D20), and the caps
+  of Q-PLUGIN-60 (1024 variables, 256 table columns, 256 choice values of
+  64 bytes, 16 000 000 plot points and 64 MiB of images per tree, 4 KiB ids
+  and titles, 64 KiB label text, 1 MiB commands and string variables).
+- `PLUGIN-PANEL-003`: `panel_set` names a panel or variable the plugin has
+  not registered (`HF_E_NOT_FOUND`).
+
+More than 64 panels per plugin, a registration outside `init` or without
+`panel` in the manifest's `provides` answer with the REG group
+(`PLUGIN-REG-004`, `-003`, `-001`).
+
+### OVL: plugin overlays (OVERLAY)
+
+Requirement "Overlays" (design D20; the layout of a dataset is the comment
+of `src/core/include/hefesto/plugin/overlay/dataset.hpp`). Each refusal
+text starts with the host function (`overlay_publish`, `overlay_clear`).
+
+- `PLUGIN-OVL-001`: a malformed dataset (`HF_E_INVALID_ARG`): an unknown
+  kind, key or colour map (the host palette set is `heat` and `diverging`),
+  a missing key or cell, a range that is not finite or has MIN above MAX, a
+  time axis that is empty, not finite or not strictly increasing, an item
+  whose geometry, label or values do not fit its kind or the time axis, an
+  empty id given to `overlay_clear`.
+- `PLUGIN-OVL-002`: a dataset past a cap of Q-PLUGIN-62 (`HF_E_LIMIT`):
+  4 194 304 geometry points (a net counts one), 4096 polygon vertices, 1024
+  time steps, 16 777 216 samples (items times time steps), 4 KiB strings.
+- `PLUGIN-OVL-003`: `overlay_clear` names a dataset the plugin has not
+  published (`HF_E_NOT_FOUND`).
+
+A 65th dataset of one plugin answers `PLUGIN-REG-004` (`HF_E_LIMIT`), and a
+plugin whose manifest does not provide `overlay` gets `PLUGIN-REG-001`
+(`HF_E_UNDECLARED`).
+
 ## Table
 
 <!-- BEGIN DIAGNOSTIC CODES (generated by `hefesto-cli --diagnostic-codes=plugin`) -->
@@ -231,6 +376,9 @@ Registration caps (64 importers, 64 exporters, 4 KiB strings) answer
 | `PLUGIN-DEPR-001` | info | The plugin called a deprecated function (reported once per plugin, function and session, with the replacement). |
 | `PLUGIN-DIAG-001` | warning | A plugin diagnostic whose code is not `<PREFIX>-<WORD>-<nnn>`; the plugin's severity is kept and its code is in the text. |
 | `PLUGIN-DIAG-002` | warning | More than 10 000 diagnostics in one plugin callback; the rest were dropped (the text gives the count). |
+| `PLUGIN-FAULT-001` | warning | A plugin returned HF_E_INTERNAL, or a status outside the documented set, from 5 consecutive callbacks; it is disabled for this session (not stored; `plugin enable` enables it again). |
+| `PLUGIN-FAULT-002` | warning | The previous session ended during a call into a plugin (an open breadcrumb); the text names the plugin, its version and the callback. |
+| `PLUGIN-FAULT-003` | warning | The breadcrumb file could not be mapped; this session keeps its breadcrumbs in memory only. |
 | `PLUGIN-LOAD-001` | error | The plugin's API version is not supported by this Hefesto, or it was built from another provisional header (the text names both versions or build ids); the plugin is not loaded. |
 | `PLUGIN-LOAD-002` | error | hf_plugin_entry returned an error status; the plugin is not loaded. |
 | `PLUGIN-LOAD-003` | error | hf_plugin_entry returned an hf_plugin_api smaller than the API 1.0 size; the plugin is not loaded. |
@@ -246,6 +394,7 @@ Registration caps (64 importers, 64 exporters, 4 KiB strings) answer
 | `PLUGIN-LOAD-014` | error | The plugin set cannot do this in the current state (no plugin runtime, or no state store). |
 | `PLUGIN-LOAD-016` | warning | A plugin was disabled because a plugin it depends on was disabled. |
 | `PLUGIN-LOAD-017` | warning | A development-root plugin was granted its declared permissions without a consent sheet (desktop developer mode, until the consent sheet lands). |
+| `PLUGIN-LOAD-018` | error | A script plugin cannot load: this host has no script-plugin support (no script factory); the plugin is `failed`. |
 | `PLUGIN-LOAD-101` | error | A native plugin library is malformed, truncated or not a supported ELF or Mach-O library. |
 | `PLUGIN-LOAD-102` | error | A native plugin library could not be mapped; the text gives the system's reason. |
 | `PLUGIN-LOAD-103` | error | A native plugin library exports no hf_plugin_entry. |
@@ -255,15 +404,36 @@ Registration caps (64 importers, 64 exporters, 4 KiB strings) answer
 | `PLUGIN-MAN-001` | error | The plugin manifest's schema is newer than this Hefesto supports. |
 | `PLUGIN-MAN-002` | error | The plugin manifest is invalid: a missing key, a wrong type, a broken rule or an input cap; the text names the key. |
 | `PLUGIN-MAN-003` | warning | The plugin manifest has a top-level key this Hefesto does not know; it is ignored. |
+| `PLUGIN-OVL-001` | error | A malformed plugin overlay dataset: unknown kind, key or colour map, wrong value kind, missing key, bad range, geometry or time axis (HF_E_INVALID_ARG). |
+| `PLUGIN-OVL-002` | error | A plugin overlay dataset past a cap: items, polygon vertices, time steps, samples, strings (HF_E_LIMIT). |
+| `PLUGIN-OVL-003` | error | overlay_clear names a dataset the plugin has not published (HF_E_NOT_FOUND). |
+| `PLUGIN-PANEL-001` | error | A malformed plugin panel tree or panel update: unknown node or key, wrong value kind, missing key, duplicate id, undeclared or mistyped variable, unreadable image header (HF_E_INVALID_ARG). |
+| `PLUGIN-PANEL-002` | error | A plugin panel past a cap: nodes, depth, table cells, image size, plot series or points, variables, strings (HF_E_LIMIT). |
+| `PLUGIN-PANEL-003` | error | A panel update names a panel or variable the plugin has not registered (HF_E_NOT_FOUND). |
+| `PLUGIN-PERF-001` | warning | A plugin callback ran longer than 2 s on the command thread or the UI thread; the text names the plugin, the callback and the time (move long work to a task). |
 | `PLUGIN-REG-001` | error | A registration of an extension kind the manifest does not declare (HF_E_UNDECLARED). |
 | `PLUGIN-REG-002` | error | A command name or prefix that breaks the naming rules. |
 | `PLUGIN-REG-003` | error | A registration outside init (HF_E_STATE). |
 | `PLUGIN-REG-004` | error | A registration past a cap: registrations per kind, schema arguments, enum values, descriptor strings (HF_E_LIMIT). |
 | `PLUGIN-REG-005` | error | A malformed descriptor or string from a plugin: struct_size too small, invalid UTF-8, an embedded NUL, a null pointer with a length (HF_E_INVALID_ARG). |
+| `PLUGIN-SCR-001` | error | A script plugin callback (init, a command, an importer, an exporter or shutdown) raised a Tcl error; the text names the callback, the entry script and the line. |
+| `PLUGIN-SCR-002` | error | A script plugin callback ran longer than its time limit (10 s by default) and was interrupted: plugin time limit exceeded. |
+| `PLUGIN-SCR-003` | error | A script plugin held more than its memory limit through Tcl's allocator: plugin memory limit exceeded; the interpreter is recreated and init runs again. |
+| `PLUGIN-SCR-004` | warning | A plugins.script.timeLimitSeconds.<id> or plugins.script.memoryLimitMiB.<id> value outside its range was clamped, or one that is not a whole number was ignored. |
+| `PLUGIN-SCR-005` | error | A hefesto::plugin call with malformed words: a wrong word count, an unknown option, handle or severity, a bad number, or a result past its cap. |
+| `PLUGIN-SCR-006` | error | A script plugin cannot be loaded: it is not a script plugin, it names no entry script, or no session is attached to run it in. |
+| `PLUGIN-SCR-007` | error | A developer-mode reload of a script plugin was asked outside developer mode. |
+| `PLUGIN-SCR-008` | error | A script plugin's init failed again after a memory reset; it answers no call until it is reloaded or re-enabled. |
 | `PLUGIN-SEC-001` | error | A host call or command needs a permission the plugin was not granted, or is denied to plugins (HF_E_PERMISSION; the text names plugin, function and permission). |
 | `PLUGIN-SEC-002` | error | The plugin state file state.json cannot be read or written: too large, malformed or of an unknown schema. |
 | `PLUGIN-SEC-003` | error | A file-writing command run by a plugin targets a path outside the project folder, or its output path cannot be determined (HF_E_PERMISSION). |
 | `PLUGIN-SEC-004` | error | A plugin from a development root declares a permission that --yes-permissions does not list; the plugin is not loaded. |
 | `PLUGIN-SEC-005` | error | Internal error: a command classified read changed the design when a plugin ran it; it was rolled back (the command is misclassified). |
 | `PLUGIN-SEC-006` | error | A permission string that is not in the permission table, or a malformed network host. |
+| `PLUGIN-THR-001` | error | A command a plugin posted with post_command did not run, or failed, when the command thread reached it; the text names the command and the reason. |
+| `PLUGIN-THR-002` | error | post_command refused: 10 000 posted commands of this plugin are already waiting (HF_E_LIMIT). |
+| `PLUGIN-THR-003` | error | submit_task refused: 64 tasks of this plugin are already queued or running (HF_E_LIMIT). |
+| `PLUGIN-THR-004` | info | Posted commands of a plugin that was disabled, or of a session that ended, were dropped; the text gives the count. |
+| `PLUGIN-THR-005` | error | task_progress or task_cancelled was given a task that is not running for this plugin, or a progress fraction outside 0 to 1 (HF_E_INVALID_ARG). |
+| `PLUGIN-THR-006` | error | A plugin task returned an error status other than HF_E_CANCELLED. |
 <!-- END DIAGNOSTIC CODES -->

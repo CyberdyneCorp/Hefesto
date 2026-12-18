@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <string>
 
 #include "hefesto/diag/codes.hpp"
@@ -118,9 +119,13 @@ const hf_host_api& make_host_table(PluginSlot& slot, const HostVersion& host) {
   fill_version(api, host);
 #define HEFESTO_PLUGIN_HOST_FN_TRAMPOLINE(index, member) \
   api.member = &Trampoline<index, decltype(hf_host_api::member)>::call;
+  HEFESTO_PLUGIN_ALLOW_DEPRECATED_BEGIN
   HEFESTO_PLUGIN_HOST_FUNCTIONS(HEFESTO_PLUGIN_HOST_FN_TRAMPOLINE)
+  HEFESTO_PLUGIN_ALLOW_DEPRECATED_END
 #undef HEFESTO_PLUGIN_HOST_FN_TRAMPOLINE
-  slot.host_api = api;
+  // memcpy, not `=`: the implicit copy assignment names the deprecated
+  // test_deprecated member, which clang reports at the struct.
+  std::memcpy(&slot.host_api, &api, sizeof api);
   return slot.host_api;
 }
 

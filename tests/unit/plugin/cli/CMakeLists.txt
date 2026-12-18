@@ -47,6 +47,26 @@ function(_hefesto_plugin_fixture_test_host)
 endfunction()
 cmake_language(DEFER DIRECTORY "${PROJECT_SOURCE_DIR}" CALL _hefesto_plugin_fixture_test_host)
 
+# Round 2 (RUNTIME, tasks 3.5, 10.7, 12.1-12.3): the fault counter, the long-callback timer, post_command,
+# tasks and the deprecation path through a Runtime, with fixtures and the posted-mutation sample as built-ins.
+function(_hefesto_plugin_runtime_test_host)
+  set(_libs plugin_fixture_bad_status_builtin plugin_fixture_slow_builtin plugin_fixture_deprecated_caller_builtin
+            plugin_sample_posted_mutation_builtin)
+  foreach(_l IN LISTS _libs)
+    if(NOT TARGET ${_l})
+      return()
+    endif()
+  endforeach()
+  hefesto_add_unit_test(plugin_runtime_test_host SOURCES "${HEFESTO_PLUGIN_CLI_TEST_DIR}/runtime_host_tests.cpp"
+                        LIBS hefesto::core ${_libs})
+  target_include_directories(plugin_runtime_test_host PRIVATE "${HEFESTO_PLUGIN_CLI_TEST_DIR}/.."
+                                                              "${PROJECT_SOURCE_DIR}/tests/unit/common")
+  target_compile_definitions(plugin_runtime_test_host PRIVATE
+    HEFESTO_PLUGIN_FIXTURE_SOURCE_DIR="${HEFESTO_PLUGIN_CLI_TEST_DIR}/../fixtures"
+    HEFESTO_PLUGIN_SAMPLES_SOURCE_DIR="${PROJECT_SOURCE_DIR}/plugins/samples")
+endfunction()
+cmake_language(DEFER DIRECTORY "${PROJECT_SOURCE_DIR}" CALL _hefesto_plugin_runtime_test_host)
+
 if(NOT TARGET hefesto_cli_lib)
   return()
 endif()
@@ -69,9 +89,18 @@ set_target_properties(plugin_sec06_plugin PROPERTIES
   INSTALL_RPATH "${_origin}"
   SKIP_BUILD_RPATH OFF)
 
-hefesto_add_unit_test(hefesto_plugin_cli_tests SOURCES plugin_cli_tests.cpp LIBS hefesto_cli_lib)
+hefesto_add_unit_test(hefesto_plugin_cli_tests SOURCES plugin_cli_tests.cpp crash_attribution_tests.cpp
+                      LIBS hefesto_cli_lib)
 add_dependencies(hefesto_plugin_cli_tests plugin_sec06_plugin plugin_sec06_geom)
 target_include_directories(hefesto_plugin_cli_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_compile_definitions(hefesto_plugin_cli_tests PRIVATE
   HEFESTO_SEC06_PLUGIN="$<TARGET_FILE:plugin_sec06_plugin>"
   HEFESTO_SEC06_GEOM="$<TARGET_FILE:plugin_sec06_geom>")
+
+# PLUGIN-FLT-01 (task 12.4): a child hefesto-cli crashes inside the crash fixture; the next run reports it.
+if(TARGET plugin_fixture_crash AND TARGET hefesto-cli)
+  add_dependencies(hefesto_plugin_cli_tests hefesto-cli plugin_fixture_crash)
+  target_compile_definitions(hefesto_plugin_cli_tests PRIVATE
+    HEFESTO_CLI_EXE="$<TARGET_FILE:hefesto-cli>"
+    HEFESTO_CRASH_FIXTURE_ROOT="${HEFESTO_PLUGIN_FIXTURE_ROOT}/crash")
+endif()

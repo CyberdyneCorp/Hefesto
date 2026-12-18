@@ -171,3 +171,15 @@ WKWebView in both themes with every D16 state drawn and nothing clipped), record
 |---|---|---|---|
 | Operations | `Operations.dc.html` | first-launch "Privacy and updates" sheet over the main window; Settings > Privacy (crash-report mode, local crash report list with Show and Delete, Delete All, usage statistics with View Pending Data and Delete Queued Data, Preview) and its administrator-locked state; the preview sheet with the exact bytes (crash report, usage statistics, update check); next-launch "Hefesto quit unexpectedly" dialog; Settings > Updates; update available, downloading, ready to restart, tampered-update error, the `.deb` notice; system-requirement message with one and several items and the below-recommendation notice; the console echo | none yet |
 | Onboarding | `Onboarding.dc.html` | New Project wizard (Template cards per PDK, PDK with Install, Location with the invalid-name and folder-not-empty errors, Settings, Review with the command line, creating, failure); File > New Project… and the Welcome window entries (New Project…, Open Example…, Tutorials); Help > Command Reference browser; tutorial panel (step with hint, failed check explained, completed); the console echo | none yet |
+
+## M13 plugins board
+
+Design D18 of `openspec/changes/m13-plugins` (task 17.1; Q-PLUGIN-23). Drawn in round 2 in the M2–M4/M10/M11 board format
+(shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); the file has a second root that repeats every
+state in the light theme. Signed off 2026-12-15 by delegation under the user's rule of 2026-12-04 (checked in a 1440 px
+WKWebView in both themes, every D18 state drawn, nothing clipped), recorded in `docs/design/m13-plugins-ui-conformance.md`.
+`canvas.json` places it in its own band at y 60000, below every M10, M11 and M13 board. No PNG renders yet. iPadOS screens are M14.
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Plugins | `Plugins.dc.html` | Plugin Manager from Options > Plugins…: Installed tab (active, dependency, update available, unsigned, disabled, faulted rows; details with permissions, extension points, commands, dependencies and the native-plugin statement; Disable, Revoke Permissions, Check for Update, Uninstall…), Catalogs tab (official catalog disabled, verified local catalog, PLUGIN-CAT-001 signature failure, entries, Add Catalog…, Check Now, automatic checks), Developer tab (developer mode, extra roots, Reload Script Plugins, script limits); consent sheets for `publisher`/native, `unsigned`/script (warning-styled `process.exec` and unlisted `network:` host) and `hefesto`/built-in; update consent with a new permission and a changed key; post-crash prompt; developer-mode status-bar segment; safe-mode banner; a plugin panel docked beside the DRC panel with every node type | none yet |

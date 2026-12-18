@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-DB-01",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the check's rectangle list equals the paint before the edit",
+    "the command thread's edit is visible to a snapshot taken after it"
+  ],
+  "replayed_by": "tests/unit/plugin/snapshot/snapshot_test.cpp 'Snapshot isolation'; background part tests/unit/plugin/thread/threads_test.cpp 'A worker keeps reading its snapshot while the command thread edits'",
+  "requirements": [
+    "Layout access"
+  ]
+}

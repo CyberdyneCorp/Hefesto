@@ -10,3 +10,9 @@
 add_executable(hefesto-bench-plugin-paint paint_enum.cpp)
 target_link_libraries(hefesto-bench-plugin-paint PRIVATE hefesto::core hefesto::plugin_abi)
 hefesto_set_warnings(hefesto-bench-plugin-paint)
+
+# hefesto-bench-plugin-breadcrumb: one breadcrumb open+close per callback, <= 50 ns (task 12.4, design D23);
+#   build/<preset>/bench/plugin/hefesto-bench-plugin-breadcrumb [--calls N] [--gate]
+add_executable(hefesto-bench-plugin-breadcrumb breadcrumb_write.cpp)
+target_link_libraries(hefesto-bench-plugin-breadcrumb PRIVATE hefesto::core)
+hefesto_set_warnings(hefesto-bench-plugin-breadcrumb)
