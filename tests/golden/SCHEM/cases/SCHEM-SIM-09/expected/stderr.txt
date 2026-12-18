@@ -1,3 +1,0 @@
-Raw file data read: /work/out/sim09.raw
-points=1, vars=3, datasets=1 sim_type=op
-free_rawfile(): clearing data
