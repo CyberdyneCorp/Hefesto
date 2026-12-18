@@ -38,7 +38,8 @@ std::vector<Tile> tile_grid(const db::Rect& extent, db::Coord tile, Clamp clamp)
   const db::Coord xlimit = clamp == Clamp::reference ? width : extent.x1;
   const db::Coord ylimit = clamp == Clamp::reference ? height : extent.y1;
   std::vector<Tile> out;
-  out.reserve(static_cast<std::size_t>(xtiles * ytiles));
+  const std::size_t count = xtiles * ytiles;  // no cast: std::uint64_t is std::size_t on LP64 Linux (-Wuseless-cast)
+  out.reserve(count);
   for (std::uint64_t y = 0; y < ytiles; ++y) {
     for (std::uint64_t x = 0; x < xtiles; ++x) {
       const db::Coord xlo = extent.x0 + static_cast<db::Coord>(x) * tile;
