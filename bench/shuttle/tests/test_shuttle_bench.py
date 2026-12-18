@@ -96,15 +96,45 @@ class GateTest(unittest.TestCase):
 
 class BenchTest(unittest.TestCase):
     def test_scripts_name_every_workload(self):
-        every = BENCH.scripts(Path("/tech"), Path("/work"))
+        every = BENCH.scripts(Path("/work"))
         self.assertEqual(tuple(every), BENCH.WORKLOADS)
         for name, items in every.items():
             self.assertEqual(items[0].name, "base", name)
             for item in items:
-                self.assertTrue(item.text.startswith("tech load /tech/sky130A.tech -noprompt\n"), name)
+                self.assertTrue(item.text.startswith("tech load sky130A.tech -noprompt\n"), name)
+        exports = [item for items in every.values() for item in items if "shuttle export" in item.text]
+        self.assertTrue(exports and all(item.expect for item in exports))
         self.assertIn("shuttle export tinytapeout-sky130A /work/tt-out -top tt_um_bench -slot 1x1",
                       every["tt-export"][2].text)
         self.assertIn("-zip /work/big.zip", every["zip"][1].text)
+
+    def test_technology_is_staged_beside_the_scripts(self):
+        # Regression (perf run 50035500656): `tech load <absolute path>` did not find sky130A.tech's
+        # included part files, so every workload ran without a GDS style and measured nothing.
+        with tempfile.TemporaryDirectory() as tmp:
+            tech, work = Path(tmp) / "tech", Path(tmp) / "work"
+            tech.mkdir()
+            work.mkdir()
+            for name in ("sky130A.tech", "sky130A-cifout.tech", "README"):
+                (tech / name).write_text(name)
+            BENCH.stage_tech(tech, work)
+            self.assertEqual(sorted(p.name for p in work.iterdir()), ["sky130A-cifout.tech", "sky130A.tech"])
+
+    def test_missing_output_fails_the_script(self):
+        # Regression (perf run 50035500656): a script that exits 0 without writing its file is a failure.
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "made").write_text("x")
+            items = [BENCH.Script("base", ""), BENCH.Script("ok", "", "made"), BENCH.Script("bad", "", "absent")]
+            args = type("Args", (), {"hefesto_cli": "cli", "repeat": 1, "callgrind": False})()
+            original = BENCH.best_of
+            BENCH.best_of = lambda *_: {"s": 0.0, "peak_rss": 0, "status": 0}
+            try:
+                rows = BENCH.run_workload("w", items, args, work)
+            finally:
+                BENCH.best_of = original
+            self.assertEqual([rows[n]["status"] for n in ("base", "ok", "bad")], [0, 0, BENCH.MISSING_OUTPUT])
+            self.assertEqual(rows["bad"]["missing"], "absent")
 
     def test_callgrind_total(self):
         with tempfile.TemporaryDirectory() as tmp:

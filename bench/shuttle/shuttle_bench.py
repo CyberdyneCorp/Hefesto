@@ -41,6 +41,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,7 @@ WORKLOADS = ("tt-export", "cf-export", "hash", "zip", "validate", "profiles")
 class Script:
     name: str
     text: str
+    expect: str = ""  # a path relative to the work directory the script must write, or ""
 
 
 def pdk_version() -> str:
@@ -79,8 +81,16 @@ def tech_dir(pdk_root: Path) -> Path:
     return tech
 
 
-def preamble(tech: Path) -> str:
-    return f"tech load {tech / 'sky130A.tech'} -noprompt\ndrc off\n"
+def stage_tech(tech: Path, work: Path) -> None:
+    """Copies every *.tech file into `work`: sky130A.tech `include`s its part files (-cifout, -cifin, -drc,
+    -extract) by name, so it is loaded by name from the script's directory, as the DRC bench does. Loaded by
+    its absolute path, the includes are not found and every later command runs without a CIF/GDS style."""
+    for path in tech.glob("*.tech"):
+        shutil.copy(path, work / path.name)
+
+
+def preamble() -> str:
+    return "tech load sky130A.tech -noprompt\ndrc off\n"
 
 
 def tt_layout() -> str:
@@ -146,23 +156,26 @@ def tt_export(out: str, project: str, extra: str = "") -> str:
     return f"shuttle export tinytapeout-sky130A {out} -top tt_um_bench -slot 1x1 -project {project}{extra}\n"
 
 
-def scripts(tech: Path, work: Path) -> dict[str, list[Script]]:
-    """Per workload: the base script first, then its op scripts."""
-    pre = preamble(tech)
+def scripts(work: Path) -> dict[str, list[Script]]:
+    """Per workload: the base script first, then its op scripts (each with the file it must write)."""
+    pre = preamble()
     tt, cf = pre + tt_layout(), pre + cf_layout()
     small, big = work / "proj-small", work / "proj-big"
     return {
-        "tt-export": [Script("base", tt), Script("views", tt + "gds write tt_views.gds\nlef write tt_um_bench\n"),
-                      Script("export", tt + tt_export(str(work / "tt-out"), str(small)))],
+        "tt-export": [Script("base", tt), Script("views", tt + "gds write tt_views.gds\nlef write tt_um_bench\n", "tt_views.gds"),
+                      Script("export", tt + tt_export(str(work / "tt-out"), str(small)), "tt-out/MANIFEST.sha256")],
         "cf-export": [Script("base", cf),
-                      Script("views", cf + "gds write cf_views.gds\nlef write user_project_wrapper\ndef write\n"),
-                      Script("gds", cf + "gds write cf_gds.gds\n"),
+                      Script("views", cf + "gds write cf_views.gds\nlef write user_project_wrapper\ndef write\n",
+                             "cf_views.gds"),
+                      Script("gds", cf + "gds write cf_gds.gds\n", "cf_gds.gds"),
                       Script("export", cf + f"shuttle export chipfoundry-caravel {work / 'cf-out'} "
-                                            f"-top user_project_wrapper -project {work / 'proj-cf'}\n")],
-        "hash": [Script("base", tt + tt_export(str(work / "hash-small"), str(small))),
-                 Script("big", tt + tt_export(str(work / "hash-big"), str(big)))],
-        "zip": [Script("base", tt + tt_export(str(work / "zip-plain"), str(big))),
-                Script("zip", tt + tt_export(str(work / "zip-zip"), str(big), f" -zip {work / 'big.zip'}"))],
+                                            f"-top user_project_wrapper -project {work / 'proj-cf'}\n",
+                             "cf-out/MANIFEST.sha256")],
+        "hash": [Script("base", tt + tt_export(str(work / "hash-small"), str(small)), "hash-small/MANIFEST.sha256"),
+                 Script("big", tt + tt_export(str(work / "hash-big"), str(big)), "hash-big/MANIFEST.sha256")],
+        "zip": [Script("base", tt + tt_export(str(work / "zip-plain"), str(big)), "zip-plain/MANIFEST.sha256"),
+                Script("zip", tt + tt_export(str(work / "zip-zip"), str(big), f" -zip {work / 'big.zip'}"),
+                       "big.zip")],
         "validate": [Script("base", pre),
                      Script("validate", pre + f"shuttle validate tinytapeout-sky130A {work / 'tt-out'}\n")],
         "profiles": [Script("base", pre), Script("profiles", pre + "shuttle profiles\n")],
@@ -213,12 +226,18 @@ def best_of(cli: str, script: Path, cwd: Path, repeat: int, callgrind: bool) -> 
     return row
 
 
+MISSING_OUTPUT = 3  # the status recorded when a script exited cleanly without writing its file
+
+
 def run_workload(name: str, items: list[Script], args: argparse.Namespace, work: Path) -> dict:
     results = {}
     for item in items:
         path = work / f"{name}.{item.name}.tcl"
         path.write_text(item.text + QUIT, encoding="utf-8")
         results[item.name] = best_of(args.hefesto_cli, path, work, args.repeat, args.callgrind)
+        if item.expect and not (work / item.expect).exists():
+            results[item.name]["status"] = MISSING_OUTPUT
+            results[item.name]["missing"] = item.expect
         print(f"{name}.{item.name}: {results[item.name]}", flush=True)
     return results
 
@@ -257,7 +276,8 @@ def main(argv: list[str]) -> int:
         write_project(work / "proj-small", big=False)
         write_project(work / "proj-big", big=True)
         write_cf_project(work / "proj-cf")
-        every = scripts(tech, work)
+        stage_tech(tech, work)
+        every = scripts(work)
         results = {name: run_workload(name, every[name], args, work) for name in (args.workload or WORKLOADS)}
     failed = [f"{w}.{s}" for w, rows in results.items() for s, r in rows.items() if r["status"] not in (0, 1)]
     report = {**machine(), "machine_name": args.machine_name, "repeat": args.repeat, "big_file_bytes": BIG_FILE_BYTES,
