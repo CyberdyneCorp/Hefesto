@@ -48,6 +48,8 @@ What is particular to this change:
 
 R1 starts at once. Tasks whose verification replays a golden wait for its gate; their unit tests (on hand-made fixtures) do not. If G1-LL lands early, R3 may merge into R2.
 
+As landed: G1-LL landed in round 1, so the R2 and R3 core work (CONFIG, RUN, RESULTS, MIXED) landed together in round 2 (PR #186). Round 3 (2026-12-15) holds what remains of R3 and R4, in four workstreams: **core** (task 5.3's supply maps on instance rename and delete through a new hook H6, 12.1 extraction with blocks, 14.3 `fuzz_digital_commands`, 16.3 `CORE-NOTIMPL-012` retirement), **shell** (10.4 progress view, 13.3 Logs, Violations and Compare tabs, 13.4 Export Macro dialog and the LVS evidence line, the remaining Raven screens of 7.2 and 7.3), **perflive** (6.5 live cases DF-RUN-15 and DF-MS-09, 15.1 `digital-bench`, 14.4 fuzz runs) and **docs** (16.1, 16.2, 16.4, the 16.5 note). Rows raised by round 3 take Q-DIGITAL-97..104 (core), -105..112 (shell) and -113..118 (perflive). The manual runs on Linux and macOS and the M3 Pro rows of D18 stay the user's items.
+
 ### D2. Licence boundary
 
 - **LibreLane** (Apache-2.0): never bundled or linked. Hefesto ports nothing from it; the readers follow the formats as the specs describe them. The bundled variable catalogue and step lists (`assets/digital/`) are data extracted in CI from LibreLane's variable and flow definitions, with a `THIRD_PARTY_NOTICES.md` row naming LibreLane, its commit and Apache-2.0.
@@ -104,6 +106,8 @@ Tests live in `tests/unit/digital/` (owned by the workstream of the module teste
 | H3 edit refusal text | the `no_edit` refusal in `db`/`editor` | when the cell has `HEFESTO_BLOCK`, name the block in the diagnostic |
 | H4 GDS write check | `gds/write` prepare | a pre-write validator list; the digital validator refuses while an abstract-only block is in the written hierarchy (Q-DIGITAL-5) |
 | H5 DRC supplementary findings | `drc` results | a supplementary-finding provider list merged into DRC results as warnings; the digital provider reports halo intrusions |
+| H6 instance rename/delete observer (round 3) | `db/hierarchy` (`rename_use`, `remove_use`), `cell/mag_reader` (end of a `.mag` read); list in `db/use_observer` | an observer list (empty by default) called after a use is renamed or removed and after a cell's `.mag` read; the digital supply observer moves or drops the `HEFESTO_BLOCK_SUPPLY` entry in the same undo group (through the parent's undo recorder, both magic-compat modes) and prunes stale entries at load with an information note (Q-DIGITAL-15, -102) |
+| H7 bulk use removal (round 3 integration) | `db/hierarchy` (`remove_use`, new `remove_all_uses`), `db/cell` (`CellDef::erase_indexed_use`) | `erase_indexed_use` searches the use list from the back and `remove_use` erases the first match in the child's instance list (same lists, same order); `remove_all_uses` removes every use of a cell newest first with each use's undo record, id and index, filters each child's instance list once before any use is destroyed, and calls H6 once every use is gone. Clearing n uses becomes linear (D18 switch to abstract); `clear_cell` in `digital/block/rep` calls it. Not additive: it changes existing db internals, so it needs the MODEL owner's review (requested on PR #197) |
 
 **Parallel efforts and shared files.** Running at the same time: the M13 fill round (PR #168, `src/core/**/tapeout/**`), and the other M13 tapeout changes. This change touches none of `tapeout/`; it only includes `hefesto/tapeout/signoff/klayout/klayout.hpp` for `read_lyrdb` (Q-DIGITAL-30).
 
@@ -299,6 +303,8 @@ Fuzz targets, 10 minutes each in the nightly job with no crash, leak or timeout:
 
 A gate that is not met blocks the exit; recording a baseline does not waive it. M1 Mac and iPad numbers are recorded, not gated.
 
+`gds write` of the top meets its gate through the GDS writer itself (round 3): a vendor GDS is read once per write and its structures are copied from memory, and the child traversal and subtree load do constant work per repeated placement (tasks.md 15.2). The gate, its reference and its statistic are unchanged.
+
 ### D19. Diagnostic codes
 
 Unimplemented paths answer `CORE-NOTIMPL-012` (the next free code at plan time; SCAFFOLD re-checks and takes the next free one if another change took it), retired at this change's exit. Codes raised by a Q-DIGITAL row take that row's number in their group; the others are numbered from 001:
@@ -351,7 +357,7 @@ Additive: a new area, new commands, new properties (`HEFESTO_BLOCK`, `HEFESTO_BL
 
 ## Open Questions
 
-None. Every question these capabilities cite is resolved (Q-DIGITAL-1..35).
+None. Every question these capabilities cite is resolved (Q-DIGITAL-1..35). Later rounds raised and resolved Q-DIGITAL-36..94 (`docs/decisions/m10-digital-flow-decision-table.md`); the 2026-12-15 scan found no row left proposed. Round 3 raised and approved Q-DIGITAL-97..118 on 2026-12-15 (104, 111 and 112 unused).
 
 ## Decisions this design depends on
 

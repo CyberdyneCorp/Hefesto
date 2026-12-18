@@ -259,6 +259,15 @@ target_sources(hefesto_shell_desktop PRIVATE
 # core adapters of the configuration and results services.
 target_sources(hefesto_shell_desktop PRIVATE
   src/digital_flow_core_service.cpp)
+# M10 R3 (openspec/changes/m10-digital-flow tasks 10.4, 13.3, 13.4, SHELL): the RUN
+# adapter, the Logs/Violations/Compare and Export Macro view models and their
+# adapters, and the flow and results screens.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/digital_export_core_service.cpp
+  src/digital_export_model.cpp
+  src/digital_flow_run_service.cpp
+  src/digital_flow_screens.cpp
+  src/digital_run_detail_model.cpp)
 # M13 operations (openspec/changes/m13-operations tasks 15.1-15.3, SHELL): the
 # first-launch Privacy and updates sheet and the network gate, Settings >
 # Privacy & Updates with the preview sheet, the New Project wizard, and their

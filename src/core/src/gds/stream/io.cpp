@@ -43,17 +43,17 @@ class FileSink final : public ByteSink {
 }  // namespace
 
 diag::Outcome<std::size_t> MemorySource::read(std::span<std::byte> out) {
-  const std::uint64_t left = offset_ < bytes_.size() ? bytes_.size() - offset_ : 0;
+  const std::uint64_t left = offset_ < view_.size() ? view_.size() - offset_ : 0;
   const std::size_t count = static_cast<std::size_t>(std::min<std::uint64_t>(left, out.size()));
-  std::copy_n(bytes_.begin() + static_cast<std::ptrdiff_t>(offset_), count, out.begin());
+  std::copy_n(view_.begin() + static_cast<std::ptrdiff_t>(offset_), count, out.begin());
   offset_ += count;
   return count;
 }
 
 diag::Status MemorySource::seek(std::uint64_t offset) {
-  if (offset > bytes_.size()) {
+  if (offset > view_.size()) {
     return diag::make("GDS-STREAM-003", "Seek to byte " + std::to_string(offset) +
-                                            " is past the end of the GDS stream (" + std::to_string(bytes_.size()) +
+                                            " is past the end of the GDS stream (" + std::to_string(view_.size()) +
                                             " bytes).");
   }
   offset_ = offset;
@@ -70,13 +70,14 @@ diag::Outcome<std::unique_ptr<ByteSource>> open_source(platform::FileSystem& fs,
   if (!text.ok()) {
     return text.error();
   }
+  if (!is_gzip(std::as_bytes(std::span{text.value()}))) {
+    // A plain file is read in place: no second copy of a large vendor GDS.
+    return std::unique_ptr<ByteSource>{MemorySource::from_text(std::move(text.value()))};
+  }
   std::vector<std::byte> bytes(text.value().size());
   std::copy_n(reinterpret_cast<const std::byte*>(text.value().data()), bytes.size(), bytes.begin());
   text = std::string{};  // release the copy before inflating
-  if (is_gzip(bytes)) {
-    return make_gzip_source(std::move(bytes));
-  }
-  return std::unique_ptr<ByteSource>{std::make_unique<MemorySource>(std::move(bytes))};
+  return make_gzip_source(std::move(bytes));
 }
 
 diag::Outcome<std::unique_ptr<ByteSink>> open_sink(platform::FileSystem& fs, const platform::Path& path,

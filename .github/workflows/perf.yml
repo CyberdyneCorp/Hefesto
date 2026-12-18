@@ -165,6 +165,9 @@ on:
       - src/core/include/hefesto/mcp/**
       - src/core/src/mcp/**
       - bench/mcp/**
+      - src/core/include/hefesto/digital/**
+      - src/core/src/digital/**
+      - bench/digital/**
       - .github/workflows/perf.yml
   pull_request:
     paths:
@@ -230,6 +233,9 @@ on:
       - src/core/include/hefesto/mcp/**
       - src/core/src/mcp/**
       - bench/mcp/**
+      - src/core/include/hefesto/digital/**
+      - src/core/src/digital/**
+      - bench/digital/**
       - .github/workflows/perf.yml
   schedule:
     - cron: "41 3 * * 2"
@@ -2478,5 +2484,185 @@ jobs:
         with:
           name: mcp-bench
           path: mcp-bench
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # The digital-flow workloads (openspec/changes/m10-digital-flow design D18, tasks 15.1, 15.2): a GCC 14 Release
+  # build (debug info, frame pointers) of hefesto-cli and bench/digital/hefesto-bench-digital (added through
+  # bench/digital/enable.cmake) runs bench/digital/digital_bench.py over generated inputs (generate.py; the 200 MiB
+  # synthetic block, 1 M metrics, 1 M DRC boxes, 100 k antenna violations, a 300 MiB flow.log, 1,000 runs; never
+  # committed): spm and large-block import, representation switch, project open with 20 blocks, supply and halo
+  # check with 50 instances, the parsers, the log viewer, mapping, the runs list and the run watcher against the
+  # fake librelane. `gds write` of a top with the large block runs under callgrind with hefesto-cli and Magic 8.3.694
+  # (reference image), op minus base. bench/digital/digital_gate.py checks bench/digital/gates.json (the import rows
+  # gate on the M3 Pro only, D18) and the instruction gate (Magic's count, then bench/digital/baseline.json + 2 %),
+  # and writes this run's record into the artifact's baseline.json. Artifact "digital-bench". The job selects
+  # itself on pull requests (digital paths, bench/digital, the fake librelane, this workflow), so `plan` is unchanged.
+  digital-bench:
+    name: Digital flow workloads and gds write gate (m10-digital-flow D18)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Select
+        id: select
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = "pull_request" ]; then
+            run=false
+            if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq \
+              '^(src/core/(include/hefesto|src)/digital/|bench/digital/|tools/golden/fake_librelane/|\.github/workflows/perf\.yml)'; then
+              run=true
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "::notice::digital-bench: $run"
+
+      - uses: actions/setup-python@v5
+        if: steps.select.outputs.run == 'true'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install CMake, Ninja, the OpenSSL headers and valgrind
+        if: steps.select.outputs.run == 'true'
+        run: |
+          python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libssl-dev valgrind
+
+      - name: Unit tests of the bench scripts
+        if: steps.select.outputs.run == 'true'
+        run: python3 -m unittest discover -s bench/digital/tests -v
+
+      - name: Cache keys of the reference data
+        if: steps.select.outputs.run == 'true'
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        if: steps.select.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - uses: actions/cache/restore@v4
+        if: steps.select.outputs.run == 'true'
+        with:
+          path: .cache/deps
+          key: deps-perf-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-perf-
+
+      - name: Build hefesto-cli and the digital benchmark, GCC 14 (Release, debug info, frame pointers)
+        if: steps.select.outputs.run == 'true'
+        run: |
+          flags="-g -fno-omit-frame-pointer"
+          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_TESTS=OFF \
+            -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_C_FLAGS="$flags" \
+            -DCMAKE_PROJECT_Hefesto_INCLUDE="$PWD/bench/digital/enable.cmake"
+          cmake --build --preset linux-release --target hefesto-cli hefesto-bench-digital
+
+      - name: Fetch or verify sky130
+        if: steps.select.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
+
+      - name: Workloads (generated inputs, D18 sizes)
+        if: steps.select.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 90
+        run: |
+          mkdir -p digital-bench
+          df -h . | tee digital-bench/disk.txt
+          status=0
+          python3 bench/digital/digital_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli \
+            --bench build/linux-release/bench/digital/hefesto-bench-digital --pdk-root .cache/pdks --machine runner \
+            --emit-gds-write digital-profile --json digital-bench/digital-bench.json 2>&1 \
+            | tee digital-bench/workloads.txt || status=$?
+          {
+            echo "## Digital flow workloads"
+            echo
+            echo "Runner: $(nproc) CPUs, $(lscpu | sed -n 's/^Model name: *//p'); commit $(git rev-parse --short HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Build the reference-tool image (Magic)
+        if: always() && steps.select.outputs.run == 'true'
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+
+      - name: callgrind, gds write base and op (Hefesto GCC build)
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 90
+        run: |
+          cd digital-profile
+          pids=()
+          for kind in base op; do
+            valgrind --tool=callgrind --callgrind-out-file="../digital-bench/callgrind.hefesto.gdswrite.$kind" \
+              ../build/linux-release/src/cli/hefesto-cli --no-log --magic -dnull -noconsole \
+              "gdswrite-hefesto-$kind.tcl" > "../digital-bench/hefesto.gdswrite.$kind.log" 2>&1 &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+
+      - name: callgrind, gds write base and op (Magic)
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 90
+        run: |
+          cd digital-profile
+          # magic is a wrapper script: trace into the Tcl interpreter it starts, keep the largest profile.
+          docker run --rm -v "$PWD:/work" -v "$PWD/../digital-bench:/out" -w /work hefesto-golden:ci bash -c '
+              status=0
+              { apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends valgrind; } \
+                > /dev/null 2>&1 || status=1
+              pids=()
+              for kind in base op; do
+                (
+                  dir="/tmp/cg.$kind"
+                  mkdir -p "$dir"
+                  valgrind --tool=callgrind --trace-children=yes --callgrind-out-file="$dir/out.%p" \
+                    magic -dnull -noconsole "gdswrite-magic-$kind.tcl" > "/out/magic.gdswrite.$kind.log" 2>&1
+                  cp "$(ls -S "$dir"/out.* | head -1)" "/out/callgrind.magic.gdswrite.$kind"
+                ) &
+                pids+=("$!")
+              done
+              for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+              chmod -R a+rwX /out
+              exit $status'
+
+      - name: Instructions by function (information)
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        continue-on-error: true
+        run: |
+          cd digital-bench
+          python3 ../bench/drc/callgrind_pass_diff.py callgrind.hefesto.gdswrite.base callgrind.hefesto.gdswrite.op \
+            --top 30 > functions-hefesto-gdswrite.txt
+          grep -h '^cells ' hefesto.gdswrite.*.log magic.gdswrite.*.log > cells.txt || true
+
+      - name: D18 gates
+        if: always() && steps.select.outputs.run == 'true'
+        shell: bash
+        run: |
+          cp bench/digital/baseline.json digital-bench/baseline.json 2>/dev/null || true
+          python3 bench/digital/digital_gate.py digital-bench/digital-bench.json --callgrind digital-bench \
+            --summary "$GITHUB_STEP_SUMMARY" --record "$GITHUB_RUN_ID" --commit "$(git rev-parse --short HEAD)" \
+            --baseline digital-bench/baseline.json
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.select.outputs.run == 'true'
+        with:
+          name: digital-bench
+          path: digital-bench
           if-no-files-found: ignore
           retention-days: 90

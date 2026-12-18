@@ -12,14 +12,18 @@
 
 #include <algorithm>
 #include <array>
+#include <fstream>
 #include <regex>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/paint.hpp"
 #include "hefesto/db/property.hpp"
 #include "hefesto/def/read/read.hpp"
+#include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/editor/editor_state.hpp"
@@ -48,6 +52,36 @@ std::string hash_of(std::string_view data) {
   return sha.finish_hex();
 }
 
+diag::Diagnostic read_error(const platform::Path& path, const std::string& why) {
+  return diag::make(diag::codes::kPlatformRead, "cannot read " + path.generic_string() + why);
+}
+
+// The local file in kAttachmentHashChunk pieces, stopping past `max_bytes`.
+diag::Outcome<std::string> streamed_hash(const platform::Path& path, std::uint64_t max_bytes) {
+  std::ifstream in{path, std::ios::binary};
+  if (!in) {
+    return read_error(path, "");
+  }
+  pdk::Sha256 sha;
+  std::vector<char> chunk(kAttachmentHashChunk);
+  std::uint64_t total = 0;
+  while (in && total <= max_bytes) {
+    in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+    const std::streamsize got = in.gcount();
+    if (got > 0) {
+      sha.update(std::string_view{chunk.data(), static_cast<std::size_t>(got)});
+      total += static_cast<std::uint64_t>(got);
+    }
+  }
+  if (in.bad()) {
+    return read_error(path, ": read error");
+  }
+  if (total > max_bytes) {
+    return read_error(path, ": longer than " + std::to_string(max_bytes) + " bytes");
+  }
+  return sha.finish_hex();
+}
+
 std::optional<diag::Diagnostic> verify_one(BlockStore& store, std::string_view block, const AttachmentInfo& a) {
   platform::FileSystem& fs = store.files();
   const std::uint64_t limit = store.limits().view_file_bytes;
@@ -56,12 +90,12 @@ std::optional<diag::Diagnostic> verify_one(BlockStore& store, std::string_view b
     return diag::make(codes::kAttachmentHash, "Attachment " + a.path + " of block " + std::string{block} +
                                                   " is larger than the view-file limit; its hash was not checked.");
   }
-  const auto data = fs.read_at_most(a.reveal_path, limit);
-  if (!data) {
+  const auto hash = attachment_sha256(fs, a.reveal_path, limit);
+  if (!hash) {
     return diag::make(codes::kAttachmentHash, "Attachment " + a.path + " of block " + std::string{block} +
-                                                  " cannot be read: " + data.error().text);
+                                                  " cannot be read: " + hash.error().text);
   }
-  if (hash_of(data.value()) != a.sha256) {
+  if (hash.value() != a.sha256) {
     return diag::make(codes::kAttachmentHash, "Attachment " + a.path + " of block " + std::string{block} +
                                                   ": its SHA-256 no longer matches the manifest.");
   }
@@ -194,6 +228,18 @@ std::vector<AttachmentInfo> block_attachments(const BlockStore& store, std::stri
     }
   }
   return out;
+}
+
+diag::Outcome<std::string> attachment_sha256(platform::FileSystem& fs, const platform::Path& path,
+                                             std::uint64_t max_bytes) {
+  if (dynamic_cast<platform::LocalFileSystem*>(&fs) != nullptr) {
+    return streamed_hash(path, max_bytes);
+  }
+  const auto data = fs.read_at_most(path, max_bytes);
+  if (!data) {
+    return data.error();
+  }
+  return hash_of(data.value());
 }
 
 std::vector<diag::Diagnostic> verify_block_attachments(BlockStore& store, std::string_view block) {

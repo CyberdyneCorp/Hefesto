@@ -75,14 +75,23 @@ struct BlockSupplyPins {
 
 /// Instance renamed / deleted in `parent`: the property follows in the same
 /// undo step (the caller's command). Nothing when the instance had no entry.
+/// Commands need not call these: the H6 observer (install_supply_hooks)
+/// does the same for every rename and removal.
 [[nodiscard]] diag::Status rename_supply_instance(editor::EditorState& editor, db::CellDef& parent,
                                                   std::string_view old_name, std::string_view new_name);
 [[nodiscard]] diag::Status drop_supply_instance(editor::EditorState& editor, db::CellDef& parent,
                                                 std::string_view instance);
 
-/// At cell load: drops the entries of instances `parent` no longer has and
-/// returns the information note naming them (nullopt when none was stale).
+/// At cell load: drops the entries of instances `parent` no longer has (no
+/// use of that name) and returns the information note naming them (nullopt
+/// when none was stale). The H6 observer runs it after every `.mag` read.
 [[nodiscard]] std::optional<diag::Diagnostic> prune_supply_maps(db::CellDef& parent);
+
+/// Registers the supply maps' hook H6 observer (idempotent): an instance
+/// renamed or removed by any command moves or drops its HEFESTO_BLOCK_SUPPLY
+/// entry in the same undo step, in both magic-compat modes, and a `.mag`
+/// read prunes the entries of missing instances with an information note.
+void install_supply_hooks();
 
 /// PDN_MACRO_CONNECTIONS entries and the DIGITAL-PLACE-031 warnings.
 struct PdnOutput {

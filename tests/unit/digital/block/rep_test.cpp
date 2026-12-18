@@ -367,3 +367,84 @@ TEST_CASE("a halo whose manifest cannot be written is not set",
   CHECK(digital::block_halo(s.editor(), "spm") == "2");
   CHECK(text.find("\"halo\": \"2\"") != std::string::npos);
 }
+
+// Round 3 (tasks.md 4.8, the 4.6 open item): the subcells of a full block
+// carry HEFESTO_BLOCK_OF, so hook H3's refusal names the block instead of
+// the generic read-only text.
+TEST_CASE("Paint into a subcell of a full block names the block",
+          "[cap:digital-flow-block-import][req:Read-only block cells]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    BlockSession s{compat};
+    REQUIRE(s.import_final("spm_final").ok());
+    db::CellDef* cell_a = s.editor().cells.find("cell_a");
+    REQUIRE(cell_a != nullptr);
+    CHECK(property_text(*cell_a, "HEFESTO_BLOCK_OF") == "spm");
+    CHECK(property_text(*s.editor().cells.find("spm"), "HEFESTO_BLOCK_OF").empty());
+    auto& e = s.editor();
+    REQUIRE(e.windows.open_frame(cell_a).ok());
+    e.edit_cell = cell_a;
+    e.edit_root = cell_a;
+    e.box = db::Rect{0, 0, 10, 10};
+    e.box_root = cell_a;
+    const auto r = s.session.run("paint metal1");
+    REQUIRE_FALSE(r.ok());
+    REQUIRE_FALSE(r.diagnostics.empty());
+    CHECK(r.diagnostics.back().code == "DIGITAL-BLOCK-008");
+    CHECK(r.diagnostics.back().text ==
+          "cell_a is a read-only cell of imported block spm; use \"block detach spm <new name>\" for an editable copy.");
+  }
+}
+
+// Round 3 (tasks.md 12.1; Q-DIGITAL-97..99): `block extraction`.
+TEST_CASE("Transistor-level extraction uses the full representation", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  const db::CellDef* spm = s.editor().cells.find("spm");
+  REQUIRE(spm != nullptr);
+  auto r = s.session.run("block extraction spm");
+  REQUIRE(r.ok());
+  CHECK(r.value.to_string() == "abstract");
+  // Shown abstract first: transistor switches it to the full representation.
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  CHECK(property_text(*spm, "LEFview") == "TRUE");
+  r = s.session.run("block extraction spm transistor");
+  INFO((r.diagnostics.empty() ? std::string{} : r.diagnostics.back().text));
+  REQUIRE(r.ok());
+  CHECK(r.value.to_string() == "transistor");
+  CHECK(s.store().find("spm")->active == digital::Representation::full);
+  CHECK(spm->properties().find("LEFview") == nullptr);  // extracted from its full contents
+  CHECK(spm->flags().no_edit);
+  CHECK(read_file(s.project / "blocks" / "spm" / "block.json").find("\"extraction\": \"transistor\"") !=
+        std::string::npos);
+  // The abstract representation always extracts as an abstract black box.
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  CHECK(property_text(*spm, "LEFview") == "TRUE");
+  REQUIRE(s.session.run("block representation spm full").ok());
+  CHECK(spm->properties().find("LEFview") == nullptr);
+  // Back to abstract extraction: LEFview returns with the full representation kept.
+  REQUIRE(s.session.run("block extraction spm abstract").ok());
+  CHECK(property_text(*spm, "LEFview") == "TRUE");
+  CHECK(s.store().find("spm")->active == digital::Representation::full);
+  CHECK(read_file(s.project / "blocks" / "spm" / "block.json").find("extraction") == std::string::npos);
+  CHECK_FALSE(s.session.run("block extraction spm gate").ok());
+  CHECK_FALSE(s.session.run("block extraction nosuch transistor").ok());
+}
+
+TEST_CASE("Transistor-level extraction is refused without a GDS view", REPS) {
+  BlockSession s;
+  const auto source = s.fixture("spm_final");
+  std::filesystem::remove_all(source / "gds");
+  std::filesystem::remove_all(source / "klayout_gds");
+  REQUIRE(s.import_final("spm_final").ok());
+  const auto r = s.session.run("block extraction spm transistor");
+  REQUIRE_FALSE(r.ok());
+  REQUIRE_FALSE(r.diagnostics.empty());
+  CHECK(r.diagnostics.back().code == "DIGITAL-BLOCK-004");
+  CHECK(r.diagnostics.back().severity == hefesto::diag::Severity::error);
+  CHECK(r.diagnostics.back().text.find("no GDS view") != std::string::npos);
+  CHECK(read_file(s.project / "blocks" / "spm" / "block.json").find("extraction") == std::string::npos);
+  const db::CellDef* spm = s.editor().cells.find("spm");
+  REQUIRE(spm != nullptr);
+  CHECK(property_text(*spm, "LEFview") == "TRUE");
+}

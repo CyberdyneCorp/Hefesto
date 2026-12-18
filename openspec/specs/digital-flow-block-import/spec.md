@@ -202,7 +202,7 @@ Compatibility: native
 
 ### Requirement: Read-only block cells
 The cells of an imported block (the top cell and all its subcells) SHALL be read-only:
-- editing commands that would change their paint, labels, subcells or properties SHALL fail with a diagnostic naming the block, and the cells SHALL be unchanged;
+- editing commands that would change their paint, labels, subcells or properties SHALL fail with a diagnostic naming the block, and the cells SHALL be unchanged; a subcell of a full representation SHALL carry the property `HEFESTO_BLOCK_OF` naming the block it was read with (the first one, for a subcell shared by identical blocks), so that the diagnostic names the block for its subcells too (Q-DIGITAL-100);
 - they SHALL NOT be queued for DRC when loaded, as specified for read-only cells by capability `gds-read`;
 - writing GDS that contains a full-representation block SHALL copy the block's original GDS structure bytes (capability `gds-write`);
 - saving the project SHALL NOT write `.mag` files for block cells; the block is reloaded from its stored views.
@@ -220,6 +220,11 @@ Compatibility: native
 - **WHEN** the user edits `spm` and paints `metal1`
 - **THEN** the command SHALL fail with a diagnostic stating that `spm` is a read-only imported block, and `spm` SHALL be unchanged
 
+#### Scenario: Paint into a subcell of a block
+- **GIVEN** block `spm` loaded in full representation, with subcell `cell_a`
+- **WHEN** the user edits `cell_a` and paints `metal1`
+- **THEN** the command SHALL fail with `DIGITAL-BLOCK-008` stating that `cell_a` is a read-only cell of imported block `spm`, and `cell_a` SHALL be unchanged
+
 #### Scenario: Detach a block
 - **WHEN** the user detaches block `spm` as `spm_edit`
 - **THEN** an editable cell `spm_edit` with the same geometry and ports SHALL be created, and block `spm` SHALL remain read-only and unchanged
@@ -236,8 +241,8 @@ Compatibility: native
 
 ### Requirement: Attached views
 Views that Hefesto does not interpret for layout (`lib`, `spef`, `sdf`, `sdc`, `odb`, `json_h`, `nl`, `vh`, `metrics` and secondary GDS variants) SHALL be kept as attachments of the block:
-- they SHALL be preserved byte for byte, and their SHA-256 SHALL be checked when the project is opened; a mismatch SHALL be reported as a warning naming the file;
-- the block inspector SHALL list each attachment with its view id, corner key, size and hash, and SHALL let the user reveal the file;
+- they SHALL be preserved byte for byte, and their SHA-256 SHALL be checked when the project is opened; a mismatch SHALL be reported as a warning naming the file; a file on the local disk SHALL be hashed in pieces of 64 KiB, so the check holds one piece in memory whatever the file's size (up to the view-file limit of Requirement "Block import input limits"; Q-DIGITAL-101);
+- the block inspector SHALL list each attachment with its view id, corner key, size and hash, and SHALL let the user reveal the file by printing its absolute path in the console and copying it to the clipboard, without starting a process (Q-DIGITAL-106);
 - attachments SHALL be included when the block is exported again (capability `digital-flow-mixed-signal`, Requirement "Export for top-level digital flows");
 - `pnl`, `spice` and `cdl` SHALL additionally be available to LVS (capability `digital-flow-mixed-signal`);
 - the `metrics` attachment SHALL be shown in the inspector using the metric presentation of capability `digital-flow-results`.
@@ -252,6 +257,16 @@ Compatibility: native
 - **GIVEN** a project whose block `spm` has a `lib` attachment with a recorded SHA-256
 - **WHEN** the file is edited outside Hefesto and the project is reopened
 - **THEN** a warning SHALL name the file and state that its hash no longer matches the manifest, and the block SHALL still load
+
+#### Scenario: Attachment larger than the hash piece
+- **GIVEN** block `spm` with a `spef` attachment of 128 KiB and 3 bytes whose last byte was changed outside Hefesto
+- **WHEN** the attachments are checked
+- **THEN** the file SHALL be read in pieces of 64 KiB and the warning of "Modified attachment" SHALL name it
+
+#### Scenario: Reveal an attached file
+- **GIVEN** block `spm` with a `lib` attachment selected in the desktop block inspector
+- **WHEN** the user presses Reveal file
+- **THEN** the stored file's absolute path SHALL be printed in the console and copied to the clipboard, and no process SHALL be started (Q-DIGITAL-106)
 
 ### Requirement: DEF view inspection
 When a block has a `def` view, the user SHALL be able to open it as a separate, read-only inspection cell named `<name>__def`. The cell SHALL be read with capability `def-read` using the PDK's technology LEF and standard-cell LEFs from the PDK store, with net annotation so that routed nets carry their names. The inspection cell SHALL NOT replace either representation and SHALL NOT be used for GDS output.
@@ -376,6 +391,7 @@ Compatibility: native
 Blocks SHALL be available to scripts and the console through the command `block` (Q-DIGITAL-11):
 - `block import <source> [-macro <name>] [-view <file> <view id>]...` imports from a run's `final/` directory, a configuration file's `MACROS` entry, or loose files;
 - `block update <name> [-yes]`, `block detach <name> <new name>`, `block list`, `block info <name>` and `block representation <name> abstract|full`;
+- `block extraction <name> [abstract|transistor]`, which answers the block's extraction mode after setting it (capability `digital-flow-mixed-signal`, Requirement "Extraction with blocks"; Q-DIGITAL-97);
 - the subcommands `place`, `halo`, `supply`, `check`, `symbol`, `export` and `pdn` of capability `digital-flow-mixed-signal`.
 
 `hefesto-cli --block-import <source> [--name <n>]` SHALL import headless, with exit status 0 on success and 1 on failure. Results of `list` and `info` SHALL be Tcl lists. The commands that capability `digital-flow-block-import` or `digital-flow-mixed-signal` makes desktop-only SHALL fail on iPadOS with the diagnostic of Requirement "Platform availability".

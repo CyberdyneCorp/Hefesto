@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <map>
 #include <mutex>
 #include <regex>
 #include <thread>
@@ -128,6 +129,40 @@ VendorCopy sc_inv_library() {
   v.bytes = lib.bytes();
   return v;
 }
+
+// Counts the whole-file reads of each path (the vendor files of a write).
+class CountingFiles final : public platform::FileSystem {
+ public:
+  explicit CountingFiles(platform::FileSystem& files) : files_(files) {}
+
+  std::map<std::string, int> reads;
+
+  hefesto::diag::Outcome<std::string> read(const platform::Path& path) override {
+    ++reads[path.generic_string()];
+    return files_.read(path);
+  }
+  hefesto::diag::Status write_atomic(const platform::Path& path, std::string_view data) override {
+    return files_.write_atomic(path, data);
+  }
+  hefesto::diag::Status append(const platform::Path& path, std::string_view data) override {
+    return files_.append(path, data);
+  }
+  bool exists(const platform::Path& path) override { return files_.exists(path); }
+  hefesto::diag::Outcome<std::uint64_t> size(const platform::Path& path) override { return files_.size(path); }
+  hefesto::diag::Outcome<std::vector<platform::Path>> list(const platform::Path& directory) override {
+    return files_.list(directory);
+  }
+  hefesto::diag::Status create_directories(const platform::Path& directory) override {
+    return files_.create_directories(directory);
+  }
+  hefesto::diag::Status rename(const platform::Path& from, const platform::Path& to) override {
+    return files_.rename(from, to);
+  }
+  hefesto::diag::Status remove(const platform::Path& path) override { return files_.remove(path); }
+
+ private:
+  platform::FileSystem& files_;
+};
 
 }  // namespace
 
@@ -645,6 +680,80 @@ TEST_CASE("a compressed vendor file is copied from its decompressed bytes",
   const std::string out = f.write(top);
   REQUIRE(f.last.ok());
   CHECK(out.find(v.bytes.substr(v.start, v.end - v.start)) != std::string::npos);
+}
+
+// Regression (m10-digital-flow D18 gds write gate): a block read with
+// `gds readonly` names one GDS_FILE in every cell, and the file was read
+// whole again for each cell it copied (17 reads of a 200 MiB file).
+TEST_CASE("a vendor file is read once per write, whatever the number of cells it holds",
+          "[cap:gds-write][req:Verbatim copy of read-only cells]") {
+  for (const bool on : {true, false}) {
+    Fixture f(on);
+    Library lib;
+    const std::uint64_t inv_start = lib.begin("sc_inv");
+    lib.boundary(7);
+    const std::uint64_t inv_end = lib.end();
+    const std::uint64_t buf_start = lib.begin("sc_buf");
+    lib.boundary(8);
+    const std::uint64_t buf_end = lib.end();
+    const std::uint64_t block_start = lib.begin("block");
+    lib.sref("sc_inv");
+    lib.sref("sc_buf");
+    lib.sref("sc_inv");
+    const std::uint64_t block_end = lib.end();
+    lib.empty(gds::RecordType::endlib);
+    const std::string bytes = lib.bytes();
+    REQUIRE(f.fs.write_atomic("lib.gds", bytes).ok());
+    db::CellDef& top = f.cell("top");
+    db::CellDef& block = f.cell("block");
+    db::CellDef& inv = f.cell("sc_inv");
+    db::CellDef& buf = f.cell("sc_buf");
+    make_read_only(inv, "lib.gds", inv_start, inv_end);
+    make_read_only(buf, "lib.gds", buf_start, buf_end);
+    make_read_only(block, "lib.gds", block_start, block_end);
+    f.place(block, inv);
+    f.place(block, buf);
+    f.place(block, inv);
+    f.place(top, block);
+    CountingFiles counting(f.fs);
+    f.options.files = &counting;
+    const std::string out = f.write(top);
+    REQUIRE(f.last.ok());
+    CHECK(counting.reads["lib.gds"] == 1);
+    CHECK(count(f.last, "GDS-WRITE-040") == 3);
+    for (const auto& [start, end] : {std::pair{inv_start, inv_end}, {buf_start, buf_end}, {block_start, block_end}}) {
+      CHECK(out.find(bytes.substr(start, end - start)) != std::string::npos);
+    }
+  }
+}
+
+TEST_CASE("copied SNAMEs that repeat warn at every reference ON and are all rewritten OFF (Q-MASK-216)",
+          "[cap:gds-write][req:Verbatim copy of read-only cells]") {
+  for (const bool on : {true, false}) {
+    Fixture f(on);
+    Library lib;
+    const std::uint64_t start = lib.begin("wrap");
+    lib.sref("a-b");
+    lib.sref("ghost");
+    lib.sref("a-b");
+    lib.sref("ghost");
+    const std::uint64_t end = lib.end();
+    lib.empty(gds::RecordType::endlib);
+    REQUIRE(f.fs.write_atomic("lib.gds", lib.bytes()).ok());
+    db::CellDef& top = f.cell("top");
+    db::CellDef& wrap = f.cell("wrap");
+    db::CellDef& child = f.cell("a-b");  // written as a_b
+    f.paint(child, f.m1, db::Rect{0, 0, 1, 1});
+    make_read_only(wrap, "lib.gds", start, end);
+    f.place(wrap, child);
+    f.place(wrap, child);
+    f.place(top, wrap);
+    const std::vector<Rec> recs = decode(f.write(top));
+    CHECK(f.last.ok());
+    const std::string ab = on ? "a-b" : "a_b";
+    CHECK(snames(structure(recs, "wrap")) == std::vector<std::string>{ab, "ghost", ab, "ghost"});
+    CHECK(count(f.last, "GDS-WRITE-045") == (on ? 4U : 2U));
+  }
 }
 
 }  // namespace gds_write_test

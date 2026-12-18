@@ -78,7 +78,11 @@ class AuthoredCasesTest(unittest.TestCase):
         self.assertEqual({i for i, m in cases.items() if m["status"] == "hand-r1"}, HAND_R1)
         self.assertEqual({i for i, m in cases.items() if m["status"] == "magic-g1"}, MAGIC_G1)
         self.assertEqual({i for i, m in cases.items() if m["status"] == "fixture-g1-ll"}, {"DF-IMP-01"})
-        self.assertEqual({i for i, m in cases.items() if m["status"] == "live-r4"}, {"DF-RUN-15", "DF-MS-09"})
+        self.assertEqual({i for i, m in cases.items() if m["status"] == "live-r4"}, set())
+        self.assertEqual({i for i, m in cases.items() if m["status"] == "live"}, {"DF-RUN-15", "DF-MS-09"})
+        for case_id in ("DF-RUN-15", "DF-MS-09"):
+            self.assertEqual(cases[case_id]["replay"], "none", case_id)
+            self.assertEqual([o["path"] for o in cases[case_id]["outputs"]], ["expected/live/oracle.json"])
         for case_id in MAGIC_G1:
             self.assertEqual(cases[case_id]["gate"], "G1-MAGIC")
         for case_id, m in cases.items():

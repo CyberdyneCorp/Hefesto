@@ -150,6 +150,35 @@ TEST_CASE("supply map edits are one request (one undo group) on Apply", SUPPLY_R
   CHECK_FALSE(m.has_edits());
 }
 
+TEST_CASE("Copy PDN entries gives the PDN_MACRO_CONNECTIONS lines and their warnings", SUPPLY_REQ) {
+  FakeDigitalService s;
+  DigitalSupplyModel m(s);
+  CHECK(m.pdn_text().empty());
+  CHECK(m.pdn_lines() == std::vector<std::string>{"◆ No block supply pins to connect in the edit cell."});
+  s.pdn = {"u_spm vccd1 vssd1 VPWR VGND", "u_ctl vccd1 vssd1 VPWR VGND"};
+  s.pdn_warnings = {Finding{"DIGITAL-PLACE-031", Severity::warning, "u_ctl: 2 power pins, 1 ground pin"}};
+  CHECK(m.pdn_text() == "u_spm vccd1 vssd1 VPWR VGND\nu_ctl vccd1 vssd1 VPWR VGND\n");
+  CHECK(m.pdn_lines() == std::vector<std::string>{"▲ DIGITAL-PLACE-031 u_ctl: 2 power pins, 1 ground pin",
+                                                  "● 2 PDN_MACRO_CONNECTIONS entries copied"});
+}
+
+TEST_CASE("canvas picks: the selected block instance and the box centre", SUPPLY_REQ) {
+  FakeDigitalService s;
+  spm_supply(s);
+  DigitalSupplyModel m(s);
+  m.refresh();
+  CHECK_FALSE(m.use_selection());
+  CHECK(m.pdn_lines() == std::vector<std::string>{"◆ Select a block instance on the canvas first."});
+  s.picked = "u_spm";
+  CHECK(m.use_selection());
+  CHECK(m.instance() == std::optional<std::string>{"u_spm"});
+  CHECK_FALSE(m.use_box_point());
+  s.box_centre = std::pair<std::string, std::string>{"12.5", "-0.005"};
+  CHECK(m.use_box_point());
+  CHECK(m.strap().x_um == "12.5");
+  CHECK(m.strap().y_um == "-0.005");
+}
+
 TEST_CASE("supply check results are shown with their codes", SUPPLY_REQ) {
   FakeDigitalService s;
   spm_supply(s);

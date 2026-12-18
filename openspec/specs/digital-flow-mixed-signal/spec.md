@@ -48,9 +48,9 @@ For each block instance, Hefesto SHALL keep a supply map from each of the block'
 - reports each supply pin that is connected to a parent net other than its mapped net;
 - reports each pair of supply pins with different mapped nets that are connected to each other (a short).
 
-The supply maps of a parent cell SHALL be stored in its property `HEFESTO_BLOCK_SUPPLY`, a Tcl list of `{<instance> {<pin> <net> ...}}` elements holding only the entries that differ from the default mapping. Renaming or deleting an instance SHALL update the property in the same undo group; an entry for an instance that no longer exists SHALL be dropped when the cell loads, with an information note (Q-DIGITAL-15).
+The supply maps of a parent cell SHALL be stored in its property `HEFESTO_BLOCK_SUPPLY`, a Tcl list of `{<instance> {<pin> <net> ...}}` elements holding only the entries that differ from the default mapping. Renaming or deleting an instance, by any command (`identify`, `delete`, `erase *`, `instance delete`) or by undo and redo, SHALL update the property in the same undo group, with magic-compat ON and OFF; an entry for an instance that no longer exists SHALL be dropped when the cell is read, before anything reads the map, with an information note (Q-DIGITAL-15, Q-DIGITAL-102).
 
-Hefesto SHALL offer to draw a straight strap from a supply pin to a user-selected point on a parent rail on a user-selected layer (`block supply strap <instance> <pin> <layer> <x> <y>` and the supply panel), as one undoable edit followed by a DRC check of the strap area. The strap SHALL have the pin's width, and at least the layer's minimum width, and SHALL run straight from the pin edge to the rail along one axis; a strap that would need a bend SHALL be refused with `DIGITAL-PLACE-034` (Q-DIGITAL-34).
+Hefesto SHALL offer to draw a straight strap from a supply pin to a user-selected point on a parent rail on a user-selected layer (`block supply strap <instance> <pin> <layer> <x> <y>` and the supply panel, whose Use selection takes the first selected block instance by name and whose Use box centre takes the box centre as the rail point in exact-decimal µm, Q-DIGITAL-110), as one undoable edit followed by a DRC check of the strap area. The strap SHALL have the pin's width, and at least the layer's minimum width, and SHALL run straight from the pin edge to the rail along one axis; a strap that would need a bend SHALL be refused with `DIGITAL-PLACE-034` (Q-DIGITAL-34).
 
 Hefesto SHALL be able to write the supply map of a parent cell as LibreLane `PDN_MACRO_CONNECTIONS` entries, one string per instance and supply-pin pair, in the form `<instance regex> <vdd net> <gnd net> <vdd pin> <gnd pin>`, where the instance regex is the instance name with each of the characters `\ . ^ $ * + ? ( ) [ ] { } |` preceded by a backslash and anchored with `^` and `$`. Power pins (`USE POWER`) SHALL be paired with ground pins (`USE GROUND`) by their order among the block's power pins and ground pins; when the counts differ, each remaining pin SHALL be paired with the last pin of the other kind and warning `DIGITAL-PLACE-031` SHALL name the instance (Q-DIGITAL-31). Entries SHALL be written in instance-name byte order, then pair order.
 
@@ -80,8 +80,28 @@ Compatibility: native
 - **WHEN** `top` is saved, closed and reopened
 - **THEN** `u_spm/VPWR` SHALL still map to `vdda1`
 
+#### Scenario: Instance renamed
+- **GIVEN** instance `u_spm` in `top` with `VPWR` mapped to `vdda1`, selected
+- **WHEN** the user runs `identify u_core`, then `undo`
+- **THEN** after `identify` the property SHALL be `{u_core {VPWR vdda1}}`, and after `undo` it SHALL be `{u_spm {VPWR vdda1}}` again, with magic-compat ON and OFF
+
+#### Scenario: Instance deleted
+- **GIVEN** instance `u_spm` in `top` with `VPWR` mapped to `vdda1`, selected
+- **WHEN** the user runs `delete`, then `undo`
+- **THEN** after `delete` `top` SHALL have no `HEFESTO_BLOCK_SUPPLY` property, and after `undo` the instance and the property `{u_spm {VPWR vdda1}}` SHALL be back, with magic-compat ON and OFF
+
+#### Scenario: Stale supply map entry at load
+- **GIVEN** a `top.mag` whose `HEFESTO_BLOCK_SUPPLY` is `{u_gone {VPWR x}} {u_spm {VPWR vdda1}}` and which has no instance `u_gone`
+- **WHEN** `top` is loaded
+- **THEN** its property SHALL be `{u_spm {VPWR vdda1}}`, an information note SHALL name `u_gone`, and `top` SHALL NOT be marked modified
+
+#### Scenario: Supply pick from the selection and the box
+- **GIVEN** instances `u_spm` and `u_ctl` of blocks selected in `top`, and the box centred at (12.345, 6.7) µm
+- **WHEN** the user presses Use selection, then Use box centre in the desktop supply panel
+- **THEN** the panel SHALL take instance `u_ctl` (the first by name) and the rail point `12.345 6.7` as exact decimals (Q-DIGITAL-110)
+
 ### Requirement: Extraction with blocks
-When a layout containing block instances is extracted (capabilities `extract-commands` and `extract-hierarchy`), each block's top cell SHALL be treated as an abstract view, as for a cell whose `LEFview` property is true, regardless of its active representation. Its netlist definition SHALL be a subcircuit whose ports are the block's ports in port index order, with no devices, so that SPICE output (capability `netlist-spice-hierarchy`) writes a subcircuit call for each instance and an empty definition for the block. The user MAY enable transistor-level extraction per block, stored as the block manifest's `extraction` member (`transistor`; capability `digital-flow-block-import`, Q-DIGITAL-14); it SHALL then be extracted from the full representation like any read-only cell, and SHALL be refused with a diagnostic when the block has no GDS view.
+When a layout containing block instances is extracted (capabilities `extract-commands` and `extract-hierarchy`), each block's top cell SHALL be treated as an abstract view, as for a cell whose `LEFview` property is true, regardless of its active representation. Its netlist definition SHALL be a subcircuit whose ports are the block's ports in port index order, with no devices, so that SPICE output (capability `netlist-spice-hierarchy`) writes a subcircuit call for each instance and an empty definition for the block. The user MAY enable transistor-level extraction per block with `block extraction <name> transistor`, stored as the block manifest's `extraction` member (`transistor`; capability `digital-flow-block-import`, Q-DIGITAL-14, Q-DIGITAL-97); it SHALL then be extracted from the full representation like any read-only cell: setting it SHALL switch a block shown abstract to its full representation as one undoable operation, and the block's top cell SHALL then have no `LEFview` property. While the abstract representation is shown, the block SHALL be extracted as an abstract view whatever its setting (Q-DIGITAL-98). Setting `transistor` SHALL be refused with `DIGITAL-BLOCK-004` (an error) when the block has no GDS view, and the manifest SHALL be unchanged (Q-DIGITAL-99).
 
 Compatibility: native
 
@@ -93,6 +113,16 @@ Compatibility: native
 - **GIVEN** parent `top` with instance `u_spm` of block `spm` whose ports, in index order, are `VPWR`, `VGND`, `a`, `y`, connected to parent nets `vccd1`, `vssd1`, `in1`, `out1`
 - **WHEN** `top` is extracted and written as hierarchical SPICE
 - **THEN** the netlist SHALL contain an empty subcircuit `spm` with ports `VPWR VGND a y` and the call `Xu_spm vccd1 vssd1 in1 out1 spm`
+
+#### Scenario: Transistor-level extraction of a block
+- **GIVEN** block `spm` with a GDS view, shown in its abstract representation
+- **WHEN** a script runs `block extraction spm transistor`
+- **THEN** the manifest's `extraction` SHALL be `transistor`, `spm` SHALL be in its full representation, and its top cell SHALL have no `LEFview` property, so extraction reads its contents
+
+#### Scenario: Transistor-level extraction without a GDS view
+- **GIVEN** block `spm` imported without a GDS view
+- **WHEN** a script runs `block extraction spm transistor`
+- **THEN** the command SHALL fail with `DIGITAL-BLOCK-004` stating that the block has no GDS view, the manifest SHALL be unchanged, and `spm` SHALL keep its `LEFview` property
 
 ### Requirement: LVS with black-boxed blocks
 LVS of a layout containing blocks (capability `lvs-command`) SHALL, by default, compare each block as a black box (capability `lvs-hierarchy`, Requirement "Black boxes and flattening prohibitions"): the layout side uses the empty subcircuit of Requirement "Extraction with blocks", and the schematic side SHALL use an empty subcircuit with the same name. Hefesto SHALL build the schematic-side port list, in this order of preference, from the block's `spice` or `cdl` view (top `.subckt` ports), its `pnl` view (module ports), or its LEF pins in index order. When only the `nl` view (unpowered netlist) is available, supply pins SHALL be taken from the LEF and a warning SHALL state that the netlist has no supply pins.

@@ -233,6 +233,32 @@ class DigitalBlockService {
   [[nodiscard]] virtual std::vector<Finding> supply_check() = 0;
   /// One paint edit plus `drc check` of the strap box (Q-DIGITAL-34).
   virtual ServiceResult draw_strap(const StrapRequest& request) = 0;
+
+  // --- round 3 (tasks 4.8 desktop part, 7.2, 7.3): defaults keep older fakes building ---
+
+  /// The PDN_MACRO_CONNECTIONS entries of the edit cell (`block pdn`), one per
+  /// supply pin of each block instance; the warnings go to `findings`.
+  [[nodiscard]] virtual std::vector<std::string> pdn_entries(std::vector<Finding>& findings) {
+    (void)findings;
+    return {};
+  }
+  /// The canvas pick: the block instance in the selection (the first one by
+  /// name); nullopt when the selection holds none.
+  [[nodiscard]] virtual std::optional<std::string> selected_instance() { return std::nullopt; }
+  /// The canvas pick of a point: the box's centre in microns (exact decimal
+  /// text); nullopt without a box.
+  [[nodiscard]] virtual std::optional<std::pair<std::string, std::string>> box_center_um() { return std::nullopt; }
+  /// The stored file of a view row (Reveal file): absolute; "" when unknown.
+  [[nodiscard]] virtual std::string stored_path(const std::string& block, const std::string& relative) {
+    (void)block;
+    (void)relative;
+    return {};
+  }
+  /// Opens the read-only DEF inspection cell `<block>__def` and shows it in
+  /// the layout window (Open DEF view).
+  virtual ServiceResult open_def_view(const std::string& block) {
+    return ServiceResult{false, {Finding{"DIGITAL-BLOCK-002", Severity::error, "Block " + block + " has no def view."}}};
+  }
 };
 
 /// "■ <code> <message>" (error), "▲ …" (warning), "◆ …" (info): shape plus

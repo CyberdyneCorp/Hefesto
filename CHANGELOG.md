@@ -44,6 +44,25 @@ release notices.
 - **Detach view no longer opens the "· 3D" window behind the main window** on the first press after the menu bar or panel drags were used.
 - **macOS: no memory growth per rendered frame** from Raven's wake-up event (a backport of Raven's fix).
 
+## Unreleased (M10: digital flow, round 3)
+
+### Added
+
+- **Digital-flow contributor guide and notices.** `docs/contributing/digital-flow.md` describes the digital-flow areas, owners and hooks, the scripted fake `librelane`, the CI-only LibreLane fixture job, how a LibreLane version joins the tested set, golden replay, fuzz targets and benchmarks. `THIRD_PARTY_NOTICES.md` lists the LibreLane 3.0.17 data Hefesto carries (the bundled variable catalogue and step lists, Apache-2.0) and the LibreLane example fixtures used by the tests.
+- **Desktop flow screens.** The Digital menu opens Flow Designs (with the configuration editor), Installations, Run (launch sheet with launch warnings, untested-version warning and consent), the run progress view (Cancel with escalation, the close-with-active-run dialog, re-attach), the Runs window with Summary, Logs (filtered paging and follow), Violations (zoom to a violation) and Compare (runs and baseline) tabs, and Export Macro. Each window action is also a desktop command of the same name. The block inspector gains Reveal file (path to the console and the clipboard) and Open DEF view; the Supply panel takes the instance from the selection and the rail point from the box centre.
+- **Supply maps follow instances.** Renaming or deleting a block instance by any command, and undo or redo, updates `HEFESTO_BLOCK_SUPPLY` in the same undo step; entries of missing instances are dropped when the cell is read (hook H6).
+- **Transistor-level extraction of a block.** `block extraction <name> [abstract|transistor]` chooses how a block is extracted; a block without a GDS view is refused with `DIGITAL-BLOCK-004`.
+- **Live LibreLane cases and benchmarks.** DF-RUN-15 (Classic flow on `spm`) and DF-MS-09 (an analog macro in a `spm-user_project_wrapper` variant) run green in the CI-only LibreLane job; the `digital-bench` job of `perf.yml` measures the D18 workloads; `fuzz_digital_commands` fuzzes `block` and `flow` command lines with process starts recorded, never run.
+
+### Changed
+
+- **Edits in a subcell of a full block** name the block in the read-only refusal (`HEFESTO_BLOCK_OF`). Attachments are hashed in 64 KiB pieces. `CORE-NOTIMPL-012` is retired: no `block` or `flow` subcommand answers it.
+
+### Fixed
+
+- **Clearing a cell with many instances is no longer quadratic.** Removing the last instance of a cell scanned the whole instance list each time; switching a block with 1 M instances to its abstract representation took over two minutes.
+- **Run comparison** counted a row as changed when a delta was not available; a row now counts as changed only when a value differs from the baseline's.
+
 ## Unreleased (M10: digital flow, round 2)
 
 ### Added
