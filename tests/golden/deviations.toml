@@ -1502,7 +1502,7 @@ reason = "Q-TAPEOUT-13 Verified (capture run 50025353256): the PCell differs fro
 [TAPEOUT-SEAL-14]
 deferred = "M13"
 outputs = ["rules_sky130A.txt", "rules_ihp-sg13g2.txt", "rules_gf180mcuD.txt"]
-reason = "not a replay case: its outputs are the KLayout decks' rule lists of the reference rings; the sealring-validate mode of golden-capture.yml (round 3) runs the same decks on Hefesto's rings and compares the rules (design D12)"
+reason = "not a replay case: its outputs are the KLayout decks' rule lists of the reference rings; the sealring-validate mode of golden-capture.yml (round 3) runs the same decks on Hefesto's rings and compares the rules (design D12); all three PDKs pass in run 50267547090, and the reference lists were captured in run 50267553112"
 
 [TAPEOUT-SEAL-15]
 deferred = "M13"
