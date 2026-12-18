@@ -72,7 +72,7 @@ diag::Outcome<std::unique_ptr<ByteSource>> open_source(platform::FileSystem& fs,
   }
   if (!is_gzip(std::as_bytes(std::span{text.value()}))) {
     // A plain file is read in place: no second copy of a large vendor GDS.
-    return std::unique_ptr<ByteSource>{std::make_unique<MemorySource>(std::move(text.value()))};
+    return std::unique_ptr<ByteSource>{MemorySource::from_text(std::move(text.value()))};
   }
   std::vector<std::byte> bytes(text.value().size());
   std::copy_n(reinterpret_cast<const std::byte*>(text.value().data()), bytes.size(), bytes.begin());
