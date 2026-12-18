@@ -10,7 +10,8 @@ and, with --callgrind, callgrind instructions). Workloads:
 
   tt-export    a Tiny Tapeout 1x1 tile `tt_um_bench` with about 20 000 rectangles:
                `shuttle export tinytapeout-sky130A` (the build's default ports) against
-               `gds write` + `lef write` of the same top (the views alone);
+               `gds write` + `lef write` of the same top (the views alone); the callgrind count
+               leaves out the sign-off checklist run (SIGNOFF_TOGGLE, D15 "stub sign-off port");
   cf-export    a ChipFoundry `user_project_wrapper` holding 500 000 rectangles (an array of
                5 000 instances of a 100-rectangle cell): `shuttle export chipfoundry-caravel`
                against `gds write` + `lef write` + `def write`; peak RSS against those writes (Q-TAPEOUT-338);
@@ -194,6 +195,11 @@ def rss_bytes(ru_maxrss: int) -> int:
     return ru_maxrss if platform.system() == "Darwin" else ru_maxrss * 1024
 
 
+# D15 measures the export "with the stub sign-off port": the checklist run the build's default port starts
+# (m13-tapeout-signoff's cost, gated by that change) is left out of the count. Collection is on from the start
+# and toggled off on entry to the adapter's virtual `run` (never inlined) and on again on its return.
+SIGNOFF_TOGGLE = "--toggle-collect=*ChecklistSignoffPort::run*"
+
 CALLGRIND_TOTAL = re.compile(r"^(?:summary|totals):\s+(\d+)", re.MULTILINE)
 
 
@@ -206,7 +212,7 @@ def run_script(cli: str, script: Path, cwd: Path, callgrind: bool) -> Run:
     out_file = cwd / (script.stem + ".callgrind")
     argv = [str(Path(cli).resolve()), "--no-log", "--magic", "-dnull", "-noconsole", "-norc", str(script)]
     if callgrind:
-        argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", *argv]
+        argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", SIGNOFF_TOGGLE, *argv]
     env = dict(os.environ, HEFESTO_STATE_DIR=str(cwd / (script.stem + ".state")))
     start = time.perf_counter()
     with open(cwd / (script.stem + ".log"), "w", encoding="utf-8") as log:
