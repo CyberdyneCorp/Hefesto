@@ -9,7 +9,7 @@
   "runner": "container",
   "reference_captured": true,
   "image": "hefesto-golden:ci",
-  "image_id": "sha256:96d9c568262bda54060f70f5a6a735cc4be15df1c3faf33950566336465407e6",
+  "image_id": "sha256:bbfee1580531823cc081d2f3d08aa0a11af9df5cf3f340af7dbfce55e879bef8",
   "image_repo_digests": [],
   "image_manifest": {
     "schema": 1,
@@ -34,11 +34,11 @@
     "TZ": "UTC",
     "LC_ALL": "C"
   },
-  "captured_at": "2026-12-02T02:44:49Z",
+  "captured_at": "2026-12-18T11:06:14Z",
   "stream_filter": "schem-driver (goldenlib/schem_driver.py, Q-SCHEM-46)",
   "outputs": {
     "exitcode.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
-    "ngspice.txt": "ba8627970638ba227c24a39fcf9ceb42d11f3719c6f3b55603a624db65c1e0fd",
+    "ngspice.txt": "8a92bddcef8da8d40daea803748824b1c5d4b81a92f9a4aaaf14a28b0989556b",
     "stderr.txt": "5ac3c4b1cf96c89ad338644cdb3dde915a1d089c2638cd83829e806a4e5ca215",
     "stdout.txt": "fff8ccb5089f97793e5f789a2cc5ee9224bb1f0523c289a047cd76f84c731e45"
   }
