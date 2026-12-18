@@ -136,11 +136,30 @@ class Writer {
   /// std::to_chars prints integers exactly as `<<` does (task 14.1).
   template <typename... Ints>
   void emit(std::string_view suffix, Ints... values) {
+    emit_after({}, suffix, values...);
+  }
+
+  /// A text line: `head`, `text`, `)`, then each of `values` after a space
+  /// and `suffix`, in three writes instead of one `<<` per piece (labels
+  /// are most of a label-heavy plot).
+  template <typename... Ints>
+  void emit_text(std::string_view head, std::string_view text, std::string_view suffix, Ints... values) {
+    out_.write(head.data(), static_cast<std::streamsize>(head.size()));
+    out_.write(text.data(), static_cast<std::streamsize>(text.size()));
+    emit_after(")", suffix, values...);
+  }
+
+  /// `prefix` (at most 8 characters), `values` separated by spaces (and
+  /// from a non-empty prefix), then `suffix` (at most 8), in one write.
+  template <typename... Ints>
+  void emit_after(std::string_view prefix, std::string_view suffix, Ints... values) {
     constexpr std::size_t kIntChars = 24;
-    std::array<char, (kIntChars * sizeof...(Ints)) + 8> buffer{};
+    constexpr std::size_t kAffixChars = 8;
+    std::array<char, (kIntChars * sizeof...(Ints)) + (2 * kAffixChars)> buffer{};
     // Indices rather than a moving pointer: GCC 14's -Wstringop-overflow
     // misreads the pointer form.
-    std::size_t n = 0;
+    std::size_t n = std::min(prefix.size(), kAffixChars);
+    std::copy_n(prefix.data(), n, buffer.data());
     const auto put = [&](auto value) {
       if (n != 0 && n < buffer.size()) {
         buffer[n++] = ' ';

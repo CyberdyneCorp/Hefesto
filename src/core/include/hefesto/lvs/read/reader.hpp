@@ -65,6 +65,14 @@ struct ReadLimits {
   // fix pass), so a loop that elaborates nothing cannot run millions of
   // iterations while an ordinary netlist loop is not limited by it.
   std::uint64_t generate_tokens = std::uint64_t{1} << 20;  // 1048576 per read
+  // LVS-F1 (Q-LVS-36 amendment, standing rule, both modes, LVS-READ-028):
+  // the tokens one read takes while it expands generate loops, every
+  // nested loop and generate `if` included and each token counted once,
+  // with no credit for what they elaborate. It bounds the work of a loop
+  // whatever its trip count, nesting and body: a 354-byte loop with an
+  // always-true condition (`!i < 3`) ran for 15 s in an ASan build at
+  // the iteration limit.
+  std::uint64_t generate_work = std::uint64_t{1} << 16;  // 65536 tokens per read
 };
 
 /// LVS-READ-022 when a limit is zero or above twice its default.

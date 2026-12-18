@@ -216,6 +216,23 @@ TEST_CASE("Parenthesis in a label", "[cap:plot-output][req:PostScript labels]") 
   CHECK(plot::escape_ps_text("a\\b(c)") == "a\\\\b\\(c\\)");
 }
 
+TEST_CASE("A label just left of the area is written with a negative anchor",
+          "[cap:plot-output][req:PostScript labels]") {
+  // The label lines are formatted with std::to_chars (the plot-bench
+  // instruction gate): signs and spacing must stay those of `<<`.
+  Session s;
+  s.cell_in_window("top");
+  s.ok("box 0 0 10 10");
+  s.ok("paint m1");
+  s.ok("box 0 5 0 5");
+  s.ok("label w west m1");
+  s.ok("box 0 0 10 10");
+  s.ok("plot postscript " + s.path("w.ps") + " m1,labels");
+  const auto all = lines(s.file("w.ps"));
+  CHECK(contains(all, "1 0 5 pl"));
+  CHECK(contains(all, "(w) 7 -1 5 lb"));
+}
+
 TEST_CASE("Margins away from the origin with magic-compat off",
           "[cap:plot-output][req:Plot behaviour with magic-compat off]") {
   const db::Rect near{0, 0, 100, 100};
