@@ -10,5 +10,5 @@ mkdir -p ihp
 klayout -b -r input/pdk/ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc -rd input=ihp/sealring_complete.gds -rd topcell=sealring_complete -rd report=$PWD/ihp-sg13g2.lyrdb -rd run_mode=deep
 python3 input/lyrdb_rules.py ihp-sg13g2.lyrdb > rules_ihp-sg13g2.txt
 PDK=gf180mcuD klayout -b -r input/gf180_sealring.py -rd script=input/pdk/gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py -rd input_gds=input/chip_top.gds -rd output=gf180.gds -rd w=3932 -rd h=5122
-klayout -b -r input/pdk/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top -rd report=$PWD/gf180mcuD.lyrdb -rd variant=D -rd run_mode=flat -rd threads=1 -rd decks=all,-density,-antenna
+klayout -b -r input/pdk/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top -rd report=$PWD/gf180mcuD.lyrdb -rd variant=D -rd run_mode=flat -rd threads=1 -rd decks=all,-density
 python3 input/lyrdb_rules.py gf180mcuD.lyrdb > rules_gf180mcuD.txt
