@@ -261,6 +261,8 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   operations::add_ops_menu_items(view);  // M13 operations (tasks 15.2, 15.3): New Project…, Privacy & Updates…
   // M11 MCP server (task 17.2, hook H4, Q-AGENT-31): the Agent menu with "MCP Server…".
   mcp::add_agent_menu(view, mcp::AgentMenuInputs{});
+  // M13 seal ring (task 11.2): Tapeout > Seal Ring….
+  add_tapeout_menu_item(view, kSealRingLabel, kSealRingScript);
   return view;
 }
 
@@ -319,6 +321,25 @@ void add_export_image_item(MenuBarView& view) {
     menu.items.insert(gds == menu.items.end() ? gds : gds + 1, std::move(item));
     return;
   }
+}
+
+
+void add_tapeout_menu_item(MenuBarView& view, std::string_view label, std::string_view script) {
+  auto menu = std::find_if(view.menus.begin(), view.menus.end(),
+                           [](const MenuBarMenu& m) { return !m.pdk && m.title == kTapeoutMenuTitle; });
+  if (menu == view.menus.end()) {
+    MenuBarMenu created;
+    created.title = std::string{kTapeoutMenuTitle};
+    view.menus.push_back(std::move(created));
+    menu = view.menus.end() - 1;
+  }
+  const bool present = std::any_of(menu->items.begin(), menu->items.end(),
+                                   [&](const MenuBarItem& i) { return i.script == script; });
+  if (present) return;
+  MenuBarItem item;
+  item.label = std::string{label};
+  item.script = std::string{script};
+  menu->items.push_back(std::move(item));
 }
 
 }  // namespace hefesto::shell

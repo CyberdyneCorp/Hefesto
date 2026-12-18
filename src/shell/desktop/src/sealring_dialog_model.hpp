@@ -80,6 +80,8 @@ class SealRingDialogModel {
   void set_separation(std::string text);
   void set_folder(std::string folder);
   void set_wrap(bool on);
+  /// "Magic cell assembly" (ihp-sg13g2 `-magic`; the PCell is the default ring).
+  void set_magic(bool on);
   /// "Use chip boundary": the sizes from the top cell's boundary (no-op
   /// without one), `outer` off.
   void use_chip_boundary();
@@ -95,10 +97,12 @@ class SealRingDialogModel {
   [[nodiscard]] const std::string& folder() const noexcept { return folder_; }
   [[nodiscard]] bool outer() const noexcept { return outer_; }
   [[nodiscard]] bool wrap() const noexcept { return wrap_; }
+  [[nodiscard]] bool magic() const noexcept { return magic_; }
 
   // --- which controls apply ------------------------------------------------
   [[nodiscard]] bool outer_applies() const;       // sky130
   [[nodiscard]] bool separation_applies() const;  // ihp-sg13g2
+  [[nodiscard]] bool magic_applies() const;       // ihp-sg13g2 (task 6.4)
   [[nodiscard]] bool boundary_available() const noexcept;
   /// The size fields follow the boundary while Wrap is on.
   [[nodiscard]] bool sizes_editable() const noexcept { return !wrap_; }
@@ -151,7 +155,7 @@ class SealRingDialogModel {
   SealRingDialogInput input_;
   std::size_t recipe_ = 0;
   std::string width_, height_, separation_ = "0", folder_;
-  bool outer_ = false, wrap_ = false;
+  bool outer_ = false, wrap_ = false, magic_ = false;
   std::optional<SealRingFieldError> width_error_, height_error_, separation_error_;
   std::optional<sealring::RingRequest> request_;
   std::shared_ptr<std::atomic<bool>> preview_cancel_;

@@ -29,8 +29,9 @@ from goldenlib.case import load_case  # noqa: E402
 CASES = seal.all_cases()
 MAGIC_CAPTURES = {1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 15, 17}  # gate G1-SKY (task 2.4) and SEAL-17 (task 2.5)
 KLAYOUT_CASES = {7, 8, 14, 16, 18}
-# Still blocked in round 2: SEAL-14 waits for the sky130 deck's data set and sealring-validate (task 2.7).
-BLOCKED_CASES = {14}
+# Round 3: SEAL-14's sky130 deck is pinned in the capture image ([pdk_scripts.sealring_sky130_deck]), so no case
+# is blocked.
+BLOCKED_CASES: set[int] = set()
 
 
 def spec_headings() -> set[str]:

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "case": "TAPEOUT-SEAL-07",
+  "area": "TAPEOUT",
+  "tool": "magic",
+  "tool_repo": "https://github.com/RTimothyEdwards/magic",
+  "tool_version": "8.3.694",
+  "tool_commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e",
+  "runner": "container",
+  "reference_captured": true,
+  "image": "hefesto-golden:ci",
+  "image_id": "sha256:ebe34e733ffe95485064faf4b7b65391c8dd9937a208b065e2f173bd5aed4a69",
+  "image_repo_digests": [],
+  "image_manifest": {
+    "schema": 1,
+    "glibc": {
+      "ldd_version": "ldd (Debian GLIBC 2.41-12+deb13u4) 2.41",
+      "gnu_libc_version": "2.41",
+      "getconf": "glibc 2.41"
+    },
+    "magic": {
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "extcheck": {
+      "build": "unavailable",
+      "reason": "tcl-tree: link failed: 152 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit ;tcl-free: link failed: 147 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit "
+    }
+  },
+  "command": [
+    "sh",
+    "input/reference.sh"
+  ],
+  "environment": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-17T09:53:37Z",
+  "outputs": {
+    "rect__pcell.gds": "19d95081a9e6ebb8ec5fa97218289373af47ec51ef0b6586018521dd5f8368bb",
+    "rect__pcell.hier.gds": "19d95081a9e6ebb8ec5fa97218289373af47ec51ef0b6586018521dd5f8368bb",
+    "rect__sealring_complete.gds": "fc7308a5679b0a06f76c73563fb629da77003e6ce0832b6e71123de85a93578b",
+    "rect__sealring_complete.hier.gds": "fc7308a5679b0a06f76c73563fb629da77003e6ce0832b6e71123de85a93578b",
+    "sq__pcell.gds": "d9a53e6ae4ce69a73e2f02e138e6ab3c22821d8c414a69ca53f1d19882622f36",
+    "sq__pcell.hier.gds": "d9a53e6ae4ce69a73e2f02e138e6ab3c22821d8c414a69ca53f1d19882622f36",
+    "sq__sealring_complete.gds": "b7a82903866281ec4b2104cedb187a66510f5016cd0644b4baede03922c3ed86",
+    "sq__sealring_complete.hier.gds": "b7a82903866281ec4b2104cedb187a66510f5016cd0644b4baede03922c3ed86",
+    "xor_1000x3000.txt": "98b5f345d8ad659cfa803fe2b6fed58e6459790f1b1217090804826b036eef5b",
+    "xor_2000x2000.txt": "22e2f566b76b17fb07a5413c4fbcb6ad56221a2fe13ed8f280f732e328114b99"
+  }
+}

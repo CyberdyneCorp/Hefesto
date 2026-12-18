@@ -1495,34 +1495,24 @@ outputs = ["cells.mag.txt", "sealring_complete.mag"]
 reason = "Q-TAPEOUT-34 (fix, both modes): generate_seal.py compares the argument strings, so `1000 1000.0` gives sealring_side_topbottom and sealring_side_leftright; Hefesto compares internal units and uses the single sealring_side. The frame is square, so its north corners also follow Q-TAPEOUT-33's fix"
 
 [TAPEOUT-SEAL-07]
-deferred = "M13"
-outputs = ["xor_2000x2000.txt", "xor_1000x3000.txt", "sq__pcell.gds", "sq__pcell.hier.gds", "rect__pcell.gds", "rect__pcell.hier.gds", "sq__sealring_complete.gds", "sq__sealring_complete.hier.gds", "rect__sealring_complete.gds", "rect__sealring_complete.hier.gds"]
-reason = "staged in round 2 (task 2.5): the KLayout capture is dispatched in golden-capture.yml; Q-TAPEOUT-13's Verified line and Hefesto's default IHP ring wait for it (task 2.6), so no expected output yet"
-
-[TAPEOUT-SEAL-08]
-deferred = "M13"
-outputs = ["ring_3932x5122.gds", "ring_1936x5122.gds", "ring_3932x2531.gds", "ring_1936x2531.gds", "ring_500x500.gds"]
-reason = "staged in round 2 (task 2.5; the driver supplies a click stand-in): the KLayout capture is dispatched in golden-capture.yml, and sealring generate gf180mcuD still answers CORE-NOTIMPL-011 (task 7.1 deferred to round 3)"
+decisions = ["Q-TAPEOUT-13", "Q-TAPEOUT-302", "Q-TAPEOUT-33"]
+outputs = ["xor_2000x2000.txt", "xor_1000x3000.txt", "sq__pcell.hier.gds", "rect__pcell.hier.gds", "sq__sealring_complete.gds", "sq__sealring_complete.hier.gds", "rect__sealring_complete.gds", "rect__sealring_complete.hier.gds"]
+reason = "Q-TAPEOUT-13 Verified (capture run 50025353256): the PCell differs from the Magic assembly, so Hefesto's default IHP ring is the PCell geometry and is compared with sq__pcell.gds and rect__pcell.gds (stream-geometry, labels included). The XOR reports are KLayout's comparison of the two references (no Hefesto counterpart); the .hier outputs hold the script's sealring_top wrapper, which Hefesto's vendor view `sealring` does not (Q-TAPEOUT-302); Hefesto writes the -magic assembly for the square die only, which closes the frame (Q-TAPEOUT-33), so the assembly outputs differ"
 
 [TAPEOUT-SEAL-14]
 deferred = "M13"
 outputs = ["rules_sky130A.txt", "rules_ihp-sg13g2.txt", "rules_gf180mcuD.txt"]
-reason = "capture-blocked: the sky130 deck sky130A_mr.drc is in no data set yet and sealring-validate (task 2.7) has no golden-capture.yml step yet; no expected output, so it covers no requirement yet"
+reason = "not a replay case: its outputs are the KLayout decks' rule lists of the reference rings; the sealring-validate mode of golden-capture.yml (round 3) runs the same decks on Hefesto's rings and compares the rules (design D12); all three PDKs pass in run 50267547090, and the reference lists were captured in run 50267553112"
 
 [TAPEOUT-SEAL-15]
 deferred = "M13"
 outputs = ["out__advSeal_6um_gen.gds", "out__advSeal_6um_gen.hier.gds", "out__advSeal_6um_gen.mag", "out__seal_ring_corner_abstract.mag"]
 reason = "the replay loads sky130A, whose recipe list has no sky130B ('unknown seal ring recipe \"sky130B\" for technology \"sky130A\"'); no data set holds sky130B/libs.tech/magic yet (golden tooling, round 2), and the abstract view's `tech` line waits for the proposed sky130B decision row"
 
-[TAPEOUT-SEAL-16]
-deferred = "M13"
-outputs = ["sealed.gds"]
-reason = "staged in round 2 (task 2.5): the KLayout capture is dispatched in golden-capture.yml; the gf180mcu generator (task 7.1) is deferred to round 3, so sealring wrap gf180mcuD answers CORE-NOTIMPL-011"
-
 [TAPEOUT-SEAL-18]
-deferred = "M13"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "staged in round 2 (task 2.5): the reference ring's capture is dispatched in golden-capture.yml; Hefesto's side needs the gf180mcu generator (task 7.1, round 3)"
+decisions = ["Q-TAPEOUT-303"]
+outputs = ["stdout.txt"]
+reason = "Q-TAPEOUT-303 (a), both modes: Magic reads the reference ring with `gds read ring.gds` and prints the read's lines (Calma reading warning, library lines, one `Reading` line per structure); Hefesto generates its ring and reads no GDS. The DRC lines (drc listall why, drc count total) are the same: one Metal1 spacing error, none on the ring (checked against capture run 47626531183's expected output)"
 
 # --- END TAPEOUT-SEAL ---
 
