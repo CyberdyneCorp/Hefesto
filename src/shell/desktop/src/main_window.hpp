@@ -75,6 +75,7 @@
 #include "pcell_dialog.hpp"
 #include "plot_export_dialog.hpp"
 #include "sealring_dialog.hpp"
+#include "signoff_panel.hpp"
 #include "maze_helper_panel.hpp"
 #include "digital_screens.hpp"
 #include "console_panel.hpp"
@@ -661,6 +662,10 @@ class MainWindow {
   // M13 seal ring (openspec/changes/m13-tapeout-sealring task 11.2, SHELL):
   // Tapeout > Seal Ring… (sealring_dialog.hpp); built in build_m4, synced in refresh_m4.
   std::unique_ptr<SealRingDialog> sealring_dialog_;
+
+  // M13 sign-off (openspec/changes/m13-tapeout-signoff task 16.2, SHELL; Q-TAPEOUT-324, -326): the
+  // Sign-off panel that Window > Sign-off and `signoff panel` open; built in build_m4, synced in refresh_m4.
+  std::unique_ptr<signoff::SignoffPanel> signoff_panel_;
 };
 
 }  // namespace hefesto::shell

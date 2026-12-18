@@ -96,11 +96,17 @@ void MainWindow::build_m4() {
   if (!capture_mode_) ops_screens_->start();
   sealring_dialog_ = std::make_unique<SealRingDialog>(  // M13 seal ring task 11.2
       ctx_, [this](const std::string& line) { return run_script_action(line); });
+  signoff_panel_ = std::make_unique<signoff::SignoffPanel>(  // M13 sign-off task 16.2
+      ctx_, [this](const std::string& line) { return run_script_action(line); },
+      [this](const std::string& text, bool error) {
+        if (!text.empty()) append_console("# signoff", error ? "▲ " + text : text);
+      });
   refresh_menu_bar();
 }
 
 void MainWindow::teardown_m4() {
   sealring_dialog_.reset();  // M13 seal ring task 11.2
+  signoff_panel_.reset();    // M13 sign-off task 16.2
   editor::EditorState& editor = ctx_.core.editor();
   if (consent_host_ != nullptr) {
     editor.script.events.remove(*consent_host_);
@@ -162,6 +168,7 @@ void MainWindow::refresh_m4() {
   refresh_m10_digital();     // M10 digital flow tasks 7.2, 7.3
   if (ops_screens_) ops_screens_->sync();
   if (sealring_dialog_) sealring_dialog_->sync();  // M13 seal ring task 11.2
+  if (signoff_panel_) signoff_panel_->sync();      // M13 sign-off task 16.2
   refresh_declined();
 }
 
