@@ -49,7 +49,7 @@ bool has(const std::vector<db::Rect>& rects, const db::Rect& r) {
 TEST_CASE("the IHP PCell ring follows sealring_code.py", "[cap:tapeout-seal-ring][req:IHP seal ring assembly]") {
   const auto s = shapes_of(2000.0, 2000.0);
   // Each metal-like layer: 5 corner rectangles x 4 corners + 4 straight sides.
-  for (const Key layer : {Key{1, 0}, Key{14, 0}, Key{39, 0}, Key{8, 0}, Key{10, 0}, Key{30, 0}, Key{50, 0},
+  for (const Key& layer : {Key{1, 0}, Key{14, 0}, Key{39, 0}, Key{8, 0}, Key{10, 0}, Key{30, 0}, Key{50, 0},
                           Key{67, 0}, Key{126, 0}, Key{134, 0}}) {
     INFO(layer.first << "/" << layer.second);
     CHECK(s.at(layer).size() == 24);

@@ -114,7 +114,7 @@ TEST_CASE("the gf180mcu ring of a 500 um die matches the reference's shape count
   CHECK(s.count.at({41, 0}) == 13624);
   // Each solid layer: four edges and four corners; MetalTop (53/0) and Via5
   // (82/0) are not drawn at the default metal level Metal5.
-  for (const std::pair<int, int> layer : {std::pair{22, 0}, {31, 0}, {34, 0}, {36, 0}, {37, 0}, {42, 0}, {46, 0}, {81, 0}}) {
+  for (const std::pair<int, int>& layer : {std::pair{22, 0}, {31, 0}, {34, 0}, {36, 0}, {37, 0}, {42, 0}, {46, 0}, {81, 0}}) {
     INFO(layer.first << "/" << layer.second);
     CHECK(s.count.at(layer) == 8);
     CHECK(s.polygons.at(layer).size() == 4);
