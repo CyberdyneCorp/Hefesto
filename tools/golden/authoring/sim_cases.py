@@ -16,7 +16,8 @@ Each case is ``tests/golden/SIM/cases/<ID>/`` with ``case.toml`` and ``input/``:
   batch mode, one fresh process per deck, in a run folder whose ``.spiceinit`` holds the engine's fixed
   commands, the PDK initialisation commands and ``setseed 1`` (``simulation-engine-embedding``
   "Deterministic engine initialisation"), with ``HOME`` set to that folder. Every console goes to
-  ``runs/<label>.log`` and is printed on stdout (not compared);
+  ``runs/<label>.log`` and is printed on stdout (not compared); ngspice runs under ``stdbuf -oL`` and the
+  ``.spiceinit`` sets ``norefvalue``, so the log keeps ngspice's line order and holds no timed progress text;
 * ``input/ref/<deck>.cir`` are the reference decks: the Hefesto deck ``input/<deck>.cir`` plus a
   ``.control`` block that runs it, writes every plot to ``/work/out/<raw>`` and echoes the values the case
   compares (``CSV <name>,<value>``);
@@ -167,14 +168,16 @@ echo "name,value" > out/values.csv
 init() {{
   d=$1; shift
   mkdir -p "$d"
-  {{ echo "* reference run init ({driver})"; echo "set noaskquit"; echo "set nomoremode"
+  {{ echo "* reference run init ({driver})"; echo "set noaskquit"; echo "set nomoremode"; echo "set norefvalue"
      echo "set filetype=binary"; for l in "$@"; do echo "$l"; done; echo "setseed 1"; }} > "$d/.spiceinit"
 }}
-# ng <label> <deck> [<init line>...]: reference ngspice -b on /work/input/ref/<deck>.cir in runs/<label>
+# ng <label> <deck> [<init line>...]: reference ngspice -b on /work/input/ref/<deck>.cir in runs/<label>. The
+# log holds stdout and stderr: stdout is line-buffered (stdbuf -oL) so the lines keep ngspice's order, and
+# norefvalue (init) drops the timed 'Reference value' progress text that would prefix the next message line.
 ng() {{
   label=$1; deck=$2; shift 2
   init "/work/runs/$label" "$@"
-  (cd "/work/runs/$label" && HOME="/work/runs/$label" ngspice -b "/work/input/ref/$deck.cir") \\
+  (cd "/work/runs/$label" && HOME="/work/runs/$label" stdbuf -oL ngspice -b "/work/input/ref/$deck.cir") \\
     > "/work/runs/$label.log" 2>&1
   rc=$?
   echo "== $label: exit $rc"; cat "/work/runs/$label.log"
@@ -384,7 +387,7 @@ def eng_cases() -> list[Case]:
               extra=['echo "CSV ngbehavior,$ngbehavior"'])],
         [ng("inv", "inv", "sky130"), f"mkdir -p runs/ps && echo '{ps}' > runs/ps/.spiceinit",
          "sed 's|/work/out/inv.raw|/work/out/ps-inv.raw|' input/ref/inv.cir > input/ref/ps-inv.cir",
-         "(cd runs/ps && HOME=/work/runs/ps ngspice -b /work/input/ref/ps-inv.cir) > runs/ps.log 2>&1; "
+         "(cd runs/ps && HOME=/work/runs/ps stdbuf -oL ngspice -b /work/input/ref/ps-inv.cir) > runs/ps.log 2>&1; "
          "echo \"ps,$?\" >> out/exit.csv; cat runs/ps.log",
          "grep -E '^ *(Error|ERROR)' runs/ps.log | sed 's|/work/|<work>/|g; s|^|ps: |' >> out/messages.txt",
          "grep '^CSV ngbehavior' runs/ps.log | sed 's/^CSV ngbehavior/ps_ngbehavior/' >> out/values.csv"],

@@ -1028,11 +1028,15 @@ run() {{
   echo "== $label: exit $rc"
   if [ "$rc" -ne 0 ]; then status=$rc; fi
 }}
-# spice <label> <deck in /work/out> [<init line>...]: ngspice -b in /work/out with its .spiceinit
+# spice <label> <deck in /work/out> [<init line>...]: ngspice -b in /work/out with its .spiceinit. Its stdout
+# and stderr share one log, so stdout is line-buffered (stdbuf -oL) and the lines keep the order ngspice wrote
+# them, and norefvalue drops the 'Reference value' progress lines ngspice prints and flushes on a CPU-time
+# timer: with a block-buffered stdout those flushes put stderr notes at a different place on each run.
 spice() {{
   label=$1; deck=$2; shift 2
-  {{ echo "set noaskquit"; echo "set nomoremode"; for l in "$@"; do echo "$l"; done; }} > /work/out/.spiceinit
-  (cd /work/out && HOME=/work/out ngspice -b "$deck") > "/work/runs/$label.log" 2>&1
+  {{ echo "set noaskquit"; echo "set nomoremode"; echo "set norefvalue"; for l in "$@"; do echo "$l"; done; }} \\
+    > /work/out/.spiceinit
+  (cd /work/out && HOME=/work/out stdbuf -oL ngspice -b "$deck") > "/work/runs/$label.log" 2>&1
   rc=$?
   echo "== $label: exit $rc"
   {{ echo "== $label: exit $rc"; sed 's|/work/|<work>/|g' "/work/runs/$label.log"; }} >> out/ngspice.txt
