@@ -447,7 +447,8 @@ TEST_CASE("the density adapter runs the PDK's rule set and reports why it could 
   {  // no session: not-run with the reason
     DefaultRun f{profile_with("sky130", {"density"})};
     so::register_tapeout_providers(f.context.providers);
-    const auto& density = DefaultRun::item(f.run(), "density");
+    const auto run = f.run();
+    const auto& density = DefaultRun::item(run, "density");
     CHECK(density.result == so::Result::not_run);
   }
   const auto root = pdk_root("sky130", "sky130A");
