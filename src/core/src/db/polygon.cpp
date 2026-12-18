@@ -48,6 +48,21 @@ class Path {
   [[nodiscard]] const Point& at(int i) const { return nodes_.at(static_cast<std::size_t>(i)).p; }
   Point& at(int i) { return nodes_.at(static_cast<std::size_t>(i)).p; }
 
+  /// Calls f(i, from, to) for every edge from the head, node `i` to its
+  /// successor. The links are valid by construction, so this hot loop
+  /// (path_intersect visits the whole path once per split, security.md
+  /// M5-S7) indexes without the bounds checks of next() and at().
+  template <typename F>
+  void for_each_edge(F&& f) const {
+    if (nodes_.empty()) {
+      return;
+    }
+    const Node* nodes = nodes_.data();
+    for (int p = 0, q = nodes[0].next; q != kEnd; p = q, q = nodes[q].next) {
+      f(p, nodes[p].p, nodes[q].p);
+    }
+  }
+
   /// Inserts `p` after node `i`; returns the new node.
   int insert_after(int i, Point p) {
     nodes_.push_back(Node{p, next(i)});
@@ -134,10 +149,29 @@ Rect canonical_of(Point a, Point b) noexcept {
   return canonical(Rect{a.x, a.y, b.x, b.y});
 }
 
-// test_insideness: `t` strictly inside the triangle's bounding rectangle.
-bool test_insideness(const Path& path, int start, Point t) {
-  const Rect r = canonical_of(path.at(start), path.at(path.next(path.next(start))));
-  return t.x > r.x0 && t.x < r.x1 && t.y > r.y0 && t.y < r.y1;
+// The triangle at `start` that path_intersect tests every edge against:
+// its first (Manhattan) leg a0-a1, its third corner a2 and the bounding
+// rectangle of a0 and a2. Read once per search, not once per edge visited
+// (each split visits the whole path, security.md M5-S7).
+struct Corner {
+  Point a0;
+  Point a1;
+  Point a2;
+  Rect box;
+  bool vertical = false;  // the first leg is vertical
+};
+
+Corner corner_at(const Path& path, int start) {
+  const int mid = path.next(start);
+  Corner t{path.at(start), path.at(mid), path.at(path.next(mid)), Rect{}, false};
+  t.box = canonical_of(t.a0, t.a2);
+  t.vertical = t.a0.x == t.a1.x;
+  return t;
+}
+
+// test_insideness: `p` strictly inside the triangle's bounding rectangle.
+bool test_insideness(const Corner& t, Point p) noexcept {
+  return p.x > t.box.x0 && p.x < t.box.x1 && p.y > t.box.y0 && p.y < t.box.y1;
 }
 
 Coord interpolate(Coord base, std::int64_t num_a, std::int64_t num_b, std::int64_t den) {
@@ -149,25 +183,23 @@ bool strictly_between(Coord v, Coord a, Coord b) noexcept {
 }
 
 // seg_intersect: where segment bf-bs crosses the first (Manhattan) leg of the
-// triangle at `start`.
-bool seg_intersect(const Path& path, int start, Point bf, Point bs, Point& out) {
-  const Point a0 = path.at(start);
-  const Point a1 = path.at(path.next(start));
-  const Point a2 = path.at(path.next(path.next(start)));
-  if (a0.x == a1.x) {
-    const Coord adx = a0.x + (a2.x > a0.x ? 1 : -1);
+// triangle. `out` is written whenever the segment straddles the leg's line,
+// even when the crossing is outside the leg, as in Magic.
+bool seg_intersect(const Corner& t, Point bf, Point bs, Point& out) {
+  if (t.vertical) {
+    const Coord adx = t.a0.x + (t.a2.x > t.a0.x ? 1 : -1);
     if ((bf.x > adx && bs.x > adx) || (bf.x < adx && bs.x < adx) || bs.x == bf.x) {
       return false;
     }
-    out = Point{a0.x, interpolate(bf.y, wide(bs.y) - bf.y, wide(a0.x) - bf.x, wide(bs.x) - bf.x)};
-    return strictly_between(out.y, a0.y, a1.y);
+    out = Point{t.a0.x, interpolate(bf.y, wide(bs.y) - bf.y, wide(t.a0.x) - bf.x, wide(bs.x) - bf.x)};
+    return strictly_between(out.y, t.a0.y, t.a1.y);
   }
-  const Coord ady = a0.y + (a2.y > a0.y ? 1 : -1);
+  const Coord ady = t.a0.y + (t.a2.y > t.a0.y ? 1 : -1);
   if ((bf.y > ady && bs.y > ady) || (bf.y < ady && bs.y < ady) || bs.y == bf.y) {
     return false;
   }
-  out = Point{interpolate(bf.x, wide(bs.x) - bf.x, wide(a0.y) - bf.y, wide(bs.y) - bf.y), a0.y};
-  return strictly_between(out.x, a0.x, a1.x);
+  out = Point{interpolate(bf.x, wide(bs.x) - bf.x, wide(t.a0.y) - bf.y, wide(bs.y) - bf.y), t.a0.y};
+  return strictly_between(out.x, t.a0.x, t.a1.x);
 }
 
 // path_intersect's loop state; `newdist` and `diagonal` persist across
@@ -182,32 +214,30 @@ struct CrossState {
   int crossed = kEnd;
 };
 
-// The insideness test of path_intersect for edge `p`: a Manhattan edge
+// The insideness test of path_intersect for edge e0-e1: a Manhattan edge
 // whose start lies inside the triangle limits it. Returns false when the
 // edge must be skipped.
-bool inside_limit(const Path& path, int start, int p, CrossState& c) {
-  const Point e0 = path.at(p);
-  const Point e1 = path.at(path.next(p));
+bool inside_limit(const Corner& t, Point e0, Point e1, CrossState& c) {
   const std::int64_t tmpdist = std::abs(c.newdist);
   if (e0.x != e1.x && e0.y != e1.y) {
     return c.diagonal;
   }
-  const bool vertical = path.at(start).x == path.at(path.next(start)).x;
-  c.newdist = vertical ? wide(e0.y) - path.at(start).y : wide(e0.x) - path.at(start).x;
+  c.newdist = t.vertical ? wide(e0.y) - t.a0.y : wide(e0.x) - t.a0.x;
   if (std::abs(c.newdist) < tmpdist) {
-    c.tmp = vertical ? Point{path.at(start).x, e0.y} : Point{e0.x, path.at(start).y};
+    c.tmp = t.vertical ? Point{t.a0.x, e0.y} : Point{e0.x, t.a0.y};
     c.diagonal = false;
   }
   return true;
 }
 
-void consider_edge(const Path& path, int start, int p, CrossState& c) {
-  if (seg_intersect(path, start, path.at(p), path.at(path.next(p)), c.tmp)) {
-    c.newdist = (wide(path.at(start).x) - c.tmp.x) + (wide(path.at(start).y) - c.tmp.y);
+// Edge `p` (from e0 to e1) against the triangle.
+void consider_edge(const Corner& t, int p, Point e0, Point e1, CrossState& c) {
+  if (seg_intersect(t, e0, e1, c.tmp)) {
+    c.newdist = (wide(t.a0.x) - c.tmp.x) + (wide(t.a0.y) - c.tmp.y);
     c.diagonal = true;
   }
-  if (test_insideness(path, start, path.at(p))) {
-    if (!inside_limit(path, start, p, c)) {
+  if (test_insideness(t, e0)) {
+    if (!inside_limit(t, e0, e1, c)) {
       return;
     }
   } else if (!c.diagonal) {
@@ -225,12 +255,14 @@ void consider_edge(const Path& path, int start, int p, CrossState& c) {
 // path_intersect: whether another edge limits the triangle at `start`; the
 // limiting point goes to `out` (and into the crossed diagonal edge).
 bool path_intersect(Path& path, int start, Point& out) {
+  const Corner t = corner_at(path, start);
+  const int skip = path.next(start);
   CrossState c;
-  for (int p = path.head(); path.next(p) != kEnd; p = path.next(p)) {
-    if (p != start && p != path.next(start)) {
-      consider_edge(path, start, p, c);
+  path.for_each_edge([&](int p, Point from, Point to) {
+    if (p != start && p != skip) {
+      consider_edge(t, p, from, to, c);
     }
-  }
+  });
   if (c.crosses) {
     out = c.best;
     if (c.crossed != kEnd) {

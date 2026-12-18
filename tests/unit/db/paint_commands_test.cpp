@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -432,11 +433,23 @@ TEST_CASE("the shared decomposer handles self-intersecting paths", CAP "[req:Pol
 // two edges with huge, nearly parallel slopes split about once per unit of
 // length and never finished. The work budget stops the path, which is then
 // reported as non-Manhattan (security.md M5-S7).
+//
+// Regression (fuzz_gds_reader timeout on PR #198, CI run 50244814976): the
+// path spends the whole 2^24-visit work budget, and with every edge visit
+// re-reading the triangle's corners through bounds-checked lookups the
+// seed regress-timeout-6faed2e3... took more than libFuzzer's 10 s under
+// ASan + UBSan + coverage (4.8 s for this path in a macOS Debug ASan
+// build). The crossing search now reads the corners once per split and
+// walks the edges unchecked: 1.1 s in the same build, the same pieces. The
+// time bound is the CI fuzz job's -timeout.
 TEST_CASE("the read decomposer bounds the splits of a degenerate path", CAP "[req:Polygon command]") {
   const std::vector<Point> path{{0, 0}, {1000, 0}, {1000, 400}, {16318463, 1056965008}, {0, 0}};
+  const auto start = std::chrono::steady_clock::now();
   const db::PolygonDecomposition d = db::decompose_read_polygon(path);
+  const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
   CHECK(d.problem == db::PolygonProblem::not_manhattan);
-  CHECK(d.pieces.size() <= (std::size_t{1} << 24) + 16 * 25);
+  CHECK(d.pieces.size() == 3343);  // the triangles split off before the budget ran out
+  CHECK(elapsed.count() < 10.0);
   // An ordinary triangle still decomposes completely.
   const std::vector<Point> triangle{{0, 0}, {10, 0}, {0, 10}};
   const db::PolygonDecomposition t = db::decompose_read_polygon(triangle);
