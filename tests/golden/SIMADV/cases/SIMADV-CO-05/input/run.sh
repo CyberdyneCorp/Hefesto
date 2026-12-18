@@ -10,14 +10,16 @@ echo "name,value" > out/values.csv
 init() {
   d=$1; shift
   mkdir -p "$d"
-  { echo "* reference run init (tools/golden/authoring/simadv_cases.py)"; echo "set noaskquit"; echo "set nomoremode"
+  { echo "* reference run init (tools/golden/authoring/simadv_cases.py)"; echo "set noaskquit"; echo "set nomoremode"; echo "set norefvalue"
      echo "set filetype=binary"; for l in "$@"; do echo "$l"; done; echo "setseed 1"; } > "$d/.spiceinit"
 }
-# ng <label> <deck> [<init line>...]: reference ngspice -b on /work/input/ref/<deck>.cir in runs/<label>
+# ng <label> <deck> [<init line>...]: reference ngspice -b on /work/input/ref/<deck>.cir in runs/<label>. The
+# log holds stdout and stderr: stdout is line-buffered (stdbuf -oL) so the lines keep ngspice's order, and
+# norefvalue (init) drops the timed 'Reference value' progress text that would prefix the next message line.
 ng() {
   label=$1; deck=$2; shift 2
   init "/work/runs/$label" "$@"
-  (cd "/work/runs/$label" && HOME="/work/runs/$label" ngspice -b "/work/input/ref/$deck.cir") \
+  (cd "/work/runs/$label" && HOME="/work/runs/$label" stdbuf -oL ngspice -b "/work/input/ref/$deck.cir") \
     > "/work/runs/$label.log" 2>&1
   rc=$?
   echo "== $label: exit $rc"; cat "/work/runs/$label.log"
