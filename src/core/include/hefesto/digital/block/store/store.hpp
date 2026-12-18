@@ -38,6 +38,10 @@ struct EditorState;
 
 namespace hefesto::digital {
 
+/// The cell contents of a block's full representation, held while the block
+/// is shown abstract (block/rep/held.hpp); defined by block/rep.
+struct HeldFull;
+
 /// One indexed block.
 struct BlockRecord {
   std::string name;                       // the folder name under blocks/
@@ -49,6 +53,11 @@ struct BlockRecord {
   /// subcell clash, Q-DIGITAL-16).
   Representation active = Representation::abstract;
   std::vector<diag::Diagnostic> notes;    // load warnings shown by the inspector
+  /// The full representation's contents while the abstract one is shown
+  /// (null otherwise): switching back to full restores them instead of
+  /// reading the GDS view again (design D18). Shared only by copies of the
+  /// record; the representation builder replaces or drops it.
+  std::shared_ptr<HeldFull> held_full;
 };
 
 class BlockStore {
