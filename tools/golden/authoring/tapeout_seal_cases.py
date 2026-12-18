@@ -904,7 +904,7 @@ def seal_18() -> SealCase:
 
 
 # The gf180mcu deck's options on both rings (tools/golden/sealring_validate.py DECKS mirrors them).
-GF_DECK_OPTIONS = "-rd variant=D -rd run_mode=flat -rd threads=1 -rd decks=all,-density"
+GF_DECK_OPTIONS = "-rd variant=D -rd run_mode=flat -rd threads=1 -rd decks=all,-density,-antenna,-dnwell,-ldnmos,-ldpmos,-lvpwell,-nat,-nwell"
 
 
 def rules_line(pdk: str) -> str:
@@ -931,8 +931,9 @@ def seal_14() -> SealCase:
             "PDK=gf180mcuD " + gf_ring_command("gf180.gds", "3932x5122"),
             # gf180mcu.drc in `deep` mode stops in KLayout 0.30.0 ("Heap lost: the DeepShapeStore container no
             # longer exists", sealring-validate run 50036247801): flat and one thread, as TAPEOUT-SIGNOFF-10, without
-            # the density deck (a bare ring has no density to meet). The antenna decks stay: without them the deck
-            # builds no connectivity and DN.1 stops on `nets` (run 50244979808).
+            # the density deck (a bare ring has no density to meet) and without the decks that need the deck's
+            # connectivity, which KLayout 0.30.0 cannot run here: antenna (`evaluate_nets` is undefined, run
+            # 50253228608) and the well decks (DN.1 stops on `nets`, run 50244979808). The rings draw no well.
             f"klayout -b -r {GF_KL}/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top "
             f"-rd report=$PWD/gf180mcuD.lyrdb {GF_DECK_OPTIONS}",
             rules_line("gf180mcuD")]

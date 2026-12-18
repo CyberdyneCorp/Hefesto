@@ -60,7 +60,8 @@ DECKS = {
     "ihp-sg13g2": [KL_DRC.format(variant="ihp-sg13g2") + "/ihp-sg13g2.drc", "input=ihp/sealring_complete.gds",
                    "topcell=sealring_complete", "run_mode=deep"],
     "gf180mcuD": [KL_DRC.format(variant="gf180mcuD") + "/gf180mcu.drc", "input=gf180.gds", "topcell=sealring",
-                  "variant=D", "run_mode=flat", "threads=1", "decks=all,-density"],
+                  "variant=D", "run_mode=flat", "threads=1",
+                  "decks=all,-density,-antenna,-dnwell,-ldnmos,-ldpmos,-lvpwell,-nat,-nwell"],
 }
 
 
