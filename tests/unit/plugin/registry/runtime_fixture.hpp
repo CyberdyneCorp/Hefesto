@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -103,6 +104,7 @@ class RuntimeFixture {
     services.roots = {{registry::RootKind::user, kUserRoot}, {registry::RootKind::system, kSystemRoot}};
     services.builtins = builtins;
     services.host_version = *manifest::SemVer::parse("1.5.0");
+    services.breadcrumbs = breadcrumbs;
     if (native == nullptr && !builtin_abi) {
     services.factory = [this](const LoadRequest& request) -> hefesto::diag::Outcome<std::unique_ptr<Instance>> {
       ++loads;
@@ -159,6 +161,7 @@ class RuntimeFixture {
   std::map<std::string, FakeBehaviour> behaviour;
   int loads = 0;
   bool builtin_abi = false;  // built-ins through the C ABI path (default factory)
+  std::function<BreadcrumbStore*()> breadcrumbs;  // Services::breadcrumbs (empty: in memory)
   mutable std::vector<hefesto::diag::Diagnostic> seen;
 };
 

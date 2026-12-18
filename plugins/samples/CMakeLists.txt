@@ -21,6 +21,7 @@ set(HEFESTO_PLUGIN_STAGING_DIR "${HEFESTO_PLUGIN_SAMPLES_ROOT}")
 add_subdirectory(hello-c)
 add_subdirectory(hello-cpp)
 add_subdirectory(rect-csv-io)
+add_subdirectory(posted-mutation)  # m13-plugins task 10.7 (RUNTIME, round 2)
 
 foreach(_sample IN ITEMS plugin_sample_hello_c plugin_sample_hello_cpp plugin_sample_rect_csv_io)
   if(COMMAND hefesto_set_warnings)

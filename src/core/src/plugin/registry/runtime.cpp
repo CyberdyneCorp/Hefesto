@@ -10,10 +10,13 @@
 #include <mutex>
 #include <utility>
 
+#include "hefesto/cmd/command_log.hpp"
 #include "hefesto/cmd/registry.hpp"
+#include "hefesto/plugin/abi/plugin_slot.hpp"
 #include "hefesto/plugin/loader/codes.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
 #include "hefesto/plugin/loader/entry.hpp"
+#include "hefesto/ui/state.hpp"
 
 namespace hefesto::plugin::registry {
 
@@ -46,6 +49,13 @@ std::map<const hefesto::cmd::CommandRegistry*, Runtime*>& links() {
   return map;
 }
 
+// The post-command update hook through which a runtime drains between
+// commands (ui::UiState::update_handlers; found again by its target type).
+struct DrainHook {
+  Runtime* runtime = nullptr;
+  void operator()(editor::EditorState& /*editor*/) const { runtime->drain(); }
+};
+
 }  // namespace
 
 struct Runtime::Record {
@@ -77,12 +87,39 @@ Runtime* runtime_for(const hefesto::cmd::CommandRegistry& registry) noexcept {
   return found == links().end() ? nullptr : found->second;
 }
 
-Runtime::Runtime(Services services, Options options) : services_(std::move(services)), options_(std::move(options)) {
+Runtime::Runtime(Services services, Options options)
+    : services_(std::move(services)),
+      options_(std::move(options)),
+      breadcrumb_(own_breadcrumbs_.bytes()),
+      threads_(services_.tasks),
+      panels_(panel::Registry::Options{.headless = services_.panel_dispatcher == nullptr,
+                                       .dispatcher = services_.panel_dispatcher,
+                                       .sink = services_.panel_events}) {
+  breadcrumb_.start_session();
   bridge_services_.session = &bridge_session_;
   bridge_services_.commands = services_.commands;
   bridge_services_.formats = &formats_;
+  bridge_services_.threads = &threads_;
+  bridge_services_.breadcrumb = &breadcrumb_;
+  bridge_services_.on_fault_limit = [this](abi::PluginSlot& slot) {
+    const std::scoped_lock lock{faulted_mutex_};
+    faulted_.push_back(slot.id);
+  };
+  bridge_services_.register_panel = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return panel::register_from_value(panels_, slot, value);
+  };
+  bridge_services_.panel_set = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return panel::set_from_value(panels_, slot, value);
+  };
+  bridge_services_.overlay_publish = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return overlay::publish_from_value(overlays_, slot, value);
+  };
+  bridge_services_.overlay_clear = [this](abi::PluginSlot& slot, const hf_value* value) {
+    return overlay::clear_from_value(overlays_, slot, value);
+  };
   io_services_.formats = &formats_;
   io_services_.session = &bridge_session_;
+  io_services_.delegate_exporters = true;  // on a thread of their own, never the tasks' workers
   if (!services_.factory) {
     services_.factory = default_factory();
   }
@@ -95,9 +132,11 @@ Runtime::Runtime(Services services, Options options) : services_(std::move(servi
 Runtime::~Runtime() {
   for (auto it = load_order_.rbegin(); it != load_order_.rend(); ++it) {
     if ((*it)->instance && (*it)->state == State::active) {
-      (*it)->instance->shutdown();
+      (*it)->instance->shutdown();  // its tasks are joined first (NativeInstance)
     }
   }
+  threads_.tasks().stop_all();
+  breadcrumb_.mark_clean();
   if (services_.commands != nullptr) {
     const std::scoped_lock lock{link_mutex()};
     links().erase(services_.commands);
@@ -112,15 +151,43 @@ void Runtime::attach(hefesto::cmd::Dispatcher& dispatcher, platform::Path projec
   attached_editor_ = bridge_session_.editor();
   if (attached_editor_ != nullptr) {
     io_cmd::attach(*attached_editor_, &io_services_);
+    ui::state(*attached_editor_).update_handlers.emplace_back(DrainHook{this});  // design D9: between commands
   }
 }
 
 void Runtime::detach() noexcept {
   if (attached_editor_ != nullptr) {
     io_cmd::attach(*attached_editor_, nullptr);
+    std::erase_if(ui::state(*attached_editor_).update_handlers, [this](const auto& handler) {
+      const auto* hook = handler.template target<DrainHook>();
+      return hook != nullptr && hook->runtime == this;
+    });
     attached_editor_ = nullptr;
   }
   bridge_session_.detach();
+}
+
+void Runtime::drain() {
+  const bridge::Session& session = bridge_session_;
+  if (!session.on_command_thread() || session.in_callback() || session.depth() > 0 ||
+      hefesto::cmd::ReplayedByOuterCommand::active()) {
+    return;
+  }
+  disable_faulted();
+  threads_.drain();
+}
+
+void Runtime::disable_faulted() {
+  std::vector<std::string> ids;
+  {
+    const std::scoped_lock lock{faulted_mutex_};
+    ids.swap(faulted_);
+  }
+  for (const auto& id : ids) {
+    if (find_active(id) != nullptr) {
+      (void)disable_impl(id, false);  // for this session only (Q-PLUGIN-20)
+    }
+  }
 }
 
 void Runtime::report(const hefesto::diag::Diagnostic& d) const {
@@ -378,11 +445,24 @@ const Runtime::Record* Runtime::prefix_holder(const Record& record) const {
   return nullptr;
 }
 
+// The first native plugin moves the breadcrumb from memory to the host's
+// file (Services::breadcrumbs), before its library runs any code.
+void Runtime::open_breadcrumb_file(const Record& record) {
+  if (breadcrumb_file_asked_ || record.plugin.manifest.kind != manifest::Kind::native || !services_.breadcrumbs) {
+    return;
+  }
+  breadcrumb_file_asked_ = true;
+  if (BreadcrumbStore* file = services_.breadcrumbs(); file != nullptr) {
+    breadcrumb_.rebind(file->bytes());
+  }
+}
+
 void Runtime::load_one(Record& record) {
+  open_breadcrumb_file(record);
   if (!record.instance) {
     static hefesto::diag::NullSink dropped;
     auto made = services_.factory(LoadRequest{record.plugin, record.granted, services_.commands,
-                                              services_.sink != nullptr ? *services_.sink : dropped});
+                                              services_.sink != nullptr ? *services_.sink : dropped, this});
     if (!made) {
       record.state = State::failed;
       report(record, made.error());
@@ -393,6 +473,7 @@ void Runtime::load_one(Record& record) {
   record.state = State::loaded;
   if (auto status = record.instance->init(); !status) {
     record.instance->shutdown();
+    drop_ui(record);
     record.state = State::failed;
     if (status.error().code != registry::codes::kLoadInitFailed) {
       report(record, hefesto::diag::make(registry::codes::kLoadInitFailed, "init of " + label(record.plugin) + " failed"));
@@ -406,8 +487,15 @@ void Runtime::load_one(Record& record) {
 
 void Runtime::shut_down(Record& record) {
   record.instance->shutdown();
+  drop_ui(record);
   record.state = State::disabled;
   load_order_.erase(std::remove(load_order_.begin(), load_order_.end(), &record), load_order_.end());
+}
+
+// A stopped plugin's panels and overlay datasets go with its registrations.
+void Runtime::drop_ui(const Record& record) {
+  panels_.remove_plugin(record.plugin.manifest.id);
+  overlays_.remove_plugin(record.plugin.manifest.id);
 }
 
 // ---- enable and disable ------------------------------------------------------
@@ -442,11 +530,15 @@ hefesto::diag::Status Runtime::enable(std::string_view id) {
 }
 
 hefesto::diag::Status Runtime::disable(std::string_view id) {
+  return disable_impl(id, true);
+}
+
+hefesto::diag::Status Runtime::disable_impl(std::string_view id, bool store) {
   if (find_shown(id) == nullptr) {
     return hefesto::diag::make(registry::codes::kLoadUnknownPlugin, "no plugin " + std::string{id} + " is installed");
   }
   disabled_.insert(std::string{id});
-  if (services_.store_enabled) {
+  if (store && services_.store_enabled) {
     if (auto stored = services_.store_enabled(id, false); !stored) {
       return stored.error();
     }

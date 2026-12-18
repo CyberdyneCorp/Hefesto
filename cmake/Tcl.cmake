@@ -36,12 +36,17 @@ include(FetchContent)
 #   0002-incrobjvar-free-new-zero-on-error.patch
 #     Leak of the new 0 in TclPtrIncrObjVarIdx when `incr missing notint`
 #     fails (found by fuzz_lvs_setup); drop it with an upstream fix.
+#   0003-alloc-accounting.patch
+#     Hefesto's own: per-thread allocation accounts for script plugins'
+#     memory limit (Q-PLUGIN-27; src/core/src/plugin/script/). Kept while
+#     script plugins exist; not meant for upstream.
 # ApplyPatches.cmake skips a patch that is already applied, and runs again
 # after population so a deps cache filled before a patch was added is
 # patched too.
 set(_tcl_patches)
 foreach(_tcl_patch IN ITEMS 0001-objsetvar2-hold-value-across-lookup.patch
-                            0002-incrobjvar-free-new-zero-on-error.patch)
+                            0002-incrobjvar-free-new-zero-on-error.patch
+                            0003-alloc-accounting.patch)
   cmake_path(SET _tcl_patch_path NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/tcl/${_tcl_patch}")
   list(APPEND _tcl_patches "${_tcl_patch_path}")
 endforeach()

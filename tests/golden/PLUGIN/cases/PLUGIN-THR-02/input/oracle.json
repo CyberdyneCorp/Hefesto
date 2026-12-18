@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-THR-02",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "one warning PLUGIN-PERF-001 naming the plugin and the command",
+    "the command completes with its own result"
+  ],
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'PLUGIN-THR-02: a 3 s command handler warns with PLUGIN-PERF-001'",
+  "requirements": [
+    "Threading rules"
+  ]
+}

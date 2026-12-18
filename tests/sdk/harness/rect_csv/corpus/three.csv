@@ -1,0 +1,4 @@
+layer,x1,y1,x2,y2
+polysilicon,0,0,10,10
+metal1,20,0,30,10
+metal2,40,0,50,10

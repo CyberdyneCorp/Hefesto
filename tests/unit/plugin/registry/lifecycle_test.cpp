@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "hefesto/cmd/context.hpp"
+#include "hefesto/plugin/fault/breadcrumb.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
 #include "registry/runtime_fixture.hpp"
 
@@ -26,6 +27,7 @@ constexpr const char* kDiscovery = "[cap:plugin-packaging-and-distribution][req:
 constexpr const char* kHardening = "[cap:plugin-security-and-platforms][req:Native plugin hardening on desktop]";
 constexpr const char* kGrants = "[cap:plugin-security-and-platforms][req:Grant and state store]";
 constexpr const char* kHeadless = "[cap:plugin-api][req:Plugins in headless runs]";
+constexpr const char* kCrumbs = "[cap:plugin-api][req:Fault counter and breadcrumbs]";
 constexpr const char* kCompat = "[cap:plugin-packaging-and-distribution][req:Dependency and version compatibility]";
 
 }  // namespace
@@ -320,4 +322,59 @@ TEST_CASE("a prefix already used by an active plugin is not loaded twice",
   CHECK(runtime->state("org.example.first") == State::active);  // ids in code-point order
   CHECK(runtime->state("org.example.second") == State::verified);
   CHECK(f.has_code(registry::codes::kLoadPrefixTaken));
+}
+
+// Regression (CI of PR #198, golden UI-G-081): hefesto-cli held the
+// breadcrumb file for every session, so `*files` listed one descriptor more
+// than Magic. The host's file is asked for once, when the first native plugin
+// loads; until then, and without one, the session writes in memory.
+TEST_CASE("The breadcrumb file is opened with the first native plugin only", kCrumbs) {
+  RuntimeFixture f;
+  MemoryBreadcrumbStore file;
+  int asked = 0;
+  f.breadcrumbs = [&]() -> BreadcrumbStore* {
+    ++asked;
+    return &file;
+  };
+  SECTION("no plugin: never asked") {
+    auto runtime = f.make();
+    runtime->start();
+    CHECK(asked == 0);
+    CHECK(runtime->breadcrumb().open("org.example.x", "1.0.0", fault::CallbackKind::command) != fault::Breadcrumb::kNone);
+    CHECK_FALSE(fault::Breadcrumb::read_open(file.bytes()).has_value());  // written in memory
+  }
+  SECTION("only a script plugin: never asked") {
+    auto m = RuntimeFixture::plugin("org.example.tclplug", "1.0.0", "tclplug");
+    m["kind"] = "script";
+    m["entry"] = "main.tcl";
+    m.erase("platforms");
+    f.install(kUserRoot, m);
+    auto runtime = f.make();
+    runtime->start();
+    CHECK(runtime->state("org.example.tclplug") == State::active);
+    CHECK(asked == 0);
+  }
+  SECTION("two native plugins: asked once, and the session writes there") {
+    f.install(kUserRoot, RuntimeFixture::plugin("org.example.a", "1.0.0", "aaa"));
+    f.install(kUserRoot, RuntimeFixture::plugin("org.example.b", "1.0.0", "bbb"));
+    auto runtime = f.make();
+    runtime->start();
+    CHECK(runtime->state("org.example.a") == State::active);
+    CHECK(runtime->state("org.example.b") == State::active);
+    CHECK(asked == 1);
+    (void)runtime->breadcrumb().open("org.example.a", "1.0.0", fault::CallbackKind::command);
+    REQUIRE(fault::Breadcrumb::read_open(file.bytes()).has_value());
+    CHECK(fault::Breadcrumb::read_open(file.bytes())->id == "org.example.a");
+  }
+  SECTION("a null store: the session stays in memory") {
+    f.breadcrumbs = [&]() -> BreadcrumbStore* {
+      ++asked;
+      return nullptr;
+    };
+    f.install(kUserRoot, RuntimeFixture::plugin("org.example.a", "1.0.0", "aaa"));
+    auto runtime = f.make();
+    runtime->start();
+    CHECK(asked == 1);
+    CHECK(runtime->state("org.example.a") == State::active);
+  }
 }

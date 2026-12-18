@@ -18,6 +18,16 @@ release notices.
 - A simulation job's result reaches the session and `result.raw` faster: the worker frames copy doubles in bulk and are sent from the engine's arrays with one `writev`, the raw writer fills its binary block in point runs, the job manager takes the vectors instead of copying them, and the job store no longer copies them before writing (`sim-bench` rc1000 overhead 39 % to 11.5 % on the M3 Pro together with the worker start before the first job; the 10 % gate is still not met).
 - `sim-bench` bounds every hefesto-cli and ngspice run (`--timeout`, default 1800 s; the run and its workers are killed and the bench ends with status 2) and logs each run on stderr; the `perf.yml` job's limit is 180 minutes, as the wall-time reference's three ngspice sweeps took the step past 120.
 - The Beta `lvs` step compares with the schematic's LVS netlist (the IHP step no longer reports property errors from simulation-only parameters).
+## Unreleased (M13: plugins, round 2)
+
+### Added
+
+- **Plugin test harness.** `hefesto-plugin-test --plugin <root>/<id>/<version> [--tech <file>] <test.tcl | dir>...` loads one plugin with its dependencies and runs each Tcl test file in its own headless session, with `expect_ok`, `expect_error <code>`, `expect_result <value>`, `expect_layout_equal <cell> <golden.mag>` (the first differing line is printed; the `timestamp` line is ignored) and `expect_diagnostics <golden.jsonl>`. `--junit <file>` writes JUnit XML, `--fuzz-importer <format-id> --seconds <n>` fuzzes an importer through `import`, and `--sanitize` runs under AddressSanitizer and UndefinedBehaviorSanitizer in a sanitizer build. Exit status 0, 1 (a test failed), 2 (usage) or 3 (a session hung).
+- **Plugins board.** `docs/design/mockups/Plugins.dc.html` draws the Plugin Manager, the consent sheets, the crash prompt, developer and safe mode, and plugin panels; the screens are built in later rounds.
+- **Script plugins.** A plugin of kind `script` runs Tcl in its own sandboxed interpreter and calls the host through `hefesto::plugin::*` (`register_command`, `register_importer`, `register_exporter`, `run_command`, `post_command`, `emit_diagnostic`, snapshot and stream queries). Each callback has a time limit (`plugins.script.timeLimitSeconds.<id>`, 10 s) and a memory limit (`plugins.script.memoryLimitMiB.<id>`, 512 MiB).
+- **Background work for plugins.** `post_command` queues a command that runs between two commands as its own undo step; `submit_task` runs work on a worker with progress and cancellation; exporters run on a worker; a callback longer than 2 s on the command thread warns with `PLUGIN-PERF-001`.
+- **Plugin fault handling.** A plugin failing 5 callbacks in a row is disabled for the session (`PLUGIN-FAULT-001`); `hefesto-cli` keeps a crash breadcrumb in `<app state>/plugins/breadcrumb` and names the plugin a crashed session was in at the next start (`PLUGIN-FAULT-002`).
+- **Plugin panels and overlays (core).** Plugins can register declarative panels and publish overlay datasets (`register_panel`, `panel_set`, `overlay_publish`, `overlay_clear`); `hefesto-cli` keeps them headless, and the desktop hosts that draw them come in the next round.
 
 ## Unreleased (M13: plugins, round 1)
 

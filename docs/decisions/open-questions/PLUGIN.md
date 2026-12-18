@@ -572,3 +572,233 @@ These capabilities are `native`. Magic has no plugin API: it is extended through
   - (b) Keep 1 000 000 and paint each row with one command.
 - Recommendation: (a). Pre-approved under the input-limit rule; it needs no new command form, and an exported file always imports again.
 - Resolution: approved 2026-12-06 with (a): `rectcsv::kMaxRows` in `plugins/samples/rect-csv-io/src/rect_csv.hpp`; tests "rect-csv-io: the row cap fits the host's per-callback command budget" and the reader and exporter bound tests in `tests/sdk/rect_csv_test.cpp`.
+
+### Q-PLUGIN-50: Caps on posted commands and tasks
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; input limit, pre-approved; raised by `m13-plugins` round 2, RUNTIME)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Threading rules": `post_command` is `any-thread`, plugins use `submit_task`); Requirement "Plugin input limits" lists no cap for either; user's standing rule on crafted-input limits
+- Question: A plugin can post lines and submit tasks from any thread without bound, so a loop on a worker fills memory. Which caps apply?
+- Options:
+  - (a) At most 10 000 posted lines waiting and 64 tasks queued or running per plugin; past a cap `HF_E_LIMIT` with `PLUGIN-THR-002` (lines) or `PLUGIN-THR-003` (tasks); a posted line also follows the `run_command` line rules (1 MiB, UTF-8 without NUL, `PLUGIN-CMD-002`); identical with `magic-compat` ON and OFF.
+  - (b) No caps beyond the host's memory.
+- Recommendation: (a). Pre-approved under the input-limit rule.
+- Resolution: approved 2026-12-15 with (a): `thread::kMaxPostedPerPlugin`, `thread::kMaxTasksPerPlugin` (`src/core/include/hefesto/plugin/thread/`); tests "Posted commands waiting per plugin: 10000 accepted, the next refused", "Tasks per plugin: 64 accepted, the next refused", "A posted line follows the run_command line rules" (both modes). Spec: plugin-api "Plugin input limits" (rows and scenario "Too many posted commands").
+
+### Q-PLUGIN-51: Where an exporter runs, and what it may run
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, RUNTIME)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Threading rules": exporters on "a host background worker"; `run_command` is `command-thread`); Q-PLUGIN-46 (an exporter's read-only scope and budget), Q-PLUGIN-47 (`snapshot_open` is `command-thread`)
+- Question: Moving exporters to a worker makes every `run_command` they make return `HF_E_WRONG_THREAD`, which breaks the read-only commands Q-PLUGIN-46 allows them.
+- Options:
+  - (a) The snapshot is taken on the command thread, the exporter runs on a worker, and the command thread waits and serves the worker's `run_command` calls, so the read-only scope and the budget of Q-PLUGIN-46 hold; `snapshot_open` from the worker stays `HF_E_WRONG_THREAD`.
+  - (b) Keep exporters on the command thread.
+- Recommendation: (a). It is the spec's thread with the R1 exporter contract kept.
+- Resolution: approved 2026-12-15 with (a): `bridge::Session::run_delegated` and `call_on_command_thread`, `cmd/io_commands.cpp` `run_exporter`; tests "An exporter runs on a worker while the command thread serves its run_command calls", "A worker keeps reading its snapshot while the command thread edits". Integration (R2): a script plugin's exporter stays on the command thread, because its Tcl interpreter belongs to the thread that created it (`abi::PluginSlot::command_thread_only`, `FormatRegistry::Exporter::command_thread`); test "A script exporter runs on the command thread when the session has an executor" (both modes). Spec: plugin-api "Threading rules" (scenario "Exporter served by the command thread"). Review fix (R2): the exporter runs on a delegate thread of its own (`Session::run_delegated`), never on the pool plugin tasks use, which tasks waiting for cancellation could fill so the command thread waited forever; hefesto-cli no longer gives plugin tasks the session's shared pool; an exception from the exporter is rethrown on the command thread. Tests "An export completes while the plugin's tasks fill every worker", "A delegate's exception is rethrown on the command thread" (both modes); spec scenario "Export while the plugin's tasks fill the workers".
+
+### Q-PLUGIN-52: When and how posted commands run
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, RUNTIME)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Scenario "Posted command": "SHALL run later on the command thread as its own undo group, and SHALL be logged")
+- Question: "Later" is not defined, nor what happens when the posted line is refused or fails, or when the plugin stops before it runs.
+- Options:
+  - (a) Posted lines are drained from the editor's post-command update, outside plugin callbacks, nested `run_command` and replay scope; each runs as a top-level command with origin `plugin:<id>@<version>` (own undo step, logged); the command class is checked against the posting plugin's grants when the line runs; a refusal or failure is `PLUGIN-THR-001` through the plugin's emitter; lines still waiting when the plugin stops are dropped with `PLUGIN-THR-004`.
+  - (b) Run posted lines on a timer of the command thread, refusals silently dropped.
+- Recommendation: (a). Deterministic between commands, and nothing a plugin posts is lost without a record.
+- Resolution: approved 2026-12-15 with (a): `thread::PostQueue`, `Runtime::drain`, `bridge::run_posted`; tests "Posted command", "A posted command waits while a plugin callback is open", "A posted command is checked against the plugin's grants when it runs", "Stopping a plugin drops its posted commands" (both modes); script plugins post through `hefesto::plugin::post_command` (integration), test "A script plugin posts a command that runs between commands". Spec: plugin-api "Threading rules" (scenario "Posted command refused when it runs"). Review fix (R2): a script plugin's posted lines are dropped with PLUGIN-THR-004 when it is disabled (`ScriptPlugin::Impl::stop` calls `Threads::stop`), and a line taken for a drain whose plugin was disabled before it ran gives PLUGIN-THR-004 too. Tests "A script plugin's posted lines are dropped when it is disabled", "A posted line of a plugin disabled before it runs is dropped with PLUGIN-THR-004" (both modes); spec scenario "Script plugin's posted lines dropped when it is disabled".
+
+### Q-PLUGIN-53: Layout of the breadcrumb file
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, RUNTIME)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Fault counter and breadcrumbs": a 4 KiB file, id, version, callback kind and sequence per callback); Q-PLUGIN-21; nested callbacks (`run_command` of another plugin's command, up to depth 16)
+- Question: One record cannot name the right plugin when callbacks nest, and the file layout is not given.
+- Options:
+  - (a) A 256-byte header (`HFBC`, layout 1, `clean` flag) plus 15 slots of 256 bytes; each open callback claims a free slot (one that finds none writes no record), and the open record with the highest sequence names the crash.
+  - (b) One record, overwritten by each callback.
+- Recommendation: (a). The innermost callback is the one that crashed, and the layout fits the 4 KiB the spec fixes.
+- Resolution: approved 2026-12-15 with (a): `fault::Breadcrumb` (`src/core/src/plugin/fault/`); tests "The latest open record names the crash", "Breadcrumb slots: 15 callbacks open at once, the 16th writes no record", "Crash attribution (PLUGIN-FLT-01)". Spec: plugin-api "Fault counter and breadcrumbs" (scenario "Nested callbacks name the innermost plugin").
+
+### Q-PLUGIN-54: Which callbacks the fault counter counts, and how the disable happens
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, RUNTIME)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Fault counter and breadcrumbs": "across all its callbacks", "disabled for the session", "SHALL NOT be stored"); Q-PLUGIN-20
+- Question: Do `init`, `shutdown` and task callbacks count, when does the disable happen (a callback may be running), and what happens to plugins that depend on the faulted one?
+- Options:
+  - (a) Every callback counts, `init`, `shutdown` and tasks included; the call that reaches 5 emits `PLUGIN-FAULT-001` and the plugin is disabled between two commands, with its dependents; nothing is written to `state.json`.
+  - (b) Count command handlers only and disable at once.
+- Recommendation: (a). It follows "all its callbacks" and never unloads code a callback is still running.
+- Resolution: approved 2026-12-15 with (a): `fault::Counter`, `bridge::invoke`, `Runtime::disable_faulted`; tests "PLUGIN-FLT-02: faulting tasks count like any callback", "Success resets the counter", PLUGIN-FLT-02/-03/-04 in `plugin_runtime_test_host`. Spec: plugin-api "Fault counter and breadcrumbs" (scenario "Faulted plugin disabled between commands"). Review fix (R2): script plugins follow it too: enabling resets the counter (it stayed at 5, so the plugin was never disabled again), and `init` and the shutdown hook run through `bridge::invoke` (the re-init after a memory reset runs inside the counted callback that passed the limit and is not counted again). Tests "A script plugin re-enabled after its fault limit is disabled again by five more faults", "A script plugin's init and shutdown are counted callbacks" (both modes).
+
+### Q-PLUGIN-55: Script time-limit setting outside its range
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; input limit, pre-approved; raised by `m13-plugins` round 2, SCRIPT)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Script plugin sandbox": 10 s per callback by default, configurable)
+- Question: What happens to `plugins.script.timeLimitSeconds.<id>` values outside 1-600 s or not whole numbers?
+- Options:
+  - (a) Clamp an out-of-range value to the nearest bound and ignore a value that is not a whole number (default 10 s), each with warning `PLUGIN-SCR-004` naming the key; identical in both `magic-compat` modes.
+  - (b) Refuse the setting and use the default.
+- Recommendation: (a).
+- Resolution: approved 2026-12-15 with (a): `script::resolve_limits` (`src/core/src/plugin/script/limits.cpp`); tests "Time limit setting: 1-600 s, clamped at and one past each bound", "Out-of-range limit settings are clamped with a warning at load" (both modes). Spec: plugin-security-and-platforms "Script plugin sandbox" (scenario "Time limit outside its range").
+
+### Q-PLUGIN-56: Script memory-limit setting range
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; input limit, pre-approved; raised by `m13-plugins` round 2, SCRIPT)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Script plugin memory accounting": 512 MiB by default, configurable); Q-PLUGIN-27
+- Question: Which range and invalid-value rule apply to `plugins.script.memoryLimitMiB.<id>`?
+- Options:
+  - (a) 16-16384 MiB, clamped to the nearest bound, a value that is not a whole number ignored, each with `PLUGIN-SCR-004`.
+  - (b) Any positive value.
+- Recommendation: (a).
+- Resolution: approved 2026-12-15 with (a): `script::resolve_limits`; test "Memory limit setting: 16-16384 MiB, clamped at and one past each bound" (both modes). Spec: plugin-security-and-platforms "Script plugin memory accounting" (scenario "Memory limit outside its range").
+
+### Q-PLUGIN-57: Tcl form of script registrations and host errors
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, SCRIPT)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-api/spec.md (Requirement "Script plugins": a namespace that "mirrors the C API one to one"; Scenario "Script command")
+- Question: What are the Tcl signatures of the registrations, and how does a refused host call reach the script?
+- Options:
+  - (a) `register_command name argspec body ?-help h? ?-mutates?` with argspec items `{name type ?required|optional? ?-default v? ?-help h? ?-values list?}`, the body run as a procedure with one local per argument; `register_importer|register_exporter id extensions body ?-name n? ?-kind k?` with variables `in`, or `snapshot`, `cell` and `out`; `on_shutdown body`; a status other than `HF_OK` is a Tcl error `hefesto::plugin::<cmd>: <HF_E_*>: <code> <text>`.
+  - (b) Mirror the C structs as dicts.
+- Recommendation: (a).
+- Resolution: approved 2026-12-15 with (a): `src/core/src/plugin/script/tcl_api.cpp`, `src/sdk/tcl/hefesto-plugin.tcl`; test "Registrations follow the C API's rules" (both modes). Spec: plugin-api "Script plugins" (scenario "Refused call is a Tcl error").
+
+### Q-PLUGIN-58: Handles and large results in Tcl
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; input limit, pre-approved; raised by `m13-plugins` round 2, SCRIPT)
+- Magic behavior: none (native capability).
+- Evidence: Requirement "Plugin input limits"; Q-PLUGIN-16; a Tcl list of every rectangle of a large cell
+- Question: How do snapshot and stream handles cross into Tcl, and which caps apply to the results a script receives?
+- Options:
+  - (a) Opaque words `snapshot<N>`, `istream<N>`, `ostream<N>`, cells as integer handles; `snapshot_paint` returns at most 1 000 000 rectangles per call and `istream_read` at most 16 MiB per call; past a cap `PLUGIN-SCR-005`; a callback's streams and an exporter's snapshot are borrowed for the callback.
+  - (b) No caps beyond the C API's.
+- Recommendation: (a). Pre-approved under the input-limit rule.
+- Resolution: approved 2026-12-15 with (a): `tcl_api.cpp` (`kMaxPaintRects`, `kMaxReadBytes`); tests "Script istream_read: 16 MiB per call; one byte more refused" (integration, both modes) and the forged-handle seeds of `fuzz_plugin_script_api`. Review fix (R2): the 1 000 000-rectangle cap is tested at and one past it ("snapshot_paint cap: 1000000 rectangles at the cap, 1000001 refused", `script::drain_paint`), and the cap is also bounded by the plugin's memory limit at 512 bytes a rectangle (`script::paint_rect_cap`; 32 768 at the 16 MiB minimum), because the host builds the list outside Tcl's accounted allocator; tests "snapshot_paint cap follows the plugin's memory limit" and "snapshot_paint past the memory-limit cap fails with PLUGIN-SCR-005" (native, run once). Spec scenario "Script paint past its memory-limit cap". Spec: plugin-api "Plugin input limits" (row and scenario "Script read past its cap").
+
+### Q-PLUGIN-59: Registrations when a script plugin's init runs again
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, SCRIPT)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-security-and-platforms/spec.md (Requirement "Script plugin memory accounting": the interpreter is reset past the limit); Q-PLUGIN-27
+- Question: A memory reset re-runs the entry script while a command of the plugin may still be on the stack. What happens to its registrations?
+- Options:
+  - (a) A memory reset keeps the registrations and re-binds them (an existing command keeps its schema and gets the new body; new ones are registered); if the entry script fails again the plugin answers `HF_E_STATE` with `PLUGIN-SCR-008` until reload or re-enable. A developer reload is a full shutdown plus init.
+  - (b) Remove and redo the registrations on a reset too (frees the running command's handler).
+- Recommendation: (a). (b) is unsafe.
+- Resolution: approved 2026-12-15 with (a): `ScriptPlugin` (`script_plugin.cpp`); tests "A memory reset re-runs init and keeps the plugin's commands", "A nested callback past the memory limit resets once the outer one ends" (both modes). Spec: plugin-security-and-platforms "Script plugin memory accounting" (scenario "Commands survive a reset").
+
+### Q-PLUGIN-60: Secondary caps of a panel tree
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; input limit, pre-approved; raised by `m13-plugins` round 2, PANEL)
+- Magic behavior: none (native capability).
+- Evidence: design D20 (nodes, depth, table cells, image size, plot series and points); Q-PLUGIN-16 (string caps)
+- Question: Which caps apply to the rest of a panel tree, and are D20's caps per table or per tree?
+- Options:
+  - (a) 1024 variables per panel, 256 table columns, 256 choice values of at most 64 bytes; table cells counted across the tree (100 000); at most 16 000 000 plot points and 64 MiB of image data per tree; strings with the Q-PLUGIN-16 caps (4 KiB ids, titles and cells; 64 KiB label text; 1 MiB commands and string variables); container spacing 0-4096; past a cap `PLUGIN-PANEL-002` and `HF_E_LIMIT`, identical in both modes.
+  - (b) Only D20's caps, per node.
+- Recommendation: (a).
+- Resolution: approved 2026-12-15 with (a): `panel::` caps (`src/core/include/hefesto/plugin/panel/tree.hpp`); tests in `tests/unit/plugin/panel/limits_test.cpp` ("Panel limits of Q-PLUGIN-60: variables, columns, choice values", "Panel tables of 100000 cells; 100001 refused", "Panel images of 64 MiB in a tree; one byte more refused", "Panel plot of 16 series of 1000000 points; ...", "Panel strings: ..."), both modes. Spec: plugin-api "Plugin input limits" (row and scenario "Panel tree past a cap").
+
+### Q-PLUGIN-61: Binary image payloads in hf_value
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, PANEL)
+- Magic behavior: none (native capability).
+- Evidence: Requirement "Panels and views" (`image`: RGBA8 pixels or PNG bytes); `hf_value` has no bytes kind and rule 4 requires UTF-8 strings without NUL
+- Question: How does a plugin pass RGBA pixels or PNG bytes for an image node?
+- Options:
+  - (a) STRING values under the image keys `rgba` and `png` only, read as raw bytes (no UTF-8 or NUL check), length-capped.
+  - (b) A LIST of INTs, one per byte.
+  - (c) A new `HF_VALUE_BYTES` kind (an ABI change).
+- Recommendation: (a), identical in both modes.
+- Resolution: approved 2026-12-15 with (a): `panel/value_reader.cpp`; test "Panel node image from RGBA pixels and from PNG bytes" (both modes). PNG images are checked by signature and IHDR size; decoding is the desktop panel host's (14.2). Spec: plugin-api "Panels and views" (scenario "Image from PNG bytes").
+
+### Q-PLUGIN-62: Overlay dataset caps
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; input limit, pre-approved; raised by `m13-plugins` round 2, OVERLAY)
+- Magic behavior: none (native capability).
+- Evidence: Requirement "Overlays"; Q-PLUGIN-16 (64 overlays per plugin); view3d E3 (2^22 points)
+- Question: Which caps apply to a plugin overlay dataset?
+- Options:
+  - (a) 64 datasets per plugin (`PLUGIN-REG-004`); 4 194 304 geometry points per dataset, a net counting one; 4096 polygon vertices; 1024 time steps; 16 777 216 samples (items times steps); 4 KiB strings; past a cap `PLUGIN-OVL-002` and `HF_E_LIMIT`, identical in both modes.
+  - (b) No caps beyond the 64 datasets.
+- Recommendation: (a).
+- Resolution: approved 2026-12-15 with (a): `overlay::` caps (`src/core/include/hefesto/plugin/overlay/dataset.hpp`); tests in `tests/unit/plugin/overlay/limits_test.cpp` (one per cap, both modes). Spec: plugin-api "Plugin input limits" (row and scenario "Overlay dataset past a cap").
+
+### Q-PLUGIN-63: How a panel button's command uses panel variables
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, PANEL)
+- Magic behavior: none (native capability).
+- Evidence: Scenario "Same panel on both shells" (`viafix::stitch -pitch $pitch`)
+- Question: Who substitutes `$pitch`, and how?
+- Options:
+  - (a) The host substitutes `$name` for a declared variable `[a-z][a-z0-9_]{0,47}` with its current value as one Tcl word: ints in decimal, doubles in shortest round-trip form keeping `.0`, bools `1`/`0`, strings brace-quoted when needed. A `$` not followed by a lower-case letter stays literal, and an undeclared `$name` is refused at registration (`PLUGIN-PANEL-001`).
+  - (b) Pass the raw line and the variables to the plugin's callback.
+- Recommendation: (a), identical in both modes.
+- Resolution: approved 2026-12-15 with (a): `panel::Registry::press`; tests "Button command substitutes a string variable as one Tcl word (Q-PLUGIN-63)", "Same panel on both shells: the button issues the command with the field's value (core)" (both modes). Spec: plugin-api "Panels and views" (scenario "Button command with a string variable"). Review fix (R2): a string holding a vertical tab or a form feed, which Tcl splits words at but `cmd::Value` list quoting leaves bare, is brace-quoted or has them written `\v`/`\f` (`panel::scalar_word`); test "Button command keeps a value with a vertical tab or form feed as one Tcl word (Q-PLUGIN-63)" (both modes); spec scenario "Button command with a form feed in a variable". The root cause in `cmd/value.cpp` is reported to its owner.
+
+### Q-PLUGIN-64: Panel updates: replace and set semantics
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, PANEL)
+- Magic behavior: none (native capability).
+- Evidence: Requirement "Panels and views" ("A plugin updates its panel by replacing the tree or by setting variables")
+- Question: What happens to variable values when a plugin replaces a panel, and how are several variables set at once?
+- Options:
+  - (a) Replacing the whole panel resets values to the new tree's initial values. `[set panel ID values [[NAME VALUE] ...]]` is all or nothing: an unknown panel or variable gives `PLUGIN-PANEL-003` and `HF_E_NOT_FOUND`; a mistyped value or one outside a choice gives `PLUGIN-PANEL-001`, and nothing changes. An INT is accepted for a DOUBLE variable. Plugin updates post no callback; only user edits do.
+  - (b) Keep same-named, same-typed values on replace, and apply set pairs one by one.
+- Recommendation: (a), identical in both modes.
+- Resolution: approved 2026-12-15 with (a): `panel::Registry::replace`, `set_values`; tests "Panel set: variables updated all or nothing (Q-PLUGIN-64)", "Panel replaced whole: the new tree with its initial values (Q-PLUGIN-64)", "Panel choice variable holds only one of its values" (both modes). Spec: plugin-api "Panels and views" (scenario "Refused update changes nothing").
+
+### Q-PLUGIN-65: How the test harness hosts a test file
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-sdk/spec.md (Requirement "Test harness": "a headless host built from the same core as `hefesto-cli`", "load one plugin, from a directory or a `.hfplugin`, plus its dependencies"); task 16.1
+- Question: The spec names the assertion commands but not the session a test file runs in: one session for all files or one per file, which folder is the project, how the plugin's dependencies are found and which permissions are granted.
+- Options:
+  - (a) One `hefesto-cli` session per test file, run in process through `hefesto::cli::run`, in a fresh copy of the test file's folder (working directory and sandbox root; nothing is written next to the sources); the plugin is given in installed form (`<root>/<id>/<version>/`), its root and any `--plugin-path` roots are searched for dependencies, the enabled set is the plugin plus its dependencies (`--plugin <id>`), and the grants are the permissions the plugin and its dependencies declare unless `--yes-permissions` is given.
+  - (b) One session for every test file of a run (faster, but a test leaks state into the next).
+  - (c) A child `hefesto-cli` process per test file (isolation from crashes, but sanitizer runs and fuzzing then need the child built the same way).
+- Recommendation: (a). Each test starts from a known state, the plugin runs exactly as in a user's headless run, and a sanitizer build of the harness covers host and plugin in one process.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/runner.cpp`, `plugin_dir.cpp`; tests "The plugin under test must be in installed form" and `plugin.harness.junit` (two files in one process; it also guards the regression that a second session resolved relative Tcl paths against the first one's folder, fixed by the prelude's `cd`). Spec: plugin-sdk ADDED Requirement "Test harness sessions".
+
+### Q-PLUGIN-66: What expect_layout_equal and expect_diagnostics compare
+- Kind: ambiguity
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: Magic writes `timestamp <seconds>` into every saved `.mag` (`DBWriteCell`); the golden cases mask that line (`mag-timestamp`).
+- Evidence: openspec/specs/plugin-sdk/spec.md (Scenario "Golden layout test": "equals the golden file byte for byte"); tools/golden masks; `hefesto-cli --diagnostics=json`
+- Question: A saved cell can never equal a golden file byte for byte while it carries its save time, and the format of `<golden.jsonl>` is not given.
+- Options:
+  - (a) The `.mag` is compared byte for byte except the `timestamp` line; the first differing line is printed as `line N: expected `...`, got `...``. A golden JSON Lines file lists the diagnostics emitted since the previous `expect_diagnostics` (or the start of the test file), in order: each golden object's members (any of severity, code, text, location, related) must equal the same members of the emitted diagnostic at that position, and the counts must be equal. `expect_error <code>` passes when the script raises a Tcl error naming the code or emits a diagnostic with the code (a failed Magic command reports and returns without a Tcl error).
+  - (b) Compare whole files and whole diagnostic objects.
+- Recommendation: (a). It is the golden pipeline's own mask, and golden diagnostics stay valid when a text that does not matter to the test changes.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/compare.cpp`, `results.cpp`; tests "Golden layout test: the first differing line is reported", "Expected diagnostics compare the members the golden line names", "Assertion records are judged after the session", `plugin.harness.golden_layout`, `plugin.harness.first_difference`. Spec: plugin-sdk ADDED Requirement "Test harness sessions".
+
+### Q-PLUGIN-67: The engine of --fuzz-importer
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-sdk/spec.md ("a libFuzzer entry point `--fuzz-importer <format-id>`"); Apple Clang ships no libFuzzer runtime; `tests/fuzz/fuzz_plugin_rect_csv` already fuzzes the sample's reader in process with libFuzzer
+- Question: A libFuzzer entry point needs a libFuzzer build of the whole host, which the SDK's users on macOS cannot make, and which skips the host path (`import`, streams, undo) that a plugin author wants exercised.
+- Options:
+  - (a) A built-in, time-bounded mutation loop run through the harness's own session (`import -format <id> <file>`): seed corpus from `--corpus`, byte and token mutations, inputs with a new outcome kept, batches of at most 20 000 inputs or 30 s in fresh sessions, deterministic for a `--seed`; a failure is a crash, a sanitizer report, a hang past the watchdog or a batch that stops; refused inputs are counted, not failures. libFuzzer stays for in-tree fuzz targets.
+  - (b) A real libFuzzer entry point, only in `-fsanitize=fuzzer` builds of the harness on Linux.
+- Recommendation: (a). It runs everywhere the harness runs, under `--sanitize` too, and through the same code path as a user's import.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/fuzz.cpp`, `tcl_scripts.cpp`; CTest `plugin.harness.fuzz_importer` (10 s smoke); PLUGIN-IO-03's 10-minute run is a CI dispatch. Spec: plugin-sdk ADDED Requirement "Test harness sessions".
+
+### Q-PLUGIN-68: What --sanitize does in a build without sanitizers
+- Kind: platform
+- Status: approved 2026-12-15 (user's decision of 2026-12-15: approve with the recommended option; raised by `m13-plugins` round 2, HARNESS)
+- Magic behavior: none (native capability).
+- Evidence: openspec/specs/plugin-sdk/spec.md ("run every test under AddressSanitizer and UndefinedBehaviorSanitizer builds of the harness when given `--sanitize`"); CI preset `linux-asan` (`HEFESTO_SANITIZERS=address,undefined`)
+- Question: The sanitizers are a property of the build, not a run-time switch.
+- Options:
+  - (a) A sanitizer build of the harness runs the tests in place and says so; any other build re-executes `hefesto-plugin-test-sanitize` installed next to it, or exits 2 naming how to get a sanitizer build. CI runs the harness's own tests in the linux-asan job, where the positive case is checked.
+  - (b) Ignore `--sanitize` outside sanitizer builds.
+- Recommendation: (a). A test run that claims sanitizer coverage must have it.
+- Resolution: approved 2026-12-15 with (a): `src/sdk/harness/sanitize.cpp`; CTest `plugin.harness.sanitize` (status 2 in plain builds, a sanitized run in the linux-asan job). Shipping a `hefesto-plugin-test-sanitize` in the SDK archive is DOCS 26.2. Spec: plugin-sdk ADDED Requirement "Test harness sessions".

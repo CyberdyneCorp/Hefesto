@@ -115,4 +115,12 @@ using ClassCheck = std::function<ClassVerdict(const hefesto::cmd::Invocation& in
 [[nodiscard]] RunOutcome run_command(Session& session, std::string_view line, const ClassCheck& check = {},
                                      bool magic_compat = true);
 
+/// A line queued with `host->post_command`, run by the command thread
+/// between two commands (design D9, Q-PLUGIN-52): the same checks as
+/// run_command except the nesting and callback-scope ones, then run as a
+/// top-level command (its own undo group; logged, with Origin::plugin and
+/// `origin`, `plugin:<id>@<version>`, as its source).
+[[nodiscard]] RunOutcome run_posted(Session& session, std::string_view line, std::string_view origin,
+                                    const ClassCheck& check = {}, bool magic_compat = true);
+
 }  // namespace hefesto::plugin::bridge

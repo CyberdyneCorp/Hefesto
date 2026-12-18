@@ -1,0 +1,13 @@
+{
+  "case": "PLUGIN-FLT-03",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [],
+  "expected": [
+    "the plugin is still active",
+    "no PLUGIN-FAULT-001 is emitted"
+  ],
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'Success resets the counter (PLUGIN-FLT-03)'",
+  "requirements": [
+    "Fault counter and breadcrumbs"
+  ]
+}

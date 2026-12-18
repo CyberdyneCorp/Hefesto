@@ -35,6 +35,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <span>
@@ -48,18 +49,28 @@
 #include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/bridge/session.hpp"
 #include "hefesto/plugin/cmd/io_commands.hpp"
+#include "hefesto/plugin/fault/breadcrumb.hpp"
 #include "hefesto/plugin/io/format_registry.hpp"
 #include "hefesto/plugin/loader/builtin_table.hpp"
 #include "hefesto/plugin/loader/native_loader.hpp"
+#include "hefesto/plugin/overlay/store.hpp"
+#include "hefesto/plugin/panel/registry.hpp"
 #include "hefesto/plugin/registry/discovery.hpp"
 #include "hefesto/plugin/registry/resolve.hpp"
+#include "hefesto/plugin/thread/threads.hpp"
 
 namespace hefesto::cmd {
 class CommandRegistry;
 class Dispatcher;
 }
 
+namespace hefesto::platform {
+class TaskExecutor;
+}
+
 namespace hefesto::plugin::registry {
+
+class Runtime;
 
 enum class State : std::uint8_t { discovered, verified, loaded, initialized, active, failed, disabled, unloaded };
 
@@ -86,6 +97,9 @@ struct LoadRequest {
   const std::vector<std::string>& granted;  // the permissions granted for this session
   hefesto::cmd::CommandRegistry* commands = nullptr;
   hefesto::diag::DiagnosticSink& sink;
+  /// The loading runtime (its bridge_services() are bound to every slot it
+  /// creates); null only in tests that call a factory directly.
+  Runtime* runtime = nullptr;
 };
 
 using InstanceFactory = std::function<hefesto::diag::Outcome<std::unique_ptr<Instance>>(const LoadRequest&)>;
@@ -107,6 +121,27 @@ struct Services {
   std::function<std::optional<bool>(std::string_view id)> stored_enabled;
   /// Records an enable/disable decision; empty: kept for this session only.
   std::function<hefesto::diag::Status(std::string_view id, bool enabled)> store_enabled;
+  /// Round 2 (design "As landed (R2): THREAD and FAULT"):
+  /// runs plugin tasks; null: a small pool of the runtime's own. Never pass
+  /// a pool the host uses for its own work: a plugin may keep 64 tasks
+  /// running on it. Exporters run on a delegate thread of their own.
+  platform::TaskExecutor* tasks = nullptr;
+  /// The crash breadcrumb file (desktop and hefesto-cli map
+  /// `<app state>/plugins/breadcrumb`), opened when the first native plugin
+  /// loads, just before its library is loaded: the session writes in memory
+  /// until then, so a session without native plugins holds no file. Called
+  /// at most once, on the command thread; the store must outlive the
+  /// Runtime. Empty, or a null result: kept in memory. Read the previous
+  /// session (fault::check_previous_session) before creating the Runtime.
+  std::function<BreadcrumbStore*()> breadcrumbs;
+  /// Loads manifest kind `script` (the SCRIPT workstream's factory); empty:
+  /// a script plugin fails with PLUGIN-LOAD-018.
+  InstanceFactory script_factory;
+  /// Panel callbacks (PANEL): the desktop host's UI-thread dispatcher and
+  /// the sink it calls there. Null dispatcher: the runtime's panels() are
+  /// headless (hefesto-cli): registrations and updates are kept, inert.
+  panel::UiDispatcher* panel_dispatcher = nullptr;
+  panel::EventSink panel_events;
 };
 
 /// The session's policy (hefesto-cli flags; the desktop settings).
@@ -194,8 +229,27 @@ class Runtime {
   /// this runtime creates (bridge::bind, before the plugin's entry runs).
   [[nodiscard]] bridge::Services& bridge_services() noexcept { return bridge_services_; }
   [[nodiscard]] io::FormatRegistry& formats() noexcept { return formats_; }
+  /// post_command and submit_task of this runtime's plugins (THREAD).
+  [[nodiscard]] thread::Threads& threads() noexcept { return threads_; }
+  /// The crash breadcrumb this runtime writes (FAULT).
+  [[nodiscard]] fault::Breadcrumb& breadcrumb() noexcept { return breadcrumb_; }
+  /// The session's plugin panels and overlay datasets (PANEL, OVERLAY):
+  /// register_panel / panel_set and overlay_publish / overlay_clear of every
+  /// plugin this runtime loads land here; a plugin's entries are removed
+  /// when it is disabled or its init fails. The desktop hosts read them.
+  [[nodiscard]] panel::Registry& panels() noexcept { return panels_; }
+  [[nodiscard]] overlay::Store& overlays() noexcept { return overlays_; }
+
+  /// Command thread, between two commands (the attached editor's
+  /// post-command update calls it): disables, for the session, the plugins
+  /// whose fault counter reached 5 (PLUGIN-FAULT-001, not stored), then runs
+  /// the commands plugins posted. No-op elsewhere (another thread, inside a
+  /// plugin callback or a nested run_command).
+  void drain();
 
   [[nodiscard]] const Options& options() const noexcept { return options_; }
+  /// Services::script_factory (the default factory's route for scripts).
+  [[nodiscard]] const InstanceFactory& script_factory() const noexcept { return services_.script_factory; }
   /// The session's command registry (where plugin commands are added).
   [[nodiscard]] hefesto::cmd::CommandRegistry* commands() const noexcept { return services_.commands; }
 
@@ -207,8 +261,12 @@ class Runtime {
   void verify(Record& record);
   [[nodiscard]] std::optional<hefesto::diag::Diagnostic> check_grants(Record& record) const;
   void load_one(Record& record);
+  void open_breadcrumb_file(const Record& record);
   [[nodiscard]] const Record* prefix_holder(const Record& record) const;
   void shut_down(Record& record);
+  void drop_ui(const Record& record);
+  [[nodiscard]] hefesto::diag::Status disable_impl(std::string_view id, bool store);
+  void disable_faulted();
   [[nodiscard]] std::vector<registry::Request> enabled_requests() const;
   [[nodiscard]] std::vector<registry::Request> active_pins() const;
   void start_set(std::vector<registry::Request> requests);
@@ -220,11 +278,19 @@ class Runtime {
   Options options_;
   // Before records_: the slots' commands and formats refer to these, and
   // the slots are destroyed first.
+  MemoryBreadcrumbStore own_breadcrumbs_;  // until the file opens (Services::breadcrumbs)
+  fault::Breadcrumb breadcrumb_;
+  bool breadcrumb_file_asked_ = false;
+  thread::Threads threads_;
   bridge::Session bridge_session_;
   io::FormatRegistry formats_;
+  panel::Registry panels_;
+  overlay::Store overlays_;
   bridge::Services bridge_services_;
   io_cmd::IoServices io_services_;
-  const editor::EditorState* attached_editor_ = nullptr;
+  editor::EditorState* attached_editor_ = nullptr;
+  std::mutex faulted_mutex_;
+  std::vector<std::string> faulted_;  // ids whose fault counter reached 5, disabled by drain()
   std::vector<std::unique_ptr<Record>> records_;  // discovery order
   std::vector<Record*> load_order_;               // as loaded, for shutdown
   std::set<std::string, std::less<>> disabled_;   // disabled in this session

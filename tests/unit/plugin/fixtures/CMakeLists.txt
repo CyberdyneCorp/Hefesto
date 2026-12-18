@@ -46,6 +46,13 @@ hefesto_add_plugin_fixture(many_commands PREFIX many OUTPUT_NAME manycmds SOURCE
 hefesto_add_plugin_fixture(bad_status PREFIX badstatus OUTPUT_NAME badstatus SOURCES bad_status/bad_status.c)
 hefesto_add_plugin_fixture(foreign_build_id PREFIX foreign OUTPUT_NAME foreign
                            SOURCES foreign_build_id/foreign_build_id.c)
+# Round 2 (RUNTIME, tasks 3.5, 12.2, 12.4): a NULL dereference in a handler (PLUGIN-FLT-01, run in a child
+# hefesto-cli), a 3 s handler and a task (PLUGIN-THR-02), and a caller of the deprecated test function
+# (PLUGIN-VER-03).
+hefesto_add_plugin_fixture(crash PREFIX nullcrash OUTPUT_NAME crash SOURCES crash/crash.c)
+hefesto_add_plugin_fixture(slow PREFIX slow OUTPUT_NAME slow SOURCES slow/slow.cpp)
+hefesto_add_plugin_fixture(deprecated_caller PREFIX deprcall OUTPUT_NAME deprcall
+                           SOURCES deprecated_caller/deprecated_caller.c)
 
 # foreign_dep: links libgeom, built into planted/ (outside the plugin's bin/<platform>/) with no run path, so
 # the dependency is neither plugin-local nor on the system allow list.
