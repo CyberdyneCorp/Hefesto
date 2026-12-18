@@ -356,7 +356,14 @@ Invalid or off-grid sizes SHALL be shown next to their field with the nearest va
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-40.)
+(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-40, Q-TAPEOUT-304.)
+
+The "Tapeout" menu SHALL be a Hefesto menu: it SHALL be the last menu before the divider that precedes the PDK's toolkit menus (after "Digital" and "Agent"), so the toolkit menus stay after the divider.
+
+#### Scenario: Tapeout menu before the toolkit menus
+- **GIVEN** a window whose PDK startup added the toolkit menus "Devices 1" and "Devices 2"
+- **WHEN** the menu bar is built
+- **THEN** "Tapeout" SHALL directly follow "Agent", and the divider SHALL directly precede "Devices 1"
 
 #### Scenario: Preview follows the size
 - **GIVEN** the dialog is open for sky130A with W = H = 1000

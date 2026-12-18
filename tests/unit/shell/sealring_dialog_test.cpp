@@ -176,20 +176,30 @@ TEST_CASE("an edit cancels the preview in progress", "[cap:tapeout-seal-ring][re
 
 TEST_CASE("Tapeout > Seal Ring… creates the Tapeout menu once", "[cap:tapeout-seal-ring][req:Seal Ring dialog]") {
   // Round 3 (task 11.2, design D10): the Hefesto-native Tapeout menu is
-  // created by its first item, at the end of the bar; the item is not repeated.
+  // created by its first item, as the last menu before the PDK divider
+  // (Q-TAPEOUT-304: the toolkit menus stay after the divider); the item is
+  // not repeated.
   shell::MenuBarView view;
   shell::MenuBarMenu file;
   file.title = "File";
   view.menus.push_back(file);
+  shell::MenuBarMenu devices;
+  devices.title = "Devices 1";
+  devices.pdk = true;
+  view.menus.push_back(devices);
+  view.divider = 1;
   shell::add_tapeout_menu_item(view, shell::kSealRingLabel, shell::kSealRingScript);
   shell::add_tapeout_menu_item(view, shell::kSealRingLabel, shell::kSealRingScript);
-  REQUIRE(view.menus.size() == 2);
-  CHECK(view.menus.back().title == "Tapeout");
-  REQUIRE(view.menus.back().items.size() == 1);
-  CHECK(view.menus.back().items[0].label == "Seal Ring…");
-  CHECK(view.menus.back().items[0].script == "hefesto::sealring_dialog");
+  REQUIRE(view.menus.size() == 3);
+  CHECK(view.divider == 2);
+  const shell::MenuBarMenu& tapeout = view.menus[1];
+  CHECK(tapeout.title == "Tapeout");
+  CHECK(view.menus.back().title == "Devices 1");
+  REQUIRE(tapeout.items.size() == 1);
+  CHECK(tapeout.items[0].label == "Seal Ring…");
+  CHECK(tapeout.items[0].script == "hefesto::sealring_dialog");
   // Another tapeout change's item joins the same menu.
   shell::add_tapeout_menu_item(view, "Fill…", "hefesto::fill_dialog");
-  CHECK(view.menus.size() == 2);
-  CHECK(view.menus.back().items.size() == 2);
+  CHECK(view.menus.size() == 3);
+  CHECK(view.menus[1].items.size() == 2);
 }

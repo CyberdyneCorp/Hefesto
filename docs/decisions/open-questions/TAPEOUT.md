@@ -1860,6 +1860,17 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: (a) (`tests/golden/deviations.toml` TAPEOUT-SEAL-18; Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`).
 - Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the deviation names this row.
 
+### Q-TAPEOUT-304: Where the Tapeout menu sits on the menu bar
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-3 integration (2026-12-18, PR #204).
+- Finding: design D10 creates the Hefesto-native "Tapeout" menu "at the end of the bar". The menu bar keeps Hefesto's menus (Magic's wrapper menus, Digital, Agent) before a divider, and the PDK's toolkit menus (Devices 1, Devices 2) after it, so a menu appended at the end lands after the toolkit menus, past the divider. The desktop menu-bar tests caught this on CI run 50347852473 (macos-arm64-latest).
+- Options:
+  - (a) Insert "Tapeout" as the last menu before the divider, after Agent, and move the divider, as the Digital and Agent menus do.
+  - (b) Append it after the toolkit menus.
+- Recommendation: (a). The divider then separates Hefesto's menus from the PDK's, as it does for every other native menu.
+- Implemented: (a) (`src/shell/desktop/src/menu_bar_model.cpp` `add_tapeout_menu_item`).
+- Resolution: approved 2026-12-17 with (a): "Seal Ring dialog" amended with scenario "Tapeout menu before the toolkit menus". Tests: `tests/unit/shell/sealring_dialog_test.cpp` "Tapeout > Seal Ring… creates the Tapeout menu once", and `m4_menu_bar_test.cpp` "the trusted sky130A startup puts its device menus on the menu bar" and "declined sky130A scripts leave the bar without device menus".
+
 <!-- Q-TAPEOUT-310..319: m13-tapeout-fill round 3 -->
 
 ### Q-TAPEOUT-310: `fillgen run <layout>`

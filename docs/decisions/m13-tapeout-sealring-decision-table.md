@@ -1,6 +1,6 @@
 # M13 decision table: seal ring generation
 
-The change `openspec/changes/m13-tapeout-sealring` (capability `tapeout-seal-ring`) cites three open questions that were open before the plan (Q-TAPEOUT-11, -12, -13), twelve that the plan raised (Q-TAPEOUT-32 to -43), five raised by round 1 (Q-TAPEOUT-70 to -74), one raised by round 2 (Q-TAPEOUT-198) and four raised by round 3 (Q-TAPEOUT-300 to -303). This table lists the rows raised or settled in rounds 2 and 3; the plan's rows are listed in the change's design ("Decisions this design depends on").
+The change `openspec/changes/m13-tapeout-sealring` (capability `tapeout-seal-ring`) cites three open questions that were open before the plan (Q-TAPEOUT-11, -12, -13), twelve that the plan raised (Q-TAPEOUT-32 to -43), five raised by round 1 (Q-TAPEOUT-70 to -74), one raised by round 2 (Q-TAPEOUT-198) and five raised by round 3 (Q-TAPEOUT-300 to -304). This table lists the rows raised or settled in rounds 2 and 3; the plan's rows are listed in the change's design ("Decisions this design depends on").
 
 | Group | Count |
 |---|---|
@@ -8,7 +8,7 @@ The change `openspec/changes/m13-tapeout-sealring` (capability `tapeout-seal-rin
 | New entries raised by the plan (Q-TAPEOUT-32 to -43) | 12 |
 | Entries raised by round 1 (Q-TAPEOUT-70 to -74) | 5 |
 | Entries raised by round 2 (Q-TAPEOUT-198) | 1 |
-| Entries raised by round 3 (Q-TAPEOUT-300 to -303) | 4 |
+| Entries raised by round 3 (Q-TAPEOUT-300 to -304) | 5 |
 
 **Status: approved.** Every row carries `Status: approved <date> (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`; the rows of the plan and of round 1 were approved on 2026-12-02 the round 2 row on 2026-12-06 and the round 3 rows on 2026-12-17, each with its recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation").
 
@@ -35,3 +35,4 @@ Q-TAPEOUT-13's `Verified` line was recorded in round 3 (below).
 | Q-TAPEOUT-13 | IHP seal ring Magic cells versus KLayout PCell | verify (conditional rule): the PCell differs, so the PCell is the default and `-magic` the assembly | approved 2026-12-02; Verified 2026-12-17 | TAPEOUT-SEAL-07 (capture run 50025353256, verify runs 50030986624, 50031000880): XOR non-empty on every drawn layer for both dies. | R3 IHP (`ihp/pcell_geometry.cpp`, task 6.4); GOLDEN (tasks 2.5, 2.6) | IHP seal ring assembly |
 | Q-TAPEOUT-302 | The default IHP ring once the PCell differs | (a) W, H, E stay the padframe (die + 82.2 µm + 2·E); vendor view `sealring` with the PCell's labels; wrap at 41.1 µm + E; both modes | approved 2026-12-17 | Hefesto's PCell ring matches both captured PCell dies (stream-geometry, labels included). | R3 IHP, WRAP, CMD | IHP seal ring assembly |
 | Q-TAPEOUT-303 | The console of a reference ring read with `gds read` (SEAL-18) | (a) a documented deviation of the read lines; DRC lines equal | approved 2026-12-17 | `deviations.toml` TAPEOUT-SEAL-18. | R3 CLEAN (task 12.1) | Seal ring DRC cleanliness |
+| Q-TAPEOUT-304 | Where the Tapeout menu sits on the menu bar | (a) the last menu before the PDK divider (after Agent), as Digital and Agent | approved 2026-12-17 | `add_tapeout_menu_item` inserts before the divider and moves it; the desktop menu-bar tests list Tapeout after Agent. | R3 integration (SHELL, `menu_bar_model.cpp`) | Seal Ring dialog |

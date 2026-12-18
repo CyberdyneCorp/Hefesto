@@ -332,10 +332,13 @@ void add_tapeout_menu_item(MenuBarView& view, std::string_view label, std::strin
   auto menu = std::find_if(view.menus.begin(), view.menus.end(),
                            [](const MenuBarMenu& m) { return !m.pdk && m.title == kTapeoutMenuTitle; });
   if (menu == view.menus.end()) {
+    // A Hefesto-native menu: last of the menus before the PDK divider (as
+    // Digital and Agent), so the toolkit menus stay after the divider.
     MenuBarMenu created;
     created.title = std::string{kTapeoutMenuTitle};
-    view.menus.push_back(std::move(created));
-    menu = view.menus.end() - 1;
+    const std::size_t at = std::min(view.divider, view.menus.size());
+    menu = view.menus.insert(view.menus.begin() + static_cast<std::ptrdiff_t>(at), std::move(created));
+    view.divider = at + 1;
   }
   const bool present = std::any_of(menu->items.begin(), menu->items.end(),
                                    [&](const MenuBarItem& i) { return i.script == script; });
