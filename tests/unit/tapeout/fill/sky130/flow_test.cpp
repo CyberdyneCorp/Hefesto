@@ -141,7 +141,7 @@ TEST_CASE("x/28 from the command line", "[cap:tapeout-fill-and-density][req:Fill
   }
 }
 
-TEST_CASE("-keep writes the tile files beside the output", IN_PROCESS) {
+TEST_CASE("fillgen run -keep writes the tile files beside the output", IN_PROCESS) {
   FillConsole c;
   write_chip(c);
   REQUIRE(c.run("fillgen run /work/chip.mag -keep -o /out").ok());

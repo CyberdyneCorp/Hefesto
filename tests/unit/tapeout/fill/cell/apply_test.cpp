@@ -117,7 +117,9 @@ TEST_CASE("Stale across reopen, with the digest fillgen run stored",
           "[cap:tapeout-fill-and-density][req:Fill staleness]") {
   FillConsole c;
   REQUIRE(c.fs().write_atomic("/work/chip.mag", kChip).ok());
-  c.script_lines({"load /work/chip", "fillgen run /work/chip.mag", "save chip"});
+  // `save` with no name writes the cell's own file; `save chip` would write
+  // chip.mag in the working folder, as Magic's cmdSaveCell does.
+  c.script_lines({"load /work/chip", "fillgen run /work/chip.mag", "save"});
   CHECK(c.file("/work/chip.mag").find(std::string{fill::kFillDigestProperty}) != std::string::npos);
   // Reopened unchanged: current.
   c.script_lines({"flush chip"});
