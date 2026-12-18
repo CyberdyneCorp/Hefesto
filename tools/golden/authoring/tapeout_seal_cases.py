@@ -903,25 +903,38 @@ def seal_18() -> SealCase:
                                          ["gds read ring.gds", "set ::ring_cell sealring", "source input/drc.tcl"])})
 
 
+# The gf180mcu deck's options on both rings (tools/golden/sealring_validate.py DECKS mirrors them).
+GF_DECK_OPTIONS = "-rd variant=D -rd run_mode=flat -rd threads=1 -rd decks=all,-density,-antenna"
+
+
+def rules_line(pdk: str) -> str:
+    return f"python3 input/lyrdb_rules.py {pdk}.lyrdb > rules_{pdk}.txt"
+
+
 def seal_14() -> SealCase:
     case_id = "TAPEOUT-SEAL-14"
     description = ("sealring-validate (CI only, task 2.7): the PDKs' KLayout DRC decks on the reference rings; "
                    "Hefesto's rings may report no rule these do not")
     sky_deck = SKY_DECK
+    # Each deck's rules list is written right after it, so a deck that stops leaves the earlier lists.
     body = [sky_generate("1000", "1000", "sky", log="sky.log"),
             f"klayout -b -r {sky_deck} -rd input=sky/advSeal_6um_gen.gds -rd top_cell=advSeal_6um_gen "
             "-rd report=$PWD/sky130A.lyrdb -rd feol=true -rd beol=true -rd offgrid=true -rd seal=true "
             "-rd floating_met=false",
+            rules_line("sky130A"),
             "mkdir -p ihp",
             f"(cd ihp && {ihp_generate('1917.8', up='../')} && {ihp_magic('input/post.tcl', up='../')})",
             f"klayout -b -r {IHP_KL}/tech/drc/ihp-sg13g2.drc -rd input=ihp/sealring_complete.gds "
             "-rd topcell=sealring_complete -rd report=$PWD/ihp-sg13g2.lyrdb -rd run_mode=deep",
+            rules_line("ihp-sg13g2"),
             # The gf180mcu script reads PDK_ROOT and PDK (LibreLane sets both); the case sets only PDK_ROOT.
             "PDK=gf180mcuD " + gf_ring_command("gf180.gds", "3932x5122"),
+            # gf180mcu.drc in `deep` mode stops in KLayout 0.30.0 ("Heap lost: the DeepShapeStore container no
+            # longer exists", sealring-validate run 50036247801), as in TAPEOUT-SIGNOFF-10: flat, one thread,
+            # without the density and antenna decks (a bare ring has no density to meet and no antenna nets).
             f"klayout -b -r {GF_KL}/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top "
-            "-rd report=$PWD/gf180mcuD.lyrdb -rd variant=D -rd run_mode=deep",
-            *(f"python3 input/lyrdb_rules.py {pdk}.lyrdb > rules_{pdk}.txt"
-              for pdk in ("sky130A", "ihp-sg13g2", "gf180mcuD"))]
+            f"-rd report=$PWD/gf180mcuD.lyrdb {GF_DECK_OPTIONS}",
+            rules_line("gf180mcuD")]
     hef = ["set ::recipes [sealring recipes]", "sealring generate sky130A 1000 1000 -dir sky",
            "file mkdir ihp", "sealring generate ihp-sg13g2 1917.8 -magic -dir ihp",
            "set cell [sealring generate gf180mcuD 3932 5122 -outer -dir gf]", "load gf/$cell", "gds write gf180",

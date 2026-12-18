@@ -89,6 +89,27 @@ class SealringValidateTest(unittest.TestCase):
                 self.assertEqual(argv[-1], f"report={Path('.').resolve() / f'hefesto_{pdk}.lyrdb'}")
         self.assertIn(sv.SKY_DECK, reference)
 
+    def test_deck_options_match_the_reference_run(self):
+        # Run 50036247801: gf180mcu.drc in deep mode stops in KLayout 0.30.0 ("Heap lost"), so the deck runs
+        # flat on both rings, with the same options.
+        reference = (sv.SEAL_14 / "input" / "reference.sh").read_text(encoding="utf-8")
+        for pdk in sv.PDKS:
+            for option in sv.DECKS[pdk][1:]:
+                if option.split("=")[0] not in ("input", "topcell", "top_cell"):
+                    with self.subTest(pdk=pdk, option=option):
+                        self.assertIn(f"-rd {option}", reference)
+        self.assertIn("run_mode=flat", sv.DECKS["gf180mcuD"])
+        self.assertNotIn("gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top -rd report=$PWD/gf180mcuD.lyrdb "
+                         "-rd variant=D -rd run_mode=deep", reference)
+
+    def test_each_rules_list_follows_its_deck(self):
+        # A deck that stops must leave the rules lists of the decks before it.
+        lines = (sv.SEAL_14 / "input" / "reference.sh").read_text(encoding="utf-8").splitlines()
+        decks = [n for n, line in enumerate(lines) if line.startswith("klayout -b -r") and ".drc " in line]
+        self.assertEqual(len(decks), 3)
+        for n in decks:
+            self.assertTrue(lines[n + 1].startswith("python3 input/lyrdb_rules.py"), lines[n + 1])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,11 +4,11 @@
 set -e
 python3 input/pdk/sky130A/libs.tech/magic/seal_ring_generator/sky130_gen_sealring.py 1000 1000 sky > sky.log
 klayout -b -r /opt/ref/share/pdk_scripts/sealring_sky130_deck/checks/tech-files/sky130A_mr.drc -rd input=sky/advSeal_6um_gen.gds -rd top_cell=advSeal_6um_gen -rd report=$PWD/sky130A.lyrdb -rd feol=true -rd beol=true -rd offgrid=true -rd seal=true -rd floating_met=false
+python3 input/lyrdb_rules.py sky130A.lyrdb > rules_sky130A.txt
 mkdir -p ihp
 (cd ihp && python3 ../input/pdk/ihp-sg13g2/libs.tech/magic/generate_seal.py 1917.8 > generate_seal.log && magic -dnull -noconsole -rcfile ../input/pdk/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc ../input/post.tcl > post.log)
 klayout -b -r input/pdk/ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc -rd input=ihp/sealring_complete.gds -rd topcell=sealring_complete -rd report=$PWD/ihp-sg13g2.lyrdb -rd run_mode=deep
-PDK=gf180mcuD klayout -b -r input/gf180_sealring.py -rd script=input/pdk/gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py -rd input_gds=input/chip_top.gds -rd output=gf180.gds -rd w=3932 -rd h=5122
-klayout -b -r input/pdk/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top -rd report=$PWD/gf180mcuD.lyrdb -rd variant=D -rd run_mode=deep
-python3 input/lyrdb_rules.py sky130A.lyrdb > rules_sky130A.txt
 python3 input/lyrdb_rules.py ihp-sg13g2.lyrdb > rules_ihp-sg13g2.txt
+PDK=gf180mcuD klayout -b -r input/gf180_sealring.py -rd script=input/pdk/gf180mcuD/libs.tech/klayout/tech/scripts/sealring.py -rd input_gds=input/chip_top.gds -rd output=gf180.gds -rd w=3932 -rd h=5122
+klayout -b -r input/pdk/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc -rd input=gf180.gds -rd topcell=chip_top -rd report=$PWD/gf180mcuD.lyrdb -rd variant=D -rd run_mode=flat -rd threads=1 -rd decks=all,-density,-antenna
 python3 input/lyrdb_rules.py gf180mcuD.lyrdb > rules_gf180mcuD.txt
