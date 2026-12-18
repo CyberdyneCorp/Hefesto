@@ -125,6 +125,7 @@ const Token& VerilogReader::peek(std::size_t ahead) const noexcept {
 const Token& VerilogReader::take() noexcept {
   const Token& token = peek();
   pos_ += pos_ + 1 < tokens_.size() ? 1U : 0U;
+  generate_work_ += generate_depth_ != 0 ? 1U : 0U;
   return token;
 }
 

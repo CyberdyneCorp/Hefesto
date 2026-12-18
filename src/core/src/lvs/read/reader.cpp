@@ -123,12 +123,13 @@ diag::Status validate_limits(const ReadLimits& limits) {
                   within(limits.elaborated_bits, kDefaultLimits.elaborated_bits) &&
                   within(limits.generate_iterations, kDefaultLimits.generate_iterations) &&
                   within(limits.nesting, kDefaultLimits.nesting) &&
-                  within(limits.generate_tokens, kDefaultLimits.generate_tokens);
+                  within(limits.generate_tokens, kDefaultLimits.generate_tokens) &&
+                  within(limits.generate_work, kDefaultLimits.generate_work);
   if (!ok) {
     return diag::make(read_codes::kBadLimit,
                       "a read limit must be at least 1 and at most twice its default (include depth 64, logical "
                       "line 16 MiB, name length 4 KiB, devices 50 million, bus width 1048576 bits, elaborated bits 16777216, generate iterations "
-                      "65536, nesting 64, generate-loop tokens 1048576)");
+                      "65536, nesting 64, generate-loop tokens 1048576, tokens inside generate loops 65536)");
   }
   return diag::Done{};
 }

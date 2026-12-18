@@ -289,11 +289,10 @@ void Writer::cell_outline(const db::CellUse& use, std::int32_t x, std::int32_t y
   const std::int64_t ny = (2 * std::int64_t{root.y1} + root.y0 - 3 * std::int64_t{bbox_.y0}) / 3;
   const std::int64_t iy = (std::int64_t{root.y1} + 2 * std::int64_t{root.y0} - 3 * std::int64_t{bbox_.y0}) / 3;
   if (cx >= 0 && ny >= 0 && cx <= w && ny <= h) {
-    out_ << "f2 (" << escape_ps_text(use.def->name()) << ") 5 " << cx << ' ' << ny << " lb\n";
+    emit_text("f2 (", escape_ps_text(use.def->name()), " lb\n", 5, cx, ny);
   }
   if (cx >= 0 && iy >= 0 && cx <= w && iy <= h) {
-    out_ << "f3 (" << escape_ps_text(instance_id(use, x, y, magic_compat_)) << ") 5 " << cx << ' ' << iy
-         << " lb\n";
+    emit_text("f3 (", escape_ps_text(instance_id(use, x, y, magic_compat_)), " lb\n", 5, cx, iy);
   }
 }
 
@@ -310,7 +309,7 @@ void Writer::labels() {
 void Writer::label_marker(const db::Rect& r) {
   set_width(LineWidth::medium);
   if (r.x0 == r.x1 && r.y0 == r.y1) {  // point label: a cross
-    out_ << delta_ << ' ' << r.x0 - bbox_.x0 << ' ' << r.y0 - bbox_.y0 << " pl\n";
+    emit(" pl\n", delta_, r.x0 - bbox_.x0, r.y0 - bbox_.y0);
   } else if (r.x0 == r.x1 || r.y0 == r.y1) {  // line label
     line(db::Point{r.x0, r.y0}, db::Point{r.x1, r.y1});
   } else {
@@ -323,7 +322,7 @@ void Writer::label_text(const db::Label& label) {
   const std::int64_t w = std::int64_t{bbox_.x1} - bbox_.x0;
   const std::int64_t h = std::int64_t{bbox_.y1} - bbox_.y0;
   if (a.x >= -delta_ && a.y >= -delta_ && a.x <= w + delta_ && a.y <= h + delta_) {
-    out_ << '(' << escape_ps_text(label.text) << ") " << a.code << ' ' << a.x << ' ' << a.y << " lb\n";
+    emit_text("(", escape_ps_text(label.text), " lb\n", a.code, a.x, a.y);
   }
 }
 

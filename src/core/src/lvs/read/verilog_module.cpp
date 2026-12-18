@@ -732,6 +732,20 @@ bool VerilogReader::count_iteration(const Token& where) {
   return true;
 }
 
+bool VerilogReader::within_generate_work(const Token& where) {
+  // LVS-F1: every token taken inside a generate loop counts once, however
+  // deeply the loops nest and whatever the iterations elaborate, so a loop
+  // that never ends, a huge trip count or nested loops stop well under a
+  // second even in a sanitizer build.
+  if (generate_work_ > options_.limits.generate_work) {
+    fail(where, codes::kVerilogLimit,
+         "Verilog limit of " + std::to_string(options_.limits.generate_work) +
+             " tokens read inside generate loops per read exceeded");
+    return false;
+  }
+  return true;
+}
+
 bool VerilogReader::charge_tokens(const Token& where, std::uint64_t tokens, std::uint64_t produced) {
   // An item pays for up to kTokensPerElaboratedItem tokens of its iteration
   // (R6-9, fix pass): an ordinary netlist loop (a few bits per instance)
@@ -756,7 +770,7 @@ bool VerilogReader::loop_enters(ModuleState& module, const GenerateLoop& loop, c
     warn(where, "Verilog: generate for loop with a non-constant condition stopped");
     return false;
   }
-  return *condition != 0 && count_iteration(where);
+  return *condition != 0 && count_iteration(where) && within_generate_work(where);
 }
 
 void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
@@ -775,6 +789,7 @@ void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
                          ? std::nullopt
                          : std::optional{module.values[loop->variable]};
   module.values[loop->variable] = loop->initial;
+  ++generate_depth_;
   while (!failed() && loop_enters(module, *loop, where)) {
     const std::uint64_t before = produced_items();
     pos_ = loop->body;
@@ -796,6 +811,7 @@ void VerilogReader::generate_for(ModuleState& module, std::size_t depth) {
     }
     module.values[loop->variable] = *next;
   }
+  --generate_depth_;
   if (saved) {
     module.values[loop->variable] = *saved;
   } else {

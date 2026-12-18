@@ -157,6 +157,41 @@ TEST_CASE("a repeated key of a flow mapping rewritten in block style keeps its l
   CHECK(again.value().root()->items.front().kind == cfg::NodeKind::null);
 }
 
+namespace {
+
+// `doc` with `path` set to `value`: the written text reads back editable with
+// `path` holding a value of the same kind.
+std::string set_and_reread(std::string_view yaml, const cfg::ConfigPath& path, const cfg::ConfigNode& value) {
+  auto doc = parsed(yaml, cfg::ConfigFormat::yaml);
+  require_ok(doc.set(path, value));
+  const auto again = cfg::ConfigDocument::parse(doc.to_text(), cfg::ConfigFormat::yaml);
+  REQUIRE(again.ok());
+  REQUIRE_FALSE(again.value().read_only());
+  const cfg::ConfigNode* edited = again.value().get(path);
+  REQUIRE(edited != nullptr);
+  CHECK(edited->kind == value.kind);
+  return doc.to_text();
+}
+
+}  // namespace
+
+// Regression (CI fuzz job on PR #196, fuzz_flow_config, input
+// `Af0KICB7ICAgIH0K`): an indented flow mapping at the top level rewritten in
+// block style kept its indentation before the first entry only, so a nested
+// value landed at that entry's column and the new key read back as null.
+TEST_CASE("an indented top-level flow mapping is rewritten in block style at column 0", EDITOR) {
+  cfg::ConfigNode map = cfg::ConfigNode::mapping();
+  map.set_member("k: v", cfg::ConfigNode::list({cfg::ConfigNode::number("1")}));
+  CHECK(set_and_reread("  {    }\n", {"NEW_KEY"}, map) == "NEW_KEY:\n  \"k: v\": [1]\n");
+  const cfg::ConfigNode list = cfg::ConfigNode::list({cfg::ConfigNode::string("x")});
+  CHECK(set_and_reread("# head\n    {a: 1, b: x} # c\n", {"N"}, list) == "# head\na: 1\nb: x\nN: [x] # c\n");
+  CHECK(set_and_reread("  {a: 1}", {"a"}, map) == "a:\n  \"k: v\": [1]");
+  // Nested flow mappings already took their key's column.
+  CHECK(set_and_reread("  A: {p: 1}\n  B: 2\n", {"A", "q"}, map) ==
+        "  A:\n    p: 1\n    q:\n      \"k: v\": [1]\n  B: 2\n");
+  CHECK(set_and_reread("A:\n  B: {p: 1}\n", {"A", "B", "q"}, list) == "A:\n  B:\n    p: 1\n    q: [x]\n");
+}
+
 TEST_CASE("edits under a missing key or a non-dictionary are refused", EDITOR) {
   auto doc = parsed("A: 1\n", cfg::ConfigFormat::yaml);
   CHECK(doc.set({"X", "Y"}, cfg::ConfigNode::number("1")).error().code == "DIGITAL-CONFIG-057");

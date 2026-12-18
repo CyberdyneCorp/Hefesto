@@ -584,7 +584,8 @@ jobs:
         include:
           # Oldest supported GCC and Clang (hefesto-platform-targets "Supported toolchains").
           # It also restores the three xschem sets, so the PDK schematic tests run on one leg (m8 task 12.1).
-          - { name: linux-x64-gcc-11, os: ubuntu-22.04, cc: gcc-11, cxx: g++-11, preset: ci-linux, xschem: true }
+          # It builds with -g1 (line tables only): with full -g its ~3,100 targets fill the runner's 120 GB at link time.
+          - { name: linux-x64-gcc-11, os: ubuntu-22.04, cc: gcc-11, cxx: g++-11, preset: ci-linux, xschem: true, debug_level: '-g1' }
           - { name: linux-x64-clang-14, os: ubuntu-22.04, cc: clang-14, cxx: clang++-14, preset: ci-linux, network: true }
           # Newest GCC and Clang shipped on the runner image. Bump together with the image.
           # Both build the desktop shell and renderer, so Raven and the Vulkan code compile with GCC and Clang.
@@ -780,11 +781,15 @@ jobs:
       - name: Fetch the Magic reference sources (sparse, pinned)
         run: python3 scripts/fetch_pdk.py magic-ref
 
+      # matrix.debug_level lowers the debug info on a leg whose build outgrows the runner's disk; the
+      # optimisation level and the tests are unchanged.
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: >-
+          cmake --preset ${{ matrix.preset }}
+          ${{ matrix.debug_level && format('-DCMAKE_C_FLAGS_RELWITHDEBINFO="-O2 {0} -DNDEBUG" -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 {0} -DNDEBUG"', matrix.debug_level) || '' }}
 
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        run: cmake --build --preset ${{ matrix.preset }} && df -h / && du -sh build/${{ matrix.preset }}
 
       # Licence boundary of the simulation engine (openspec/changes/m9-lvs-simulation design D2): no ngSpice_
       # symbol outside the adapter plugin and libngspice-hefesto, no release binary but hefesto-simd loading the
@@ -1266,10 +1271,11 @@ jobs:
   fuzz:
     name: fuzz (libFuzzer, 60 s per target)
     runs-on: ubuntu-24.04
-    # About 70 targets x 60 s since M10 digital-flow round 2 and tapeout round 2 / m13-plugins (~71 min), plus a cold build of up to 75 min on a slow runner.
+    # About 90 targets x 60 s, 4 at a time (~23 min), plus a cold build of up to 95 min on a slow runner.
     timeout-minutes: 180
     env:
       FUZZ_SECONDS: "60"
+      FUZZ_JOBS: "4"
     steps:
       - uses: actions/checkout@v5
       # Since m13-plugins round 2 the linux-fuzz build (fuzz targets plus the ASan/UBSan unit and
@@ -1316,28 +1322,52 @@ jobs:
               exit 1
             fi
           done
-          status=0
-          for target in "${targets[@]}"; do
+          # Up to FUZZ_JOBS targets run at once (one core each; every target still gets FUZZ_SECONDS). Since
+          # M13 the ~90 targets one after another plus a cold build outgrew the job's timeout.
+          run_target() {
+            local target="$1" name corpus log
             name="$(basename "$target")"
             corpus="$(mktemp -d)"
+            log="fuzz-logs/$name.log"
             # Seed corpora live in tests/fuzz/corpus/<target>/ (docs/contributing/README.md).
             if [ -d "tests/fuzz/corpus/$name" ]; then
               cp -R "tests/fuzz/corpus/$name/." "$corpus/"
             else
               echo "::warning::no seed corpus in tests/fuzz/corpus/$name"
             fi
-            echo "::group::$name"
             # -close_fd_mask=3: fuzz_tcl_sandbox's scripts may `puts` to stdout/stderr.
-            "$target" "$corpus" -max_total_time="$FUZZ_SECONDS" -timeout=10 -rss_limit_mb=2048 -close_fd_mask=3 \
-              -artifact_prefix="$PWD/fuzz-artifacts/$name-" -print_final_stats=1 || status=1
+            if "$target" "$corpus" -max_total_time="$FUZZ_SECONDS" -timeout=10 -rss_limit_mb=2048 -close_fd_mask=3 \
+              -artifact_prefix="$PWD/fuzz-artifacts/$name-" -print_final_stats=1 > "$log" 2>&1; then
+              echo "ok" > "$log.status"
+            else
+              echo "failed" > "$log.status"
+            fi
+          }
+          mkdir -p fuzz-logs
+          for target in "${targets[@]}"; do
+            while [ "$(jobs -rp | wc -l)" -ge "$FUZZ_JOBS" ]; do wait -n || true; done
+            run_target "$target" &
+          done
+          wait
+          status=0
+          for target in "${targets[@]}"; do
+            name="$(basename "$target")"
+            echo "::group::$name ($(cat "fuzz-logs/$name.log.status" 2>/dev/null || echo missing))"
+            cat "fuzz-logs/$name.log"
             echo "::endgroup::"
+            if [ "$(cat "fuzz-logs/$name.log.status" 2>/dev/null)" != "ok" ]; then
+              echo "::error::$name failed (log in the group above and in the fuzz-crashes artifact)"
+              status=1
+            fi
           done
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: fuzz-crashes
-          path: fuzz-artifacts/
+          path: |
+            fuzz-artifacts/
+            fuzz-logs/
           if-no-files-found: ignore
 
   # m9-lvs-simulation task 5.4 (design D2; Q-SIM-20, Q-SIM-22): a release build that holds hefesto-simd, the
