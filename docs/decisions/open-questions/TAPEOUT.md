@@ -1860,3 +1860,82 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Implemented: (a) (`tests/golden/deviations.toml` TAPEOUT-SEAL-18; Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`).
 - Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the deviation names this row.
 
+<!-- Q-TAPEOUT-310..319: m13-tapeout-fill round 3 -->
+
+### Q-TAPEOUT-310: `fillgen run <layout>`
+- Kind: native-choice
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (SKYFILL, COMMANDS).
+- Finding: the spec's `fillgen run` fills the window's root cell, but `generate_fill.py` and `generate_fill_mag.py` fill a layout file, and the TAPEOUT-FILL golden cases (and `hefesto-cli --fill <layout>`) name one. Reading the file the way the reference reads it is what makes the output equal to the reference's.
+- Options:
+  - (a) `fillgen run [<layout>] [options]`: with a layout, the private sessions read that file as the reference does (`gds read` with `gds rescale false`, or `load` of a `.mag`), the output goes where the reference writes it (`gds/`, `../gds/` or beside the layout, unless `-o`), and the fill is applied to the session's cell named after the file (read into the session first when it is not there); without one, the root cell is filled (Q-TAPEOUT-313). The result is `pass`, or `fail` when a window stays below its minimum (`TAPEOUT-FILLGEN-007`); `fillgen clear` returns the new status. `hefesto-cli --fill <layout>` runs `fillgen run <layout>`.
+  - (b) Root cell only; the golden cases and the CLI read the file into the session first and fill the root cell.
+- Recommendation: (a). The reference's input is a file; (b) would fill a layout re-derived from the session's technology, not the bytes the reference reads.
+- Implemented: (a) (`cmd/fillgen_command.cpp` `layout_top`, `fill_generate`; `cmd/commands.cpp` `cli_fill_words`; `src/cli/app.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Fill and density commands" amended; scenario "Fill a named layout"; tests `tests/unit/tapeout/fill/sky130/flow_test.cpp` "fillgen run fills a layout file as generate_fill_mag.py does", `cmd/commands_test.cpp` "fillgen run checks its options and the session's recipe"; TAPEOUT-FILL-01, -02 and -04 replay.
+
+### Q-TAPEOUT-311: The magicrc step of `generate_fill_mag.py`
+- Kind: magic-difference
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by `m13-tapeout-fill` round 3 (SKYFILL), from TAPEOUT-FILL-04.
+- Finding: `generate_fill_mag.py` runs Magic with `-rcfile <variant>.magicrc`. The sky130 magicrc runs `scalegrid 1 2` before its `tech load`, so the internal grid of the `.mag` flow is half a lambda; without it every fill slot moved (TAPEOUT-FILL-04 differed on every layer). The magicrc's other steps (search paths, device scripts, DRC style, `snap lambda`, overridden by the script's `snap internal`) do not reach the fill.
+- Options:
+  - (a) Both modes: the `.mag` flow's private sessions run `scalegrid 1 2` first, as the magicrc does, and nothing else of it (the device scripts are host mechanics that run Tcl from the PDK).
+  - (b) Source the whole magicrc in the private session.
+- Recommendation: (a). It is the one step that changes the geometry, and (b) would run PDK Tcl in-process for a fill.
+- Implemented: (a) (`sky130/tiled.cpp` `preamble`).
+- Resolution: approved 2026-12-17 with (a): "sky130 tiled fill generation" amended; TAPEOUT-FILL-04 replays (local, 2026-12-17); test `flow_test.cpp` "fillgen run fills a layout file as generate_fill_mag.py does".
+
+### Q-TAPEOUT-312: The seal ring as a fill obstruction
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (FILLCELL).
+- Finding: design D10 says the recognised seal ring's "outer rectangle obstructs every fill layer", but the outer rectangle holds the whole chip; read literally, no fill would be placed inside a sealed chip. The spec says "the seal ring cell area".
+- Options:
+  - (a) The ring's band obstructs every layer: `find_seal_ring`'s outer rectangle less its inner one, as four rectangles; the chip inside is filled.
+  - (b) The outer rectangle.
+- Recommendation: (a), the spec's "seal ring cell area".
+- Implemented: (a) (`obstruct/obstruct.cpp` `ring_band`, `collect_obstructions`; `find_seal_ring` of `tapeout/sealring/place/place.hpp`, read only).
+- Resolution: approved 2026-12-17 with (a): "Fill blockage and protected regions" amended; scenario "Seal ring band"; test `tests/unit/tapeout/fill/obstruct/obstruct_test.cpp` "Seal ring band".
+
+### Q-TAPEOUT-313: Filling the session's layout
+- Kind: native-choice
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (SKYFILL).
+- Finding: `fillgen run` without a layout fills the window's root cell, which may be unsaved, while the sky130 flow reads a file in a session of its own. There is also no project folder in the session for the spec's `<project>/.hefesto/cache/tapeout-fill/`.
+- Options:
+  - (a) The root cell and the cells it uses (the fill cell left out) are written as `.mag` text into the flow's tile store and read as `generate_fill_mag.py` reads a saved layout (the session's technology, Q-TAPEOUT-311); the output goes where the reference would write it for the top cell's file (else the working folder). The project folder of the cache is the layout's folder (the top cell's file's folder, else the working folder).
+  - (b) Require a saved layout and read its file.
+- Recommendation: (a). An unsaved edit is filled as the user sees it, and the files never leave the store unless spilled.
+- Implemented: (a) (`sky130/export.cpp` `export_hierarchy`, `sky130/tiled.cpp` `cache_folder`).
+- Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; test `flow_test.cpp` "The session's layout is filled as a saved one" (equal to the file form's output).
+
+### Q-TAPEOUT-314: Fill shapes over a protected region
+- Kind: native-choice
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (FILLCELL, SKYFILL, GFFILL).
+- Finding: the reference flows have no "no fill over" instance, seal ring or reserved region; their styles only see blockage layers. Hefesto has to keep fill off those regions after the style has made it.
+- Options:
+  - (a) Remove every fill shape whose box overlaps a region (touching is not overlap): from the sky130 tile streams before the assembly, from the painted plan before `apply()`. Shapes are never clipped, so no piece below the style's minimum size appears; the fill elsewhere stays the reference's.
+  - (b) Clip the shapes to the region's outside.
+  - (c) Paint the recipe's blockage layer over the region before the style runs.
+- Recommendation: (a). (b) makes slivers below the fill rules; (c) needs a blockage type every PDK style reads (sky130's GDS style has one per layer and none for li).
+- Implemented: (a) (`sky130/stream_edit.cpp` `drop_obstructed`; `paint/painted.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Fill blockage and protected regions" amended; scenario "Fill shape across a protected edge"; tests `sky130/tiled_test.cpp` "Obstructed fill elements leave the tile stream", `flow_test.cpp` "Analog block protected", `paint/painted_test.cpp` "No painted fill over a "no fill over" use"; TAPEOUT-FILL-08 (equal to the reference outside the instance box, nothing inside; `tests/golden/deviations.toml` names Q-TAPEOUT-49).
+
+### Q-TAPEOUT-315: Undo of HEFESTO_FILL_DIGEST with magic-compat ON
+- Kind: magic-difference
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by `m13-tapeout-fill` round 3 (FILLCELL).
+- Finding: the undo recorder records property changes only with magic-compat OFF (D-10, Magic records none), but "Fill staleness" requires that undoing a fill regeneration restores the previous `HEFESTO_FILL_DIGEST`. Magic has no fill command, so nothing of the reference is copied by leaving it out.
+- Options:
+  - (a) `apply()` and `fillgen clear` record the property change as their own undo event in both modes, with the cell creation and deletion events of the same step.
+  - (b) Record it only with magic-compat OFF.
+- Recommendation: (a). Otherwise an undone regeneration leaves the new digest on the old fill and the status is wrong.
+- Implemented: (a) (`cell/apply.cpp` `DigestEvent`).
+- Resolution: approved 2026-12-17 with (a): "Fill staleness" amended; scenario "Undo restores the digest"; tests `tests/unit/tapeout/fill/cell/apply_test.cpp` "Edit after fill, then regenerate and undo (magic-compat ON)" and "(magic-compat OFF)".
+
+### Q-TAPEOUT-316: Worker sessions of the sky130 fill
+- Kind: input-limit
+- Status: approved 2026-12-17 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by `m13-tapeout-fill` round 3 (SKYFILL).
+- Finding: each worker of the tiled fill is a private session that reads the whole input layout; with one worker per hardware thread (design D13) a large chip on a many-core host would hold the layout that many times.
+- Options:
+  - (a) At most 8 worker sessions (and never more than the tiles), `threads` still lowering it; the output is the same for any count.
+  - (b) One per hardware thread.
+- Recommendation: (a). Past 8 the tile writes no longer scale on the M3 Pro, and memory stays bounded.
+- Implemented: (a) (`sky130/tiled.cpp` `kMaxWorkers`, `worker_count`).
+- Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; test `flow_test.cpp` "Tile results do not depend on the thread count".
