@@ -8,12 +8,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "hefesto/gds/stream/io.hpp"
 #include "hefesto/tapeout/shuttle/package/export.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/atomic_writer.hpp"
+#include "hefesto/tapeout/shuttle/ports/scripted_ports.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/validate.hpp"
 #include "package_fixture.hpp"
@@ -200,7 +203,26 @@ TEST_CASE("a wafer.space export validates; each structural rule is reported", "[
   CHECK(codes_of(shuttle::validate_package(request.profile, s / "ws", cob)).contains("TAPEOUT-SHUTTLE-320"));
 }
 
-TEST_CASE("validate_package reports the top, the database unit and a malformed GDS", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+TEST_CASE("the sign-off request carries the manifest's hash of the written layout",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+  // The layout is hashed once, by the package writer (D15 throughput); the
+  // sign-off request reuses that hash instead of hashing the bytes again.
+  const Scratch s;
+  Session session;
+  ws_chip(session, true);
+  auto request = ws_request(s / "ws");
+  request.option = "cob";
+  auto scripted = std::make_shared<shuttle::ScriptedSignoffPort>(shuttle::SignoffSummary{});
+  request.ports.signoff = scripted;
+  REQUIRE(shuttle::export_package(request, session.ed).ok());
+  REQUIRE(scripted->last_request().has_value());
+  const std::string sha = scripted->last_request()->gds_sha256;
+  REQUIRE(sha.size() == 64);
+  CHECK(read_file(s / "ws/MANIFEST.sha256").find(sha + "  chip_top.gds") != std::string::npos);
+  CHECK(sha == shuttle::sha256_hex(read_file(s / "ws/chip_top.gds")));
+}
+
+TEST_CASE("validate_package reports the top, the database unit and a malformed GDS","[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const Scratch s;
   Session session;
   ws_chip(session, false);
