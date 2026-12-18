@@ -83,10 +83,12 @@
 #                a pipelined stdio client (start to initialize, tools/list, set_box overhead, paint calls in
 #                bursts within the Q-AGENT-23 limits (Q-AGENT-64), one paint of 10,000 rectangles against
 #                the script, query_region over a 1,000,000-tile cell, cancel latency of drc_check and
-#                extract, peak RSS against the same session without MCP); bench/mcp/mcp_gate.py checks
-#                the D20 targets (bench/mcp/gates.json; the start-up row gates on the M3 Pro only) and
-#                lists the rows still pending (view_image, desktop, callgrind drc_check). Artifact
-#                "mcp-bench"; the numbers go to bench/mcp/baseline.json (mcp_gate.py --record).
+#                extract, view_image (median after warm-up, Q-AGENT-72), peak RSS against the same session
+#                without MCP, drc_check on the all-cells block under callgrind against its equivalent
+#                script (Q-AGENT-73; the build carries debug info), and, when bench/mcp/desktop exists,
+#                the desktop probe on Mesa lavapipe); bench/mcp/mcp_gate.py checks the D20 targets
+#                (bench/mcp/gates.json; the start-up and frame-time rows gate on the M3 Pro only).
+#                Artifact "mcp-bench"; the numbers go to bench/mcp/baseline.json (mcp_gate.py --record).
 #
 # `plan` picks the jobs: on pull requests the DRC jobs (drc-bench, drc-profile, golden-slow) run
 # only when a DRC path changed, the GDS jobs only when a GDS, mask, CIF or use-index path
@@ -2386,7 +2388,7 @@ jobs:
   mcp-bench:
     name: MCP server workloads (m11-agent-mcp-server D20)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2443,10 +2445,12 @@ jobs:
           key: deps-perf-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
           restore-keys: deps-perf-
 
-      - name: Build hefesto-cli, GCC 14 (Release)
+      # Debug info (-g, same code) for the drc-check-callgrind row (Q-AGENT-73); every timed row uses this build too.
+      - name: Build hefesto-cli, GCC 14 (Release, debug info)
         if: steps.select.outputs.run == 'true'
         run: |
-          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_TESTS=OFF
+          cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_TESTS=OFF \
+            -DCMAKE_CXX_FLAGS="-g" -DCMAKE_C_FLAGS="-g"
           cmake --build --preset linux-release --target hefesto-cli
 
       - name: Fetch or verify sky130
@@ -2455,15 +2459,48 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch_pdk.py sky130 --cli build/linux-release/src/cli/hefesto-cli
 
+      - name: Install valgrind (drc-check-callgrind)
+        if: steps.select.outputs.run == 'true'
+        run: sudo apt-get install -y --no-install-recommends valgrind
+
+      # The desktop probe of the frame-time and approval-latency rows (bench/mcp/desktop, a desktop-only
+      # target): built with the Vulkan renderer and run on Mesa lavapipe, as view3d-bench. Without the
+      # target the two rows are reported pending (a miss where they gate).
+      - name: Build the desktop probe (Release, Vulkan, lavapipe)
+        id: probe
+        if: steps.select.outputs.run == 'true' && hashFiles('bench/mcp/desktop/CMakeLists.txt') != ''
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers libx11-dev
+          cmake --preset linux-release -B build/linux-release-desktop -DHEFESTO_BUILD_DESKTOP=ON \
+            -DHEFESTO_BUILD_BENCH=ON -DHEFESTO_BUILD_TESTS=OFF
+          if ! cmake --build build/linux-release-desktop --target help | grep -q 'hefesto-bench-mcp-desktop'; then
+            echo "::warning::no hefesto-bench-mcp-desktop target: the desktop rows are pending"
+            exit 0
+          fi
+          cmake --build build/linux-release-desktop --target hefesto-bench-mcp-desktop
+          python3 scripts/fetch_pdk.py magic-ref  # the display styles of sky130A (as view3d-bench)
+          probe="$(find build/linux-release-desktop -type f -name hefesto-bench-mcp-desktop -perm -u+x | head -n 1)"
+          icd="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -n 1)"
+          test -n "$icd" || { echo "::error::no lavapipe ICD manifest in /usr/share/vulkan/icd.d"; exit 1; }
+          echo "path=$PWD/$probe" >> "$GITHUB_OUTPUT"
+          echo "icd=$icd" >> "$GITHUB_OUTPUT"
+
       - name: Workloads
         if: steps.select.outputs.run == 'true'
         shell: bash
-        timeout-minutes: 45
+        timeout-minutes: 75
+        env:
+          PROBE: ${{ steps.probe.outputs.path }}
+          VK_DRIVER_FILES: ${{ steps.probe.outputs.icd }}
         run: |
           mkdir -p mcp-bench
           status=0
+          probe=()
+          [ -n "$PROBE" ] && probe=(--desktop-probe "$PROBE")
+          [ -n "$VK_DRIVER_FILES" ] || unset VK_DRIVER_FILES
           python3 bench/mcp/mcp_bench.py --hefesto-cli build/linux-release/src/cli/hefesto-cli --machine runner \
-            --json mcp-bench/mcp-bench.json 2>&1 | tee mcp-bench/workloads.txt || status=$?
+            "${probe[@]}" --json mcp-bench/mcp-bench.json 2>&1 | tee mcp-bench/workloads.txt || status=$?
           {
             echo "## MCP server workloads"
             echo

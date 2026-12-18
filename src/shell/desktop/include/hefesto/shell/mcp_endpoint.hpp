@@ -49,6 +49,8 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/mcp/server/approver.hpp"
+#include "hefesto/mcp/server/audit_sink.hpp"
 #include "hefesto/mcp/server/provenance.hpp"
 #include "hefesto/mcp/server/server.hpp"
 #include "hefesto/platform/file_system.hpp"
@@ -62,7 +64,6 @@ namespace hefesto::editor {
 struct EditorState;
 }
 namespace hefesto::mcp {
-class Approver;
 class Clock;
 }
 
@@ -80,8 +81,8 @@ struct McpSessionPorts {
   std::function<void(editor::EditorState&)> prepare_scratch;
   /// The sandboxed file system agent commands use (null: the dispatcher's).
   platform::FileSystem* tool_files = nullptr;
-  /// Path checks and file URIs of tool arguments (see mcp::SessionHost).
-  mcp::PathCheck check_path;
+  /// Path checks and file URIs of tool arguments (see hefesto::mcp::SessionHost).
+  hefesto::mcp::PathCheck check_path;
   std::function<std::string(std::string_view)> file_uri;
 };
 
@@ -107,12 +108,21 @@ struct McpEndpointOptions {
   std::vector<std::string> pdk_names;
   std::filesystem::path socket_dir;   // empty: platform_posix::default_socket_dir()
   bool scratch = false;               // the sheet's scratch mode
-  mcp::Approver* approver = nullptr;  // the approval card (required unless approve without asking)
+  hefesto::mcp::Approver* approver = nullptr;  // the approval card (required unless approve without asking)
+  /// The approval card told which connection asks (the main window's
+  /// wiring, McpWindowWiring): when set, used instead of `approver`.
+  std::function<hefesto::mcp::Decision(std::uint64_t connection, const hefesto::mcp::ApprovalRequest& request,
+                              std::chrono::seconds timeout)>
+      ask;
+  /// Sees each audit record of `connection` before it is written, on the
+  /// thread that writes it (the MCP Activity panel's approval column and
+  /// the canvas highlight of an edit); may change it.
+  std::function<void(std::uint64_t connection, hefesto::mcp::AuditRecord& record)> annotate_audit;
   /// Answers a card of `connection` with deny now (its connection closes).
   std::function<void(std::uint64_t connection)> withdraw_approvals;
   std::function<void(const McpEndpointEvent&)> on_event;  // called on any thread
-  mcp::Clock* clock = nullptr;        // null: steady clock (tests: a fake clock)
-  mcp::LogLevel level = mcp::LogLevel::warning;
+  hefesto::mcp::Clock* clock = nullptr;        // null: steady clock (tests: a fake clock)
+  hefesto::mcp::LogLevel level = hefesto::mcp::LogLevel::warning;
   std::string server_version;         // empty: Hefesto's version
   /// The audit log's file system and clock (tests); null: the local disk.
   platform::FileSystem* audit_files = nullptr;
@@ -183,7 +193,7 @@ class McpEndpoint {
   [[nodiscard]] diag::Outcome<std::vector<std::string>> apply_scratch(std::uint64_t connection,
                                                                       const std::vector<std::string>& cells = {});
   /// "Discard": the scratch session of `connection` gets the user's current
-  /// cells again (mcp::scratch::ScratchSession::revert; command thread only).
+  /// cells again (hefesto::mcp::scratch::ScratchSession::revert; command thread only).
   [[nodiscard]] diag::Status discard_scratch(std::uint64_t connection);
 
  private:
