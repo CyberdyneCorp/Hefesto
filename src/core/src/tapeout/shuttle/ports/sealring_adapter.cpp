@@ -54,10 +54,12 @@ std::optional<sr::Recipe> session_recipe(const editor::EditorState& editor) {
   return recipes.front();
 }
 
-/// Whether this build can generate the recipe's ring (Q-TAPEOUT-332).
+/// Whether this build can generate the recipe's ring (Q-TAPEOUT-332): the
+/// native gf180mcu ring (m13-tapeout-sealring task 7.1) needs no PDK files;
+/// the sky130 and IHP rings need the PDK's libs.tech/magic.
 bool generator_ready(const sr::Recipe& recipe, const tech::Technology& technology) {
   if (recipe.kind == sr::Kind::native_gf180) {
-    return false;  // m13-tapeout-sealring task 7.1 is not on main: CORE-NOTIMPL-011
+    return true;
   }
   return !sr::sky130::pdk_paths_for(technology).magic_dir.empty();
 }

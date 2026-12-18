@@ -298,11 +298,16 @@ TEST_CASE("an existing seal ring passes the step with an available port", ASSEMB
   }
 }
 
-TEST_CASE("a gf180mcu session keeps the stub seal-ring behaviour", ASSEMBLY_TAGS) {
-  // Q-TAPEOUT-332: the native gf180mcu generator is not on main.
-  sr_test::Console c{"gf180mcuD", false};
-  hefesto::diag::CollectingSink sink;
-  hefesto::cmd::CommandContext ctx(c.services.view(), c.project, c.script, sink, c.registry, &c.editor);
-  const shuttle::SealRingSessionPort port{ctx, c.editor, "/rings"};
-  CHECK_FALSE(port.available());
+TEST_CASE("a gf180mcu session's seal-ring port is available", ASSEMBLY_TAGS) {
+  // Q-TAPEOUT-332: the port was unavailable for gf180mcu only until the native
+  // generator landed (m13-tapeout-sealring task 7.1, round 3); it needs no PDK files.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    sr_test::Console c{"gf180mcuD", false};
+    c.compat(compat);
+    hefesto::diag::CollectingSink sink;
+    hefesto::cmd::CommandContext ctx(c.services.view(), c.project, c.script, sink, c.registry, &c.editor);
+    const shuttle::SealRingSessionPort port{ctx, c.editor, "/rings"};
+    CHECK(port.available());
+  }
 }

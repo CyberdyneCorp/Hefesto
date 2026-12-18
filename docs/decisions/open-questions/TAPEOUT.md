@@ -2064,7 +2064,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Keep every stub until all three adapters can land together.
 - Recommendation: (a). Packages get real sign-off results and generated rings now; the existing-cell rule keeps a user's own ring.
 - Implemented: (a) (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp` `plan_steps`).
-- Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session keeps the stub seal-ring behaviour", `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs".
+- Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session's seal-ring port is available" (round-3 integration: the native gf180mcu generator landed, so the gf180mcu port is available as (a) says), `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs".
 
 ### Q-TAPEOUT-333: File > "Export for Shuttle…" before the wizard window is wired
 - Kind: platform

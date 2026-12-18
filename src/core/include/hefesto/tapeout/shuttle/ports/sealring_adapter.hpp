@@ -18,9 +18,8 @@
 //
 // available() is true when the session technology has a seal-ring recipe
 // whose generator this build can run: sky130 and ihp-sg13g2 with the PDK's
-// `libs.tech/magic` folder; the native gf180mcu generator is not on main yet
-// (m13-tapeout-sealring task 7.1), so a gf180mcu session keeps the stub
-// behaviour (Q-TAPEOUT-332).
+// `libs.tech/magic` folder, and gf180mcu, whose native generator
+// (m13-tapeout-sealring task 7.1, round 3) needs no PDK files (Q-TAPEOUT-332).
 //
 // Owner: INTEGRATION (m13-tapeout-shuttle design D3).
 
