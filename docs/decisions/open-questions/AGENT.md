@@ -10,6 +10,7 @@
   - let the agent draw routes with paint commands, checked by DRC
 - Recommendation: start with a constraint-aware maze router plus agent-driven paint, and spec a dedicated analog router if the benchmark shows it is needed.
 - Note (2026-11-26, M10 plot/route round 0): M10 provides the engine seam this question builds on (`router-maze` "Maze router engine interface", `router-maze-iroute` "Derived irouter style"; `openspec/changes/m10-plot-route/design.md` D23). Those requirements do not cite this entry, so it does not block M10's readiness check; it stays open for M11.
+- Note (2026-12-18, M11 round 3): an in-app agent row (`agent-*` capabilities other than `agent-mcp-server`), not raised or cited by `openspec/changes/m11-agent-mcp-server` and never marked proposed; it stays open for the in-app agent change and is left to the user.
 
 ### Q-AGENT-2: Representation of PDK rules in the agent context
 - Kind: ambiguity
@@ -24,6 +25,7 @@
 - Kind: platform
 - Question: Is an offline model on iPadOS capable enough for any agent task? Memory and Neural Engine constraints apply.
 - Recommendation: support the offline provider for natural-language commands and explanations only, until the evaluation suite shows it is adequate for generation tasks.
+- Note (2026-12-18, M11 round 3): an in-app agent row (`agent-*` capabilities other than `agent-mcp-server`), not raised or cited by `openspec/changes/m11-agent-mcp-server` and never marked proposed; it stays open for the in-app agent change and is left to the user.
 
 ### Q-AGENT-4: App Store and AI-feature policy
 - Kind: platform
@@ -41,6 +43,7 @@
 - Kind: ambiguity
 - Question: What are the default cost, time and iteration limits per task type?
 - Recommendation: calibrate them from the benchmark suite.
+- Note (2026-12-18, M11 round 3): an in-app agent row (`agent-*` capabilities other than `agent-mcp-server`), not raised or cited by `openspec/changes/m11-agent-mcp-server` and never marked proposed; it stays open for the in-app agent change and is left to the user.
 
 ## MCP server (`agent-mcp-server`, planned 2026-12-04)
 
