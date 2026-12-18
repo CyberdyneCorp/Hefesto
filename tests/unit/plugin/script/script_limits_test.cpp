@@ -303,7 +303,11 @@ TEST_CASE("snapshot_paint cap follows the plugin's memory limit",
 }
 
 // Native, one behaviour in both magic-compat modes (Q-PLUGIN-58); run once:
-// painting 32768 separate squares takes half a minute in a debug build.
+// it paints 32768 separate squares one command at a time. Each paint once
+// recomputed the cell's bounding box over every tile, O(n^2) in all (80 s
+// in a debug build, past the 600 s ctest timeout under ThreadSanitizer);
+// the regression test of that is "the bounding box does not visit every
+// tile" (tests/unit/db/plane_test.cpp).
 TEST_CASE("snapshot_paint past the memory-limit cap fails with PLUGIN-SCR-005",
           "[cap:plugin-api][req:Plugin input limits][req:Script plugin memory accounting][Q-PLUGIN-58]") {
   ScriptFixture fx;

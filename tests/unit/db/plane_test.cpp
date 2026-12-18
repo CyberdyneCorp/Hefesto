@@ -545,3 +545,80 @@ TEST_CASE("security fix M5-S10: a paint over a column of strips merges them in l
   // of times more.
   CHECK(column < comb + std::chrono::milliseconds{200});
 }
+
+namespace {
+
+// The bounding box of every non-space tile, enumerated one by one.
+Rect bbox_of_tiles(const db::Plane& p) {
+  Rect box;
+  for (const auto& t : db::test::tiles(p)) {
+    box = db::include(box, t.area);
+  }
+  return box;
+}
+
+}  // namespace
+
+TEST_CASE("property: the bounding box read from the plane's sides is the non-space tiles' box",
+          GEO "[req:Plane model]") {
+  db::test::Lcg rng(9090);
+  for (int trial = 0; trial < 60; ++trial) {
+    db::Plane p;
+    for (int i = 0; i < 12; ++i) {
+      const int x = rng.uniform(-20, 20);
+      const int y = rng.uniform(-20, 20);
+      const Rect r{x, y, x + rng.uniform(1, 12), y + rng.uniform(1, 12)};
+      const tech::TileType type = rng.uniform(0, 1) == 0 ? kM1 : kM2;
+      switch (rng.uniform(0, 3)) {
+        case 0:
+          REQUIRE(p.paint(r, db::test::erase_row_of(type)).ok());
+          break;
+        case 1:
+          tri(p, r, static_cast<db::TriangleCorner>(rng.uniform(0, 3)), type);
+          break;
+        default:
+          paint(p, r, type);
+          break;
+      }
+      CHECK(p.bounding_box() == bbox_of_tiles(p));
+    }
+  }
+  // Paint reaching each edge of the plane.
+  db::Plane edges;
+  paint(edges, {db::kPlaneMin, 0, 5, 5});
+  CHECK(edges.bounding_box() == bbox_of_tiles(edges));
+  paint(edges, {0, db::kPlaneMin, 5, 5});
+  paint(edges, {0, 0, db::kPlaneMax, 5});
+  paint(edges, {0, 0, 5, db::kPlaneMax});
+  CHECK(edges.bounding_box() == Rect{db::kPlaneMin, db::kPlaneMin, db::kPlaneMax, db::kPlaneMax});
+  CHECK(edges.bounding_box() == bbox_of_tiles(edges));
+  CHECK(db::Plane{}.bounding_box().is_null());
+}
+
+TEST_CASE("the bounding box does not visit every tile", GEO "[req:Plane model]") {
+  // Regression (PR #206 linux-tsan): every paint command recomputes the cell's
+  // bounding box, which visited every tile of every plane, so painting n
+  // separate squares one by one took O(n^2) ("snapshot_paint past the
+  // memory-limit cap fails with PLUGIN-SCR-005", 32768 paints, ran past
+  // 600 s under ThreadSanitizer). A row of squares is three bands of the
+  // plane however many squares it holds: 64 times the squares must not take
+  // anywhere near 64 times as long (floored at 2 ms against timer noise).
+  const auto seconds = [](int squares) {
+    db::Plane p;
+    for (int i = 0; i < squares; ++i) {
+      paint(p, {2 * i, 0, 2 * i + 1, 1});
+    }
+    Rect box;
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < 2000; ++i) {
+      box = db::include(box, p.bounding_box());
+    }
+    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    CHECK(box == Rect{0, 0, 2 * squares - 1, 1});
+    return elapsed;
+  };
+  const double small = seconds(500);
+  const double large = seconds(32000);
+  INFO("500 squares " << small << " s, 32000 squares " << large << " s");
+  CHECK(large / std::max(small, 0.002) < 8.0);
+}
