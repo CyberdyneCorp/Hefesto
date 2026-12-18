@@ -36,7 +36,7 @@ TEST_CASE("the SHA-256 instruction form gives the portable form's state on rando
     }
     detail::Sha256State portable{};
     for (std::uint32_t& word : portable) {
-      word = random();
+      word = static_cast<std::uint32_t>(random());  // mt19937::result_type is 64-bit on LP64 Linux
     }
     detail::Sha256State fast = portable;
     detail::sha256_blocks_portable(portable, data.data(), blocks);
