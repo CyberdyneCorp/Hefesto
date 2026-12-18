@@ -1,0 +1,261 @@
+Allocation accounting per evaluation context (Hefesto, Q-PLUGIN-27)
+
+Tcl has no per-interpreter memory limit. Hefesto's script plugins need one
+(plugin-security-and-platforms, Requirement "Script plugin memory
+accounting"): the bytes a plugin's callbacks allocate through Tcl's
+allocator, minus the bytes they free, are charged to that plugin, and when
+the total passes its limit the evaluation stops at the next command
+boundary.
+
+TclpAlloc, TclpRealloc and TclpFree become a thin layer in tclCkalloc.c over
+the allocator proper (renamed TclpAllocRaw, TclpReallocRaw, TclpFreeRaw in
+tclAlloc.c and tclThreadAlloc.c). Each block carries a 16-byte header with
+its requested size, and the layer charges or credits the calling thread's
+current TclAllocAccount (TclSetAllocAccount), if any; Tcl_Obj storage from
+the per-thread object cache is charged sizeof(Tcl_Obj). Passing the limit
+never fails an allocation: the account is marked exceeded, and at the next
+command boundary (TclAllocAccountPoll, next to the async-handler checks of
+TclExecuteByteCode and TclNREvalObjv's TEOV_Done) its exceededProc is called
+once, outside the allocator and every Tcl lock, so that it may cancel the
+evaluation with Tcl_CancelEval. With no account set nothing is counted and
+Tcl behaves as before apart from the header.
+
+Hefesto's own patch, not meant for upstream; kept until the pinned Tcl
+offers an equivalent. See cmake/Tcl.cmake.
+
+--- a/generic/tclInt.h
++++ b/generic/tclInt.h
+@@ -4523,6 +4523,37 @@
+ #endif
+ 
+ /*
++ * Hefesto patch 0003 (allocation accounting; Q-PLUGIN-27): TclpAlloc,
++ * TclpRealloc and TclpFree (tclCkalloc.c) wrap the allocator proper
++ * (TclpAllocRaw, ... in tclAlloc.c or tclThreadAlloc.c) with a 16-byte
++ * header that holds the requested size, and charge or credit the calling
++ * thread's current account, if any. Tcl_Obj storage from the per-thread
++ * object cache is charged sizeof(Tcl_Obj). When the balance passes the
++ * account's limit the allocation still succeeds and the account is marked
++ * exceeded; at the next command boundary (TclAllocAccountPoll, called
++ * where the evaluation engines check for async handlers) exceededProc is
++ * called once, outside any allocator or Tcl lock, so that it may cancel
++ * the evaluation (Tcl_CancelEval).
++ */
++
++typedef struct TclAllocAccount {
++    long long balance;		/* Bytes charged minus bytes credited while
++				 * the account was current. */
++    long long limit;		/* Bytes; <= 0: no limit. */
++    int exceeded;		/* The balance passed the limit. */
++    int signalled;		/* exceededProc was called. */
++    void (*exceededProc)(void *clientData);
++    void *clientData;
++} TclAllocAccount;
++
++extern TclAllocAccount *TclSetAllocAccount(TclAllocAccount *accountPtr);
++MODULE_SCOPE void	TclAllocAccountAdjust(long long delta);
++MODULE_SCOPE void	TclAllocAccountPoll(void);
++MODULE_SCOPE char *	TclpAllocRaw(unsigned int size);
++MODULE_SCOPE void	TclpFreeRaw(char *ptr);
++MODULE_SCOPE char *	TclpReallocRaw(char *ptr, unsigned int size);
++
++/*
+  * Special hack for macOS, where the static linker (technically the 'ar'
+  * command) hates empty object files, and accepts no flags to make it shut up.
+  *
+--- a/generic/tclCkalloc.c
++++ b/generic/tclCkalloc.c
+@@ -1330,6 +1330,121 @@
+ }
+ 
+ /*
++ *----------------------------------------------------------------------
++ *
++ * TclSetAllocAccount, TclAllocAccountAdjust, TclAllocAccountPoll,
++ * TclpAlloc, TclpRealloc, TclpFree --
++ *
++ *	Hefesto patch 0003: allocation accounting (see TclAllocAccount in
++ *	tclInt.h). Every block carries a 16-byte header with its requested
++ *	size (16 keeps the raw allocator's alignment), so a free credits the
++ *	exact bytes its allocation charged. Charges and credits go to the
++ *	calling thread's current account, whichever it is when they happen.
++ *
++ *----------------------------------------------------------------------
++ */
++
++#define ACCOUNT_HEADER 16
++
++static __thread TclAllocAccount *currentAccount = NULL;
++
++TclAllocAccount *
++TclSetAllocAccount(
++    TclAllocAccount *accountPtr)
++{
++    TclAllocAccount *previous = currentAccount;
++
++    currentAccount = accountPtr;
++    return previous;
++}
++
++void
++TclAllocAccountAdjust(
++    long long delta)
++{
++    TclAllocAccount *accountPtr = currentAccount;
++
++    if (accountPtr == NULL) {
++	return;
++    }
++    accountPtr->balance += delta;
++    if (accountPtr->limit > 0 && accountPtr->balance > accountPtr->limit) {
++	accountPtr->exceeded = 1;
++    }
++}
++
++void
++TclAllocAccountPoll(void)
++{
++    TclAllocAccount *accountPtr = currentAccount;
++
++    if (accountPtr != NULL && accountPtr->exceeded
++	    && !accountPtr->signalled) {
++	accountPtr->signalled = 1;
++	if (accountPtr->exceededProc != NULL) {
++	    accountPtr->exceededProc(accountPtr->clientData);
++	}
++    }
++}
++
++char *
++TclpAlloc(
++    unsigned int reqSize)
++{
++    char *base;
++
++    if (reqSize > UINT_MAX - ACCOUNT_HEADER) {
++	return NULL;
++    }
++    base = TclpAllocRaw(reqSize + ACCOUNT_HEADER);
++    if (base == NULL) {
++	return NULL;
++    }
++    *(size_t *) base = reqSize;
++    TclAllocAccountAdjust((long long) reqSize);
++    return base + ACCOUNT_HEADER;
++}
++
++char *
++TclpRealloc(
++    char *ptr,
++    unsigned int reqSize)
++{
++    char *base;
++    size_t oldSize;
++
++    if (ptr == NULL) {
++	return TclpAlloc(reqSize);
++    }
++    if (reqSize > UINT_MAX - ACCOUNT_HEADER) {
++	return NULL;
++    }
++    base = ptr - ACCOUNT_HEADER;
++    oldSize = *(size_t *) base;
++    base = TclpReallocRaw(base, reqSize + ACCOUNT_HEADER);
++    if (base == NULL) {
++	return NULL;
++    }
++    *(size_t *) base = reqSize;
++    TclAllocAccountAdjust((long long) reqSize - (long long) oldSize);
++    return base + ACCOUNT_HEADER;
++}
++
++void
++TclpFree(
++    char *ptr)
++{
++    char *base;
++
++    if (ptr == NULL) {
++	return;
++    }
++    base = ptr - ACCOUNT_HEADER;
++    TclAllocAccountAdjust(-(long long) *(size_t *) base);
++    TclpFreeRaw(base);
++}
++
++/*
+  * Local Variables:
+  * mode: c
+  * c-basic-offset: 4
+--- a/generic/tclAlloc.c
++++ b/generic/tclAlloc.c
+@@ -22,6 +22,15 @@
+  */
+ 
+ #include "tclInt.h"
++
++/*
++ * Hefesto patch 0003: the allocator proper; tclCkalloc.c wraps it with the
++ * allocation-accounting layer (see TclAllocAccount in tclInt.h).
++ */
++
++#define TclpAlloc	TclpAllocRaw
++#define TclpFree	TclpFreeRaw
++#define TclpRealloc	TclpReallocRaw
+ #if !defined(TCL_THREADS) || !defined(USE_THREAD_ALLOC)
+ 
+ #if defined(USE_TCLALLOC) && USE_TCLALLOC
+--- a/generic/tclThreadAlloc.c
++++ b/generic/tclThreadAlloc.c
+@@ -13,6 +13,15 @@
+  */
+ 
+ #include "tclInt.h"
++
++/*
++ * Hefesto patch 0003: the allocator proper; tclCkalloc.c wraps it with the
++ * allocation-accounting layer (see TclAllocAccount in tclInt.h).
++ */
++
++#define TclpAlloc	TclpAllocRaw
++#define TclpFree	TclpFreeRaw
++#define TclpRealloc	TclpReallocRaw
+ #if defined(TCL_THREADS) && defined(USE_THREAD_ALLOC)
+ 
+ /*
+@@ -550,6 +559,7 @@
+     Tcl_Obj *objPtr;
+ 
+     GETCACHE(cachePtr);
++    TclAllocAccountAdjust((long long) sizeof(Tcl_Obj));
+ 
+     /*
+      * Get this thread's obj list structure and move or allocate new objs if
+@@ -623,6 +633,7 @@
+     Cache *cachePtr;
+ 
+     GETCACHE(cachePtr);
++    TclAllocAccountAdjust(-(long long) sizeof(Tcl_Obj));
+ 
+     /*
+      * Get this thread's list and push on the free Tcl_Obj.
+--- a/generic/tclExecute.c
++++ b/generic/tclExecute.c
+@@ -2357,6 +2357,7 @@
+ 
+     if ((instructionCount++ & ASYNC_CHECK_COUNT_MASK) == 0) {
+ 	DECACHE_STACK_INFO();
++	TclAllocAccountPoll();
+ 	if (TclAsyncReady(iPtr)) {
+ 	    result = Tcl_AsyncInvoke(interp, result);
+ 	    if (result == TCL_ERROR) {
+--- a/generic/tclBasic.c
++++ b/generic/tclBasic.c
+@@ -4567,6 +4567,7 @@
+      * just check at the end?
+      */
+ 
++    TclAllocAccountPoll();
+     if (TclAsyncReady(iPtr)) {
+ 	result = Tcl_AsyncInvoke(interp, result);
+     }

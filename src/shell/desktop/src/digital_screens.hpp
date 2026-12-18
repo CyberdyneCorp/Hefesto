@@ -20,6 +20,10 @@
 // supply edits run on the UI thread through `run` (echoed, logged, one undo
 // group each).
 //
+// Round 3 adds the inspector's Reveal file and Open DEF view buttons, the
+// Supply panel's Copy PDN entries and canvas picks (Use selection, Use box
+// centre), and owns the flow and results windows (digital_flow_screens.hpp).
+//
 // Desktop only. Raven-free: built from the raven_ui wrappers. Owner: SHELL.
 
 #pragma once
@@ -39,6 +43,7 @@
 #include "hefesto/shell/digital_job_host.hpp"
 #include "hefesto/shell/digital_place_model.hpp"
 #include "hefesto/shell/digital_supply_model.hpp"
+#include "digital_flow_screens.hpp"
 #include "raven_ui.hpp"
 #include "screen_context.hpp"
 
@@ -59,7 +64,8 @@ class DigitalScreens {
   bool choose(std::string_view script);
   /// Once per frame: project open, the job host's poll, window closes.
   void sync();
-  [[nodiscard]] bool busy() const noexcept { return jobs_.busy(); }
+  /// A job or a watched run is going (the main window keeps frames coming).
+  [[nodiscard]] bool busy() const { return jobs_.busy() || flow_.busy(); }
 
  private:
   struct Win;  // one utility window with its widgets
@@ -71,6 +77,8 @@ class DigitalScreens {
   void build_blocks();
   void refresh_blocks();
   void refresh_inspector();
+  void build_inspector_buttons(ui::Box& column);
+  void reveal_view_file();
   // Import Block sheet
   void open_import();
   void build_import();
@@ -88,6 +96,7 @@ class DigitalScreens {
   void build_supply();
   void refresh_supply();
   void rebuild_supply_pickers();
+  void build_supply_picks(ui::Box& footer);
 
   void report(const ServiceResult& result);
   void close_requested();
@@ -111,6 +120,8 @@ class DigitalScreens {
   std::unique_ptr<Win> supply_;
   std::optional<std::size_t> supply_row_;   // the Supply table's selected row
   std::optional<std::size_t> import_row_;   // the Import table's selected row
+  std::optional<std::size_t> view_row_;     // the inspector's Views table selected row
+  DigitalFlowScreens flow_;                 // round 3: the flow and results windows
 };
 
 }  // namespace hefesto::shell::digital

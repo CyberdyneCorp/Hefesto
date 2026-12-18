@@ -13,7 +13,7 @@ probe {gds readonly true}
 probe {gds read input/spm.gds}
 probe {lef read input/spm.lef -annotate}
 probe {cellname list writeable spm}
-probe {cellname list writeable sky130_fd_sc_hd__inv_1}
+probe {cellname list writeable sky130_fd_sc_hd__decap_3}
 probe {cellname list property spm}
 probe {archive writeall full.mag}
 } scriptError]} {

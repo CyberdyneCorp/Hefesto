@@ -107,4 +107,37 @@ ServiceResult DigitalSupplyModel::draw_strap() {
   return r;
 }
 
+// --- round 3: Copy PDN entries and the canvas picks ---------------------------------------------
+
+std::string DigitalSupplyModel::pdn_text() {
+  pdn_lines_.clear();
+  std::vector<Finding> warnings;
+  const std::vector<std::string> entries = service_.pdn_entries(warnings);
+  for (const Finding& f : warnings) pdn_lines_.push_back(finding_line(f));
+  std::string text;
+  for (const std::string& e : entries) text += e + "\n";
+  const std::size_t n = entries.size();
+  pdn_lines_.push_back(n == 0 ? std::string{"◆ No block supply pins to connect in the edit cell."}
+                              : "● " + std::to_string(n) + (n == 1 ? " PDN_MACRO_CONNECTIONS entry" : " PDN_MACRO_CONNECTIONS entries") +
+                                    " copied");
+  return text;
+}
+
+bool DigitalSupplyModel::use_selection() {
+  const std::optional<std::string> picked = service_.selected_instance();
+  if (!picked) {
+    pdn_lines_ = {"◆ Select a block instance on the canvas first."};
+    return false;
+  }
+  select_instance(*picked);
+  return true;
+}
+
+bool DigitalSupplyModel::use_box_point() {
+  const auto point = service_.box_center_um();
+  if (!point) return false;
+  set_strap_point(point->first, point->second);
+  return true;
+}
+
 }  // namespace hefesto::shell::digital

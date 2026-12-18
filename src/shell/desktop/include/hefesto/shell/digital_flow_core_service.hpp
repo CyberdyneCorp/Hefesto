@@ -14,8 +14,8 @@
 //   CoreFlowResultsService  list_runs newest first, read_results with the
 //                           design's gates (Q-DIGITAL-79) and parse_metric_name
 //
-// The FlowRunService adapter over install/ and run/ lands with the Raven
-// progress screen in round 3 (tasks.md 10.4).
+// The FlowRunService adapter over install/ and run/ is CoreFlowRunService
+// (digital_flow_run_service.hpp, round 3, task 10.4).
 //
 // Toolkit-free; tested on the committed spm fixture in
 // tests/unit/digital/shell/digital_flow_core_service_test.cpp. Owner:
@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -33,6 +35,9 @@
 
 namespace hefesto::platform {
 class FileSystem;
+}
+namespace hefesto::editor {
+struct EditorState;
 }
 
 namespace hefesto::shell::digital {
@@ -67,12 +72,29 @@ class CoreFlowResultsService final : public FlowResultsService {
  public:
   explicit CoreFlowResultsService(platform::FileSystem& files);
 
+  /// UI thread: takes the session's output-style scale for mapping report
+  /// microns to internal units (reports::internal_scale); the workers that
+  /// map reports never read the editor.
+  void use_scale_of(const editor::EditorState& editor);
+
   [[nodiscard]] std::vector<RunRow> runs(const std::string& design_dir) override;
   [[nodiscard]] std::optional<RunSummary> summary(const RunHandle& run) override;
   [[nodiscard]] std::vector<MetricValue> metrics(const RunHandle& run) override;
+  // Round 3 (task 13.3): logs (results::LogView), reports (read_report_file,
+  // map_violations) and compare_runs.
+  [[nodiscard]] std::vector<std::string> logs(const RunHandle& run) override;
+  [[nodiscard]] std::unique_ptr<RunLog> open_log(const RunHandle& run, const std::string& name,
+                                                 std::vector<Finding>& findings) override;
+  [[nodiscard]] std::vector<ReportRow> reports(const RunHandle& run) override;
+  [[nodiscard]] ViolationReport violations(const ReportRow& report) override;
+  [[nodiscard]] std::optional<ComparisonView> compare(const std::string& design_dir,
+                                                      const std::vector<std::string>& tags,
+                                                      std::size_t baseline) override;
 
  private:
   platform::FileSystem& files_;
+  std::atomic<std::int64_t> scale_num_{10};  // nm per internal unit (results::reports InternalScale)
+  std::atomic<std::int64_t> scale_den_{1};
 };
 
 /// The status words of hefesto-run.json and the results summary

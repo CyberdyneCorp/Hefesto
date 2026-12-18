@@ -18,6 +18,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "hefesto/db/change_recorder.hpp"
 #include "hefesto/db/diag_codes.hpp"
 #include "hefesto/db/use_index.hpp"
+#include "hefesto/db/use_observer.hpp"
 
 namespace hefesto::db {
 
@@ -278,23 +280,76 @@ diag::Outcome<CellUse*> place(CellDef& parent, CellDef& child, const PlaceOption
   return raw;
 }
 
+namespace {
+
+// remove_use's part on the parent's side: undo record, id, index, list. The
+// use is destroyed; its identifier is returned for the H6 call.
+std::string unlink_from_parent(CellDef& parent, CellUse& use) {
+  if (ChangeRecorder* r = parent.recorder()) {
+    r->use_deleted(parent, use);
+  }
+  mark_modified(parent);
+  parent.unlink_use_id(use.id);  // DBUnLinkCell
+  parent.use_index().remove(use);  // dbInstanceUnplace's BPDelete
+  std::string id = use.id;
+  parent.erase_indexed_use(use);
+  return id;
+}
+
+void notify_removed(CellDef& parent, std::string_view id) {
+  (void)notify_use_change(UseChange{UseChange::Kind::removed, &parent, id, {}});  // hook H6
+}
+
+// Drops every use of `parent` from its child's instance list, one filtering
+// pass per child (the uses are still alive).
+void drop_child_instances(const CellDef& parent) {
+  std::unordered_map<CellDef*, std::unordered_set<const CellUse*>> by_child;
+  for (const auto& use : parent.uses()) {
+    if (use->def != nullptr) {
+      by_child[use->def].insert(use.get());
+    }
+  }
+  for (const auto& entry : by_child) {  // no structured binding: clang 14 cannot capture one
+    const auto& uses = entry.second;
+    auto& inst = entry.first->instances();
+    inst.erase(std::remove_if(inst.begin(), inst.end(), [&uses](const CellUse* u) { return uses.contains(u); }),
+               inst.end());
+  }
+}
+
+}  // namespace
+
 diag::Status remove_use(CellUse& use) {
   CellDef* parent = use.parent;
   if (use.def != nullptr) {
     auto& inst = use.def->instances();
-    inst.erase(std::remove(inst.begin(), inst.end(), &use), inst.end());
+    // Most recently placed first: the newest use is found at once.
+    const auto it = std::find(inst.begin(), inst.end(), &use);
+    if (it != inst.end()) {
+      inst.erase(it);
+    }
   }
   if (parent == nullptr) {
     return diag::make(codes::kUseNotFound, "instance \"" + use.id + "\" has no parent");
   }
-  if (ChangeRecorder* r = parent->recorder()) {
-    r->use_deleted(*parent, use);
-  }
-  mark_modified(*parent);
-  parent->unlink_use_id(use.id);  // DBUnLinkCell
-  parent->use_index().remove(use);  // dbInstanceUnplace's BPDelete
-  parent->erase_indexed_use(use);
+  const std::string id = unlink_from_parent(*parent, use);
+  notify_removed(*parent, id);
   return diag::Done{};
+}
+
+void remove_all_uses(CellDef& parent) {
+  // The child lists are filtered before any use is destroyed, and the H6
+  // observers run once every use is gone, so no observer sees a list that
+  // still holds a destroyed use.
+  drop_child_instances(parent);
+  std::vector<std::string> ids;
+  ids.reserve(std::as_const(parent).uses().size());
+  while (!std::as_const(parent).uses().empty()) {
+    ids.push_back(unlink_from_parent(parent, *std::as_const(parent).uses().back()));
+  }
+  for (const std::string& id : ids) {
+    notify_removed(parent, id);
+  }
 }
 
 CellUse* find_use(const CellDef& parent, std::string_view id) {
@@ -327,6 +382,7 @@ diag::Status rename_use(CellUse& use, std::string_view new_id) {
       r->use_id_set(*use.parent, use, use.id);
     }
     set_modified_flag(*use.parent);
+    (void)notify_use_change(UseChange{UseChange::Kind::renamed, use.parent, old_id, use.id});  // hook H6
   }
   return diag::Done{};
 }

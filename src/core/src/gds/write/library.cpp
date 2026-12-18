@@ -27,6 +27,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <unordered_set>
 
 #include "codes.hpp"
 #include "hefesto/db/use_index.hpp"
@@ -169,8 +170,8 @@ LibraryWriter::Visit LibraryWriter::check_kind(const db::CellDef& def, const Cel
 }
 
 // calmaProcessVendorUse: a magnified copy in a vendor cell is written as
-// the structure it magnifies.
-db::CellDef& LibraryWriter::magnified_source(db::CellDef& def) {
+// the structure it magnifies; `reported` when its source is missing.
+db::CellDef& LibraryWriter::magnified_source(db::CellDef& def, bool& reported) {
   const db::PropertyValue* value = def.properties().find("GDS_MAG_SOURCE");
   const auto* name = value != nullptr ? std::get_if<std::string>(value) : nullptr;
   if (name == nullptr) {
@@ -182,20 +183,42 @@ db::CellDef& LibraryWriter::magnified_source(db::CellDef& def) {
   sink_.emit(diag::make(codes::kVendorMissing, "Calma output error:  Cell \"" + def.name() +
                                                    "\" is a magnified copy of \"" + *name +
                                                    "\", which is not in memory."));
+  reported = true;
   return def;
 }
 
 LibraryWriter::Visit LibraryWriter::process_children(const db::CellDef& def, const mask::HierarchyOptions& options,
                                                      std::size_t depth, bool vendor) {
-  // DBCellEnum: the whole-plane enumeration, which never rebuilds.
+  // DBCellEnum: the whole-plane enumeration, which never rebuilds. A
+  // child is processed once, so a later use of it changes nothing unless it
+  // reports something (a block places a few cells a million times). A
+  // vendor cell's use cells, in this order, are what its copied SNAMEs may
+  // name (VendorIo::used_children).
+  std::unordered_set<const db::CellDef*> seen;
+  std::unordered_set<const db::CellDef*> again;  // each use reports something
+  std::vector<const db::CellDef*> used;
   for (db::CellUse* use : db::uses_in_search_order(def, prepared_.compat)) {
     if (use->def == nullptr) {
       continue;
     }
-    db::CellDef& child = vendor ? magnified_source(*use->def) : *use->def;
+    const bool first = seen.insert(use->def).second;
+    if (!first && !again.contains(use->def)) {
+      continue;
+    }
+    if (first) {
+      used.push_back(use->def);
+    }
+    bool reported = false;
+    db::CellDef& child = vendor ? magnified_source(*use->def, reported) : *use->def;
     if (process(child, false, options, depth + 1) == Visit::failed) {
       return Visit::failed;
     }
+    if (reported) {
+      again.insert(use->def);
+    }
+  }
+  if (vendor) {
+    vendor_->used_children[&def] = std::move(used);
   }
   return Visit::done;
 }

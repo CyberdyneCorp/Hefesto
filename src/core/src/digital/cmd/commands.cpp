@@ -15,18 +15,10 @@
 
 #include "digital/cmd/subcommands.hpp"
 #include "hefesto/diag/codes.hpp"
-#include "hefesto/digital/not_implemented.hpp"
 
 namespace hefesto::digital {
 
 namespace detail {
-
-cmd::Handler not_implemented_handler(std::string command, std::string subcommand) {
-  return [command = std::move(command), subcommand = std::move(subcommand)](cmd::CommandContext&,
-                                                                            const cmd::Invocation&) {
-    return cmd::CommandResult::raised(not_implemented(command + " " + subcommand));
-  };
-}
 
 cmd::CommandResult usage(std::string text) {
   return cmd::CommandResult::raised(diag::make(diag::codes::kCmdUsage, std::move(text)));

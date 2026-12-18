@@ -10,6 +10,7 @@
 // (LOADER, from the manifest and the lifecycle); granted (PERM, from the
 // grants); plugin_api, host_api, functions, allocations (ABI);
 // emitter (ABI); registrations, in_init (ABI checks, LOADER resets);
+// faults (FAULT, through bridge::invoke);
 // compat (the session's settings, set by LOADER).
 //
 // Owner: ABI.
@@ -30,6 +31,7 @@
 #include "hefesto/plugin.h"
 #include "hefesto/plugin/abi/host_table.hpp"
 #include "hefesto/plugin/diag/emitter.hpp"
+#include "hefesto/plugin/fault/counter.hpp"
 #include "hefesto/plugin/perm/permission.hpp"
 
 namespace hefesto::plugin::abi {
@@ -123,7 +125,15 @@ struct PluginSlot {
   HostAllocations allocations;
   diag::Emitter emitter;
   bool in_init = false;  // registrations are accepted only while init runs
+  // Every callback must run on the command thread (a script plugin's
+  // interpreter belongs to the thread that created it): its exporters are
+  // not moved to a worker (Q-PLUGIN-51).
+  bool command_thread_only = false;
   RegistrationCounts registrations;
+
+  // FAULT: consecutive faulting callbacks (Q-PLUGIN-20; bridge::invoke
+  // records every callback, init resets it).
+  fault::Counter faults;
 
   registry::Runtime* runtime = nullptr;  // the session's plugin runtime (LOADER)
 

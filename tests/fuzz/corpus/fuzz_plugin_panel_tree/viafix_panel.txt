@@ -1,0 +1,1 @@
+[panel id main title "Via fixer" variables [[pitch 0.34] [note "two words"] [on #f]] root [column spacing 4 children [[number-field id pf label Pitch var pitch] [button id stitch title Stitch command "viafix::stitch -pitch $pitch"] [text-field var note] [toggle var on]]]]

@@ -111,6 +111,7 @@ foreach(_mcp_fuzz IN ITEMS fuzz_mcp_arguments fuzz_mcp_uri)
   endif()
 endforeach()
 list(APPEND HEFESTO_FUZZ_TARGETS fuzz_run_dir)  # run-directory and .hefesto files (digital-flow-run; m10-digital-flow D17)
+list(APPEND HEFESTO_FUZZ_TARGETS fuzz_digital_commands)  # crafted block/flow command lines, recording process host (m10-digital-flow D17)
 
 # M13 operations (openspec/changes/m13-operations design D20): each target
 # joins once its source exists, so the workstreams of rounds 1-3 add a
@@ -126,7 +127,7 @@ endforeach()
 # its source exists, seeds in corpus/fuzz_plugin_<name>/, so the round-1
 # workstreams (MANIFEST manifest/semver, CMD command_args/abi_desc, IO
 # rect_csv, PERM state_store, LOADER elf_deps/macho_deps) only add files.
-foreach(_plugin_fuzz IN ITEMS manifest semver command_args abi_desc rect_csv state_store elf_deps macho_deps)
+foreach(_plugin_fuzz IN ITEMS manifest semver command_args abi_desc rect_csv state_store elf_deps macho_deps panel_tree overlay_dataset script_api)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz_plugin_${_plugin_fuzz}.cpp")
     list(APPEND HEFESTO_FUZZ_TARGETS fuzz_plugin_${_plugin_fuzz})
   endif()

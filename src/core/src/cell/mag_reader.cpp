@@ -17,6 +17,7 @@
 #include "hefesto/db/change_recorder.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/db/use_index.hpp"
+#include "hefesto/db/use_observer.hpp"
 #include "hefesto/db/paint.hpp"
 #include "hefesto/tech/commands.hpp"
 #include "hefesto/tech/loader.hpp"
@@ -540,6 +541,9 @@ void finish(ReadState& st, std::int32_t stamp) {
   f.needs_new_timestamp = false;
   assign_unique_ids(st);
   process_read_stamp(st, stamp);
+  for (diag::Diagnostic& note : db::notify_use_change(db::UseChange{db::UseChange::Kind::read, &st.def, {}, {}})) {
+    st.ctx.sink.emit(std::move(note));  // hook H6
+  }
 }
 
 }  // namespace

@@ -17,11 +17,13 @@
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/db/cell.hpp"
+#include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/block/attach/attach.hpp"
 #include "hefesto/digital/block/import/import.hpp"
 #include "hefesto/digital/block/pins/pins.hpp"
 #include "hefesto/digital/block/store/store.hpp"
 #include "hefesto/digital/place/place.hpp"
+#include "hefesto/digital/reports/mapping.hpp"
 #include "hefesto/digital/supply/supply.hpp"
 #include "hefesto/editor/editor_state.hpp"
 
@@ -288,7 +290,10 @@ struct CoreDigitalBlockService::Impl {
   core::BlockStore& store() { return core::block_store(editor); }
 
   cmd::CommandResult run_line(const std::string& line) const {
-    return run ? run(line) : cmd::CommandResult::failure(diag::make("CORE-NOTIMPL-012", "no command runner"));
+    // No window script action (a headless caller): the line has no session to run in.
+    return run ? run(line)
+               : cmd::CommandResult::failure(diag::make(diag::codes::kCmdSession,
+                                                        "No command runner: '" + line + "' was not run."));
   }
 };
 
@@ -488,6 +493,66 @@ ServiceResult CoreDigitalBlockService::draw_strap(const StrapRequest& request) {
   return result_of(impl_->run_line("block supply strap " + tcl_word(request.instance) + " " + tcl_word(request.pin) +
                                    " " + tcl_word(request.layer) + " " + tcl_word(request.x_um) + " " +
                                    tcl_word(request.y_um)));
+}
+
+// --- round 3: PDN entries, canvas picks, Reveal file, Open DEF view ---------------------------
+
+std::string microns_text(std::int64_t units, std::int64_t num, std::int64_t den) {
+  // value = units * num / (den * 1000) µm, in millionths rounded half away
+  // from zero. Coordinates are 32-bit and scales small, so it fits in 64 bits.
+  constexpr std::uint64_t kMillion = 1'000'000U;
+  const auto mag = [](std::int64_t v) { return v < 0 ? 0U - static_cast<std::uint64_t>(v) : static_cast<std::uint64_t>(v); };
+  const std::uint64_t denom = mag(den) * 1000U;
+  if (denom == 0) return "0";
+  const std::uint64_t micro = (mag(units) * mag(num) * kMillion + denom / 2U) / denom;
+  const bool negative = micro != 0 && ((units < 0) != (num < 0)) != (den < 0);
+  std::string decimals = std::to_string(micro % kMillion);
+  decimals.insert(0, 6 - decimals.size(), '0');
+  while (!decimals.empty() && decimals.back() == '0') decimals.pop_back();
+  const std::string whole = (negative ? "-" : "") + std::to_string(micro / kMillion);
+  return decimals.empty() ? whole : whole + "." + decimals;
+}
+
+std::vector<std::string> CoreDigitalBlockService::pdn_entries(std::vector<Finding>& findings) {
+  const db::CellDef* parent = work_cell(impl_->editor);
+  if (parent == nullptr) return {};
+  core::PdnOutput pdn = core::pdn_output(impl_->editor, *parent);
+  for (const diag::Diagnostic& d : pdn.warnings) findings.push_back(finding_of(d));
+  return std::move(pdn.entries);
+}
+
+std::optional<std::string> CoreDigitalBlockService::selected_instance() {
+  const db::CellDef* selected = impl_->editor.selection.def();
+  if (selected == nullptr) return std::nullopt;
+  std::optional<std::string> first;
+  for (const auto& use : selected->uses()) {
+    if (use->def == nullptr || !core::block_name_of(*use->def)) continue;
+    if (!first || use->id < *first) first = use->id;
+  }
+  return first;
+}
+
+std::optional<std::pair<std::string, std::string>> CoreDigitalBlockService::box_center_um() {
+  const std::optional<db::Rect>& box = impl_->editor.box;
+  if (!box) return std::nullopt;
+  const core::reports::InternalScale scale = core::reports::internal_scale(impl_->editor);
+  // The centre in half units, so an odd width stays exact: (x0 + x1) / 2.
+  const auto centre = [&scale](std::int64_t a, std::int64_t b) {
+    return microns_text(a + b, scale.nm_per_unit_num, scale.nm_per_unit_den * 2);
+  };
+  return std::pair{centre(box->x0, box->x1), centre(box->y0, box->y1)};
+}
+
+std::string CoreDigitalBlockService::stored_path(const std::string& block, const std::string& relative) {
+  const core::BlockRecord* record = impl_->store().find(block);
+  if (record == nullptr || relative.empty() || relative.find("..") != std::string::npos) return {};
+  return (record->dir / relative).lexically_normal().string();
+}
+
+ServiceResult CoreDigitalBlockService::open_def_view(const std::string& block) {
+  auto cell = core::open_def_view(impl_->editor, block);
+  if (!cell) return ServiceResult{false, {finding_of(cell.error())}};
+  return result_of(impl_->run_line("load " + tcl_word(cell.value()->name())));
 }
 
 }  // namespace hefesto::shell::digital

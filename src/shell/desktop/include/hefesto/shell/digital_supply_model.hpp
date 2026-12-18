@@ -71,6 +71,19 @@ class DigitalSupplyModel {
   ServiceResult draw_strap();
   /// The strap's last refusal or warning lines.
   [[nodiscard]] const std::vector<std::string>& strap_lines() const noexcept { return strap_lines_; }
+  [[nodiscard]] const StrapRequest& strap() const noexcept { return strap_; }
+
+  // --- round 3 (task 7.3): Copy PDN entries and the canvas picks ---
+  /// The edit cell's PDN_MACRO_CONNECTIONS entries (`block pdn`), one per
+  /// line, for the clipboard; "" when none. The DIGITAL-PLACE-031 warnings
+  /// and a "copied" line go to pdn_lines().
+  [[nodiscard]] std::string pdn_text();
+  [[nodiscard]] const std::vector<std::string>& pdn_lines() const noexcept { return pdn_lines_; }
+  /// Canvas pick: selects the block instance of the layout selection; false
+  /// when the selection holds none (a hint line in pdn_lines()).
+  bool use_selection();
+  /// Canvas pick of the rail point: the box centre in microns; false without a box.
+  bool use_box_point();
 
  private:
   [[nodiscard]] const SupplyEntry* entry(const std::string& pin) const;
@@ -84,6 +97,7 @@ class DigitalSupplyModel {
   std::vector<std::string> check_lines_;
   StrapRequest strap_;
   std::vector<std::string> strap_lines_;
+  std::vector<std::string> pdn_lines_;
 };
 
 }  // namespace hefesto::shell::digital

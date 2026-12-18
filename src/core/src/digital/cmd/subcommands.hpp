@@ -39,8 +39,6 @@ struct Subcommand {
 /// flow_results_cmds.cpp (RESULTS): the handler of `flow results|report|compare|open`.
 [[nodiscard]] cmd::Handler flow_results_handler(std::string_view name);
 
-/// A handler answering CORE-NOTIMPL-012 for `<command> <subcommand>`.
-[[nodiscard]] cmd::Handler not_implemented_handler(std::string command, std::string subcommand);
 /// A usage error (CMD-USAGE-001) raised as a Tcl error.
 [[nodiscard]] cmd::CommandResult usage(std::string text);
 /// A coded failure raised as a Tcl error.

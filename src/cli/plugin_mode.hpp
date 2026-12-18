@@ -22,6 +22,15 @@
 // disable <id>` runs without a session (install, remove, verify and update
 // come with packages, R3/R4).
 //
+// Crash breadcrumbs (task 12.4, Q-PLUGIN-21): an open record left by the
+// previous session in `<app state>/plugins/breadcrumb`
+// (plugin_breadcrumb_posix.hpp) is reported first (PLUGIN-FAULT-002, naming
+// the plugin) and the plugins still load unless --no-plugins or --safe-mode
+// says otherwise. With --no-plugins the file is only read. The session maps
+// and locks the file when its first native plugin loads and keeps it until
+// it ends; before that, and in a session without native plugins, it holds
+// no descriptor (Magic's `*files` lists the same descriptors as Magic).
+//
 // Owner: LOADER (m13-plugins design D3).
 
 #pragma once
@@ -44,6 +53,10 @@
 
 namespace hefesto::cmd {
 class CommandRegistry;
+}
+
+namespace hefesto::platform {
+class TaskExecutor;
 }
 
 namespace hefesto::cli {
@@ -92,8 +105,10 @@ void bind_state_store(plugin::Services& services, plugin::perm::StateStore& stor
 /// started before the first document is opened.
 class PluginSession {
  public:
+  /// `tasks` runs plugin tasks and exporters (the session's executor; null:
+  /// the runtime's own small pool).
   PluginSession(const PluginCliOptions& options, platform::FileSystem& files, hefesto::cmd::CommandRegistry& registry,
-                hefesto::diag::DiagnosticSink& sink);
+                hefesto::diag::DiagnosticSink& sink, platform::TaskExecutor* tasks = nullptr);
   ~PluginSession();
   PluginSession(const PluginSession&) = delete;
   PluginSession& operator=(const PluginSession&) = delete;
@@ -105,6 +120,9 @@ class PluginSession {
   [[nodiscard]] plugin::Runtime* runtime() noexcept { return runtime_.get(); }
 
  private:
+  // Before runtime_, which writes into it; opened with the first native
+  // plugin (Services::breadcrumbs).
+  std::unique_ptr<plugin::BreadcrumbStore> breadcrumbs_;
   std::unique_ptr<plugin::NativeLoader> loader_;
   std::unique_ptr<plugin::perm::StateStore> state_;
   std::unique_ptr<plugin::Runtime> runtime_;

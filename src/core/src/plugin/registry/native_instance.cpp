@@ -16,11 +16,13 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/plugin/abi/host_installers.hpp"
 #include "hefesto/plugin/abi/negotiate.hpp"
+#include "hefesto/plugin/bridge/invoke.hpp"
 #include "hefesto/plugin/bridge/services.hpp"
 #include "hefesto/plugin/loader/codes.hpp"
 #include "hefesto/plugin/loader/entry.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
 #include "hefesto/plugin/registry/runtime.hpp"
+#include "hefesto/plugin/thread/threads.hpp"
 
 namespace hefesto::plugin::registry {
 
@@ -60,11 +62,15 @@ class NativeInstance final : public Instance {
   hefesto::diag::Status init() override {
     abi::PluginSlot& s = *slot_;
     s.state = abi::SlotState::loaded;
+    s.faults.reset();  // enabling again starts the fault counter at 0 (Q-PLUGIN-20)
+    if (thread::Threads* threads = threads_of(s); threads != nullptr) {
+      threads->resume(s);
+    }
     hf_status status = HF_OK;
     if (s.plugin_api.init != nullptr) {
       s.in_init = true;
       s.emitter.begin_callback();
-      status = s.plugin_api.init(s.ctx(), s.plugin_api.user);
+      status = bridge::invoke(s, fault::CallbackKind::init, [&s] { return s.plugin_api.init(s.ctx(), s.plugin_api.user); });
       (void)s.emitter.end_callback();
       s.in_init = false;
     }
@@ -80,9 +86,13 @@ class NativeInstance final : public Instance {
 
   void shutdown() override {
     abi::PluginSlot& s = *slot_;
+    if (thread::Threads* threads = threads_of(s); threads != nullptr) {
+      threads->stop(s);  // its tasks cancelled and joined, posted commands dropped, before its shutdown
+    }
     if (initialized_ && s.plugin_api.shutdown != nullptr) {
       s.emitter.begin_callback();
-      (void)s.plugin_api.shutdown(s.ctx(), s.plugin_api.user);
+      (void)bridge::invoke(s, fault::CallbackKind::shutdown,
+                           [&s] { return s.plugin_api.shutdown(s.ctx(), s.plugin_api.user); });
       (void)s.emitter.end_callback();
     }
     initialized_ = false;
@@ -98,6 +108,11 @@ class NativeInstance final : public Instance {
   }
 
  private:
+  static thread::Threads* threads_of(const abi::PluginSlot& s) {
+    const bridge::Services* services = bridge::services_of(s);
+    return services == nullptr ? nullptr : services->threads;
+  }
+
   std::unique_ptr<abi::PluginSlot> slot_;
   hefesto::cmd::CommandRegistry* commands_;
   bool initialized_ = false;
@@ -164,6 +179,18 @@ hefesto::diag::Outcome<MappedEntry> map_native(const LoadRequest& request, platf
   return MappedEntry{reinterpret_cast<loader::EntryFunction>(symbol.value())};  // NOLINT: dlsym's object-to-function cast
 }
 
+// A script plugin goes to the SCRIPT workstream's factory (design "As landed
+// (R2): THREAD and FAULT"); without one this host has no script plugins.
+hefesto::diag::Outcome<std::unique_ptr<Instance>> load_script(const LoadRequest& request, const Runtime* runtime) {
+  const InstanceFactory& factory = runtime->script_factory();
+  if (!factory) {
+    return hefesto::diag::make(codes::kLoadNoScripts, label(request.plugin) +
+                                                          " is a script plugin; script plugins are not available on "
+                                                          "this host");
+  }
+  return factory(request);
+}
+
 }  // namespace
 
 InstanceFactory Runtime::default_factory() const {
@@ -172,6 +199,9 @@ InstanceFactory Runtime::default_factory() const {
   auto* self = const_cast<Runtime*>(this);  // NOLINT(cppcoreguidelines-pro-type-const-cast): the slot's back pointer
   return [files, native, self](const LoadRequest& request) -> hefesto::diag::Outcome<std::unique_ptr<Instance>> {
     loader::EntryFunction entry = nullptr;
+    if (request.plugin.builtin == nullptr && request.plugin.manifest.kind == manifest::Kind::script) {
+      return load_script(request, self);
+    }
     if (request.plugin.builtin != nullptr) {
       entry = request.plugin.builtin->entry;
     } else if (native != nullptr && files != nullptr && request.plugin.manifest.kind == manifest::Kind::native) {

@@ -93,6 +93,8 @@ six sg13g2 modules above; `ngspice-manifest.json` lists each with its source's S
 | cgltf | v1.15, commit `360db1a95480fe102ae9c69b27c5d101167ff5ba` | MIT | all packages (core, header-only; the 3D view's glTF export) | https://github.com/jkuhlmann/cgltf |
 | Magic scmos display-style and colour-map files (`mos.7bit.dstyle`, `mos.7bit.std.cmap`, `mos.7bit.mraster.cmap`, `mos.7bit.mraster_dstyle`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `scmos/`, unmodified | UC Berkeley permissive notice (Magic) and, for `mos.7bit.dstyle`, the MOSIS/USC notice kept in the file's header | all packages (`mos.7bit.dstyle` and `mos.7bit.std.cmap` in `assets/display/`, embedded in the core as the bundled 7bit display style set for the PNM plot colours and `plot svg`; `mos.7bit.mraster.cmap` and `mos.7bit.mraster_dstyle` in `assets/plot/`; plot-output "Platform mechanism of plot output", Q-MISC-44, Q-MISC-120) | https://github.com/RTimothyEdwards/magic |
 | Magic PostScript prologue (`magicps.pro`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `magic/magicps.pro`, unmodified (SHA-256 in `docs/contributing/plot-assets.md`) | UC Berkeley permissive notice (Magic) | all packages (`assets/plot/`, embedded in the core as the PostScript plot prologue; plot-output "PostScript file layout", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
+| LibreLane variable catalogue and step lists (`assets/digital/librelane-3.0.17-variables.json`, `assets/digital/librelane-3.0.17-steps.json`, generated from LibreLane's variable and step definitions by the CI `librelane-fixtures` job; Q-DIGITAL-20, -21) | 3.0.17, commit `8494d4fea0ddd9bee12ea5e42a38b59438c2b128` (tag `3.0.17`, tag commit `64ef80802d3d189b476636d2a6b17888c03304ee`; `tools/golden/pins.toml` `[tools.librelane]`) | Apache-2.0 | all packages (bundled data, `digital/`) | https://github.com/librelane/librelane |
+| LibreLane example designs `spm` and `spm-user_project_wrapper` with their pruned run directories (`tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/`, LibreLane's `LICENSE` beside them; Q-DIGITAL-32) | 3.0.17, commit `8494d4fea0ddd9bee12ea5e42a38b59438c2b128` (tag commit `64ef80802d3d189b476636d2a6b17888c03304ee`) | Apache-2.0 | **not shipped** (test data) | https://github.com/librelane/librelane |
 
 ## Components in M13
 
@@ -169,6 +171,9 @@ archive at configure time, and each patch file says why it exists:
   the new 0 it starts a missing variable from when the increment is not an integer. Without it,
   `incr nosuchvar notanint` leaks that object (Tcl 8.6.16). It is dropped once the pinned release
   contains an upstream fix.
+- `0003-alloc-accounting.patch` (`generic/tclCkalloc.c`, `tclAlloc.c`, `tclThreadAlloc.c`,
+  `tclExecute.c`, `tclBasic.c`, `tclInt.h`): Hefesto's own patch: per-thread allocation accounts
+  for script plugins' memory limits (Q-PLUGIN-27); not meant for upstream.
 
 ```text
 This software is copyrighted by the Regents of the University of

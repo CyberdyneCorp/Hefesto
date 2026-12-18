@@ -1,0 +1,16 @@
+{
+  "case": "PLUGIN-FLT-02",
+  "reference": "hand oracle from the spec text (design D22)",
+  "steps": [
+    "badstatus::ret -value -1  (five times)"
+  ],
+  "expected": [
+    "the plugin is disabled for the session",
+    "one warning PLUGIN-FAULT-001 naming the plugin",
+    "its commands become unknown"
+  ],
+  "replayed_by": "tests/unit/plugin/cli/runtime_host_tests.cpp 'PLUGIN-FLT-02: five consecutive HF_E_INTERNAL disable the plugin for the session'",
+  "requirements": [
+    "Fault handling"
+  ]
+}

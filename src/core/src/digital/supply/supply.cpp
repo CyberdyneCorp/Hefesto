@@ -23,6 +23,7 @@
 #include "hefesto/db/paint.hpp"
 #include "hefesto/db/property.hpp"
 #include "hefesto/db/read_only_hook.hpp"
+#include "hefesto/db/use_observer.hpp"
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/digital/place/place.hpp"
 #include "hefesto/drc/commands/reporting.hpp"
@@ -36,6 +37,7 @@ namespace hefesto::digital {
 namespace {
 
 constexpr std::string_view kDrcReport = "DRC-CMD-001";  // drc why's report lines
+constexpr std::string_view kUseObserverKey = "digital.supply";  // hook H6
 
 const db::CellUse* block_use(const db::CellDef& parent, std::string_view instance) {
   const db::CellUse* use = db::find_use(parent, instance);
@@ -95,13 +97,9 @@ class SupplyPropertyEvent final : public undo::Event {
   std::optional<db::PropertyValue> new_;
 };
 
-diag::Status store_maps(editor::EditorState& editor, db::CellDef& parent, const SupplyMaps& maps) {
-  if (parent.flags().no_edit) {
-    if (auto explained = db::explain_read_only(parent)) {
-      return std::move(*explained);
-    }
-    return diag::make(db::codes::kNoEditCell, "Cell " + parent.name() + " is not editable.");
-  }
+/// Puts `maps` as the property of editable `parent`, in the open undo step
+/// of `recorder` (the session's database recorder; nullptr: unrecorded).
+void put_maps(db::CellDef& parent, const SupplyMaps& maps, undo::DbRecorder* recorder) {
   const std::string text = encode_supply_maps(maps);
   std::optional<db::PropertyValue> value;
   if (!text.empty()) {
@@ -110,16 +108,65 @@ diag::Status store_maps(editor::EditorState& editor, db::CellDef& parent, const 
   const db::PropertyValue* found = parent.properties().find(kSupplyProperty);
   std::optional<db::PropertyValue> old_value = found != nullptr ? std::optional{*found} : std::nullopt;
   if (old_value == value) {
-    return diag::Done{};
+    return;
   }
-  const bool record = editor.undo_recorder != nullptr && editor.undo_recorder->magic_compat() &&
-                      editor.undo.recording();
-  if (record) {
-    editor.undo.record(std::make_unique<SupplyPropertyEvent>(parent, old_value, value));
+  if (recorder != nullptr && recorder->magic_compat() && recorder->log().recording()) {
+    recorder->log().record(std::make_unique<SupplyPropertyEvent>(parent, old_value, value));
   }
   (void)db::change_property(parent, kSupplyProperty, std::move(value));
   db::mark_modified(parent);
+}
+
+diag::Status store_maps(editor::EditorState& editor, db::CellDef& parent, const SupplyMaps& maps) {
+  if (parent.flags().no_edit) {
+    if (auto explained = db::explain_read_only(parent)) {
+      return std::move(*explained);
+    }
+    return diag::make(db::codes::kNoEditCell, "Cell " + parent.name() + " is not editable.");
+  }
+  put_maps(parent, maps, editor.undo_recorder.get());
   return diag::Done{};
+}
+
+/// Hook H6: an instance of `change.parent` was renamed or removed by any
+/// command (or its undo/redo); its supply map entry follows in the same
+/// undo step, recorded through the parent's database recorder. A read-only
+/// parent keeps the entry until its next load prunes it.
+void follow_use_edit(const db::UseChange& change) {
+  db::CellDef& parent = *change.parent;
+  const db::PropertyValue* value = parent.properties().find(kSupplyProperty);
+  if (value == nullptr || parent.flags().no_edit) {
+    return;
+  }
+  auto maps = decode_supply_maps(db::property_text(*value));
+  if (!maps) {
+    return;
+  }
+  const auto it = maps.value().find(std::string{change.old_id});
+  if (it == maps.value().end()) {
+    return;
+  }
+  SupplyMap entry = std::move(it->second);
+  maps.value().erase(it);
+  if (change.kind == db::UseChange::Kind::renamed) {
+    maps.value()[std::string{change.new_id}] = std::move(entry);
+  }
+  put_maps(parent, maps.value(), dynamic_cast<undo::DbRecorder*>(parent.recorder()));
+}
+
+std::optional<diag::Diagnostic> supply_use_observer(const db::UseChange& change) {
+  if (change.parent == nullptr) {
+    return std::nullopt;
+  }
+  if (change.kind != db::UseChange::Kind::read) {
+    follow_use_edit(change);
+    return std::nullopt;
+  }
+  auto note = prune_supply_maps(*change.parent);
+  if (note && note->severity == diag::Severity::error) {
+    note->severity = diag::Severity::warning;  // a malformed map does not fail the cell read
+  }
+  return note;
 }
 
 supply_detail::InstanceSupply instance_supply(const db::CellDef& parent, const db::CellUse& use) {
@@ -308,10 +355,16 @@ std::optional<diag::Diagnostic> prune_supply_maps(db::CellDef& parent) {
   if (!maps) {
     return maps.error();
   }
+  // Stale: no use of that name at all. The block cells of the parent's uses
+  // may not be read yet when this runs at load, so a use is not asked to be
+  // a block instance here (read_supply_maps does that).
   std::string stale;
-  for (const auto& entry : maps.value()) {
-    if (block_use(parent, entry.first) == nullptr) {
-      stale += (stale.empty() ? "" : " ") + entry.first;
+  for (auto it = maps.value().begin(); it != maps.value().end();) {
+    if (db::find_use(parent, it->first) == nullptr) {
+      stale += (stale.empty() ? "" : " ") + it->first;
+      it = maps.value().erase(it);
+    } else {
+      ++it;
     }
   }
   if (stale.empty()) {
@@ -319,7 +372,7 @@ std::optional<diag::Diagnostic> prune_supply_maps(db::CellDef& parent) {
   }
   const bool no_edit = parent.flags().no_edit;
   parent.flags().no_edit = false;  // a load-time repair, as properties are stored on read-only cells
-  const std::string text = encode_supply_maps(normalized(parent, std::move(maps.value())));
+  const std::string text = encode_supply_maps(maps.value());
   db::set_property(parent, kSupplyProperty, text.empty() ? std::nullopt : std::optional{db::PropertyValue{text}});
   parent.flags().no_edit = no_edit;
   diag::Diagnostic note = diag::make(codes::kConnectionsChanged, "Supply map entries of " + parent.name() +
@@ -359,6 +412,10 @@ std::vector<std::string> pdn_macro_connections(const editor::EditorState& editor
 
 std::string escape_instance_regex(std::string_view instance) {
   return supply_detail::escape_instance_regex(instance);
+}
+
+void install_supply_hooks() {
+  db::set_use_observer(std::string{kUseObserverKey}, supply_use_observer);
 }
 
 diag::Outcome<StrapOutcome> run_strap(editor::EditorState& editor, const StrapRequest& request) {

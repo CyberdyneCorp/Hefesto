@@ -33,6 +33,22 @@ constexpr CodeInfo kRows[] = {
 #include "plugin/cmd/codes.inc"
 #include "plugin/io/codes.inc"
 #include "plugin/snapshot/codes.inc"
+// Round 2: each module joins when its fragment exists (no edit here needed).
+#if __has_include("plugin/fault/codes.inc")
+#include "plugin/fault/codes.inc"
+#endif
+#if __has_include("plugin/thread/codes.inc")
+#include "plugin/thread/codes.inc"
+#endif
+#if __has_include("plugin/script/codes.inc")
+#include "plugin/script/codes.inc"
+#endif
+#if __has_include("plugin/panel/codes.inc")
+#include "plugin/panel/codes.inc"
+#endif
+#if __has_include("plugin/overlay/codes.inc")
+#include "plugin/overlay/codes.inc"
+#endif
     CodeInfo{"", error, ""},  // end marker (an array needs one element); dropped by sorted_codes
 };
 

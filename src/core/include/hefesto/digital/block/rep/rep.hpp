@@ -9,7 +9,8 @@
 //             lef::read -annotate of the LEF view
 // Both set HEFESTO_BLOCK on the top cell and no_edit on every cell; the top
 // keeps LEFview unless the manifest's extraction is `transistor`; full cells
-// carry GDS_FILE/GDS_START so `gds write` copies their bytes. Before a full
+// carry GDS_FILE/GDS_START so `gds write` copies their bytes, and its
+// subcells HEFESTO_BLOCK_OF naming the block. Before a full
 // read, the GDS structure scan compares each subcell with a same-named cell
 // already in the session: identical structures are shared, a differing one
 // keeps this block abstract (DIGITAL-BLOCK-016). A block for another PDK is
@@ -36,6 +37,11 @@ namespace hefesto::digital {
 
 struct BlockRecord;
 
+/// On every subcell of a full representation: the name of the block it was
+/// read with (the first one, for a subcell shared by identical blocks), so
+/// an edit refusal (hook H3) names the block (task 4.6 open item).
+inline constexpr std::string_view kBlockOfProperty = "HEFESTO_BLOCK_OF";
+
 /// The PDK check of Q-DIGITAL-17 for a block whose manifest names `block`,
 /// in a project whose technology names `project_pdk` ("" = none):
 /// DIGITAL-BLOCK-017 (error) for another PDK or no project PDK; a warning
@@ -53,5 +59,15 @@ struct BlockRecord;
 /// representation as one undo group and records it in the manifest.
 [[nodiscard]] diag::Status set_representation(editor::EditorState& editor, std::string_view block,
                                               Representation representation);
+
+/// `block extraction <name> abstract|transistor` (digital-flow-mixed-signal
+/// "Extraction with blocks"; Q-DIGITAL-14, -97..99): records the manifest's
+/// `extraction`. `transistor` is refused without a GDS view
+/// (DIGITAL-BLOCK-004, an error here) and switches a loaded block to the
+/// full representation as `block representation` does (one undo group).
+/// The top cell carries LEFview (extracted as an abstract black box) unless
+/// the extraction is `transistor` and the full representation is active.
+/// The manifest is written before the record changes, as for the halo.
+[[nodiscard]] diag::Status set_extraction(editor::EditorState& editor, std::string_view block, Extraction extraction);
 
 }  // namespace hefesto::digital
