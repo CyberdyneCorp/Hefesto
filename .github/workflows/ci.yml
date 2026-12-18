@@ -1222,7 +1222,8 @@ jobs:
       - run: |
           cmake --build --preset linux-asan
           df -h /
-          du -sh build/linux-asan build/linux-asan/src/core build/linux-asan/tests/unit build/linux-asan/tests/fuzz
+          # One du per path: du counts each file once, so nested arguments would print 0.
+          for d in build/linux-asan build/linux-asan/src/core build/linux-asan/tests/unit build/linux-asan/tests/fuzz; do du -sh "$d"; done
       - run: ctest --preset linux-asan -LE 'golden-slow|golden-gds-rt'
 
   # m3-drc design D8 (Q-DRC-12): the background DRC worker reads the database under the shared lock while
