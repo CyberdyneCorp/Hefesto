@@ -310,3 +310,12 @@ target_sources(hefesto_shell_desktop PRIVATE
 # M13 (openspec/changes/m13-plugins design D7, task 6.5, LOADER): the POSIX
 # native-plugin loader shared with hefesto-cli.
 target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp)
+
+# M13 sign-off (openspec/changes/m13-tapeout-signoff tasks 15.2, 16.2, 16.3, HOSTS and SHELL): the
+# POSIX ExternalToolRunner shared with hefesto-cli (the same source, design D8), Window > Sign-off and
+# the Sign-off panel over the toolkit-free SignoffPanelSession.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/signoff_menu.cpp
+  src/signoff_panel.cpp
+  src/signoff_tool_runner.cpp
+  ${PROJECT_SOURCE_DIR}/src/cli/external_tool_runner_posix.cpp)

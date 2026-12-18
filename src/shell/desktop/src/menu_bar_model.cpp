@@ -17,6 +17,7 @@
 #include "hefesto/ui/input.hpp"
 #include "hefesto/ui/macros.hpp"
 #include "ops_menu.hpp"
+#include "signoff_menu.hpp"
 
 namespace hefesto::shell {
 
@@ -263,6 +264,7 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   mcp::add_agent_menu(view, mcp::AgentMenuInputs{});
   // M13 seal ring (task 11.2): Tapeout > Seal Ring….
   add_tapeout_menu_item(view, kSealRingLabel, kSealRingScript);
+  signoff::add_signoff_menu_item(view);  // M13 sign-off (task 16.2): Window > Sign-off
   return view;
 }
 

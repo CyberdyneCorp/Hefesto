@@ -26,6 +26,8 @@
 #include "hefesto/platform/services.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/drc/magic_drc.hpp"
+#include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/signoff/providers/tapeout_providers.hpp"
 #include "hefesto/tapeout/signoff/session/evaluators.hpp"
 #include "hefesto/tapeout/signoff/session/session.hpp"
 #include "hefesto/ui/line.hpp"
@@ -370,4 +372,144 @@ TEST_CASE("Technology without drc(full)", "[cap:tapeout-signoff-checklist][req:M
     const auto outcome = so::magic_drc_outcome(run.value(), spec, "top");
     CHECK(outcome.messages.front().code == "TAPEOUT-SIGNOFF-256");
   }
+}
+
+// ---- round 3: the seal ring and density adapters (tasks.md 18.1) --------
+
+namespace {
+
+// `chip` placing `ring` (one met1 square) at the origin, written to `path`.
+void write_ring_layout(const fs::path& path, std::string_view ring) {
+  GdsBuilder b;
+  b.begin(ring).rect(68, 20, 0, 0, 20000, 20000).end();
+  b.begin("chip").rect(68, 20, 8000, 8000, 9000, 9000).sref(ring, 0, 0).end();
+  const Bytes bytes = b.finish();
+  std::ofstream(path, std::ios::binary) << text_of(bytes);
+}
+
+}  // namespace
+
+TEST_CASE("the seal ring adapter finds a recipe ring with find_seal_ring on the read-back",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  const auto root = pdk_root("sky130", "sky130A");
+  if (!root) {
+    SKIP("pinned sky130A not available");
+  }
+  ScratchDir scratch;
+  write_ring_layout(scratch.path / "chip.gds", "advSeal_6um_gen");
+  auto profile = profile_with("sky130", {"seal-ring"});
+  profile.requirements.seal_ring = true;
+  PdkRun f{profile, scratch.path / "chip.gds", *root, "sky130A", scratch.path / "out"};
+  so::register_tapeout_providers(f.context.providers);
+  const auto run = f.run();
+  const auto& item = DefaultRun::item(run, "seal-ring");
+  for (const auto& m : item.messages) {
+    UNSCOPED_INFO(m.code << ": " << m.text);
+  }
+  CHECK(item.result == so::Result::pass);
+  REQUIRE_FALSE(item.messages.empty());
+  CHECK(item.messages.front().code == "TAPEOUT-SIGNOFF-143");
+  CHECK(has_message(item, "advSeal_6um_gen"));
+  REQUIRE(item.markers.size() == 2);  // outer and inner rectangles
+  CHECK(item.markers[0].rule == "seal-ring-outer");
+  CHECK(item.markers[0].geometry.points == std::vector<so::Point>{{0, 0}, {20000, 20000}});
+}
+
+TEST_CASE("the seal ring adapter falls back to the records without a session or a recipe ring",
+          "[cap:tapeout-signoff-checklist][req:Results from other capabilities]") {
+  auto profile = profile_with("gf180mcu", {"seal-ring"});
+  profile.requirements.seal_ring = true;
+  {  // no session services: the record rule decides (here: no ring)
+    DefaultRun f{profile, one_rect_gds("chip_top", 34, 0)};
+    so::register_tapeout_providers(f.context.providers);
+    const auto run = f.run();
+    CHECK(DefaultRun::item(run, "seal-ring").result == so::Result::fail);
+    CHECK(DefaultRun::item(run, "seal-ring").messages.front().code == "TAPEOUT-SIGNOFF-142");
+  }
+  {  // the gf180mcu marker layer, which find_seal_ring does not look for
+    GdsBuilder b;
+    b.begin("ring").rect(167, 5, 0, 0, 1000, 1000).end();
+    b.begin("chip_top").rect(34, 0, 0, 0, 10, 10).sref("ring", 0, 0).end();
+    DefaultRun f{profile, b.finish()};
+    so::register_tapeout_providers(f.context.providers);
+    const auto run = f.run();
+    CHECK(DefaultRun::item(run, "seal-ring").result == so::Result::pass);
+  }
+  {  // not required: not-applicable, as without the adapter
+    DefaultRun f{profile_with("gf180mcu", {"seal-ring"})};
+    so::register_tapeout_providers(f.context.providers);
+    CHECK(DefaultRun::item(f.run(), "seal-ring").result == so::Result::not_applicable);
+  }
+}
+
+TEST_CASE("the density adapter runs the PDK's rule set and reports why it could not",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  {  // no session: not-run with the reason
+    DefaultRun f{profile_with("sky130", {"density"})};
+    so::register_tapeout_providers(f.context.providers);
+    const auto run = f.run();
+    const auto& density = DefaultRun::item(run, "density");
+    CHECK(density.result == so::Result::not_run);
+  }
+  const auto root = pdk_root("sky130", "sky130A");
+  if (!root) {
+    SKIP("pinned sky130A not available");
+  }
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    ScratchDir scratch;
+    write_ring_layout(scratch.path / "chip.gds", "block");
+    PdkRun f{profile_with("sky130", {"density"}), scratch.path / "chip.gds", *root, "sky130A", scratch.path / "out"};
+    f.context.magic_compat = compat;
+    so::register_tapeout_providers(f.context.providers);
+    const auto run = f.run();
+    const auto& density = DefaultRun::item(run, "density");
+    for (const auto& m : density.messages) {
+      UNSCOPED_INFO(m.code << ": " << m.text);
+    }
+    // A 20 um layout is under sky130's 700 um density grid: not-run with
+    // the reason in both modes (magic-compat ON measures the tiles first and
+    // keeps the reference log as evidence, Q-TAPEOUT-247).
+    CHECK(density.result == so::Result::not_run);
+    REQUIRE_FALSE(density.messages.empty());
+    CHECK(density.messages.front().code == "TAPEOUT-DENSITY-001");
+    CHECK(has_message(density, "700um"));
+    for (const auto& file : density.evidence) {
+      CHECK(fs::exists(scratch.path / "out" / run.run_id / file));
+    }
+    if (compat) {
+      CHECK(density.fingerprint.get("density:rule_set").has_value());
+      CHECK_FALSE(density.evidence.empty());
+    }
+  }
+}
+
+TEST_CASE("the density outcome fails on a failing blocking rule and lists its windows",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  hefesto::tapeout::fill::DensityReport report;
+  report.rule_set = "sky130-native";
+  report.um_per_unit = 0.01;
+  report.pass = false;
+  hefesto::tapeout::fill::RuleResult rule;
+  rule.rule_id = "met1.pd.1";
+  rule.layer = "met1";
+  rule.pass = false;
+  hefesto::tapeout::fill::DensityWindow bad;
+  bad.window = hefesto::db::Rect{0, 0, 70000, 70000};
+  bad.pass = false;
+  rule.windows = {bad, hefesto::tapeout::fill::DensityWindow{}};
+  report.rules = {rule};
+  so::ItemSpec spec;
+  spec.id = "density";
+  const auto out = so::density_item_outcome(report, spec, "chip");
+  CHECK(out.result == so::Result::fail);
+  REQUIRE(out.messages.size() == 1);
+  CHECK(out.messages[0].text == "met1.pd.1 (met1): 1 windows fail");
+  REQUIRE(out.markers.size() == 1);
+  CHECK(out.markers[0].geometry.points == std::vector<so::Point>{{0, 0}, {700000, 700000}});
+  spec.severity = so::Severity::warning;
+  CHECK(so::density_item_outcome(report, spec, "chip").result == so::Result::warning);
+  report.pass = true;
+  report.rules.clear();
+  CHECK(so::density_item_outcome(report, spec, "chip").result == so::Result::pass);
 }

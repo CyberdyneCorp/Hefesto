@@ -1939,3 +1939,94 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). Past 8 the tile writes no longer scale on the M3 Pro, and memory stays bounded.
 - Implemented: (a) (`sky130/tiled.cpp` `kMaxWorkers`, `worker_count`).
 - Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; test `flow_test.cpp` "Tile results do not depend on the thread count".
+
+<!-- Q-TAPEOUT-320..329: m13-tapeout-signoff round 3 -->
+
+### Q-TAPEOUT-320: How the checklist reads the shuttle change's program profiles
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
+- Finding: the shuttle change's program profile model and reader (`hefesto/tapeout/shuttle/profile/`) are on main, so Q-TAPEOUT-27 and -65 call for the checklist to read program profiles through them and retire its interim reader. The program format names checks by the program's own ids (`boundary-check`, `layer-check`, `klayout-feol`), gives severity as `error`/`warning`, decks as `klayout {deck, variables[]}`, layers as `{name, layer, datatype}`, top rules with several literal names and seal ring/fill cell patterns as lists, and lacks the checklist's optional fields (grid, informational categories, seal ring marker and cells, pin template, cell-name rules, a check's title and category). The generic profiles use those optional fields.
+- Options:
+  - (a) Read a program profile (a built-in id or alias of `shuttle::embedded_profiles`, or a file whose root has `package` and whose checks are not in the checklist's format) with `shuttle::read_profile` and map it with `from_program_profile`: the program check ids of a fixed table become the checklist's stable ids, a check with a deck becomes `klayout:<id>`, `error` is blocking, the waivable flag is the program's, the first literal name and the first seal ring/fill pattern are used, layers are `layer/datatype` when numbered (pin layers by name), optional power pins are left out, `seal-ring`, `fill` and `lvs` are added when required and not listed, a second check for one item is left out, and the checklist's optional fields are read from the members the shuttle reader keeps as unknown. The checklist reader stays for the generic profiles and checklist-format files until the program format carries the optional fields (M13 exit).
+  - (b) Rewrite the generic profiles in the program format now and retire the checklist reader at once.
+  - (c) Keep reading program profiles with the checklist reader.
+- Recommendation: (a). It reads every program profile through the one model of Q-TAPEOUT-27, keeps the generic profiles' optional fields, and leaves the last step (the shuttle format's optional fields) to the M13 exit as Q-TAPEOUT-65 planned.
+- Implemented: (a) (`profile/program.{hpp,cpp}`: `from_program_profile`, `parse_program_profile`, `is_program_profile_text`, `find_builtin_program_profile`, `builtin_program_profile_ids`; `parse_profile` routes program files; `resolve_profile` and `signoff profiles` list the program ids after the generic ones).
+- Resolution: approved 2026-12-17 with (a): "Checklist profiles" gains the scenario "Program profile by id"; tests `tests/unit/tapeout/signoff/profile/program_test.cpp` (every built-in program profile maps and validates; the Tiny Tapeout and wafer.space mappings; a program file with the optional fields; refusals) and the TAPEOUT-SIGNOFF-04 and -15 replays in `tests/unit/tapeout/signoff/cli/signoff_cli_test.cpp`. Native: no magic-compat mode is read.
+
+### Q-TAPEOUT-321: The result an item shows when waivers cover all its failures
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (REPORT, 12.2).
+- Finding: "Checklist model" lists `waived` as a result and TAPEOUT-SIGNOFF-15's oracle expects `waived` after a marker waiver, but `results.json` and `results.md` showed `fail` with a `waived` flag; the reports did not show lapsed waivers at all ("Waiver store": "shown as lapsed in every report").
+- Options:
+  - (a) The reports show `waived` for a failing or warning item of a waivable item whose failures the waivers cover (`results.json` `result`, the `results.md` table; `results.xml` already passes it with a `waived` property), and keep what the run found as `evaluated_result`, which the reader takes back so that a later `signoff unwaive` restores the failure; every item lists its waivers with their state (`active`, `lapsed`) in `results.json`, `results.md` gains a Waivers table and `results.xml` a `lapsed_waivers` property.
+  - (b) Keep `fail` with the flag.
+- Recommendation: (a). It is the model's result and the case's oracle, and the stored runs stay re-evaluable.
+- Implemented: (a) (`report/results_json.cpp`, `report/results_text.cpp` `reported_result`; `waivers/waivers.cpp` `WaiverEvaluation::items`).
+- Resolution: approved 2026-12-17 with (a): "Waiver store" gains the scenario "Lapsed waiver in the reports"; tests `tests/unit/tapeout/signoff/waivers/waivers_test.cpp` "reports list lapsed waivers as well as covered ones", "an item covered by waivers reads waived in the reports and reads back as evaluated". Native.
+
+### Q-TAPEOUT-322: The seal ring provider over `find_seal_ring`
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
+- Finding: `tapeout::sealring::place::find_seal_ring` (on main) recognises a recipe top cell placed by the top cell on a loaded layout and gives its outer and inner rectangles, but not the gf180mcu `GUARD_RING_MK` 167/5 marker or the profile's own cell names, which the record-based rule of Q-TAPEOUT-42/-64 recognises.
+- Options:
+  - (a) `SealRingQueryProvider` asks `find_seal_ring` on the sign-off session's read-back (opened only when the profile requires a seal ring); a ring it finds passes with its recipe and instance (the "seal ring found" note TAPEOUT-SIGNOFF-143) and the outer and inner rectangles as markers; otherwise, and without a session, the record rule decides, so the provider never recognises less than the fallback. Registered by `signoff run` and `hefesto-cli --signoff`.
+  - (b) The provider decides alone (the 167/5 marker and profile cells would fail).
+- Recommendation: (a).
+- Implemented: (a) (`providers/tapeout_providers.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Density, fill and seal ring items" gains the scenario "Seal ring found by the seal ring query"; tests `tests/unit/tapeout/signoff/session/engine_test.cpp` "the seal ring adapter finds a recipe ring with find_seal_ring on the read-back", "the seal ring adapter falls back to the records without a session or a recipe ring". Native.
+
+### Q-TAPEOUT-323: The density provider over the fill change's density check
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
+- Finding: `tapeout::fill::check` (on main) runs a density rule set on a loaded layout; the checklist's density item was `not-run` without a provider. A layout under the 700 um density grid of sky130 stops the check (TAPEOUT-DENSITY-001): with magic-compat OFF before measuring, ON after measuring the tiles, with the note in the report (Q-TAPEOUT-247).
+- Options:
+  - (a) `DensityCheckProvider` runs the PDK's default rule set (`fill::default_rule_set` of the catalog with the pinned PDK's pack) on the read-back: `pass` when the report passes, else the item's failure result, one TAPEOUT-DENSITY-005 message and the failing windows (markers) per failing rule, the report's notes kept; the density reports of Q-TAPEOUT-50 are written into the item's evidence folder. No rule set, no session, a stopped check, or a too-small layout make the item `not-run` with the reason under the density check's own code (TAPEOUT-DENSITY-001, -011, ...) in both modes. Registered by `signoff run` and `hefesto-cli --signoff`.
+  - (b) Leave the density item `not-run` until the fill change registers its own provider.
+- Recommendation: (a). The item gives the check's verdict wherever the check can run.
+- Implemented: (a) (`providers/tapeout_providers.cpp` `DensityCheckProvider`, `density_item_outcome`).
+- Resolution: approved 2026-12-17 with (a): "Density, fill and seal ring items" gains the scenario "Density by the density check"; tests `tests/unit/tapeout/signoff/session/engine_test.cpp` "the density adapter runs the PDK's rule set and reports why it could not" (both modes), "the density outcome fails on a failing blocking rule and lists its windows". "Density provider missing" still holds for a run without the provider (a host that does not register it).
+
+### Q-TAPEOUT-324: How Window > Sign-off and the DRC panel's Sign-off row open the panel
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (SHELL, 16.2).
+- Finding: design D15 says every panel action goes through the `signoff` command, but opening the panel had no command, and the menu and the DRC row would need hooks in the main window.
+- Options:
+  - (a) A tenth subcommand, `signoff panel`, opens the host's Sign-off panel through `SignoffHost::open_panel`; hosts without a panel (hefesto-cli, headless scripts) answer PLATFORM-UNSUPPORTED-001. Window > Sign-off runs it as its menu script and the DRC row runs it through the console.
+  - (b) A desktop-only menu word intercepted by the main window.
+- Recommendation: (a). The console logs the action, scripts can open the panel, and the menu and the row need no main-window hook.
+- Implemented: (a) (`cmd/command.cpp` `panel_sub`; `src/shell/desktop/src/signoff_menu.*`, `drc_panel.cpp` Sign-off row, `signoff_tool_runner.hpp` `DesktopSignoffHost::set_open_panel`).
+- Resolution: approved 2026-12-17 with (a): "Sign-off command and headless mode" lists `panel`; "Sign-off panel" gains the scenario "Open the panel from the menu"; tests `tests/unit/tapeout/signoff/cmd/command_test.cpp` "signoff panel opens the host's Sign-off panel or says the host has none" (both modes), `tests/unit/shell/signoff_shell_test.cpp` "Window > Sign-off opens the panel through signoff panel".
+
+### Q-TAPEOUT-325: TAPEOUT-SIGNOFF-15's DRC marker that Magic does not report
+- Kind: divergence
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (12.2 replay).
+- Finding: TAPEOUT-SIGNOFF-15's hand oracle expects one Magic DRC marker on a 0.10 um met1 strap at x = 20 um. Magic does not report a strap at that place: the captured Magic report of TAPEOUT-SIGNOFF-09 (the same tile with straps at 20, 30 and 40 um) lists only the straps at 30 and 40 um, and Hefesto's Magic DRC, which replays that report byte for byte, finds no error on -15's file either (also with the strap alone at 30 um). The case cannot reach its `waived` and `lapsed` states as authored.
+- Options:
+  - (a) Keep Magic's behaviour (Hefesto copies it in both modes, as -09 shows); the replay runs the waiver steps on -09's tile (all three straps; both markers waived, then all moved by 5 nm) and checks the case's own file for the DRC verdict and the Tiny Tapeout refusal; GOLDEN regenerates -15 with -09's straps in `signoff_cases.py`.
+  - (b) Change the oracle to `pass` and drop the waiver steps.
+- Recommendation: (a). The waiver lapse stays tested end to end through the real Magic DRC item.
+- Implemented: (a) in the replay test; the case regeneration is GOLDEN's (open item).
+- Resolution: approved 2026-12-17 with (a): test `tests/unit/tapeout/signoff/cli/signoff_cli_test.cpp` "TAPEOUT-SIGNOFF-15 replay: a waiver lapses and a Tiny Tapeout boundary waiver is refused".
+
+### Q-TAPEOUT-326: The Sign-off panel as a secondary window until the main-window wiring
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (SHELL, 16.2).
+- Finding: "Sign-off panel" asks for a dockable panel; docking goes through the main window's panel host, which this workstream does not own, and the main window must construct the panel and call its per-frame sync.
+- Options:
+  - (a) The panel opens as a secondary window (as the Digital menu's screens) built from the raven_ui wrappers over the toolkit-free `SignoffPanelSession`; the main window constructs it, syncs it each frame and tears it down (an INTEGRATION edit of `main_window.hpp` and `m4_window.cpp`, listed in the round's open items); docking into the side panels follows in round 4.
+  - (b) Wait for the main-window edits before building the panel.
+- Recommendation: (a).
+- Implemented: (a) (`src/shell/desktop/src/signoff_panel.{hpp,cpp}`).
+- Resolution: approved 2026-12-17 with (a); "Sign-off panel" stays as written (dockable at the exit, 18.3).
+
+### Q-TAPEOUT-327: Device-class pin lists in the LVS JSON file
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (10.2, the TAPEOUT-SIGNOFF-14 replay).
+- Finding: netgen's `-json` file, and Hefesto's `lvs -json`, which writes the same format, start with one object per device class holding only its `pins` comparison (`{"pins": [["1","2","3","4"], ["1","2","3","4"]]}`), then the circuit pairs. The checklist's reader required a `name` pair in every object and refused such a file (TAPEOUT-SIGNOFF-404), so the LVS item of a real run was `not-run`.
+- Options:
+  - (a) An object with only `pins` carries no pair: equal pins are skipped; unequal pins are a problem of the run ("(device pins): pins differ"), so the item fails. Any other object without a `name` pair is still refused.
+  - (b) Skip every object without a name.
+- Recommendation: (a). It reads the reference format and still fails a run whose device pins differ.
+- Implemented: (a) (`providers/providers.cpp` `read_lvs_json`, `pins_only`).
+- Resolution: approved 2026-12-17 with (a): "LVS item" gains the scenario "LVS file with device pin lists"; test `tests/unit/tapeout/signoff/providers/providers_test.cpp` "TAPEOUT-SIGNOFF-14 replay: the LVS JSON of netgen and of lvs give the one mismatching pair" (fails without the fix). Native.

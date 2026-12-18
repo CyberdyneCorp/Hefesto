@@ -254,3 +254,8 @@ target_sources(hefesto_shell_tests PRIVATE
   ops_first_launch_model_test.cpp
   ops_settings_model_test.cpp)
 target_include_directories(hefesto_shell_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/shell/desktop/src")
+
+# M13 sign-off: the desktop KLayout tool runner, Window > Sign-off and `signoff panel`
+# (openspec/changes/m13-tapeout-signoff tasks 15.2, 16.2, HOSTS and SHELL).
+target_sources(hefesto_shell_tests PRIVATE
+  signoff_shell_test.cpp)
