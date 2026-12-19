@@ -1,8 +1,8 @@
 == simulate: exit 0
-Warning: m=xx on .subckt line will override multiplier m hierarchy!
-
 
 Note: Compatibility modes selected: hs a
+
+Warning: m=xx on .subckt line will override multiplier m hierarchy!
 
 
 Circuit: ** sch_path: /pdk/ihp-sg13g2/libs.tech/xschem/sg13g2_tests/dc_lv_nmos.sch

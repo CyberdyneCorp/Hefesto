@@ -1,8 +1,8 @@
 == op: exit 0
-Warning: m=xx on .subckt line will override multiplier m hierarchy!
-
 
 Note: Compatibility modes selected: hs a
+
+Warning: m=xx on .subckt line will override multiplier m hierarchy!
 
 
 Circuit: ** sch_path: <work>/out/schem_sim_06.sch
