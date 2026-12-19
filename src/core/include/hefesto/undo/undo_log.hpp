@@ -88,7 +88,12 @@ struct StepMark {
   std::uint64_t generation = 0;  // clear() count when taken
   std::uint64_t dropped = 0;     // steps dropped by the history limit when taken
   std::size_t position = 0;      // done steps when taken
+  std::uint64_t journal = 0;     // steps closed or replayed, ever, when taken (changes_cell_since)
 };
+
+/// Steps closed or replayed that UndoLog keeps for changes_cell_since; a
+/// mark older than this window counts as a change (M9 R10, SO-1).
+inline constexpr std::size_t kStepJournalLimit = 1024;
 
 class UndoLog {
  public:
@@ -172,6 +177,15 @@ class UndoLog {
   /// is closed or merged.
   std::size_t merge_since(const StepMark& mark, std::string_view label);
 
+  /// True when a step closed (done), undone or redone since `mark` holds an
+  /// event whose references() names `def` (decision SO-1, approved
+  /// 2026-12-04; layout-undo "Per-cell change query"). A mark taken before
+  /// clear(), one whose position the history limit dropped since, or one
+  /// older than the journal window (kStepJournalLimit) counts as a change;
+  /// so does a step replayed since the mark and then discarded by a new
+  /// command before the query. Events of the open step are not counted.
+  [[nodiscard]] bool changes_cell_since(const StepMark& mark, const db::CellDef& def) const;
+
   /// "Deleting the cell whose events are being recorded clears the whole
   /// history": clears the log when an event references `def`. Called
   /// before `def` is destroyed; ignored during a replay (a native event
@@ -211,9 +225,20 @@ class UndoLog {
   void end_replay(editor::EditorState& editor, bool magic_compat);
   void discard_undone();
   void apply_limit();
+  void journal_step(std::uint64_t id);
+  [[nodiscard]] const Step* find_step(std::uint64_t id) const;
+
+  struct JournalEntry {
+    std::uint64_t serial = 0;  // journal_count_ when added
+    std::uint64_t step = 0;    // the step's id (ids_)
+  };
 
   std::deque<Step> steps_;
   std::deque<std::string> labels_;  // one per closed step, parallel to steps_
+  std::deque<std::uint64_t> ids_;   // one per closed step, ascending, parallel to steps_
+  std::uint64_t next_id_ = 1;
+  std::deque<JournalEntry> journal_;  // steps closed or replayed, newest last
+  std::uint64_t journal_count_ = 0;
   std::size_t position_ = 0;
   std::uint64_t generation_ = 0;  // bumped by clear()
   std::uint64_t dropped_ = 0;     // steps dropped by apply_limit, ever

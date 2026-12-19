@@ -220,6 +220,21 @@ TEST_CASE("the worker spec carries the program, job directory and read-only root
   CHECK(host.spec_.env.empty());
 }
 
+// M9 R10 (sim-bench): without a live viewer the worker is started with
+// --no-live-data, so its engine registers no per-point data callback.
+TEST_CASE("the worker spec asks for no live data when live_data is off",
+          "[cap:simulation-engine-embedding][req:Callback contract]") {
+  FakeHost live{healthy};
+  const auto with = start(live);
+  CHECK(live.spec_.args.empty());
+  FakeHost quiet{healthy};
+  sim::WorkerEngineOptions options;
+  options.live_data = false;
+  const auto without = sim::worker::make(&quiet, options, {}, {"--heartbeat-ms=100"});
+  REQUIRE(without.ok());
+  CHECK(quiet.spec_.args == std::vector<std::string>{"--heartbeat-ms=100", "--no-live-data"});
+}
+
 TEST_CASE("an unsupported host makes the engine unavailable with the platform diagnostic",
           "[cap:hefesto-architecture][req:Long-lived worker processes]") {
   platform::UnsupportedWorkerHost host;
@@ -248,6 +263,26 @@ TEST_CASE("load, run and vectors go through the worker",
   CHECK(vectors.value()[1].imag == std::vector<double>{0.25});
   CHECK(recorder.saw(sim::EngineState::running));
   CHECK(recorder.saw(sim::EngineState::loaded));
+}
+
+// M9 R10 (sim-bench overhead): the job manager takes the final vectors
+// instead of copying them out of the engine.
+TEST_CASE("take_vectors hands the result over and keeps no copy",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  Recorder recorder;
+  engine->set_callbacks(recorder.callbacks());
+  CHECK(engine->take_vectors().error().code == "SIM-ENGINE-012");
+  REQUIRE(engine->load({"* rc", "R1 a 0 1k"}).ok());
+  REQUIRE(engine->run().ok());
+  const auto taken = engine->take_vectors();
+  REQUIRE(taken.ok());
+  REQUIRE(taken.value().size() == 2);
+  CHECK(taken.value()[0].real == std::vector<double>{0.0, 1.0, 2.0});
+  const auto after = engine->vectors();
+  REQUIRE(after.ok());
+  CHECK(after.value().empty());
 }
 
 TEST_CASE("a reused worker clears the last job and reseeds before the next load",
@@ -424,6 +459,24 @@ TEST_CASE("job-log lines sent before set_callbacks reach the first on_output",
   CHECK(recorder.output.size() == 2);
 }
 
+// M9 R10 (Q-SIM-31): a pre-started engine gets state-only callbacks before
+// any job; the confinement notes must still reach the first job's log.
+TEST_CASE("job-log lines wait for the first on_output when earlier callbacks have none",
+          "[cap:simulation-engine-embedding][req:Worker confinement]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  std::vector<sim::EngineState> states;
+  sim::EngineCallbacks warm;
+  warm.on_state = [&states](sim::EngineState state) { states.push_back(state); };
+  engine->set_callbacks(warm);
+  host.channel_->emit(frames::Output{frames::Stream::output, "confinement: applied"});
+  Recorder recorder;
+  engine->set_callbacks(recorder.callbacks());
+  REQUIRE(recorder.output.size() == 1);
+  CHECK(recorder.output[0] == "confinement: applied");
+  CHECK(states.empty());
+}
+
 // Regression (M9 R1 integration): error-stream lines lost their stream on the
 // way to EngineCallbacks, so JobManager never saw an `Error` line of a worker.
 TEST_CASE("Error stream classification: error-stream frames reach on_error, also from the backlog",
@@ -584,4 +637,86 @@ TEST_CASE("Vector chunks are assembled bit for bit in point order",
     INFO(i);
     CHECK(std::bit_cast<std::uint64_t>(got[i]) == std::bit_cast<std::uint64_t>(want[i]));
   }
+}
+
+namespace {
+
+// Q-SIM-33: a run's vectors in two rounds, the first sent while it ran.
+void streamed(const frames::Message& message, FakeChannel& worker) {
+  if (const auto* load = std::get_if<frames::Load>(&message)) {
+    if ((load->flags & frames::kLoadLast) != 0) {
+      worker.emit(frames::Reply{frames::kRequestLoad, true, ""});
+    }
+    return;
+  }
+  const auto& cmd = std::get<frames::Cmd>(message);
+  worker.emit(frames::Reply{static_cast<std::uint8_t>(cmd.command), true, ""});
+  if (cmd.command == frames::Command::run) {
+    worker.emit(frames::StateChange{frames::State::running});
+    worker.emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}});
+    worker.emit(frames::VecChunk{"out", "voltage", false, 2, 0, {5.0, 6.0}, {}});
+    worker.emit(frames::Progress{"tran", 50.0});
+    worker.emit(frames::VecChunk{"time", "time", false, 3, 2, {2.0}, {}});
+    worker.emit(frames::VecChunk{"out", "voltage", false, 3, 2, {7.0}, {}});
+    worker.emit(frames::VecChunk{"vmax", "voltage", false, 1, 0, {7.0}, {}});
+    worker.emit(frames::VectorsDone{3});
+    worker.emit(frames::StateChange{frames::State::loaded});
+  }
+}
+
+}  // namespace
+
+TEST_CASE("Result vectors while a transient runs: later chunks continue each vector by name",
+          "[cap:simulation-engine-embedding][req:Reading vectors during a run]") {
+  FakeHost host{streamed};
+  const auto engine = start(host);
+  REQUIRE(engine->load({"* rc", "R1 a 0 1k"}).ok());
+  REQUIRE(engine->run().ok());
+  const auto vectors = engine->vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 3);
+  CHECK(vectors.value()[0].name == "time");
+  CHECK(vectors.value()[0].real == std::vector<double>{0.0, 1.0, 2.0});
+  CHECK(vectors.value()[1].real == std::vector<double>{5.0, 6.0, 7.0});
+  CHECK(vectors.value()[2].name == "vmax");
+}
+
+TEST_CASE("Result vectors while a transient runs: vectors_reset drops what the run sent before it",
+          "[cap:simulation-engine-embedding][req:Reading vectors during a run]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}});
+  host.channel_->emit(frames::VectorsReset{});
+  host.channel_->emit(frames::VecChunk{"frequency", "frequency", false, 1, 0, {1.0}, {}});
+  host.channel_->emit(frames::VectorsDone{1});
+  CHECK_FALSE(host.channel_->terminated_);
+  const auto vectors = engine->vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 1);
+  CHECK(vectors.value()[0].name == "frequency");
+}
+
+TEST_CASE("Result vectors while a transient runs: a chunk of a vector never started is a fault",
+          "[cap:simulation-engine-embedding][req:Worker channel limits]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}});
+  host.channel_->emit(frames::VecChunk{"out", "voltage", false, 3, 2, {1.0}, {}});
+  host.channel_->emit(frames::VectorsDone{1});
+  CHECK(host.channel_->terminated_);
+  CHECK(engine->vectors().error().code == "SIM-ENGINE-004");
+}
+
+TEST_CASE("Result vectors while a transient runs: a vector counts against the budget as it grows",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host{healthy};
+  sim::worker::Limits limits;
+  limits.max_result_bytes = 1024;
+  const auto engine = start(host, limits);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 1, 0, {0.0}, {}});  // 64 + 8 + 8 bytes
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 100, 1, std::vector<double>(99, 1.0), {}});
+  CHECK_FALSE(host.channel_->terminated_);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 200, 100, std::vector<double>(100, 2.0), {}});
+  CHECK(host.channel_->terminated_);
+  CHECK(engine->vectors().error().code == "SIM-ENGINE-013");
 }

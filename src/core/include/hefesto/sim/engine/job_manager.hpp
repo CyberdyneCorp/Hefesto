@@ -84,6 +84,9 @@
 // run-set point's deck copies from its run set's), submit reads the
 // deck's resistor edges into Job::resistors (sim::read_resistor_edges) and
 // a completed job keeps a shared copy of its vectors in Job::vectors.
+// Since M9 R10 (sim-bench) the completed job's vectors are moved there, not
+// copied: read them with result_vectors(), which also gives the vectors of
+// a job that did not complete (JobRecord::vectors).
 //
 // Owner: SIMENG.
 
@@ -176,6 +179,11 @@ inline constexpr std::size_t kMaxQueuedStateEvents = 4096;
 /// poll(): what arrives after the last batch waits for the next poll.
 inline constexpr std::size_t kMaxPollPasses = 4;
 
+/// Added in M9 R10 (Q-SIM-31): pre-started engines that failed in a row
+/// (a factory error, or a fault before the engine ran a job) before poll()
+/// stops starting replacements; prestart() starts again.
+inline constexpr std::uint32_t kMaxWarmFailures = 3;
+
 /// Added in M9 R1: what the manager keeps of one job.
 struct JobRecord {
   Job job;
@@ -186,7 +194,9 @@ struct JobRecord {
   std::vector<std::string> errors;             // the error-stream lines (prefix removed), the last 50
   std::optional<std::string> first_error;      // the first error-stream line that starts with `Error`
   std::vector<diag::Diagnostic> diagnostics;   // set when the job failed
-  std::vector<Vector> vectors;                 // the final (or partial) vectors
+  /// The partial vectors of a job that did not complete; a completed job's
+  /// final vectors are in job.vectors (M9 R10). Read through result_vectors().
+  std::vector<Vector> vectors;
   std::uint64_t engine = 0;                    // which engine ran it (1 = the first engine started)
   double progress = 0.0;                       // M9 R2: "Progress reporting", 0..1
   std::string status;                          // M9 R2: the last status string of the engine
@@ -201,6 +211,13 @@ struct JobRecord {
   std::optional<std::chrono::system_clock::time_point> started;
   std::optional<std::chrono::system_clock::time_point> finished;
 };
+
+/// Added in M9 R10 (sim-bench): a job's final vectors, Job::vectors once it
+/// completed (shared, never copied: a 1 000-node `tran` result is ~40 MB),
+/// else JobRecord::vectors (partial or none).
+[[nodiscard]] inline const std::vector<Vector>& result_vectors(const JobRecord& rec) noexcept {
+  return rec.job.vectors != nullptr ? *rec.job.vectors : rec.vectors;
+}
 
 class JobManager {
  public:
@@ -250,7 +267,8 @@ class JobManager {
   [[nodiscard]] std::size_t peak_active() const noexcept;
   /// Added in M9 R1: engines started by the factory so far.
   [[nodiscard]] std::uint64_t engines_started() const noexcept;
-  /// Added in M9 R2: jobs whose loader thread has not ended yet.
+  /// Added in M9 R2: jobs whose loader thread has not ended yet (since M9
+  /// R10 not counting warm starts, see warming()).
   [[nodiscard]] std::size_t loading() const noexcept;
   /// Added in M9 R2: the most events the queue held at once so far.
   [[nodiscard]] std::size_t peak_queued_events() const;
@@ -274,6 +292,18 @@ class JobManager {
   [[nodiscard]] diag::Status reset_engines();
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
+
+  /// Added in M9 R10 (Q-SIM-31, simulation-engine-embedding "Worker start
+  /// before the first job"): starts an engine through the factory, on a
+  /// background thread, for every worker that has none, so that the first
+  /// job does not wait for the worker's start. From then on poll() starts a
+  /// new engine for a worker whose engine faulted or was reset, until warm
+  /// starts fail kMaxWarmFailures times in a row. A job submitted while its
+  /// worker is still starting waits for that start. Returns the number of
+  /// starts begun. No effect without a factory.
+  std::size_t prestart();
+  /// Added in M9 R10: workers whose engine is being started by prestart().
+  [[nodiscard]] std::size_t warming() const noexcept;
 
  private:
   struct Impl;

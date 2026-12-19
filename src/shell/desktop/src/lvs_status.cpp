@@ -39,10 +39,6 @@ StatusKind chip_kind(lvs::ChipState state) {
   return StatusKind::info;
 }
 
-bool same_mark(const undo::StepMark& a, const undo::StepMark& b) {
-  return a.generation == b.generation && a.dropped == b.dropped && a.position == b.position;
-}
-
 constexpr std::string_view kBlanks = " \t\r\n";
 
 // --- M9 R9 -------------------------------------------------------------------------------
@@ -154,11 +150,10 @@ std::optional<std::string> LvsReplaceFlow::take_ready() {
   return std::exchange(pending_, std::nullopt);
 }
 
-std::size_t LvsEditWatch::note_update(const undo::StepMark& now, std::string_view edit_cell) {
-  const bool moved = last_ && !same_mark(*last_, now);
-  last_ = now;
-  if (!moved || edit_cell.empty()) return 0;
-  return lvs::note_layout_edit(session_, edit_cell);
+std::size_t LvsEditWatch::note_update(const undo::UndoLog& log, const db::CellDef* edit_cell) {
+  const std::optional<undo::StepMark> last = std::exchange(last_, log.mark());
+  if (!last || edit_cell == nullptr || !log.changes_cell_since(*last, *edit_cell)) return 0;
+  return lvs::note_layout_edit(session_, edit_cell->name());
 }
 
 LvsShellLink::LvsShellLink(editor::EditorState& editor, platform::FileSystem* files, LvsReplaceFlow::Confirm confirm)
@@ -190,8 +185,7 @@ std::optional<std::string> LvsShellLink::intercept(const std::string& line) {
 }
 
 void LvsShellLink::after_update() {
-  const db::CellDef* cell = editor_.edit_cell;
-  (void)edits_.note_update(editor_.undo.mark(), cell != nullptr ? std::string_view{cell->name()} : std::string_view{});
+  (void)edits_.note_update(editor_.undo, editor_.edit_cell);
   (void)sync_probe();  // M9 R9: an `lvs probe` (browser or script) is drawn after its command
 }
 

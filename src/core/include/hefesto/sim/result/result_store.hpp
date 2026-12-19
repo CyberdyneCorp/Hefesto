@@ -17,6 +17,7 @@
 #endif
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/diag/outcome.hpp"
@@ -68,6 +69,9 @@ struct ResultStore {
   platform::Path root;                    // the project's sim/ folder
 
   [[nodiscard]] diag::Status write_raw(const JobId& job, const Plot& plot) const;
+  /// The same as write_raw(job, Plot{plot_name, vectors}) without copying the vectors.
+  [[nodiscard]] diag::Status write_raw(const JobId& job, std::string_view plot_name,
+                                       const std::vector<Vector>& vectors) const;
   [[nodiscard]] diag::Outcome<Plot> read_raw(const platform::Path& path) const;
   [[nodiscard]] diag::Status export_csv(const Plot& plot, const platform::Path& path) const;
   [[nodiscard]] diag::Outcome<double> measure_waveform(const Plot& plot, const WaveformMeasure& measure) const;

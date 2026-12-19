@@ -946,7 +946,7 @@ void SchematicView::paint_netlist_bar(ui::Painter& p, float w, float h, const Th
   paint::button_at(p, kPadX, (h - kBarButtonHeight) / 2.0F, bw, kBarButtonHeight, "Netlist", paint::ButtonStyle::primary,
                    paint::WidgetState{false, false, has_document_ && netlist_.enabled(), false}, t);
   netlist_button_x1_ = kPadX + bw;
-  static constexpr const char* kHint = "Simulate · arrives in M9";
+  static constexpr const char* kHint = "Simulate: top bar · results in Waveforms";  // M9 R10
   const auto card = netlist_.card(NetlistAction::Clock::now());
   const NetlistBarText bar = netlist_bar_text(netlist_, card);
   card_seen_ = card_seen_ || card.has_value();
@@ -1029,8 +1029,9 @@ void SchematicView::paint_property_rows(ui::Painter& p, float w, float h, const 
     p.text_centered_y(TextRole::small, kPadX, y, rows[i].key, t.text_secondary);
     p.text_centered_y(TextRole::mono, w * 0.4F, y, rows[i].has_value ? rows[i].value : "", t.text_primary);
   }
-  // Board review (task 13.1): the M9 parts are shown disabled.
-  p.text_centered_y(TextRole::small, kPadX, h - kRowHeight / 2.0F, "Operating point · arrives in M9", t.text_tertiary);
+  // M9 R10: the operating point is annotated by `schematic annotate on`.
+  p.text_centered_y(TextRole::small, kPadX, h - kRowHeight / 2.0F, "Operating point: schematic annotate on",
+                    t.text_tertiary);
 }
 
 }  // namespace hefesto::shell

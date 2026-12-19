@@ -167,14 +167,5 @@ TEST_CASE("overlay feed of a job without a map", "[cap:simulation-ui-and-crosspr
 }
 
 // The run-set stubs were replaced by their requirement tests in M9 R3
-// (tests/unit/sim/runset/).
-
-TEST_CASE("scaffold measurement evaluation reports CORE-NOTIMPL-009",
-          "[cap:simulation-measurements-and-statistics][req:Measurement definitions]") {
-  CHECK(is_not_implemented(sim::evaluate_measurements(sim::ResultStore{}, sim::MeasSet{})));
-}
-
-TEST_CASE("scaffold statistics reports CORE-NOTIMPL-009",
-          "[cap:simulation-measurements-and-statistics][req:Descriptive statistics]") {
-  CHECK(is_not_implemented(sim::statistics(sim::MeasTable{}, sim::Specs{})));
-}
+// (tests/unit/sim/runset/), the measurement stubs in M9 R10
+// (tests/unit/sim/meas/).

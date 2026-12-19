@@ -54,12 +54,16 @@ PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint3
   // and prints only what it finds. A pair that fails only without the
   // exchange keeps the property-error result and prints no line. OFF
   // compares with the exchange in both checks.
+  // R6-5 (A) ON (M9 R10): the same check folds a series/parallel network
+  // against one record by the parallel rule (NG-RED-04, -08).
   settings.swap_associated = false;
+  settings.fold_series_parallel = true;
   PairCheck verification = check_device_pair(first, second, settings);
   if (verification.outcome != PropertyOutcome::mismatch) {
     return verification;
   }
   settings.swap_associated = true;
+  settings.fold_series_parallel = false;
   PairCheck report = check_device_pair(first, second, settings);
   report.outcome = verification.outcome;
   return report;

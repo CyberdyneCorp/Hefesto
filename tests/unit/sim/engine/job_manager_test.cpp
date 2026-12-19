@@ -15,6 +15,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -223,6 +224,11 @@ class FakeEngine final : public sim::Engine {
   /// One output line of the running job, as its worker sends it.
   void send_line(std::string_view line) { callbacks_.on_output(line); }
 
+  /// The worker crashed or was killed while idle: WorkerEngine reports
+  /// `failed` through whatever callbacks it holds (M9 R10 warm starts).
+  void die() { callbacks_.on_state(sim::EngineState::failed); }
+  [[nodiscard]] std::uint64_t number() const noexcept { return number_; }
+
   /// The held analysis ends by itself (its `loaded` event is queued).
   void end_run() {
     running_ = false;
@@ -325,6 +331,29 @@ const sim::PoolInputs kThreeWorkers{8, 32 * kGiB, 4 * kGiB + kMiB, std::nullopt}
 
 }  // namespace
 
+// Regression (M9 R10 sim-bench, PR #190): a completed job's vectors were
+// copied into Job::vectors (~40 MB and ~10 000 fresh pages for rc1000).
+// They are moved there; result_vectors() reads them, JobRecord::vectors
+// keeps only a job's partial vectors.
+TEST_CASE("A completed job's vectors are shared with Job::vectors, not copied",
+          "[cap:simulation-analyses-and-results][req:Job lifecycle]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* ok");
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(rec != nullptr);
+  REQUIRE(rec->job.state == sim::JobState::completed);
+  REQUIRE(rec->job.vectors != nullptr);
+  CHECK(rec->vectors.empty());
+  CHECK(&sim::result_vectors(*rec) == rec->job.vectors.get());
+  REQUIRE(sim::result_vectors(*rec).size() == 1);
+  CHECK(sim::result_vectors(*rec)[0].name == "v(out)");
+  sim::JobRecord partial;
+  partial.vectors = {sim::Vector{"time", "time", false, {0.0}, {}}};
+  CHECK(&sim::result_vectors(partial) == &partial.vectors);
+}
+
 TEST_CASE("A job goes queued, loading, running, completed and keeps its vectors",
           "[cap:simulation-analyses-and-results][req:Job lifecycle]") {
   FakeHost host;
@@ -335,8 +364,8 @@ TEST_CASE("A job goes queued, loading, running, completed and keeps its vectors"
   const sim::JobRecord* rec = jobs.record(id);
   REQUIRE(rec != nullptr);
   CHECK(rec->job.state == sim::JobState::completed);
-  REQUIRE(rec->vectors.size() == 1);
-  CHECK(rec->vectors[0].name == "v(out)");
+  REQUIRE(sim::result_vectors(*rec).size() == 1);
+  CHECK(sim::result_vectors(*rec)[0].name == "v(out)");
   CHECK(rec->log == std::vector<sim::LogLine>{{false, "Note: no compatibility mode selected"}});
   CHECK(rec->diagnostics.empty());
 }
@@ -370,7 +399,7 @@ TEST_CASE("Convergence failure: an Error line fails the job and keeps the partia
   const sim::JobRecord* rec = jobs.record(id);
   CHECK(rec->job.state == sim::JobState::failed);
   CHECK(has_code(*rec, "SIM-ENGINE-032", "Error: Timestep too small"));
-  CHECK(rec->vectors.size() == 1);
+  CHECK(sim::result_vectors(*rec).size() == 1);
   // Not a fault: the engine is healthy and reused.
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
@@ -600,7 +629,7 @@ TEST_CASE("Cancel, pause and resume follow the job states",
   REQUIRE(jobs.cancel(running).ok());
   settle(jobs);
   CHECK(jobs.state(running) == sim::JobState::cancelled);
-  CHECK(jobs.record(running)->vectors.size() == 1);  // the partial result
+  CHECK(sim::result_vectors(*jobs.record(running)).size() == 1);  // the partial result
   CHECK(jobs.cancel(running).error().code == "SIM-ENGINE-035");
   CHECK(jobs.cancel("nope").error().code == "SIM-ENGINE-034");
   CHECK(host.loads.size() == 1);  // the cancelled queued job never reached the engine
@@ -619,7 +648,7 @@ TEST_CASE("Cancel a transient run: the halt ends the job as cancelled and frees 
   REQUIRE(jobs.cancel(id).ok());
   settle(jobs);
   CHECK(jobs.state(id) == sim::JobState::cancelled);
-  CHECK(jobs.record(id)->vectors.size() == 1);
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
 }
@@ -637,7 +666,7 @@ TEST_CASE("Cancel a paused job: it ends at once as cancelled with the vectors of
   REQUIRE(jobs.state(id) == sim::JobState::paused);
   REQUIRE(jobs.cancel(id).ok());
   CHECK(jobs.state(id) == sim::JobState::cancelled);
-  CHECK(jobs.record(id)->vectors.size() == 1);
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);
   settle(jobs);
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
@@ -757,7 +786,7 @@ TEST_CASE("A worker flooding state frames cannot grow the event queue and the jo
   settle(jobs);
   CHECK(jobs.peak_queued_events() <= sim::kMaxQueuedStateEvents + 8);
   CHECK(jobs.state(id) == sim::JobState::completed);
-  CHECK(jobs.record(id)->vectors.size() == 1);
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
 }
@@ -903,7 +932,7 @@ TEST_CASE("Cancel after the run started but before the loader returned cancels t
   host.open_gate();
   settle(jobs);
   CHECK(jobs.state(id) == sim::JobState::cancelled);
-  CHECK(jobs.record(id)->vectors.size() == 1);  // the partial result
+  CHECK(sim::result_vectors(*jobs.record(id)).size() == 1);  // the partial result
   CHECK(host.cancels == 1);
   CHECK(jobs.active() == 0);
 }
@@ -1032,7 +1061,7 @@ TEST_CASE("A run whose streamed data passes the result budget fails and keeps it
   CHECK(has_code(*rec, "SIM-RESULT-011", "result memory budget exceeded (8000 > 4000)"));
   CHECK(rec->budget_exceeded == 8000);
   CHECK(rec->partial);
-  CHECK_FALSE(rec->vectors.empty());
+  CHECK_FALSE(sim::result_vectors(*rec).empty());
   CHECK(host.cancels == 1);
   CHECK(jobs.engines_started() == 1);
   // The engine is healthy: the next job reuses it.
@@ -1076,7 +1105,7 @@ TEST_CASE("Final vectors above the result budget fail the job with the budget di
     CHECK(rec->partial == (state == sim::JobState::failed));
     CHECK(has_code(*rec, "SIM-RESULT-011", "result memory budget exceeded (16000 > 15999)") ==
           (state == sim::JobState::failed));
-    CHECK(rec->vectors.size() == 1);
+    CHECK(sim::result_vectors(*rec).size() == 1);
   }
 }
 
@@ -1125,4 +1154,180 @@ TEST_CASE("A job records when it started and when it finished",
   CHECK(idle.record(queued)->finished.has_value());
   REQUIRE(idle.cancel(first).ok());
   settle(idle);
+}
+
+// --- Worker start before the first job (M9 R10, Q-SIM-31) ---
+
+namespace {
+
+/// settle() plus the warm starts, which loading() does not count.
+void settle_warm(sim::JobManager& jobs) {
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+  while (std::chrono::steady_clock::now() < deadline) {
+    jobs.poll_for(std::chrono::milliseconds(5));
+    if (jobs.loading() == 0 && jobs.warming() == 0 && jobs.poll() == 0 && jobs.warming() == 0) {
+      return;
+    }
+  }
+  FAIL("the job manager did not settle");
+}
+
+std::uint64_t started(FakeHost& host) {
+  const std::lock_guard lock{host.mutex};
+  return host.started;
+}
+
+std::uint64_t alive(FakeHost& host) {
+  const std::lock_guard lock{host.mutex};
+  return host.alive;
+}
+
+FakeEngine* last_engine(FakeHost& host) {
+  const std::lock_guard lock{host.mutex};
+  return host.last;
+}
+
+}  // namespace
+
+TEST_CASE("Worker start before the first job: every worker starts its engine before any job",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host, kThreeWorkers));
+  REQUIRE(jobs.workers() == 3);
+  CHECK(jobs.prestart() == 3);
+  settle_warm(jobs);
+  CHECK(started(host) == 3);
+  CHECK(jobs.engines_started() == 3);
+  CHECK(jobs.loading() == 0);
+  CHECK(jobs.prestart() == 0);  // every worker already has an engine
+  const sim::JobId id = submit(jobs, "* ok");
+  settle_warm(jobs);
+  CHECK(jobs.state(id) == sim::JobState::completed);
+  CHECK(started(host) == 3);  // the job ran in a pre-started engine
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(rec != nullptr);
+  CHECK(rec->engine >= 1);
+  CHECK(rec->engine <= 3);
+}
+
+TEST_CASE("A job submitted while its worker is still starting waits for that start",
+          "[cap:simulation-engine-embedding][req:Engine threading model]") {
+  FakeHost host;
+  host.block_factory = true;
+  host.close_gate();
+  sim::JobManager jobs(options(host));
+  CHECK(jobs.prestart() == 1);
+  const sim::JobId id = submit(jobs, "* ok");
+  const auto before = std::chrono::steady_clock::now();
+  jobs.poll();
+  jobs.poll_for(std::chrono::milliseconds(20));
+  CHECK(std::chrono::steady_clock::now() - before < std::chrono::seconds(5));  // poll() never waits for it
+  CHECK(jobs.state(id) == sim::JobState::queued);
+  CHECK(jobs.warming() == 1);
+  host.open_gate();
+  settle_warm(jobs);
+  CHECK(jobs.state(id) == sim::JobState::completed);
+  CHECK(started(host) == 1);  // no second engine was started for the job
+}
+
+TEST_CASE("A pre-started worker that crashes or is killed while idle is replaced",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  jobs.prestart();
+  settle_warm(jobs);
+  FakeEngine* first = last_engine(host);
+  REQUIRE(first != nullptr);
+  REQUIRE(first->number() == 1);
+  first->die();
+  settle_warm(jobs);
+  CHECK(started(host) == 2);  // replaced by a new pre-started engine
+  CHECK(alive(host) == 1);    // the dead one was discarded
+  const sim::JobId id = submit(jobs, "* ok");
+  settle_warm(jobs);
+  CHECK(jobs.state(id) == sim::JobState::completed);
+  CHECK(started(host) == 2);
+  const std::lock_guard lock{host.mutex};
+  REQUIRE(host.loads.size() == 1);
+  CHECK(host.loads[0] == 2);  // the job never touched the dead engine
+}
+
+TEST_CASE("After a job's fault the next pre-started worker is a new one",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  jobs.prestart();
+  settle_warm(jobs);
+  const sim::JobId crashed = submit(jobs, "* segv");
+  settle_warm(jobs);
+  CHECK(jobs.state(crashed) == sim::JobState::failed);
+  CHECK(started(host) == 2);  // replaced at once, before the next job
+  CHECK(alive(host) == 1);
+  const sim::JobId next = submit(jobs, "* ok");
+  settle_warm(jobs);
+  CHECK(jobs.state(next) == sim::JobState::completed);
+  const std::lock_guard lock{host.mutex};
+  REQUIRE(host.loads.size() == 2);
+  CHECK(host.loads[1] == 2);
+}
+
+TEST_CASE("A failing worker start is not retried without end",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManagerOptions o = options(host);
+  std::atomic<int> calls{0};
+  o.make_engine = [&calls]() -> diag::Outcome<std::unique_ptr<sim::Engine>> {
+    ++calls;
+    return diag::make("SIM-ENGINE-031", "the worker could not be started");
+  };
+  sim::JobManager jobs(std::move(o));
+  jobs.prestart();
+  for (int i = 0; i < 20; ++i) {
+    settle_warm(jobs);
+  }
+  CHECK(calls.load() == static_cast<int>(sim::kMaxWarmFailures));
+  const sim::JobId id = submit(jobs, "* ok");  // a job still tries, and reports the cause
+  settle_warm(jobs);
+  CHECK(jobs.state(id) == sim::JobState::failed);
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(rec != nullptr);
+  CHECK(count_text(*rec, "the worker could not be started") == 1);
+}
+
+TEST_CASE("Pre-started workers belong to one session's manager and end with it",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManager second(options(host));
+  {
+    sim::JobManager first(options(host));
+    first.prestart();
+    second.prestart();
+    settle_warm(first);
+    settle_warm(second);
+    CHECK(started(host) == 2);  // one engine per manager, never shared
+    CHECK(alive(host) == 2);
+  }
+  CHECK(alive(host) == 1);  // the first manager shut its worker down
+  const sim::JobId id = submit(second, "* ok");
+  settle_warm(second);
+  CHECK(second.state(id) == sim::JobState::completed);
+  CHECK(started(host) == 2);
+}
+
+TEST_CASE("Resizing or resetting the pool replaces the pre-started workers",
+          "[cap:simulation-engine-embedding][req:Multiple simulations and corner parallelism]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host, kThreeWorkers));
+  jobs.prestart();
+  REQUIRE(jobs.set_user_limit(1).ok());  // also while the starts are still running
+  settle_warm(jobs);
+  CHECK(jobs.workers() == 1);
+  CHECK(alive(host) == 1);
+  REQUIRE(jobs.reset_engines().ok());
+  settle_warm(jobs);
+  CHECK(alive(host) == 1);
+  CHECK(started(host) == 4);  // the reset started a new engine
+  const sim::JobId id = submit(jobs, "* ok");
+  settle_warm(jobs);
+  CHECK(jobs.state(id) == sim::JobState::completed);
 }

@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,15 @@ class FrameWriter {
 
   /// False when the core has gone (the write failed).
   bool write(const sim::frames::Message& message);
+  /// Added in M9 R10: one encoded frame body; the length prefix and the body
+  /// go out in one writev, without copying the body.
+  bool write_body(std::span<const std::byte> body);
+  /// Added in M9 R10: one frame whose body is `parts` in order (at most
+  /// kMaxParts), written with the length prefix in one writev; hefesto-simd
+  /// sends a vector's values straight from the engine's arrays this way.
+  /// False, writing nothing, for more than kMaxParts parts.
+  static constexpr std::size_t kMaxParts = 3;
+  bool write_parts(std::span<const std::span<const std::byte>> parts);
 
  private:
   int fd_;

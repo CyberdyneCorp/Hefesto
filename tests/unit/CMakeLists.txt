@@ -142,3 +142,6 @@ endif()
 
 # Desktop Beta end-to-end tests (m9-lvs-simulation task 20.2, Q-SIM-27): tests/e2e/beta.
 add_subdirectory(${PROJECT_SOURCE_DIR}/tests/e2e/beta ${CMAKE_BINARY_DIR}/tests/e2e/beta)
+
+# security/: the M9 security review (m9-lvs-simulation task 18.1, design D22).
+add_subdirectory(security)

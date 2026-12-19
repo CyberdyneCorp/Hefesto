@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -203,6 +204,217 @@ TEST_CASE("ResultStore writes result.raw per job and imports it",
   REQUIRE(store.export_csv(dc_plot(), "/proj/out.csv").ok());
   CHECK(files.read("/proj/out.csv").value() == "v(in),v(out)\n0,0\n1,0.5\n");
   CHECK(sim::ResultStore{}.write_raw("j", dc_plot()).error().code == "SIM-RESULT-009");
+}
+
+// Regression (M9 R10 sim-bench overhead): the job store copied a job's
+// vectors twice into Plots before rendering and appended the binary block a
+// byte at a time; the borrowed-vectors path must give the same bytes.
+TEST_CASE("A raw file rendered from borrowed vectors equals the Plot rendering",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const sim::Plot ac = ac_plot();
+  for (const bool binary : {true, false}) {
+    const auto from_plot = sim::render_raw({ac}, fixed(binary));
+    const auto borrowed = sim::render_raw(ac.name, ac.vectors, fixed(binary));
+    REQUIRE(from_plot.ok());
+    REQUIRE(borrowed.ok());
+    CHECK(borrowed.value() == from_plot.value());
+  }
+  // Point-major, little-endian, real then imaginary: the second point's
+  // frequency is 1e4 = 0x40C3880000000000.
+  const std::string text = sim::render_raw(ac.name, ac.vectors, fixed(true)).value();
+  const std::size_t data = text.find("Binary:\n") + 8;
+  CHECK(text.size() == data + 2 * 2 * 16);
+  const unsigned char ten_k[8] = {0, 0, 0, 0, 0, 0x88, 0xC3, 0x40};
+  CHECK(std::memcmp(text.data() + data + 32, ten_k, 8) == 0);
+  CHECK(sim::render_raw("empty", {}, fixed(true)).error().code == "SIM-RESULT-004");
+  platform::MemoryFileSystem files;
+  const sim::ResultStore store{&files, "/proj/simulations/tb"};
+  REQUIRE(store.write_raw("job1", ac.name, ac.vectors).ok());
+  const std::string stored = files.read("/proj/simulations/tb/job1/result.raw").value();
+  CHECK(stored.ends_with(text.substr(text.find("Variables:"))));  // the store's own Title and Date lines
+}
+
+// M9 R10 (sim-bench overhead): the binary block is filled in runs of points
+// per vector; more points than one run, real and complex, must still be
+// point-major with every value little-endian in its place.
+TEST_CASE("Binary raw data stays point-major across the writer's point blocks",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  constexpr std::size_t kPoints = 1000;  // several of the writer's runs, and a partial last one
+  for (const bool complex : {false, true}) {
+    std::vector<sim::Vector> vectors;
+    for (std::size_t k = 0; k < 3; ++k) {
+      sim::Vector v{k == 0 ? "time" : "n" + std::to_string(k), k == 0 ? "time" : "voltage", complex, {}, {}};
+      for (std::size_t p = 0; p < kPoints; ++p) {
+        v.real.push_back(static_cast<double>(p) + 0.25 * static_cast<double>(k));
+        if (complex) {
+          v.imag.push_back(-static_cast<double>(p * 10 + k));
+        }
+      }
+      vectors.push_back(std::move(v));
+    }
+    const std::string text = sim::render_raw("tran1", vectors, fixed(true)).value();
+    const std::size_t data = text.find("Binary:\n") + 8;
+    const std::size_t width = complex ? 16 : 8;
+    REQUIRE(text.size() == data + kPoints * 3 * width);
+    for (const std::size_t p : {std::size_t{0}, std::size_t{255}, std::size_t{256}, std::size_t{999}}) {
+      for (std::size_t k = 0; k < 3; ++k) {
+        double got = 0;
+        std::memcpy(&got, text.data() + data + (p * 3 + k) * width, 8);  // the hosts under test are little-endian
+        CHECK(got == vectors[k].real[p]);
+        if (complex) {
+          std::memcpy(&got, text.data() + data + (p * 3 + k) * width + 8, 8);
+          CHECK(got == vectors[k].imag[p]);
+        }
+      }
+    }
+    const auto plots = sim::parse_raw(text, "result.raw");
+    REQUIRE(plots.ok());
+    CHECK(plots.value()[0].vectors[2].real == vectors[2].real);
+  }
+}
+
+namespace {
+
+// 503 vectors of 1 000 points (~4 MB of binary data): the shape of the
+// sim-bench rc1000 result, at a twentieth of its points.
+std::vector<sim::Vector> ladder_vectors(std::size_t points) {
+  std::vector<sim::Vector> vectors;
+  for (std::size_t k = 0; k < 503; ++k) {
+    sim::Vector v{k == 0 ? "time" : "n" + std::to_string(k), k == 0 ? "time" : "voltage", false, {}, {}};
+    v.real.reserve(points);
+    for (std::size_t p = 0; p < points; ++p) {
+      v.real.push_back(static_cast<double>(p) * 1e-9 + static_cast<double>(k));
+    }
+    vectors.push_back(std::move(v));
+  }
+  return vectors;
+}
+
+constexpr std::size_t kLargestPiece = std::size_t{1} << 20U;  // raw_write.cpp kBlockBytes
+
+// A file system that records how a file is written: whole (write_atomic) or
+// streamed, and the largest streamed piece. Streams go to MemoryFileSystem.
+class RecordingFileSystem final : public platform::FileSystem {
+ public:
+  platform::MemoryFileSystem base;
+  std::size_t whole_writes = 0;
+  std::size_t pieces = 0;
+  std::size_t largest = 0;
+
+  hefesto::diag::Outcome<std::string> read(const platform::Path& p) override { return base.read(p); }
+  hefesto::diag::Status write_atomic(const platform::Path& p, std::string_view d) override {
+    ++whole_writes;
+    return base.write_atomic(p, d);
+  }
+  hefesto::diag::Status write_atomic_stream(const platform::Path& p, const platform::ChunkProducer& produce) override {
+    std::string data;
+    const bool ok = produce([&](std::string_view piece) {
+      ++pieces;
+      largest = std::max(largest, piece.size());
+      data.append(piece);
+      return true;
+    });
+    if (!ok) {
+      return hefesto::diag::make("TEST", "refused");
+    }
+    return base.write_atomic(p, data);
+  }
+  hefesto::diag::Status append(const platform::Path& p, std::string_view d) override { return base.append(p, d); }
+  bool exists(const platform::Path& p) override { return base.exists(p); }
+  hefesto::diag::Outcome<std::uint64_t> size(const platform::Path& p) override { return base.size(p); }
+  hefesto::diag::Outcome<std::vector<platform::Path>> list(const platform::Path& p) override { return base.list(p); }
+  hefesto::diag::Status create_directories(const platform::Path& p) override { return base.create_directories(p); }
+  hefesto::diag::Status rename(const platform::Path& f, const platform::Path& t) override { return base.rename(f, t); }
+  hefesto::diag::Status remove(const platform::Path& p) override { return base.remove(p); }
+};
+
+}  // namespace
+
+// M9 R10 (sim-bench, Q-SIM-32): the raw file is streamed in pieces of at
+// most 1 MiB from one reused buffer; the bytes are render_raw's.
+TEST_CASE("A streamed raw file equals the rendered one, in bounded pieces",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const std::vector<sim::Vector> vectors = ladder_vectors(1000);
+  for (const bool binary : {true, false}) {
+    std::string streamed;
+    std::size_t pieces = 0;
+    std::size_t largest = 0;
+    const auto status = sim::stream_raw("tran1", vectors, fixed(binary), [&](std::string_view piece) {
+      ++pieces;
+      largest = std::max(largest, piece.size());
+      streamed.append(piece);
+      return true;
+    });
+    REQUIRE(status.ok());
+    CHECK(streamed == sim::render_raw("tran1", vectors, fixed(binary)).value());
+    CHECK(pieces > 3);
+    CHECK(largest <= kLargestPiece + 64 * 1024);  // an ASCII piece ends after the point that passed 1 MiB
+  }
+  const sim::Plot ac = ac_plot();
+  std::string small;
+  REQUIRE(sim::stream_raw(ac.name, ac.vectors, fixed(true), [&](std::string_view piece) {
+            small.append(piece);
+            return true;
+          }).ok());
+  CHECK(small == sim::render_raw({ac}, fixed(true)).value());
+  std::size_t calls = 0;
+  const auto empty = sim::stream_raw("empty", {}, fixed(true), [&](std::string_view) {
+    ++calls;
+    return true;
+  });
+  CHECK(empty.error().code == "SIM-RESULT-004");
+  CHECK(calls == 0);
+  const auto refused = sim::stream_raw("tran1", vectors, fixed(true), [](std::string_view) { return false; });
+  CHECK(refused.error().code == "SIM-RESULT-009");
+}
+
+// M9 R10 (sim-bench overhead): the next 1 MiB piece is transposed on a
+// helper thread while the sink takes the current one. Every piece holds the
+// right points (the ladder's 503 vectors make 260-point pieces), and a sink
+// that refuses a piece ends the stream without waiting for the rest.
+TEST_CASE("Binary raw pieces rendered ahead hold the right points",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const std::vector<sim::Vector> vectors = ladder_vectors(1000);
+  std::string streamed;
+  REQUIRE(sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view piece) {
+            streamed.append(piece);
+            return true;
+          }).ok());
+  const std::size_t data = streamed.find("Binary:\n") + 8;
+  REQUIRE(streamed.size() == data + 1000 * vectors.size() * 8);
+  for (const std::size_t p : {std::size_t{0}, std::size_t{259}, std::size_t{260}, std::size_t{520}, std::size_t{999}}) {
+    for (const std::size_t k : {std::size_t{0}, std::size_t{1}, std::size_t{502}}) {
+      double got = 0;
+      std::memcpy(&got, streamed.data() + data + (p * vectors.size() + k) * 8, 8);  // little-endian hosts
+      CHECK(got == vectors[k].real[p]);
+    }
+  }
+  std::size_t taken = 0;
+  const auto refused = sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view) { return ++taken < 3; });
+  CHECK(refused.error().code == "SIM-RESULT-009");
+  CHECK(taken == 3);  // the header, "Binary:", then the first piece is refused
+}
+
+// Regression (M9 R10 sim-bench, PR #190): ResultStore::write_raw rendered
+// the whole result.raw (~40 MB for rc1000) into one string before writing
+// it. It must stream: no whole-file write, no piece above 1 MiB.
+TEST_CASE("ResultStore streams result.raw instead of buffering the whole file",
+          "[cap:simulation-analyses-and-results][req:Result storage]") {
+  RecordingFileSystem files;
+  const sim::ResultStore store{&files, "/proj/simulations/tb"};
+  const std::vector<sim::Vector> vectors = ladder_vectors(1000);
+  REQUIRE(store.write_raw("job1", "tran1", vectors).ok());
+  CHECK(files.whole_writes == 0);
+  CHECK(files.pieces > 3);
+  CHECK(files.largest <= kLargestPiece);
+  const std::string stored = files.base.read("/proj/simulations/tb/job1/result.raw").value();
+  sim::RawWriteOptions options;
+  options.title = "job1";
+  const std::string rendered = sim::render_raw("tran1", vectors, options).value();
+  CHECK(stored.substr(stored.find("Plotname:")) == rendered.substr(rendered.find("Plotname:")));  // Date differs
+  // A plot render_raw refuses writes nothing.
+  CHECK(store.write_raw("job2", "empty", {}).error().code == "SIM-RESULT-004");
+  CHECK_FALSE(files.base.exists("/proj/simulations/tb/job2"));
 }
 
 // Regression (M9 R2 review): the folder was `root / job` with an unchecked

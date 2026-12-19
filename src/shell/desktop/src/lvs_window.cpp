@@ -139,9 +139,13 @@ void MainWindow::clear_lvs_probe() {
 }
 
 bool MainWindow::show_lvs_schematic(const netlist::SchematicRef& ref) {
-  // The Schematic tab highlights the object when it shows its document;
-  // descending to another level is the schematic cross-probe API's (SCHEM).
+  // The Schematic tab highlights the object in its document; a place in
+  // another schematic opens that file first (M9 R10, `schematic open`).
   const schem::OpenDocument* active = schem::active_document(ctx_.editor().schem);
+  if (const auto open = schematic_open_line(ref, active != nullptr ? active->document.path : platform::Path{})) {
+    run_line(*open);
+    active = schem::active_document(ctx_.editor().schem);
+  }
   if (active == nullptr || !same_schematic(ref, active->document.path)) return false;
   const std::vector<std::string> lines = schematic_probe_lines(ref, active->document);
   for (const std::string& line : lines) run_line(line);

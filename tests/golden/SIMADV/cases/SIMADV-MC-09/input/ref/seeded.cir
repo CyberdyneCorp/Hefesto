@@ -1,0 +1,14 @@
+* SIMADV-MC-09 reference deck seeded: input/seeded.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.option seed=12
+.param p='agauss(0,1,1)'
+V1 a 0 1
+R1 a 0 {1k*(1+0.1*p)}
+.op
+.control
+set numdgt=12
+setseed 3
+run
+.endc
+.end

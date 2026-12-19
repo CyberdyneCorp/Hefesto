@@ -249,6 +249,8 @@ Compatibility: behavioral
 ### Requirement: Waveform cross-probing
 Selecting a schematic net (wire, label or pin) and asking to probe it SHALL add the net's vector (Requirement "Simulator vector names") as a trace in the waveform viewer (capability `simulation-ui-and-crossprobe`). Probing a device SHALL add its current. Selecting a trace in the viewer SHALL highlight the corresponding schematic net at the current hierarchy level, and SHALL highlight it after descending or ascending (capability `schematic-editing`, Requirement "Net highlighting"). An option ("auto-highlight", xschem's `auto_hilight`) SHALL highlight nets automatically when they are selected.
 
+As landed in M9 R10 (task 17.2): the desktop's waveform viewer adds the traces of `schematic probe -selection` (Probe in the Schematic tab), and selecting a trace highlights its net of the top level of the shown schematic (`schematic hilight net <name>`).
+
 As landed in M9 R7 (task 16.2; core view-model form, the viewer and the highlight drawing are the desktop's; row R7-SCHEMSIM-2, approved 2026-12-02): `schematic probe` (capability `schematic-command`) gives the trace names; a schematic net's vectors in a job are `v(<name>)` or `<name>`, case-insensitively (the schematic branch of `simulation-ui-and-crossprobe` "Probing" uses this rule); a device's current vectors follow the order of Requirement "Operating-point annotation". From a trace back to the schematic: the path components of a node vector name instances of each level (a component equals the instance name, or `x` followed by it, case-insensitively) and its last component names the level's net, case-insensitively (the lowercased name when no net matches); a current vector names no net.
 
 Compatibility: behavioral
@@ -354,6 +356,22 @@ As landed in M9 R7 (task 16.2): import is `xschem raw_read` (capability `schemat
 - **WHEN** it is imported into Hefesto and the schematic `tb.sch` is open
 - **THEN** its embedded graphs and `@spice_get_voltage` annotations SHALL show the imported values
 
+As implemented in M9 R10 (R7-GOLDEN-1 to -3, approved 2026-12-02; Q-SCHEM-80 and Q-SCHEM-81 amendments; SCHEM-SIM-01, -08 and -09 captures): with `xschem-compat` ON the `xschem` result commands copy xschem, with it OFF they keep the M9 R5/R7 behaviour:
+
+- `xschem raw_read [<file> [<type>]]`: ON unloads the results loaded before (`free_rawfile(): clearing data` on stderr when something was loaded), then returns `1` when the file was loaded (`Raw file data read: <file>` and `points=<n>, vars=<n>, datasets=1 sim_type=<type>` on stderr) and `0` otherwise, without an error (no file named: `0`; a missing file: `raw_read(): failed to open file <file> for reading`). OFF returns empty, keeps the results loaded before on failure and raises `SCHEM-SIM-006`.
+- `xschem raw <what>`: ON gives one dataset per plot (a nested `dc` sweep is one dataset); with nothing loaded every query but `loaded` raises `No raw file loaded`; an unknown query raises `Wrong command`; a dataset other than `0` (`-1`, every point, for `values`) or a point out of range gives empty (`points`, `values`) or `0` (`value`); an unknown vector gives empty for `value` and `values`; `value` prints `%.8g`, `values` each value as `%.16g` followed by a space, as one string. OFF keeps the interim formats of R5-4 (c).
+- `xschem simulate [<callback>]`: ON prints `Simulation started: execution ID: <n>` on stdout (n counts from 0 per interpreter), loads nothing (the callback loads the results with `xschem raw_read`) and returns empty, also without a callback (R10-SCHEM-1, standing rule). OFF loads the job's stored result before the callback and returns the job id.
+
+#### Scenario: Raw queries copy xschem with xschem-compat ON
+- **GIVEN** `xschem-compat` ON and the SCHEM-SIM-08 raw file, whose `dc` plot is a nested sweep of 9 points
+- **WHEN** `xschem raw_read sim08.raw dc`, `xschem raw datasets`, `xschem raw value v(out) 2`, `xschem raw value v(out) 99` and `xschem raw frob` run
+- **THEN** they SHALL return `1`, `1`, `0.57142857`, `0` and raise `Wrong command`; with `xschem-compat` OFF `xschem raw datasets` SHALL count each outer step (3) and `xschem raw frob` SHALL raise `xschem raw: unknown query "frob"`
+
+#### Scenario: Simulate with a callback loads nothing first
+- **GIVEN** `xschem-compat` ON and a testbench with an analysis
+- **WHEN** `xschem simulate {set ::called [xschem raw loaded]}` runs
+- **THEN** it SHALL return empty, `::called` SHALL be `-1`, and `Simulation started: execution ID: 0` SHALL be printed; with `xschem-compat` OFF it SHALL return the job id and `::called` SHALL be `0`
+
 ### Requirement: Simulation launchers
 xschem testbenches often contain launcher instances whose `tclcommand` runs xschem Tcl commands (`xschem netlist`, `simulate`, `xschem raw_read <file> <type>`, `xschem annotate_op`, `xschem setprop ...`). Hefesto SHALL map these commands, run in the sandboxed Tcl interpreter, to its own operations: `xschem netlist` to `schematic netlist`, `simulate` to `schematic simulate`, `xschem raw_read` and `xschem annotate_op` to loading the named results and turning annotation on. Unsupported commands SHALL report `xschem command '<cmd>' is not supported` and SHALL NOT stop the rest of the script. Changes to the xschem simulator command variables (`sim(spice,...)`) SHALL be ignored, because the simulator is embedded.
 
@@ -366,7 +384,7 @@ Compatibility: behavioral
 #### Scenario: Simulate from a launcher
 - **GIVEN** a confirmed launcher `tclcommand="simulate; xschem simulate"` in a testbench whose deck has an analysis
 - **WHEN** it runs
-- **THEN** two jobs SHALL be submitted, no `SCHEM-SIM-003` SHALL be reported, and the results of the second SHALL be loaded (`xschem raw loaded` returns 0)
+- **THEN** two jobs SHALL be submitted and no `SCHEM-SIM-003` SHALL be reported; with `xschem-compat` OFF the results of the second SHALL be loaded (`xschem raw loaded` returns 0), with it ON nothing SHALL be loaded (`-1`; Q-SCHEM-81 amendment, R7-GOLDEN-2)
 
 #### Scenario: Unsupported command does not stop the launcher
 - **GIVEN** a confirmed launcher `tclcommand="xschem no_such_command; xschem netlist"`
@@ -374,9 +392,14 @@ Compatibility: behavioral
 - **THEN** warning `SCHEM-SIM-003` SHALL report `xschem command 'no_such_command' is not supported`, and the netlist SHALL be written
 
 #### Scenario: Unreadable raw file stops the launcher
-- **GIVEN** a confirmed launcher `tclcommand="xschem raw_read missing.raw; set after 1"`, with `xschem-compat` ON or OFF
+- **GIVEN** a confirmed launcher `tclcommand="xschem raw_read missing.raw; set after 1"`, with `xschem-compat` OFF
 - **WHEN** it runs
 - **THEN** it SHALL stop with `xschem raw_read: cannot read missing.raw ...` (`SCHEM-SIM-006`), no `SCHEM-SIM-003` SHALL be reported and `after` SHALL not be set
+
+#### Scenario: Unreadable raw file with xschem-compat ON
+- **GIVEN** the same launcher with `xschem-compat` ON
+- **WHEN** it runs
+- **THEN** `xschem raw_read` SHALL return `0`, unload the results loaded before, print `raw_read(): failed to open file missing.raw for reading` on stderr, raise no error, and the script SHALL go on (Q-SCHEM-80 amendment, R7-GOLDEN-1, approved 2026-12-02; M9 R10)
 
 #### Scenario: IHP OP annotate launcher
 - **GIVEN** the launcher `descr="OP annotate" tclcommand="xschem annotate_op"` in an IHP testbench that has been simulated

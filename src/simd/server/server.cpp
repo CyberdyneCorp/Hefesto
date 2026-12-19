@@ -8,7 +8,10 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <iterator>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -22,30 +25,64 @@ namespace {
 
 struct VectorSink {
   FrameWriter& out;
+  SentVectors& sent;
   std::uint32_t count = 0;
 };
 
-// Sends one vector as chunks of at most kVectorChunkValues values.
+// One chunk of a vector: its frame header, then the values straight from the
+// engine's arrays on a little-endian host (M9 R10 sim-bench: no copy of a
+// ~40 MB 1 000-node result into frame bodies), else an encoded body.
+bool send_chunk(FrameWriter& out, const hefesto_engine_vector& vector, bool complex, std::size_t offset,
+                std::size_t count) {
+  const std::string_view name = vector.name != nullptr ? vector.name : "";
+  const std::string_view type = vector.type != nullptr ? vector.type : "";
+  const std::span<const double> real{vector.real + offset, count};
+  const std::span<const double> imag = complex ? std::span<const double>{vector.imag + offset, count}
+                                               : std::span<const double>{};
+  if constexpr (std::endian::native == std::endian::little) {
+    const std::vector<std::byte> header = frames::encode_vec_header(name, type, complex, vector.length, offset, count);
+    const std::array<std::span<const std::byte>, 3> parts{header, std::as_bytes(real), std::as_bytes(imag)};
+    return out.write_parts(parts);
+  } else {
+    return out.write_body(frames::encode_vec_chunk(name, type, complex, vector.length, offset, real, imag));
+  }
+}
+
+// Voids what the run has sent so far (Q-SIM-33).
+void reset_sent(VectorSink& sink, std::string_view plot) {
+  if (!sink.sent.values.empty()) {
+    (void)sink.out.write(frames::VectorsReset{});
+  }
+  sink.sent.values.clear();
+  sink.sent.plot = plot;
+}
+
+// Sends the points of one vector that its run has not sent yet, as chunks of
+// at most kVectorChunkValues values; the first time, at least one chunk (an
+// empty vector too). A vector of another plot than the ones sent so far, or
+// one shorter than what was sent of it, voids what was sent first (Q-SIM-33:
+// the final send then sends every vector whole).
 void send_vector(void* user, const hefesto_engine_vector* vector) {
   auto& sink = *static_cast<VectorSink*>(user);
+  ++sink.count;
+  const std::string_view plot = vector->plot != nullptr ? vector->plot : "";
+  const std::string name = vector->name != nullptr ? vector->name : "";
+  const auto known = sink.sent.values.find(name);
+  if (plot != sink.sent.plot || (known != sink.sent.values.end() && known->second > vector->length)) {
+    reset_sent(sink, plot);
+  }
+  const auto [it, first] = sink.sent.values.try_emplace(name, 0);
+  std::size_t offset = it->second;
+  if (!first && offset == vector->length) {
+    return;  // nothing new
+  }
   const bool complex = vector->complex != 0 && vector->imag != nullptr;
-  std::size_t offset = 0;
   do {
     const std::size_t count = std::min(frames::kVectorChunkValues, vector->length - offset);
-    frames::VecChunk chunk;
-    chunk.name = vector->name != nullptr ? vector->name : "";
-    chunk.type = vector->type != nullptr ? vector->type : "";
-    chunk.complex = complex;
-    chunk.length = vector->length;
-    chunk.offset = offset;
-    chunk.real.assign(vector->real + offset, vector->real + offset + count);
-    if (complex) {
-      chunk.imag.assign(vector->imag + offset, vector->imag + offset + count);
-    }
-    sink.out.write(chunk);
+    (void)send_chunk(sink.out, *vector, complex, offset, count);
     offset += count;
   } while (offset < vector->length);
-  ++sink.count;
+  it->second = offset;
 }
 
 frames::State to_state(int state) {
@@ -55,8 +92,8 @@ frames::State to_state(int state) {
 
 }  // namespace
 
-Server::Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat)
-    : api_(api), out_(out), heartbeat_(heartbeat) {}
+Server::Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat, bool live_data)
+    : api_(api), out_(out), heartbeat_(heartbeat), live_data_(live_data) {}
 
 Server::~Server() {
   if (engine_ != nullptr) {
@@ -74,8 +111,13 @@ void Server::on_output(void* user, const char* text, std::size_t size, int is_er
 
 void Server::on_progress(void* user, const char* status, std::size_t size, double point) {
   auto* server = static_cast<Server*>(user);
-  server->out_.write(
-      frames::Progress{std::string{status != nullptr ? std::string_view{status, size} : std::string_view{}}, point});
+  const std::string_view text = status != nullptr ? std::string_view{status, size} : std::string_view{};
+  server->out_.write(frames::Progress{std::string{text}, point});
+  // Q-SIM-33: a transient's progress report: send what its vectors hold so
+  // far while it goes on (one pending send at a time).
+  if (text == "tran" && server->api_.stored_vectors != nullptr && !server->stream_pending_.exchange(true)) {
+    server->post([server] { server->send_stored_vectors(); });
+  }
 }
 
 void Server::on_state(void* user, int state) {
@@ -154,7 +196,7 @@ void Server::heartbeat_loop() {
 }
 
 int Server::run(int in_fd, const std::vector<std::string>& notes) {
-  const hefesto_engine_callbacks callbacks{this, on_output, on_progress, on_state, on_data};
+  const hefesto_engine_callbacks callbacks{this, on_output, on_progress, on_state, live_data_ ? on_data : nullptr};
   engine_ = api_.create(&callbacks);
   if (engine_ == nullptr) {
     out_.write(frames::Output{frames::Stream::error, "the simulation engine could not be initialised"});
@@ -296,12 +338,23 @@ void Server::finish_run(int state) {
   out_.write(frames::StateChange{to_state(state)});
 }
 
+// The rest of the run's vectors, then vectors_done; the next run starts afresh.
 void Server::send_vectors() {
-  VectorSink sink{out_};
+  VectorSink sink{out_, sent_};
   if (api_.vectors(engine_, &sink, send_vector) == HEFESTO_ENGINE_FAULT) {
     fault();
   }
   out_.write(frames::VectorsDone{sink.count});
+  sent_ = SentVectors{};
+}
+
+// Q-SIM-33: the points the running analysis has stored so far, not yet sent.
+void Server::send_stored_vectors() {
+  stream_pending_.store(false);
+  VectorSink sink{out_, sent_};
+  if (api_.stored_vectors(engine_, &sink, send_vector) == HEFESTO_ENGINE_FAULT) {
+    fault();
+  }
 }
 
 // A faulted engine is never reused (D-25 (a)): report and exit; the core

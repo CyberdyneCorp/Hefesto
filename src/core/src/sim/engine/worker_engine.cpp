@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -89,15 +90,23 @@ class WorkerEngine final : public Engine {
   WorkerEngine& operator=(const WorkerEngine&) = delete;
 
   ~WorkerEngine() override {
+    begin_close();
+    if (watchdog_.joinable()) {
+      watchdog_.join();
+    }
+    channel_.reset();  // ends the worker and joins the reader thread while the members live
+  }
+
+  // Marks the engine closing and kills its worker, whose exit (the kernel
+  // freeing its memory) then overlaps whatever the caller does before the
+  // destructor joins the reader.
+  void begin_close() override {
     {
       std::lock_guard lock{mutex_};
       closing_ = true;
     }
     changed_.notify_all();
-    if (watchdog_.joinable()) {
-      watchdog_.join();
-    }
-    channel_.reset();  // ends the worker and joins the reader thread while the members live
+    worker_->terminate();
   }
 
   // Waits for the hello frame and checks the protocol version.
@@ -194,6 +203,17 @@ class WorkerEngine final : public Engine {
       return diag::make(kNoVectors, "no result vectors: no run has ended");
     }
     return results_;
+  }
+
+  diag::Outcome<std::vector<Vector>> take_vectors() override {
+    std::lock_guard lock{mutex_};
+    if (fault_) {
+      return *fault_;
+    }
+    if (!results_ready_) {
+      return diag::make(kNoVectors, "no result vectors: no run has ended");
+    }
+    return std::exchange(results_, {});
   }
 
  private:
@@ -386,30 +406,82 @@ class WorkerEngine final : public Engine {
     changed_.notify_all();
   }
 
+  // Protocol 2 (Q-SIM-33): a chunk at offset 0 starts a vector, a later one
+  // continues the vector of its name where it stopped; the chunks of a run
+  // may come while it runs, a round of every vector at each progress report.
   void handle(frames::VecChunk& chunk) {
     std::unique_lock lock{mutex_};
-    if (chunk.offset == 0) {
-      const std::uint64_t cost = result_bytes(chunk);
-      if (cost > limits_.max_result_bytes - std::min(partial_bytes_, limits_.max_result_bytes)) {
-        const std::uint64_t budget = limits_.max_result_bytes;
-        lock.unlock();
-        fail(kOverBudget, "the worker sent more result data than the budget of " + std::to_string(budget) + " bytes");
-        return;
-      }
-      partial_bytes_ += cost;
-      partial_.emplace_back();
-      partial_.back().vector.name = std::move(chunk.name);
-      partial_.back().vector.type = std::move(chunk.type);
-      partial_.back().vector.complex = chunk.complex;
-      partial_.back().length = chunk.length;
-    } else if (partial_.empty() || partial_.back().vector.name != chunk.name ||
-               partial_.back().vector.real.size() != chunk.offset || partial_.back().length != chunk.length) {
-      bad_chunk_ = true;
-      return;
+    const bool within = chunk.offset == 0 ? start_vector(chunk) : continue_vector(chunk);
+    if (!within) {
+      const std::uint64_t budget = limits_.max_result_bytes;
+      lock.unlock();
+      fail(kOverBudget, "the worker sent more result data than the budget of " + std::to_string(budget) + " bytes");
     }
-    Vector& vector = partial_.back().vector;
-    vector.real.insert(vector.real.end(), chunk.real.begin(), chunk.real.end());
-    vector.imag.insert(vector.imag.end(), chunk.imag.begin(), chunk.imag.end());
+  }
+
+  // Under mutex_: counts `cost` against the result budget; false past it.
+  bool charge(std::uint64_t cost) {
+    if (cost > limits_.max_result_bytes - std::min(partial_bytes_, limits_.max_result_bytes)) {
+      return false;
+    }
+    partial_bytes_ += cost;
+    return true;
+  }
+
+  // Under mutex_: a new vector from its first chunk (taken, not copied).
+  // False past the result budget.
+  bool start_vector(frames::VecChunk& chunk) {
+    if (!charge(result_bytes(chunk))) {
+      return false;
+    }
+    if (!partial_index_.try_emplace(chunk.name, partial_.size()).second) {
+      bad_chunk_ = true;  // a second vector of that name
+      return true;
+    }
+    PartialVector& p = partial_.emplace_back();
+    p.vector.name = std::move(chunk.name);
+    p.vector.type = std::move(chunk.type);
+    p.vector.complex = chunk.complex;
+    p.vector.real = std::move(chunk.real);
+    p.vector.imag = std::move(chunk.imag);
+    p.length = chunk.length;
+    return true;
+  }
+
+  // Under mutex_: the next values of a started vector; a length beyond the
+  // one counted so far is counted against the budget (a vector sent while
+  // its run lasts grows). False past the result budget.
+  bool continue_vector(const frames::VecChunk& chunk) {
+    const auto it = partial_index_.find(chunk.name);
+    if (it == partial_index_.end() || partial_[it->second].vector.real.size() != chunk.offset ||
+        partial_[it->second].vector.complex != chunk.complex) {
+      bad_chunk_ = true;
+      return true;
+    }
+    PartialVector& p = partial_[it->second];
+    const std::uint64_t per_point = chunk.complex ? 2 * sizeof(double) : sizeof(double);
+    const std::uint64_t growth = std::min(chunk.length - std::min(chunk.length, p.length),
+                                          std::numeric_limits<std::uint64_t>::max() / per_point);
+    if (!charge(growth * per_point)) {
+      return false;
+    }
+    p.vector.real.insert(p.vector.real.end(), chunk.real.begin(), chunk.real.end());
+    p.vector.imag.insert(p.vector.imag.end(), chunk.imag.begin(), chunk.imag.end());
+    p.length = std::max(p.length, chunk.length);
+    return true;
+  }
+
+  void handle(frames::VectorsReset& /*reset*/) {
+    std::lock_guard lock{mutex_};
+    clear_partial();
+  }
+
+  // Under mutex_.
+  void clear_partial() {
+    partial_.clear();
+    partial_index_.clear();
+    partial_bytes_ = 0;
+    bad_chunk_ = false;
   }
 
   void handle(frames::VectorsDone& done) {
@@ -426,9 +498,7 @@ class WorkerEngine final : public Engine {
         }
         results_ready_ = true;
       }
-      partial_.clear();
-      partial_bytes_ = 0;
-      bad_chunk_ = false;
+      clear_partial();
     }
     if (!consistent) {
       fail(kMalformed, "the worker sent an inconsistent set of vectors");
@@ -462,6 +532,7 @@ class WorkerEngine final : public Engine {
   std::deque<std::string> error_lines_;
   std::vector<frames::Output> backlog_;  // output before the first on_output
   std::vector<PartialVector> partial_;
+  std::unordered_map<std::string, std::size_t> partial_index_;
   std::uint64_t partial_bytes_ = 0;  // result_bytes of partial_
   bool bad_chunk_ = false;
   std::vector<Vector> results_;
@@ -491,6 +562,9 @@ diag::Outcome<std::unique_ptr<Engine>> make(platform::WorkerHost* host, const Wo
   platform::WorkerSpec spec;
   spec.program = options.program;
   spec.args = args;
+  if (!options.live_data) {
+    spec.args.emplace_back("--no-live-data");
+  }
   spec.job_dir = options.job_dir;
   spec.readonly_roots = options.readonly_roots;
   spec.max_frame_bytes = bounded.max_frame_bytes;

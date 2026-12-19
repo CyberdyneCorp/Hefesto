@@ -83,6 +83,15 @@ class Engine {
   [[nodiscard]] virtual diag::Status cancel() = 0;
   /// The final vectors of the current plot.
   [[nodiscard]] virtual diag::Outcome<std::vector<Vector>> vectors() const = 0;
+  /// Added in M9 R10: the final vectors handed over without a copy; the
+  /// engine keeps none of them afterwards (a later vectors() returns an
+  /// empty list). The default copies vectors().
+  [[nodiscard]] virtual diag::Outcome<std::vector<Vector>> take_vectors() { return vectors(); }
+  /// Added in M9 R10 (sim-bench): starts ending the engine without waiting
+  /// for it, so several engines (and their owner's own clean-up) end at the
+  /// same time; the destructor still waits. Only the destructor may follow.
+  /// The default does nothing.
+  virtual void begin_close() {}
 };
 
 /// How to start the worker (passed to WorkerHost as a WorkerSpec).
@@ -90,6 +99,11 @@ struct WorkerEngineOptions {
   std::string program = "hefesto-simd";
   std::string job_dir;                      // the only writable directory (design D9)
   std::vector<std::string> readonly_roots;  // the PDK store and the installed libraries
+  /// Added in M9 R10 (sim-bench): false starts the worker with
+  /// --no-live-data: ngspice gets no per-point data callback and
+  /// EngineCallbacks::on_data is never called (no live viewer; the final
+  /// vectors, progress statuses and stored results are unchanged).
+  bool live_data = true;
 };
 
 /// A WorkerEngine over `host` (not owned; it outlives the engine); fails

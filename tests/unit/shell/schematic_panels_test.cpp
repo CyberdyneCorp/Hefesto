@@ -511,7 +511,7 @@ TEST_CASE("the tab command names the editor view to show", "[cap:schematic-editi
     CHECK(*r.show == tab);
   }
   CHECK(editor_tab_name(EditorTab::view3d) == "3d");
-  CHECK_FALSE(parse_tab_command({"waveforms"}).ok);  // arrives in M9
+  CHECK(parse_tab_command({"waveforms"}).show == EditorTab::waveforms);  // M9 R10
   CHECK_FALSE(parse_tab_command({"Schematic"}).ok);
   CHECK_FALSE(parse_tab_command({"schematic", "extra"}).ok);
 }

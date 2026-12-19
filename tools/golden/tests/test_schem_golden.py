@@ -181,18 +181,13 @@ class AuthoredCasesTest(unittest.TestCase):
         self.assertEqual(rt01, [])
 
     def test_simulation_and_lvs_results_deferred_to_m9(self):
-        for case_id in ("SCHEM-LVS-01",):
-            with self.subTest(case=case_id):
-                entry = schem_cases.deviation_entry(next(s for s in self.specs if s.id == case_id))
-                self.assertIn('deferred = "M9"', entry)
-                # Q-SCHEM-39: M8 checks the LVS case's netlist output (replayed: not listed at all); only
-                # lvs.out is still deferred (M9 R9).
-                self.assertIn('deferred_outputs = { "lvs.out" = "M9" }', entry)
         lvs = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
         # M9 R9 (task 16.3): the replay extracts the cell and runs `schematic lvs`; layout.spice matches.
-        # Q-SCHEM-82 (records R9-SCHEM-3): the three tools' consoles are an approved deviation.
+        # Q-SCHEM-82 (records R9-SCHEM-3): the three tools' consoles are an approved deviation. M9 R10: lvs.out
+        # compares under lvs-canonical (Q-LVS-2, pin rows as a set) and matches, so nothing is deferred.
         self.assertIn('decisions = ["Q-SCHEM-82"]', lvs)
-        self.assertIn('outputs = ["lvs.out", "stdout.txt", "stderr.txt"]', lvs)
+        self.assertIn('outputs = ["stdout.txt", "stderr.txt"]', lvs)
+        self.assertFalse(any(line.startswith("deferred") for line in lvs))
         with mock.patch.object(schem_cases, "REPLAYED", frozenset()):
             before = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-LVS-01"))
             sim02 = schem_cases.deviation_entry(next(s for s in self.specs if s.id == "SCHEM-SIM-02"))

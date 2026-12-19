@@ -146,6 +146,7 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
   build_m4();
   build_m4b();
   build_lvs_browser();  // M9 R9: after build_m4b (the Console panel's hold filter)
+  build_waveforms();    // M9 R10: the waveform viewer and testbench panel cards
   window_.install_key_hook([this](int key, std::uint8_t modifiers) { return on_shortcut(key, modifiers); });
   build_drop_band();  // CARRY: over root_, the window's content (after the key hook: the drop)
   // M6 (D16): a layout file dropped from the file manager opens by content.
@@ -287,12 +288,15 @@ void MainWindow::build_top_bar() {
   // M10 (task 9.1): Layout and 3D are live; a click on 3D opens the 3D
   // window (`render3d`) or shows it, a click on Layout shows the canvas.
   const std::size_t tab_3d = static_cast<std::size_t>(std::find(tabs.begin(), tabs.end(), "3D") - tabs.begin());
-  // M8 (task 13.2): Schematic is live too; Waveforms stays disabled (M9).
+  // M8 (task 13.2): Schematic is live too; M9 R10: Waveforms too (the
+  // waveform viewer card over the layout canvas, waveform_window.cpp).
   const std::size_t tab_sch = static_cast<std::size_t>(std::find(tabs.begin(), tabs.end(), "Schematic") - tabs.begin());
-  auto segmented = make_painted(ctx_, [this, tabs, tab_3d, tab_sch](ui::Painter& p, float w, float h,
-                                                                     const ThemeTokens& t) {
-    const std::size_t active = schematic_tab_ ? tab_sch : (view3d_tab_ ? tab_3d : 0);
-    paint::segmented(p, w, h, tabs, t, active, 1U | (1U << tab_3d) | (1U << tab_sch));
+  const std::size_t tab_wave = static_cast<std::size_t>(std::find(tabs.begin(), tabs.end(), "Waveforms") - tabs.begin());
+  auto segmented = make_painted(ctx_, [this, tabs, tab_3d, tab_sch, tab_wave](ui::Painter& p, float w, float h,
+                                                                               const ThemeTokens& t) {
+    const std::size_t shown = waveforms_visible_ ? tab_wave : 0;
+    const std::size_t active = schematic_tab_ ? tab_sch : (view3d_tab_ ? tab_3d : shown);
+    paint::segmented(p, w, h, tabs, t, active, 1U | (1U << tab_3d) | (1U << tab_sch) | (1U << tab_wave));
   });
   segmented->on_click([this, tabs, tab_3d](float x, float) {
     click_view_tab(x, tabs, tab_3d);
@@ -302,8 +306,8 @@ void MainWindow::build_top_bar() {
   view_tabs.width = tabs_width;
   view_tabs.widgets.push_back(segmented.get());
   segmented->set_role(ui::Role::tab_list);
-  segmented->set_accessible_name("Editor view: Layout, Schematic or 3D (Waveforms arrive in M9)");
-  segmented->set_tooltip("Layout, Schematic and 3D (Options > 3D Display, render3d); Waveforms arrive in M9");
+  segmented->set_accessible_name("Editor view: Layout, Schematic, 3D or Waveforms");
+  segmented->set_tooltip("Layout, Schematic, 3D (Options > 3D Display, render3d) and Waveforms (simulation results)");
   view_tabs_widget_ = segmented.get();
   row.add_centered(*segmented);
   painted_.push_back(std::move(segmented));
@@ -333,11 +337,13 @@ void MainWindow::build_top_bar() {
   for (const DeferredControl& c : deferred_actions()) {
     const bool agent = c.label == "Ask agent";
     // M7 (task 16.1): Extract is live, in its M1 slot and hiding group.
-    const TopButton b = c.label == "Extract"
-                            ? add_extract_button(row, c.label)
-                            : add_top_button(row, c.label, agent ? "agent" : "",
-                                             agent ? paint::ButtonStyle::primary : paint::ButtonStyle::secondary,
-                                             c.tooltip, nullptr);
+    // M9 R10 (task 17.2): Simulate is live too (waveform_window.cpp).
+    const TopButton b = c.label == "Extract"    ? add_extract_button(row, c.label)
+                        : c.label == "Simulate" ? add_simulate_button(row, c.label)
+                                                : add_top_button(row, c.label, agent ? "agent" : "",
+                                                                 agent ? paint::ButtonStyle::primary
+                                                                       : paint::ButtonStyle::secondary,
+                                                                 c.tooltip, nullptr);
     deferred.width += b.width;
     deferred.widgets.push_back(b.widget);
   }
@@ -960,8 +966,14 @@ void MainWindow::click_view_tab(float x, const std::vector<std::string_view>& ta
   const std::size_t hit = x < 0.0F ? (view3d_tab_ ? 0 : tab_3d) : paint::segmented_index_at(ctx_.runtime, tabs, x);
   // M8 (task 13.2): Schematic shows the schematic view; any other tab leaves it.
   const bool schematic = hit < tabs.size() && tabs[hit] == "Schematic";
+  const bool waveforms = hit < tabs.size() && tabs[hit] == "Waveforms";  // M9 R10
   show_schematic_tab(schematic);
+  show_waveforms(waveforms);
   if (schematic) return;
+  if (waveforms) {
+    show_view3d_tab(false);
+    return;
+  }
   if (hit == 0) show_view3d_tab(false);
   if (hit != tab_3d) return;
   if (view3d_->window_open()) {
@@ -1003,7 +1015,7 @@ void MainWindow::show_schematic_tab(bool on) {
 void MainWindow::register_tab_command() {
   const auto added = ctx_.core.registry().add(
       {"tab", std::string(kTabCommandUsage),
-       "Shows the Layout, Schematic or 3D editor view, as a click on its tab in the top bar does; with no "
+       "Shows the Layout, Schematic, 3D or Waveforms editor view, as a click on its tab in the top bar does; with no "
        "argument, names the view shown.",
        [this](cmd::CommandContext&, const cmd::Invocation& inv) { return tab_command(inv.args); }});
   if (added) std::fprintf(stderr, "hefesto: the tab command is already registered\n");
@@ -1022,8 +1034,10 @@ cmd::CommandResult MainWindow::tab_command(const std::vector<std::string>& args)
   if (request.show) {
     show_schematic_tab(*request.show == EditorTab::schematic);
     if (*request.show != EditorTab::schematic) show_view3d_tab(*request.show == EditorTab::view3d);
+    show_waveforms(*request.show == EditorTab::waveforms);  // M9 R10
   }
-  const EditorTab shown = schematic_tab_ ? EditorTab::schematic : (view3d_tab_ ? EditorTab::view3d : EditorTab::layout);
+  const EditorTab other = waveforms_visible_ ? EditorTab::waveforms : EditorTab::layout;
+  const EditorTab shown = schematic_tab_ ? EditorTab::schematic : (view3d_tab_ ? EditorTab::view3d : other);
   return cmd::CommandResult::success(std::string(editor_tab_name(shown)));
 }
 

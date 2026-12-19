@@ -1,0 +1,29 @@
+* SIMADV-MEAS-04 reference deck meas: input/meas.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 pulse(0 1 1n 100p 100p 2n 5n)
+R1 in out 1k
+C1 out 0 1p
+.tran 1p 6n
+.meas tran tpd TRIG v(in) VAL=0.5 RISE=1 TARG v(out) VAL=0.5 RISE=1
+.meas tran vat FIND v(out) AT=2n
+.meas tran tw WHEN v(out)=0.5 FALL=1
+.meas tran vavg AVG v(out) FROM=1n TO=3n
+.meas tran e1 ERR v(in) v(out)
+.control
+set numdgt=12
+run
+meas tran tpd TRIG v(in) VAL=0.5 RISE=1 TARG v(out) VAL=0.5 RISE=1
+meas tran vat FIND v(out) AT=2n
+meas tran tw WHEN v(out)=0.5 FALL=1
+meas tran vavg AVG v(out) FROM=1n TO=3n
+let hv_tpd = tpd
+echo "CSV tpd,$&hv_tpd"
+let hv_vat = vat
+echo "CSV vat,$&hv_vat"
+let hv_tw = tw
+echo "CSV tw,$&hv_tw"
+let hv_vavg = vavg
+echo "CSV vavg,$&hv_vavg"
+.endc
+.end

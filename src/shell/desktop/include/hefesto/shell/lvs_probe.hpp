@@ -131,4 +131,11 @@ class LvsLayoutHighlight {
 /// would take `b/inv.sch` for `a/inv.sch`).
 [[nodiscard]] bool same_schematic(const netlist::SchematicRef& ref, const platform::Path& document_path);
 
+/// M9 R10: `schematic open <file>` for a probed place in another schematic
+/// than `active_path` (the Schematic tab's document; empty: none), so the
+/// tab descends to that file before it is highlighted; nullopt when the
+/// place is in the active document or names no file.
+[[nodiscard]] std::optional<std::string> schematic_open_line(const netlist::SchematicRef& ref,
+                                                             const platform::Path& active_path);
+
 }  // namespace hefesto::shell

@@ -53,6 +53,13 @@ Compatibility: native
 - **WHEN** `dcgain`, `ugbw` and `phase_margin` are measured
 - **THEN** the results SHALL be 60 dB within 0.001, 1 MHz within 0.5 %, and 90° within 0.1°
 
+As implemented (M9 R10; decision rows R10-SIM-3, R10-SIM-5): an AC sweep counts as linear when its frequency steps are equal within a relative 1e-6, otherwise as logarithmic (`dec`/`oct`) when every frequency is positive; a vector name `v(<node>)` also finds the vector named `<node>`, and vector names compare case-insensitively. A point whose waveforms were not kept has no value with the reason `stale` for every measurement until it is re-run.
+
+#### Scenario: Vector named by its node
+- **GIVEN** a `tran` plot whose voltage vector is named `out`
+- **WHEN** `max v(out)` is measured
+- **THEN** the result SHALL be the maximum of `out`
+
 #### Scenario: Peak to peak in a window
 - **GIVEN** `x` = [0, 1, 2, 3] and `y` = [0, 4, −2, 0]
 - **WHEN** `pp from 0.5 to 2.5` is measured
@@ -76,6 +83,8 @@ The analysis word (`tran`, `ac`, `dc`, `op`, `noise`) selects the plot. `CROSS=L
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-19) (ngspice ref: src/frontend/com_measure2.c:51-57, src/frontend/com_measure2.c:207-257) (See Q-SIMADV-10.)
+
+As implemented (M9 R10; decision row R10-SIM-9): `TD=` inside the `TARG` part of a `TRIG ... TARG` statement delays the target crossing, as in ngspice; `TD=` of the `TRIG` part delays the trigger crossing. A later statement with the same name, case-insensitively, replaces an earlier one. `+` continuation lines are joined before the statement is read.
 
 #### Scenario: IHP testbench measure
 - **GIVEN** a schematic `.control` block containing `meas ac gain_passband_dB max gain_dB` and `let gain_dB = vdb(inv_out)`
@@ -106,6 +115,12 @@ name    = letter_or_underscore , { letter_or_underscore | digit } ;
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-19)
+
+Crafted-input limits (decision row R10-SIM-1, standing rule): an expression longer than 4 096 bytes, or nested deeper than 64 levels of parentheses, unary signs and calls, SHALL be refused when it is defined with `Measure <m>: expression longer than 4096 bytes` or `... nested deeper than 64 levels` (`SIM-MEAS-010`); a testbench SHALL hold at most 10 000 measurements, and at most 10 000 `.meas` statements of a deck SHALL be imported (the rest are reported once and left to ngspice). Both `magic-compat` modes behave the same (the capability is native).
+
+#### Scenario: Expression nested too deeply
+- **WHEN** an expression of 200 nested parentheses is defined
+- **THEN** it SHALL be refused with `SIM-MEAS-010` and no recursion SHALL exceed the limit
 
 #### Scenario: Gain-bandwidth product
 - **GIVEN** measurements `a0` = 1000 and `fc` = 1meg
@@ -280,7 +295,22 @@ Compatibility: native
 #### Scenario: Yield from a script
 - **GIVEN** a completed Monte Carlo run set `rs` of 100 counted samples with 95 passes
 - **WHEN** a script evaluates `sim stats yield rs`
-- **THEN** it SHALL receive the list `yield 0.94999999999999996 lo 0.88824953076808078 hi 0.97845632084563194`
+- **THEN** it SHALL receive the list `yield 0.95 lo 0.8882495307680808 hi 0.9784563208456319` (reals in the shortest form that reads back as the same double, capability `simulation-command`, Requirement "Return values and errors in scripts"; decision row R10-SIM-2; the exported files keep `%.17g`)
+
+#### Scenario: Statistics as key-value pairs
+- **GIVEN** a completed run set `rs` with measurement `vmax` and specification `vmax max 2`
+- **WHEN** a script evaluates `sim stats rs vmax`
+- **THEN** it SHALL receive `group all measurement vmax n <n> excluded <k>` followed by `mean`, `std`, `min`, `p25`, `median`, `p75`, `max`, `lsl`, `usl`, `cp`, `cpk`, `yield`, `yield_lo` and `yield_hi`, each with its value, an undefined value being the empty string; without a measurement, one such list per measurement; `sim stats corr` returns the empty string when the coefficient is undefined (R10-SIM-8)
+
+#### Scenario: One specification per measurement
+- **GIVEN** a specification `spec add tpd max 100p`
+- **WHEN** `sim spec add tpd max 120p` is executed
+- **THEN** the second specification SHALL replace the first (R10-SIM-6)
+
+#### Scenario: Deleting a measurement another one names
+- **GIVEN** measurements `a0` and `gbw = a0 * fc`
+- **WHEN** `sim meas delete a0` is executed
+- **THEN** it SHALL fail with `sim meas: Measure gbw: unknown name a0` and change nothing; deleting a measurement no expression names also deletes its specification (R10-SIM-7)
 
 ### Requirement: ngspice measure cross-check in debug builds
 Hefesto's measurement value SHALL be the authoritative result in every build. In debug builds, when a testbench also contains an equivalent ngspice `.meas` statement, Hefesto SHALL capture ngspice's value too. It SHALL log a warning naming the measurement and both values when they differ by more than the measurement's tolerance. Release builds SHALL NOT run the cross-check.
@@ -288,6 +318,8 @@ Hefesto's measurement value SHALL be the authoritative result in every build. In
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-19) (See Q-SIMADV-10.)
+
+The tolerance of a measurement for the cross-check is relative 1e-3 of the larger magnitude, with an absolute floor of 1e-15, unless the measurement sets its own (decision row R10-SIM-4). ngspice's value is read from the job-log line `<name> = <number> ...` that ngspice prints for the statement.
 
 #### Scenario: Rise time differs
 - **GIVEN** a debug build and a testbench with Hefesto measurement `trise` and an equivalent `.meas tran trise ...`

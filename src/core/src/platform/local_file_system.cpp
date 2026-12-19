@@ -61,14 +61,19 @@ using UniqueFile = std::unique_ptr<std::FILE, FileCloser>;
 enum class NewFile { written, exists, failed };
 
 // Creates `path` exclusively ("x" mode: never opens a file another writer
-// created) and writes `data`; a partly written file is removed.
-NewFile write_new_file(const Path& path, std::string_view data) {
+// created) and writes what `produce` streams; a partly written file is
+// removed.
+NewFile write_new_file(const Path& path, const ChunkProducer& produce) {
   UniqueFile file{std::fopen(path.string().c_str(), "wbx")};
   if (!file) {
     std::error_code ec;
     return fs::exists(path, ec) ? NewFile::exists : NewFile::failed;
   }
-  const bool written = std::fwrite(data.data(), 1, data.size(), file.get()) == data.size();
+  std::FILE* out = file.get();
+  const ChunkSink sink = [out](std::string_view piece) {
+    return std::fwrite(piece.data(), 1, piece.size(), out) == piece.size();
+  };
+  const bool written = produce(sink);
   if (std::fclose(file.release()) == 0 && written) {
     return NewFile::written;
   }
@@ -78,11 +83,11 @@ NewFile write_new_file(const Path& path, std::string_view data) {
 }
 
 // Writes `data` to a fresh sibling of `path` that no other writer can share.
-std::optional<Path> write_temp_sibling(const Path& path, std::string_view data) {
+std::optional<Path> write_temp_sibling(const Path& path, const ChunkProducer& produce) {
   constexpr int kAttempts = 8;
   for (int attempt = 0; attempt < kAttempts; ++attempt) {
     const Path tmp = temp_sibling(path);
-    switch (write_new_file(tmp, data)) {
+    switch (write_new_file(tmp, produce)) {
       case NewFile::written: return tmp;
       case NewFile::failed: return std::nullopt;
       case NewFile::exists: break;  // name taken by another writer: pick another
@@ -218,8 +223,24 @@ diag::Outcome<std::string> LocalFileSystem::read(const Path& path) {
   return std::move(buffer).str();
 }
 
+diag::Status FileSystem::write_atomic_stream(const Path& path, const ChunkProducer& produce) {
+  std::string data;
+  const ChunkSink gather = [&data](std::string_view piece) {
+    data.append(piece);
+    return true;
+  };
+  if (!produce(gather)) {
+    return io_error(codes::kPlatformWrite, "cannot write", path);
+  }
+  return write_atomic(path, data);
+}
+
 diag::Status LocalFileSystem::write_atomic(const Path& path, std::string_view data) {
-  const std::optional<Path> written = write_temp_sibling(path, data);
+  return write_atomic_stream(path, [data](const ChunkSink& sink) { return sink(data); });
+}
+
+diag::Status LocalFileSystem::write_atomic_stream(const Path& path, const ChunkProducer& produce) {
+  const std::optional<Path> written = write_temp_sibling(path, produce);
   if (!written) {
     return io_error(codes::kPlatformWrite, "cannot write", path);
   }

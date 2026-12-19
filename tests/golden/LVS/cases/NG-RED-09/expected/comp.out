@@ -1,0 +1,45 @@
+
+Class top (0):  Merged 2 series devices.
+Subcircuit summary:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+r (4->2)                                   |r (1) **Mismatch**                         
+Number of devices: 2 **Mismatch**          |Number of devices: 1 **Mismatch**          
+Number of nets: 2                          |Number of nets: 2                          
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top                             
+
+---------------------------------------------------------------------------------------
+Net: a                                     |Net: a                                     
+  r/end_a = 2                              |  r/end_a = 1                              
+                                           |                                           
+Net: b                                     |Net: b                                     
+  r/end_b = 2                              |  r/end_b = 1                              
+---------------------------------------------------------------------------------------
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: top                             |Circuit 2: top                             
+
+---------------------------------------------------------------------------------------
+Instance: r:1                              |Instance: r:1                              
+  end_a = 2                                |  end_a = 1                                
+  end_b = 2                                |  end_b = 1                                
+                                           |                                           
+Instance: r:3                              |(no matching instance)                     
+  end_a = 2                                |                                           
+  end_b = 2                                |                                           
+---------------------------------------------------------------------------------------
+Netlists do not match.
+Port matching may fail to disambiguate symmetries.
+
+Subcircuit pins:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+a                                          |a                                          
+b                                          |b                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes top and top are equivalent.
+
+Final result: Netlists do not match.
+Port matching may fail to disambiguate symmetries.

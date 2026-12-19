@@ -136,11 +136,16 @@ When an analysis completes, or a job ends with a partial result, the engine adap
 - every vector of each such plot (`ngSpice_AllVecs(plot)` and then `ngGet_Vec_Info`)
 - for each vector: its name, type (time, frequency, voltage, current, or other), real or complex flag, and data as IEEE-754 float64
 
-The plot's scale vector SHALL be identified and stored first. Stored results SHALL come only from these final vectors. Points streamed through `SendData` are for live display only. Vector names SHALL be stored as ngspice reports them. The display names `v(<node>)` for node voltages and `i(<src>)` for `<src>#branch` currents SHALL be derived as ngspice derives them when writing raw files.
+The plot's scale vector SHALL be identified and stored first, followed by the other vectors in the order the analysis created them (the order of ngspice's own raw files; `ngSpice_AllVecs` lists them newest first). A transient's points MAY be copied while it runs, up to the points the engine has stored completely (capability `simulation-engine-embedding`, Q-SIM-33); the copied vectors SHALL equal the final ones. Stored results SHALL come only from these final vectors. Points streamed through `SendData` are for live display only. Vector names SHALL be stored as ngspice reports them. The display names `v(<node>)` for node voltages and `i(<src>)` for `<src>#branch` currents SHALL be derived as ngspice derives them when writing raw files.
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/include/ngspice/sharedspice.h:150-160, src/sharedspice.c:1338-1353, src/frontend/rawfile.c:160-200)
+
+#### Scenario: Scale first in a transient
+- **GIVEN** a transient deck whose source `vin` makes ngspice create `vin#branch` after the node voltages
+- **WHEN** the job's results are stored
+- **THEN** the plot SHALL be `tran1`, its first vector `time`, `vin#branch` its last, and `result.raw` and `job.json` SHALL name `time` as the scale, with `magic-compat` on or off
 
 #### Scenario: Branch current naming
 - **GIVEN** a tran plot that contains ngspice vector `vdd#branch` of type current
