@@ -531,8 +531,10 @@ KLAYOUT_REFERENCE = {"argv": ["python3", "input/klayout_density.py", "input/deck
 # One output per case: stream-hierarchy compares each tile's own geometry per layer as well as the
 # structures, so it covers stream-geometry for the tiled outputs (TAPEOUT-FILL-01, -02); the single-tile
 # cases (-04, -08) use stream-geometry, design D16.
-HIERARCHY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-hierarchy", [])]
-GEOMETRY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-geometry", [])]
+# Hefesto's tile streams carry the time of the run as their BGNLIB and BGNSTR modification dates, so the
+# cross-platform determinism job saw the legs differ in those bytes only (CI run 50432441418): masked as FILL-03's.
+HIERARCHY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-hierarchy", ["gds-mod-dates"])]
+GEOMETRY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-geometry", ["gds-mod-dates"])]
 REQ_TILED = "sky130 tiled fill generation"
 REQ_WAFFLE = "sky130 wafflefill style semantics"
 REQ_STEPPED = "sky130 stepped density check"
