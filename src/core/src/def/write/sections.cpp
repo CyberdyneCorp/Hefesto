@@ -61,6 +61,14 @@ std::string placed(const std::string& name, const std::string& macro, float x, f
          std::string{orient} + " ;\n";
 }
 
+/// `<lead>x y` with %.10g values.
+void append_point(std::string& out, std::string_view lead, float x, float y) {
+  out += lead;
+  append_g10(out, static_cast<double>(x));
+  out += ' ';
+  append_g10(out, static_cast<double>(y));
+}
+
 /// One VIAS record's name and RECT lines.
 void via_record(const InfoEntry& e, const lef::DefViaContext& via_context, const mask::OutputStyle* style,
                 std::string& out) {
@@ -74,8 +82,13 @@ void via_record(const InfoEntry& e, const lef::DefViaContext& via_context, const
     record.canonical_name = e.layer->canonical_name;
   }
   out += "   - " + e.canonical_name();
+  // Appended in place: a record can hold up to a million cuts (Q-LEFDEF-154).
   for (const lef::ViaRect& r : lef::via_rects(record, e.canonical_name(), style, via_context)) {
-    out += "\n      + RECT " + r.layer + " " + rect_text(r.x1, r.y1, r.x2, r.y2);
+    out += "\n      + RECT ";
+    out += r.layer;
+    append_point(out, " ( ", r.x1, r.y1);
+    append_point(out, " ) ( ", r.x2, r.y2);
+    out += " )";
   }
   out += " ;\n";
 }

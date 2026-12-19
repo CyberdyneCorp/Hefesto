@@ -15,7 +15,7 @@
 //   bit 5  the first `lef write` has -tech (the technology section, with
 //          the via records the reads made, Q-LEFDEF-127)
 // After the reads, `lef write` and `def write` of the cells no other cell
-// uses (at most two) run into memory: the writers' caps (Q-LEFDEF-150) and
+// uses (at most two) run into memory: the writers' caps (Q-LEFDEF-150, 154) and
 // crash fixes (Q-LEFDEF-140) are fuzzed with the reads' tables.
 // The rest is the LEF text, read with `lef read` semantics into a scratch
 // session with the fixed technology tests/fuzz/data/lefdef_fuzz.tech.
