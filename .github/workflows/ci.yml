@@ -595,9 +595,6 @@ jobs:
             cxx: g++-14
             preset: ci-linux-desktop
             desktop: true
-            # -g1 (line tables only) as on gcc-11: the desktop build was 111 GB on main (run 50294126086) and the
-            # M13 tapeout round 3 test executables filled the runner's disk ("No space left on device", run 50408062836).
-            debug_level: '-g1'
             # The golden reference leg (GOLDEN_REFERENCE_LEG) restores the xschem sets too, so the SCHEM cases
             # with PDK inputs write outputs here as on the other xschem legs (cross-platform determinism).
             xschem: true
@@ -1212,17 +1209,10 @@ jobs:
       # outgrew the runner's ~118 GB once M10 digital flow round 2 merged
       # (2026-12-15: "No space left on device" at link, or the runner dropping
       # off); the local presets keep full debug info.
-      # Since M13 tapeout round 3 the build left the runner without disk again (the runner dropping off
-      # in the build step, runs 50347852473, 50379368951, 50408062836; main's build was 83 GB of 118 GB in
-      # run 50294126086): function and data sections with --gc-sections keep only the code each test and
-      # fuzz executable reaches instead of whole archive members.
       - run: >-
           cmake --preset linux-asan
           -DCMAKE_C_FLAGS_DEBUG=-gline-tables-only
           -DCMAKE_CXX_FLAGS_DEBUG=-gline-tables-only
-          "-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections"
-          "-DCMAKE_CXX_FLAGS=-ffunction-sections -fdata-sections"
-          -DCMAKE_EXE_LINKER_FLAGS=-Wl,--gc-sections
       - run: cmake --build --preset linux-asan && df -h / && du -sh build/linux-asan
       - run: ctest --preset linux-asan -LE 'golden-slow|golden-gds-rt'
 
