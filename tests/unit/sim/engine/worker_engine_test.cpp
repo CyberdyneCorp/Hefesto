@@ -638,3 +638,85 @@ TEST_CASE("Vector chunks are assembled bit for bit in point order",
     CHECK(std::bit_cast<std::uint64_t>(got[i]) == std::bit_cast<std::uint64_t>(want[i]));
   }
 }
+
+namespace {
+
+// Q-SIM-33: a run's vectors in two rounds, the first sent while it ran.
+void streamed(const frames::Message& message, FakeChannel& worker) {
+  if (const auto* load = std::get_if<frames::Load>(&message)) {
+    if ((load->flags & frames::kLoadLast) != 0) {
+      worker.emit(frames::Reply{frames::kRequestLoad, true, ""});
+    }
+    return;
+  }
+  const auto& cmd = std::get<frames::Cmd>(message);
+  worker.emit(frames::Reply{static_cast<std::uint8_t>(cmd.command), true, ""});
+  if (cmd.command == frames::Command::run) {
+    worker.emit(frames::StateChange{frames::State::running});
+    worker.emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}});
+    worker.emit(frames::VecChunk{"out", "voltage", false, 2, 0, {5.0, 6.0}, {}});
+    worker.emit(frames::Progress{"tran", 50.0});
+    worker.emit(frames::VecChunk{"time", "time", false, 3, 2, {2.0}, {}});
+    worker.emit(frames::VecChunk{"out", "voltage", false, 3, 2, {7.0}, {}});
+    worker.emit(frames::VecChunk{"vmax", "voltage", false, 1, 0, {7.0}, {}});
+    worker.emit(frames::VectorsDone{3});
+    worker.emit(frames::StateChange{frames::State::loaded});
+  }
+}
+
+}  // namespace
+
+TEST_CASE("Result vectors while a transient runs: later chunks continue each vector by name",
+          "[cap:simulation-engine-embedding][req:Reading vectors during a run]") {
+  FakeHost host{streamed};
+  const auto engine = start(host);
+  REQUIRE(engine->load({"* rc", "R1 a 0 1k"}).ok());
+  REQUIRE(engine->run().ok());
+  const auto vectors = engine->vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 3);
+  CHECK(vectors.value()[0].name == "time");
+  CHECK(vectors.value()[0].real == std::vector<double>{0.0, 1.0, 2.0});
+  CHECK(vectors.value()[1].real == std::vector<double>{5.0, 6.0, 7.0});
+  CHECK(vectors.value()[2].name == "vmax");
+}
+
+TEST_CASE("Result vectors while a transient runs: vectors_reset drops what the run sent before it",
+          "[cap:simulation-engine-embedding][req:Reading vectors during a run]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}});
+  host.channel_->emit(frames::VectorsReset{});
+  host.channel_->emit(frames::VecChunk{"frequency", "frequency", false, 1, 0, {1.0}, {}});
+  host.channel_->emit(frames::VectorsDone{1});
+  CHECK_FALSE(host.channel_->terminated_);
+  const auto vectors = engine->vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 1);
+  CHECK(vectors.value()[0].name == "frequency");
+}
+
+TEST_CASE("Result vectors while a transient runs: a chunk of a vector never started is a fault",
+          "[cap:simulation-engine-embedding][req:Worker channel limits]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}});
+  host.channel_->emit(frames::VecChunk{"out", "voltage", false, 3, 2, {1.0}, {}});
+  host.channel_->emit(frames::VectorsDone{1});
+  CHECK(host.channel_->terminated_);
+  CHECK(engine->vectors().error().code == "SIM-ENGINE-004");
+}
+
+TEST_CASE("Result vectors while a transient runs: a vector counts against the budget as it grows",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host{healthy};
+  sim::worker::Limits limits;
+  limits.max_result_bytes = 1024;
+  const auto engine = start(host, limits);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 1, 0, {0.0}, {}});  // 64 + 8 + 8 bytes
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 100, 1, std::vector<double>(99, 1.0), {}});
+  CHECK_FALSE(host.channel_->terminated_);
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 200, 100, std::vector<double>(100, 2.0), {}});
+  CHECK(host.channel_->terminated_);
+  CHECK(engine->vectors().error().code == "SIM-ENGINE-013");
+}

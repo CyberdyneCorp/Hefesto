@@ -23,12 +23,19 @@
 // frames::kMaxDataValues values; the stored results come from the final
 // vectors, so a skipped point loses nothing.
 //
+// Result vectors while a transient runs (ABI 3, protocol 2, Q-SIM-33): at
+// each progress report of `tran` the engine thread sends the points the
+// adapter's stored_vectors reports (a prefix of the final vectors), and after
+// the run only the rest, so most of a large result crosses the pipe while
+// the analysis goes on instead of after it.
+//
 // Exit statuses: 0 quit or end of input, 3 engine fault, 5 protocol error.
 //
 // Owner: SIMD.
 
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -36,12 +43,20 @@
 #include <functional>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "abi/hefesto_engine_v1.h"
 #include "ipc/frame_io.hpp"
 
 namespace hefesto::simd {
+
+/// What the current run has sent of its vectors (Q-SIM-33): their plot and
+/// the values sent of each vector, by name.
+struct SentVectors {
+  std::string plot;
+  std::unordered_map<std::string, std::size_t> values;
+};
 
 inline constexpr int kExitOk = 0;
 inline constexpr int kExitFault = 3;
@@ -80,6 +95,7 @@ class Server {
   void handle_command(sim::frames::Command command);
   void finish_run(int state);
   void send_vectors();
+  void send_stored_vectors();
   void reply(std::uint8_t request, int status);
   void fault();
   void clear_if_loaded();
@@ -95,6 +111,8 @@ class Server {
   std::deque<Task> tasks_;
   bool stopping_ = false;
 
+  std::atomic<bool> stream_pending_{false};  // a send_stored_vectors task is queued
+
   std::mutex data_mutex_;
   std::chrono::steady_clock::time_point last_data_{};  // under data_mutex_
 
@@ -102,6 +120,7 @@ class Server {
   bool loaded_ = false;
   std::vector<std::string> pending_lines_;
   bool loading_ = false;
+  SentVectors sent_;
 };
 
 }  // namespace hefesto::simd

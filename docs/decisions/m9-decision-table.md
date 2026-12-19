@@ -302,6 +302,7 @@ Two related audit decisions are already resolved and are used as they stand: D-1
 | Q-SIM-28 | Simulation performance gate | **platform** | (a) Overhead ≤ 10 % against ngspice's `rusage` analysis time; Monte Carlo scaling ≥ 0.6 × `w` for `w` up to `min(4, cores − 1)` of the runner |
 | Q-SIM-31 | Worker start before the first job | **platform** | (1) Start the session's workers, confined as now, when a testbench is created or selected; replace a faulted one; end them with the session |
 | Q-SIM-32 | Reference of the simulation overhead gate | **platform** | (1) Standalone ngspice's batch wall time (`-b -r`), median of the same runs; target 10 % unchanged |
+| Q-SIM-33 | Result vectors while a transient runs | **platform** | (1) Send the points a transient has stored at each progress report (ABI 3, protocol 2), only the rest after the run; result bytes unchanged |
 | Q-SIMADV-13 | Worker pool size and result order | **platform** | (a) A memory-aware pool, results in point-index order |
 | Q-SCHEM-39 | SCHEM-LVS-01 needs the LVS engine | **other** | (a) Defer to M9, as SCHEM-SIM-01/02 were |
 
@@ -1469,6 +1470,13 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Question: after the result-path fixes and Q-SIM-31, `sim-bench` still measured inv 13.4 % and rc1000 11.5 % against ngspice's `Total analysis time`, part of it ngspice's own setup that the timer leaves out. How is the gate settled?
 - Options: (1) standalone ngspice wall time as the reference (chosen); (2) keep the gate and waive it for Beta; (3) raise the target to 15 %; (4) keep optimizing.
 - Recommendation: (1).
+
+#### Q-SIM-33: result vectors while a transient runs
+- Status: approved 2026-12-19 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (1): at each progress report of a running transient (ngspice reports on its background thread after the current point was written to every vector), the adapter notes how many points each vector of the running plot holds; hefesto-simd's engine thread then sends, with reallocation locked, the points not sent yet up to that count (`hefesto_engine_api::stored_vectors`, ABI 3), and after the run only the rest, then `vectors_done`. The core continues each vector by name (protocol 2); a plot that changes after some of its vectors were sent is voided with the new `vectors_reset` event and the final plot is sent whole; a vector's growth counts against the result budget as it arrives. The stored vectors, `result.raw` and `job.json` are bit for bit those of a send after the run. Both compat modes (the worker has no compat branch). Tests: `tests/unit/platform/worker_host_ngspice_test.cpp` "Result vectors while a transient runs: they arrive whole and equal in two fresh workers" and "... a paused run's partial vectors are consistent"; `tests/unit/sim/engine/worker_engine_test.cpp` "Result vectors while a transient runs: ..." (continuation by name, `vectors_reset`, an unknown vector, budget growth); `frames_test.cpp` round trip.
+- Question: after the earlier result-path fixes `sim-bench` rc1000 still sat on the 10 % gate on the Linux runner (9.3 %, 10.3 %, 10.7 %, 10.1 %). Timed per phase on the runner (probe of 2026-12-19): of the ~52 ms that follow the analysis, the 40 MB result crossing the worker's pipe took ~27 ms, all of it after the run. What does Hefesto do?
+- Options: (1) send a transient's points while it runs, at each progress report, the rest after it; (2) the worker writes `result.raw` itself (needs a writable job directory for the worker, R10-SEC-3, and a host reader for an untrusted file; the host still needs the vectors in memory, so they would be parsed back); (3) keep the send after the run.
+- Recommendation: (1): the result is in the core shortly after the run ends, for every transient that outlasts a progress report, without widening the worker's confinement or changing a byte of the stored result. (2) moves the transposition into the worker and adds a second one in the host for ~1 % on rc1000 (round-10 estimate in `openspec/changes/m9-lvs-simulation/tasks.md` 19.2).
 
 ### Rows of round 10 recorded at integration (lvs, simadv, waveforms)
 

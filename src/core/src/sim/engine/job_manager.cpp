@@ -181,6 +181,15 @@ struct JobManager::Impl {
         slot.loader->thread.join();
       }
     }
+    // Every worker is told to end first, so the workers' exits overlap one
+    // another and the freeing of the results here (M9 R10 sim-bench: ~3 ms
+    // each for a 40 MB result), then each is waited for.
+    for (Slot& slot : slots) {
+      if (slot.engine) {
+        slot.engine->begin_close();
+      }
+    }
+    records.clear();
     for (Slot& slot : slots) {
       slot.engine.reset();
       slot.loader.reset();

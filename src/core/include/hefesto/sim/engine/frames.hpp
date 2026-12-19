@@ -27,10 +27,17 @@
 //            vectors_done  u32 vector count
 //            data          u32 count, then count times: str name, f64 value
 //                          (one streamed point; added in M9 R2)
+//            vectors_reset no payload: drop the vectors received since the
+//                          last vectors_done (protocol 2, Q-SIM-33)
 //   vec    worker -> core  str name, str type, u8 complex, u64 length, u64
 //                          offset, u32 count, f64[count] real, f64[count] imag
 //                          when complex; a vector longer than one frame is
-//                          sent as several chunks
+//                          sent as several chunks. Since protocol 2 the
+//                          chunks of a run's vectors may come while it runs
+//                          (Q-SIM-33): a chunk at offset 0 starts a vector, a
+//                          later one continues the vector of its name where
+//                          it stopped, and `length` is the vector's length
+//                          when the chunk was sent
 //   beat   worker -> core  u64 sequence
 //
 // decode() never reads outside the body and never allocates more than the
@@ -58,7 +65,9 @@
 
 namespace hefesto::sim::frames {
 
-inline constexpr std::uint32_t kProtocolVersion = 1;
+/// 2 (M9 R10, Q-SIM-33): vectors may arrive while the run goes on, and the
+/// vectors_reset event.
+inline constexpr std::uint32_t kProtocolVersion = 2;
 /// The largest frame body in either direction (Q-SIM-25).
 inline constexpr std::uint32_t kMaxFrameBytes = 64U * 1024U * 1024U;
 /// Values per vec chunk: 8 MiB of doubles per part, well inside the limit.
@@ -68,7 +77,15 @@ inline constexpr std::size_t kLoadChunkBytes = 32U * 1024U * 1024U;
 
 enum class Kind : std::uint8_t { hello = 1, load = 2, cmd = 3, event = 4, vec = 5, beat = 6 };
 enum class Command : std::uint8_t { run = 1, pause = 2, resume = 3, cancel = 4, reset = 5, quit = 6 };
-enum class EventKind : std::uint8_t { output = 1, progress = 2, state = 3, reply = 4, vectors_done = 5, data = 6 };
+enum class EventKind : std::uint8_t {
+  output = 1,
+  progress = 2,
+  state = 3,
+  reply = 4,
+  vectors_done = 5,
+  data = 6,
+  vectors_reset = 7
+};
 enum class Stream : std::uint8_t { output = 0, error = 1 };
 /// sim::EngineState in the same order (the core checks the range).
 enum class State : std::uint8_t { idle = 0, loaded = 1, running = 2, paused = 3, failed = 4 };
@@ -118,6 +135,11 @@ struct VectorsDone {
   std::uint32_t count = 0;
   friend bool operator==(const VectorsDone&, const VectorsDone&) = default;
 };
+/// Protocol 2 (Q-SIM-33): the vectors sent since the last vectors_done are
+/// void (the run's plot changed after some were sent while it ran).
+struct VectorsReset {
+  friend bool operator==(const VectorsReset&, const VectorsReset&) = default;
+};
 struct VecChunk {
   std::string name;
   std::string type;
@@ -146,7 +168,8 @@ struct Data {
 };
 inline constexpr std::size_t kMaxDataValues = 1U << 16U;
 
-using Message = std::variant<Hello, Load, Cmd, Output, Progress, StateChange, Reply, VectorsDone, VecChunk, Beat, Data>;
+using Message =
+    std::variant<Hello, Load, Cmd, Output, Progress, StateChange, Reply, VectorsDone, VectorsReset, VecChunk, Beat, Data>;
 
 enum class Error : std::uint8_t { none, malformed, unknown_kind, oversize };
 
@@ -284,6 +307,7 @@ struct EncodeVisitor {
     encode_event_kind(w, EventKind::vectors_done);
     w.u32(m.count);
   }
+  void operator()(const VectorsReset& /*m*/) const { encode_event_kind(w, EventKind::vectors_reset); }
   void operator()(const VecChunk& m) const {
     encode_vec(w, m.name, m.type, m.complex, m.length, m.offset, m.real, m.imag);
   }
@@ -590,6 +614,7 @@ inline Decoded decode_event(Reader& r) {
     case EventKind::reply: return decode_reply(r);
     case EventKind::vectors_done: return finish(r, VectorsDone{r.u32()}, "vectors_done event");
     case EventKind::data: return decode_data(r);
+    case EventKind::vectors_reset: return finish(r, VectorsReset{}, "vectors_reset event");
   }
   return malformed("event frame has an unknown event kind");
 }

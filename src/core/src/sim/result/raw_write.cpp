@@ -88,20 +88,29 @@ void store_le(char* at, double value) {
 // result is ~40 MB, and a fresh 40 MB buffer costs ~10 000 page faults).
 constexpr std::size_t kBlockBytes = std::size_t{1} << 20U;
 
-// Points [first, last) of the binary block, point-major, into `data`. Each
-// vector's column is filled in turn, so the reads stay sequential and the
-// strided writes stay within the block.
+// Vectors per tile of fill_block: 8 real values are one 64-byte cache line
+// of a point's row.
+constexpr std::size_t kTileVectors = 8;
+
+// Points [first, last) of the binary block, point-major, into `data`, a tile
+// of kTileVectors vectors at a time: each point's part of the tile is written
+// whole (one cache line for real values) while the tile's vectors are read in
+// order (M9 R10 sim-bench: ~40 % faster than filling one vector's column at a
+// time, whose writes each touched another line of the block).
 void fill_block(char* data, const PlotView& plot, bool complex, std::size_t first, std::size_t last) {
   const std::size_t width = complex ? 16U : 8U;
   const std::size_t stride = plot.vectors.size() * width;
-  for (std::size_t k = 0; k < plot.vectors.size(); ++k) {
-    const Vector& v = plot.vectors[k];
-    char* column = data + k * width;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+  for (std::size_t tile = 0; tile < plot.vectors.size(); tile += kTileVectors) {
+    const std::size_t end = std::min(plot.vectors.size(), tile + kTileVectors);
     for (std::size_t p = first; p < last; ++p) {
-      char* at = column + (p - first) * stride;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-      store_le(at, v.real[p]);
-      if (complex) {
-        store_le(at + 8, imag_at(v, p));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+      char* row = data + (p - first) * stride;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+      for (std::size_t k = tile; k < end; ++k) {
+        const Vector& v = plot.vectors[k];
+        char* at = row + k * width;  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        store_le(at, v.real[p]);
+        if (complex) {
+          store_le(at + 8, imag_at(v, p));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        }
       }
     }
   }

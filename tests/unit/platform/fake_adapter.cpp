@@ -357,8 +357,8 @@ int api_clear(hefesto_engine* e) {
 
 int api_vectors(hefesto_engine* e, void* user, hefesto_engine_vector_sink sink) {
   join(e);
-  const hefesto_engine_vector times{"time", "time", 0, e->time.size(), e->time.data(), nullptr};
-  const hefesto_engine_vector out{"v(out)", "voltage", 0, e->out.size(), e->out.data(), nullptr};
+  const hefesto_engine_vector times{"time", "time", 0, e->time.size(), e->time.data(), nullptr, "tran1"};
+  const hefesto_engine_vector out{"v(out)", "voltage", 0, e->out.size(), e->out.data(), nullptr, "tran1"};
   sink(user, &times);
   sink(user, &out);
   return HEFESTO_ENGINE_OK;
@@ -368,7 +368,7 @@ const char* api_last_error(hefesto_engine* e) { return e->error.c_str(); }
 
 const hefesto_engine_api kApi = {
     HEFESTO_ENGINE_ABI_VERSION, "fake 1",   api_create, api_destroy, api_command,   api_load, api_run, api_pause,
-    api_resume,                 api_cancel, api_clear,  api_vectors, api_last_error,
+    api_resume,                 api_cancel, api_clear,  api_vectors, api_last_error, nullptr,
 };
 
 }  // namespace

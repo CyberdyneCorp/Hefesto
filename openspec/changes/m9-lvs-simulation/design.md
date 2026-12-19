@@ -1538,6 +1538,13 @@ BETA-EXIT workstream of round 10 (branch `m9-round10-beta-exit`; INTEGRATION, DE
 - **Benches (19.1, 19.2, D21).** `bench/lvs/lvs_bench.py` (workloads `cells`, `flat50k`, `hier1m`; R10-PERF-1) and `bench/sim/sim_bench.py` (R10-PERF-2), `perf.yml` jobs `lvs-bench` and `sim-bench`.
 - **Licensing (20.1).** The ngspice row names `47-hefesto2` and patches 0001 to 0005; `check_third_party_notices.py` now requires a patched pin's built version.
 
+### As landed (INTEGRATION, M9 R10, result vectors while a transient runs; PR #190)
+
+- **Q-SIM-33.** ABI 3 of `hefesto_engine_v1.h`: `hefesto_engine_vector::plot` and `hefesto_engine_api::stored_vectors`. The adapter's progress callback, on ngspice's background thread at each `tran` report (dctran.c reports after `CKTdump` wrote the point), notes the running plot's vectors and their lengths with reallocation locked; `stored_vectors` sends at most those points of each vector, also with reallocation locked, and nothing once the run has ended. hefesto-simd posts one send per report to its engine thread and keeps, per run, the plot and the values sent of each vector (`SentVectors`); after the run `vectors` sends only the rest, then `vectors_done`. Protocol 2 (`frames::kProtocolVersion`): a chunk at offset 0 starts a vector, a later chunk continues the vector of its name (`WorkerEngine` keeps an index by name), and the new event `vectors_reset` (7) voids the vectors received since the last `vectors_done` (sent when the run's plot is not the one streamed). A vector's growth is counted against the result budget as its chunks arrive.
+- **Scale first (PR #190 regression).** `ngSpice_AllVecs` lists a plot's vectors newest first; the adapter reverses the list, so the scale is the first vector, as in ngspice's raw files (`simulation-analyses-and-results` "Final vector retrieval"). Before, a `tran` was stored as plot `dc1` with the last source's branch current as its scale, and `sim measure` and the probes read that vector as the scale.
+- **Teardown.** `Engine::begin_close` (default: nothing; `WorkerEngine`: marks it closing and kills the worker): the job manager's destructor tells every worker to end first, frees the job records, then waits for each worker, so the workers' exits overlap the freeing of the results.
+- **Raw block.** `fill_block` writes the binary block a tile of 8 vectors at a time (each point's 64 bytes of a tile written whole), bytes unchanged.
+
 ### M9 exit table (design D25), as of round 10 (2026-12-05; updated 2026-12-06)
 
 | Exit item | Status | Evidence |

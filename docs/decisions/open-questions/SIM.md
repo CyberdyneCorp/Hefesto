@@ -370,6 +370,19 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Spec effect: `hefesto-performance` "LVS and simulation throughput" (the simulation overhead's definition, the "Simulation overhead" scenario, the new scenario "Overhead reference is standalone ngspice's wall time", the as-implemented note).
 - Resolution: platform — option (1): `sim-bench` gates Hefesto's job time (the op script's wall time minus the base script's, unchanged) against the median wall time of `ngspice -b -r <deck>.raw <deck>` over `--repeat` runs (the sweep as its `.control` loop with no raw file, as `-keep none` stores none); a run that fails or leaves no raw file does not count; the 10 % target stays; ngspice's `rusage` `Total analysis time` is still reported, for information. This replaces the reference of Q-SIM-28 and R10-PERF-2. Both compat modes (a benchmark).
 
+### Q-SIM-33: Result vectors while a transient runs
+- Kind: platform
+- Status: approved 2026-12-19 (user's standing rule of 2026-12-02: follow the recommendation) (raised 2026-12-19 by the M9 round-10 integration after `sim-bench` job 155493221275 measured rc1000 at 10.1 %)
+- ngspice behavior: n/a (ngspice runs unchanged; its shared-library API documents reading vectors during a run under `ngSpice_LockRealloc`).
+- Evidence: Q-SIM-28; Q-SIM-32; per-phase timing of rc1000 on the Linux runner (AMD EPYC 7763, 2026-12-19): analysis ~903 ms, then the result's transfer ~27 ms, `result.raw` ~14 ms, teardown ~9 ms; `openspec/changes/m9-lvs-simulation/tasks.md` 19.2.
+- Options:
+  - (1) at each progress report of a running transient, send the points its vectors hold so far (counted on ngspice's thread at that report, read with reallocation locked), and after the run only the rest; a `vectors_reset` event voids what was sent when the run's plot changes;
+  - (2) the worker writes `result.raw` into a job directory and the core reads it back;
+  - (3) keep sending the whole result after the run.
+- Recommendation: (1).
+- Spec effect: `simulation-engine-embedding` "Crash containment on desktop" (the paragraph on result vectors while a transient runs and the scenario "Result vectors sent while a transient runs"); `simulation-analyses-and-results` "Final vector retrieval".
+- Resolution: platform — option (1): ABI 3 (`hefesto_engine_vector::plot`, `hefesto_engine_api::stored_vectors`), protocol 2 (later chunks continue a vector by name; event `vectors_reset`); the stored result is unchanged bit for bit. Both compat modes.
+
 ### R10-BETA-1: the reference netlist of the Beta `lvs` step
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and test in `docs/decisions/m9-decision-table.md` "Round 10".
 - Resolution: (A): `e2e.beta.<pdk>.lvs` compares the extracted `beta_inv` against the LVS-mode netlist of `beta_inv.sch` (`schematic netlist -lvs -topsubckt`), not the simulation netlist `beta_inv.spice` (whose sg13 devices carry `mm_ok=1`); both modes.

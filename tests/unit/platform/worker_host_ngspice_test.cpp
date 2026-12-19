@@ -18,6 +18,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -202,6 +203,83 @@ TEST_CASE("Final vector retrieval: a transient job is stored as tran1 with time 
     std::ifstream json{folder.path() / "sim" / id / "job.json"};
     const std::string metadata{std::istreambuf_iterator<char>{json}, std::istreambuf_iterator<char>{}};
     CHECK(metadata.find("\"scale\": \"time\"") != std::string::npos);
+  }
+}
+
+// Q-SIM-33: a transient long enough for several progress reports, whose
+// vectors are sent while it runs: two fresh workers give the same vectors bit
+// for bit (a lost or repeated chunk would change them), every vector as long
+// as the scale, and a pause in the middle gives a consistent partial result.
+std::vector<std::string> long_rc_deck() {
+  return {"* long rc", "V1 in 0 PULSE(0 1 0 1n 1n 1u 2u)", "R1 in out 1k", "C1 out 0 1n", ".tran 0.5n 400u", ".end"};
+}
+
+TEST_CASE("Result vectors while a transient runs: they arrive whole and equal in two fresh workers",
+          "[cap:simulation-engine-embedding][req:Reading vectors during a run]") {
+  const auto run = [](std::size_t& reports) {
+    const TempDir job{"ng-streamed"};
+    hefesto::cli::PosixWorkerHost host;
+    Recorder recorder;
+    const auto engine = start(host, real(job), recorder);
+    auto counter = std::make_shared<std::atomic<std::size_t>>(0);
+    sim::EngineCallbacks callbacks = recorder.callbacks();
+    callbacks.on_progress = [counter](std::string_view status, double) {
+      if (status == "tran") {
+        counter->fetch_add(1);
+      }
+    };
+    engine->set_callbacks(callbacks);
+    std::vector<sim::Vector> vectors = hefesto::test::run_job(*engine, recorder, long_rc_deck());
+    reports = counter->load();
+    return vectors;
+  };
+  std::size_t reports = 0;
+  std::size_t ignored = 0;
+  const std::vector<sim::Vector> first = run(reports);
+  const std::vector<sim::Vector> second = run(ignored);
+  CHECK(reports > 0);  // the run was long enough to send vectors while it ran
+  REQUIRE(first.size() == 4);
+  CHECK(first.front().name == "time");
+  CHECK(std::abs(first.front().real.back() - 400e-6) < 1e-15);
+  for (const sim::Vector& v : first) {
+    CHECK(v.real.size() == first.front().real.size());
+  }
+  CHECK(std::adjacent_find(first.front().real.begin(), first.front().real.end(),
+                           [](double a, double b) { return b <= a; }) == first.front().real.end());
+  REQUIRE(second.size() == first.size());
+  for (std::size_t i = 0; i < first.size(); ++i) {
+    CHECK(second[i].name == first[i].name);
+    CHECK(second[i].real == first[i].real);
+  }
+}
+
+TEST_CASE("Result vectors while a transient runs: a paused run's partial vectors are consistent",
+          "[cap:simulation-engine-embedding][req:Reading vectors during a run]") {
+  const TempDir job{"ng-streamed-pause"};
+  hefesto::cli::PosixWorkerHost host;
+  Recorder recorder;
+  const auto engine = start(host, real(job), recorder);
+  REQUIRE(engine->load(long_rc_deck()).ok());
+  REQUIRE(engine->run().ok());
+  std::this_thread::sleep_for(300ms);  // past the first progress report
+  REQUIRE(engine->pause().ok());
+  REQUIRE(recorder.wait_for(sim::EngineState::paused));
+  const auto partial = engine->vectors();
+  REQUIRE(partial.ok());
+  REQUIRE(partial.value().size() == 4);
+  for (const sim::Vector& v : partial.value()) {
+    CHECK(v.real.size() == partial.value().front().real.size());
+  }
+  recorder.reset();
+  REQUIRE(engine->resume().ok());
+  REQUIRE(recorder.wait_for(sim::EngineState::loaded));
+  const auto whole = engine->vectors();
+  REQUIRE(whole.ok());
+  REQUIRE(whole.value().size() == 4);
+  CHECK(std::abs(whole.value().front().real.back() - 400e-6) < 1e-15);
+  CHECK(whole.value().front().real.size() > partial.value().front().real.size());
+  for (const sim::Vector& v : whole.value()) {
+    CHECK(v.real.size() == whole.value().front().real.size());
   }
 }
 

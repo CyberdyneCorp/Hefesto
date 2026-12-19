@@ -87,6 +87,11 @@ class Engine {
   /// engine keeps none of them afterwards (a later vectors() returns an
   /// empty list). The default copies vectors().
   [[nodiscard]] virtual diag::Outcome<std::vector<Vector>> take_vectors() { return vectors(); }
+  /// Added in M9 R10 (sim-bench): starts ending the engine without waiting
+  /// for it, so several engines (and their owner's own clean-up) end at the
+  /// same time; the destructor still waits. Only the destructor may follow.
+  /// The default does nothing.
+  virtual void begin_close() {}
 };
 
 /// How to start the worker (passed to WorkerHost as a WorkerSpec).
