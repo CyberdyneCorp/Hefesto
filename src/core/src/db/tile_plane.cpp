@@ -327,6 +327,44 @@ void TilePlane::for_each_tile(util::FunctionRef<void(const Tile*)> visit) const 
   }
 }
 
+// Every side neighbour of a space tile has a non-space side (maximal
+// horizontal strips). So each horizontal band of the plane either is one
+// full-width space tile, or meets paint at the right edge of its left-side
+// space tile (or at the left edge of a painted tile on that side), and every
+// row of a band that is not all space holds paint. The left side gives the
+// leftmost paint and the lowest and highest rows; the right side, mirrored,
+// the rightmost paint.
+Rect TilePlane::nonspace_bounds() const {
+  const auto is_space = [](const Tile* t) {
+    return left_type(t->body) == tech::kSpace && right_type(t->body) == tech::kSpace;
+  };
+  bool found = false;
+  Coord x0 = kInf;
+  Coord y0 = kInf;
+  Coord y1 = kMinf;
+  for (const Tile* t = left_->tr; t != bottom_; t = t->lb) {
+    const bool space = is_space(t);
+    if (space && t->tr == right_) {
+      continue;  // a full-width space band
+    }
+    found = true;
+    x0 = std::min(x0, space ? right(t) : left(t));
+    y0 = std::min(y0, bottom(t));
+    y1 = std::max(y1, top(t));
+  }
+  if (!found) {
+    return Rect{};
+  }
+  Coord x1 = kMinf;
+  for (const Tile* t = right_->bl; t != top_; t = t->rt) {
+    const bool space = is_space(t);
+    if (!space || t->bl != left_) {
+      x1 = std::max(x1, space ? left(t) : right(t));
+    }
+  }
+  return Rect{x0, y0, x1, y1};
+}
+
 void TilePlane::copy_from(const TilePlane& other) {
   std::vector<const Tile*> tiles;
   other.for_each_tile([&](const Tile* t) { tiles.push_back(t); });
