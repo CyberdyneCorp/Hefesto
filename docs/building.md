@@ -26,10 +26,10 @@ ctest --preset linux-debug
 | `macos-debug`, `macos-release` | macOS | the same, arm64 only, macOS 14 deployment target |
 | `macos-xcode` | macOS | an Xcode project (build and test with `--preset macos-xcode`, Debug configuration) |
 | `ipados` | macOS | an Xcode project for iPadOS 17, core only, plus the `hefesto_ios_link_probe` app that links the core (build it with `cmake --build build/ipados --target hefesto_ios_link_probe --config Debug -- CODE_SIGNING_ALLOWED=NO`) |
-| `linux-asan`, `macos-asan` | Linux / macOS | Debug with AddressSanitizer and UndefinedBehaviorSanitizer; CI configures `linux-asan` with `-gline-tables-only` (file:line in reports, a fraction of the disk of full debug info, which outgrew the runner) |
+| `linux-asan`, `macos-asan` | Linux / macOS | Debug with AddressSanitizer and UndefinedBehaviorSanitizer; CI configures `linux-asan` with `-gline-tables-only` (file:line in reports, a fraction of the disk of full debug info, which outgrew the runner) and `-DHEFESTO_SHARED_CORE=ON` (one shared instrumented core instead of a static copy in each of the ~290 test and fuzz executables; the static build reached 86 GB and the runner dropped off) |
 | `linux-tsan` | Linux | Debug with ThreadSanitizer, desktop off (the background DRC worker and its race tests); add `-DHEFESTO_BUILD_DESKTOP=ON -B build/linux-tsan-desktop` to build the desktop DRC host's tests under TSan, as CI does. Tests that assert a wall-clock bound (e.g. a near-linear-time regression check) start with `HEFESTO_SKIP_UNDER_TSAN()` from `tests/unit/common/sanitizers.hpp`: TSan's 10-20x slowdown breaks the bound without a bug, and every other build keeps it |
 | `linux-fuzz` | Linux | Clang libFuzzer targets (Apple Clang has no libFuzzer) |
-| `ci-linux`, `ci-macos` | CI | RelWithDebInfo, warnings as errors; Linux takes the compiler from `CC`/`CXX`; the gcc-11 CI leg builds with `-g1` (line tables only), since full debug info for every target outgrew the runner's disk |
+| `ci-linux`, `ci-macos` | CI | RelWithDebInfo, warnings as errors; Linux takes the compiler from `CC`/`CXX`; the gcc-11, gcc-latest and arm64-gcc CI legs build with `-g1` (line tables only), since full debug info for every target outgrew the runner's disk |
 | `linux-bench`, `macos-bench` | Linux / macOS | Release with the desktop app and canvas benchmark forced on (Vulkan required); reproduces the canvas spike |
 | `ci-linux-desktop` | CI | `ci-linux` with the desktop app and canvas benchmark forced on, and the window smoke tests registered (`HEFESTO_TEST_DESKTOP_WINDOW`) |
 | `ci-macos-desktop` | CI | `ci-macos` with the desktop app forced on (MoltenVK required) |
@@ -44,6 +44,7 @@ ctest --preset linux-debug
 | `HEFESTO_BUILD_BENCH` | OFF | canvas benchmark (needs the desktop build) |
 | `HEFESTO_WARNINGS_AS_ERRORS` | OFF | `-Werror` for first-party code |
 | `HEFESTO_SANITIZERS` | empty | comma list for `-fsanitize=`, applied to all targets |
+| `HEFESTO_SHARED_CORE` | OFF | builds `hefesto_core` as a shared library that the CLI, tests and fuzz targets load (build-tree RUNPATH) instead of a static copy in each; cuts the disk of a sanitizer build several-fold. Test builds on Linux and macOS only (refused with `HEFESTO_PACKAGING`); the CI `linux-asan` leg sets it |
 | `HEFESTO_TEST_DESKTOP_WINDOW` | OFF | registers the window smoke tests (labels `desktop-window-x11`, `desktop-window-wayland`): each starts `hefesto --smoke-frames 30` through Raven and needs a display |
 | `HEFESTO_BUILD_NGSPICE` | OFF | builds the simulation engine library `libngspice-hefesto` from the pinned ngspice-47 (`third_party/ngspice/`, M9); see [Simulation engine library](#simulation-engine-library-m9) |
 | `HEFESTO_DEVELOPER_BUILD` | OFF | developer build: also builds the in-process engine host `hefesto_simd_devhost` (Q-SIM-22 (a)); never for a release. `scripts/check_engine_boundary.py` reads it from `CMakeCache.txt`; see [The simulation worker](#the-simulation-worker-hefesto-simd) |
