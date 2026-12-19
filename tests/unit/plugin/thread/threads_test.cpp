@@ -12,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <future>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -19,6 +20,7 @@
 
 #include "bridge/abi_fixture.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
+#include "hefesto/plugin.hpp"
 #include "hefesto/platform/task_executor.hpp"
 #include "hefesto/plugin/snapshot/snapshot.hpp"
 #include "hefesto/plugin/thread/threads.hpp"
@@ -44,7 +46,7 @@ class LastCommand final : public hefesto::cmd::CommandObserver {
 
 /// An AbiSession with a worker pool and the THREAD services bound.
 struct ThreadSession : AbiSession {
-  explicit ThreadSession(bool compat = true) : AbiSession(compat) {
+  explicit ThreadSession(bool compat = true, std::size_t workers = 2) : AbiSession(compat), pool(workers) {
     services.threads = &threads;
     session.dispatcher().add_observer(observed);
   }
@@ -57,7 +59,7 @@ struct ThreadSession : AbiSession {
 
   hf_status post(std::string_view line) { return host().post_command(ctx(), str(line)); }
 
-  hefesto::platform::ThreadPoolExecutor pool{2};
+  hefesto::platform::ThreadPoolExecutor pool;
   thread::Threads threads{&pool};
   LastCommand observed;
 };
@@ -307,6 +309,73 @@ TEST_CASE("Stopping a plugin cancels and joins its tasks", THREADING_TAGS) {
   gate.open = true;
   REQUIRE(s.host().submit_task(s.ctx(), &gated_task, &gate, str("d")) == HF_OK);
   s.threads.tasks().stop(*s.slot);
+}
+
+namespace {
+
+/// A task that only records how it was run (it owns nothing).
+struct Counted {
+  const hf_host_api* host = nullptr;
+  std::atomic<int> runs{0};
+  std::atomic<bool> saw_cancelled{false};
+};
+
+hf_status counted_task(hf_ctx ctx, void* user, hf_task task) {
+  auto& c = *static_cast<Counted*>(user);
+  ++c.runs;
+  bool cancelled = false;
+  c.saw_cancelled = c.host->task_cancelled(ctx, task, &cancelled) == HF_OK && cancelled;
+  return cancelled ? HF_E_CANCELLED : HF_OK;
+}
+
+}  // namespace
+
+// Regression (PR #207's linux-asan leg): a task still queued when its plugin
+// was stopped was dropped without calling run, so the C++ wrapper's task
+// record (its `user`) leaked. One worker, held by a gated task, keeps the
+// second task queued until stop() has cancelled it.
+TEST_CASE("A task cancelled before it starts still runs once, seeing itself cancelled", THREADING_TAGS) {
+  ThreadSession s{true, 1};
+  Gate gate;
+  gate.host = &s.host();
+  Counted queued;
+  queued.host = &s.host();
+  REQUIRE(s.host().submit_task(s.ctx(), &gated_task, &gate, str("holds the worker")) == HF_OK);
+  REQUIRE(s.host().submit_task(s.ctx(), &counted_task, &queued, str("queued")) == HF_OK);
+  while (gate.started.load() < 1) {
+    std::this_thread::yield();
+  }
+  CHECK(queued.runs.load() == 0);  // still queued behind the gate
+  s.threads.stop(*s.slot);
+  CHECK(gate.cancelled.load() == 1);
+  CHECK(queued.runs.load() == 1);  // run exactly once, so the plugin can free `user`
+  CHECK(queued.saw_cancelled.load());
+  CHECK(s.threads.tasks().running(*s.slot) == 0);
+  CHECK(s.slot.count("PLUGIN-THR-006") == 0);  // HF_E_CANCELLED is not a failure
+}
+
+// The same through the C++ wrapper: hf::Host::submit's task record is freed
+// (the body and what it captured destroyed) and the body never starts.
+TEST_CASE("hf::Host::submit frees the record of a task cancelled before it starts", THREADING_TAGS) {
+  ThreadSession s{true, 1};
+  Gate gate;
+  gate.host = &s.host();
+  REQUIRE(s.host().submit_task(s.ctx(), &gated_task, &gate, str("holds the worker")) == HF_OK);
+  auto captured = std::make_shared<int>(0);
+  std::atomic<int> bodies{0};
+  const hf::Host host{&s.host(), s.ctx(), "viafix"};
+  REQUIRE(host.submit("queued", [captured, &bodies](hf::Host&, hf::Task&) {
+                ++bodies;
+                return hf::Status::ok;
+              }).ok());
+  CHECK(captured.use_count() == 2);  // one copy lives in the queued task's record
+  while (gate.started.load() < 1) {
+    std::this_thread::yield();
+  }
+  s.threads.stop(*s.slot);
+  CHECK(captured.use_count() == 1);  // the record was freed: no leak
+  CHECK(bodies.load() == 0);
+  CHECK(s.slot.count("PLUGIN-THR-006") == 0);
 }
 
 namespace {
