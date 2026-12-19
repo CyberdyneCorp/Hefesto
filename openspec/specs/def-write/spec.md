@@ -380,6 +380,7 @@ For each record of magic type `T`:
    - Compute `ny` and `bottom` the same way from `Y1` and `Y2`. The y warning fires when `bottom >= Y1` with `magic-compat` ON (the default), as in Magic, and when `bottom < Y1`, the same test as for x, with it OFF (Q-LEFDEF-107, resolution: compat). Only the message differs; the DEF bytes are the same.
    - Write `nx·ny` cuts row by row from the bottom, left to right within each row: `+ RECT <lefname(T)> ( l b ) ( l+z' b+z' )`, starting at (`left`, `bottom`) and stepping by `pitch`. Values are integers printed with %g10.
    - When `nx` and `ny` are both positive and `nx·ny` is above 1,000,000, no cut array is written: the error `Via "<name>": cut array of <nx> x <ny> gives more than 1000000 cuts; one cut the size of the via area is written.` (LEF-VIA-012) is printed and the record gets the single cut of step 3 instead, in both modes (Q-LEFDEF-150, resolution: fix, approved 2026-11-20). Magic writes every cut, so a hostile LEF VIA could make the output billions of lines.
+   - The cut arrays of one `def write` SHALL hold at most 1,000,000 cuts together, counted over the records in the order they are written (a single centred cut counts one). A record whose cut array (at most 1,000,000 cuts by the rule above) holds more cuts than are left gets no cut array: the error `Via "<name>": cut array of <n> cuts is beyond the 1000000 cuts one DEF write may hold; one cut the size of the via area is written.` (LEF-VIA-013) is printed and the record gets the single cut of step 3 instead, in both modes (Q-LEFDEF-154, resolution: fix, approved 2026-12-18 under the standing rule for crafted-input limits). Without it, every record of a cell could take up to 1,000,000 cuts: a 16 KiB LEF made a 124 MB DEF (fuzz finding).
    - The truncations above that fall outside the int range (undefined in Magic) saturate to the nearest int, and the counts, positions and extents are computed without overflow, in both modes.
 3. If no cut operator exists, write one cut rectangle `+ RECT <lefname(T)>` equal to `A·s/2`.
 
@@ -414,6 +415,13 @@ Compatibility: exact
 - **THEN** nx = ny = trunc((340340+170−100)/340) = 1001, and 1001·1001 is above 1,000,000
 - **AND** the error `Via "big": cut array of 1001 x 1001 gives more than 1000000 cuts; one cut the size of the via area is written.` SHALL be printed, in both modes
 - **AND** the record SHALL be its two residue RECTs and `+ RECT via1 ( -170170 -170170 ) ( 170170 170170 )`
+
+#### Scenario: Cut arrays beyond the write's cut budget
+
+- **GIVEN** one `def write` whose earlier VIAS records already hold 999,998 cuts, and a record `second` whose cut array is the 2 x 2 array of "Two-by-two cut array"
+- **THEN** 4 cuts are more than the 2 left
+- **AND** the error `Via "second": cut array of 4 cuts is beyond the 1000000 cuts one DEF write may hold; one cut the size of the via area is written.` SHALL be printed, in both modes
+- **AND** the record SHALL be its two residue RECTs and `+ RECT via1 ( -400 -400 ) ( 400 400 )`, and the 2 cuts stay left for the records after it
 
 ### Requirement: Component orientation
 
