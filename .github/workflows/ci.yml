@@ -598,6 +598,9 @@ jobs:
             # The golden reference leg (GOLDEN_REFERENCE_LEG) restores the xschem sets too, so the SCHEM cases
             # with PDK inputs write outputs here as on the other xschem legs (cross-platform determinism).
             xschem: true
+            # Line tables only, as on gcc-11: with full -g this leg's build reached 111 GB and left 11 GB free
+            # (main run 50294126086), then ran out linking the plugin SDK tests (PR #190 job 155499440351).
+            debug_level: '-g1'
           - name: linux-x64-clang-latest
             os: ubuntu-24.04
             cc: clang-18
@@ -606,7 +609,8 @@ jobs:
             desktop: true
           # Linux aarch64 with GCC and Clang (roadmap M0; unsigned `char` matters for the signed-byte hash rule).
           # Also restores the xschem sets: the PDK netlist digests (m8 design D20, task 8.6) run on the three platforms.
-          - { name: linux-arm64-gcc, os: ubuntu-24.04-arm, cc: gcc, cxx: g++, preset: ci-linux, xschem: true }
+          # -g1 for the same reason as gcc-latest: a 104 GB build with 19 GB free (main run 50294126086).
+          - { name: linux-arm64-gcc, os: ubuntu-24.04-arm, cc: gcc, cxx: g++, preset: ci-linux, xschem: true, debug_level: '-g1' }
           - { name: linux-arm64-clang, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, preset: ci-linux }
           # Oldest Apple Clang available on hosted runners and the newest runner image. GitHub retired the
           # macos-14 image, and macos-15 has no Xcode 15, so the oldest leg selects the oldest Xcode installed
