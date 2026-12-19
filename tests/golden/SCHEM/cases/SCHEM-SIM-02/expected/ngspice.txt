@@ -65,7 +65,7 @@ v.x1.vmeas#branch                 -3.16592e-27
 v.x4.vmeas1#branch                -3.16072e-27
 v.x4.vmeas#branch                 -3.16072e-27
 
- Reference value :  0.00000e+00 Reference value :  1.45020e-08 Reference value :  2.82940e-08
+
 No. of Data Rows : 7520
 binary raw file "test_inv.raw"
 Reset re-loads circuit ** sch_path: /pdk/sky130a/libs.tech/xschem/sky130_tests/test_inv.sch

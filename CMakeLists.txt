@@ -58,6 +58,11 @@ option(HEFESTO_TEST_DESKTOP_WINDOW
   "Register desktop smoke tests that open a window through Raven (needs a display; CI X11/Wayland legs)" OFF)
 set(HEFESTO_SANITIZERS "" CACHE STRING
   "Comma-separated list passed to -fsanitize= for every target (e.g. address,undefined)")
+# CI disk footprint (linux-asan leg): every test and fuzz executable links the
+# core, so a static core puts a full instrumented copy of it into each of ~290
+# executables. ON builds hefesto_core as one shared library that they all load.
+# A test-build option only: never for packaging or a release tree.
+option(HEFESTO_SHARED_CORE "Build hefesto_core as a shared library (test builds only; CI linux-asan)" OFF)
 # M13 operations (openspec/changes/m13-operations design D7, D11;
 # Q-TAPEOUT-135, -137): test builds accept only loopback endpoints and may
 # embed the TEST ONLY update key; both are ON in the test presets and never
@@ -73,6 +78,10 @@ option(HEFESTO_PACKAGING
 if(HEFESTO_IS_IOS AND HEFESTO_BUILD_DESKTOP)
   message(WARNING "Hefesto: the desktop shell is not available on iOS; forcing HEFESTO_BUILD_DESKTOP=OFF")
   set(HEFESTO_BUILD_DESKTOP OFF CACHE BOOL "" FORCE)
+endif()
+
+if(HEFESTO_SHARED_CORE AND (HEFESTO_PACKAGING OR HEFESTO_IS_IOS OR WIN32))
+  message(FATAL_ERROR "HEFESTO_SHARED_CORE is for test builds on Linux and macOS, not packaging, iPadOS or Windows")
 endif()
 
 if(HEFESTO_BUILD_DESKTOP)
