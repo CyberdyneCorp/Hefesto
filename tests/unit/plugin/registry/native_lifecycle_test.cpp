@@ -13,9 +13,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <map>
 #include <string>
+#include <thread>
 
+#include "hefesto/platform/task_executor.hpp"
 #include "hefesto/plugin/abi/plugin_slot.hpp"
 #include "hefesto/plugin/registry/codes.hpp"
 #include "loader/binary_builders.hpp"
@@ -33,6 +36,10 @@ constexpr const char* kBuiltin = "[cap:plugin-security-and-platforms][req:Built-
 /// What a fake plugin saw; one per fake entry.
 struct Probe {
   hf_status init_status = HF_OK;
+  bool submit_in_init = false;  // init submits a task holding the only worker, then a task queued behind it
+  const hf_host_api* host = nullptr;
+  int queued_runs = 0;  // written on the worker, read after the join (Tasks' mutex orders them)
+  bool queued_saw_cancelled = false;
   std::uint64_t build_id = HF_API_BUILD_ID;
   int inits = 0;
   int shutdowns = 0;
@@ -46,9 +53,33 @@ struct Probe {
 Probe g_a;
 Probe g_b;
 
+// Holds a worker until the host cancels it (or stops answering).
+hf_status holding_task(hf_ctx ctx, void* user, hf_task task) {
+  const auto& p = *static_cast<const Probe*>(user);
+  for (;;) {
+    bool stop = false;
+    if (p.host->task_cancelled(ctx, task, &stop) != HF_OK || stop) {
+      return HF_E_CANCELLED;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+}
+
+hf_status queued_task(hf_ctx ctx, void* user, hf_task task) {
+  auto& p = *static_cast<Probe*>(user);
+  ++p.queued_runs;
+  bool cancelled = false;
+  p.queued_saw_cancelled = p.host->task_cancelled(ctx, task, &cancelled) == HF_OK && cancelled;
+  return HF_E_CANCELLED;
+}
+
 template <Probe* P>
 hf_status probe_init(hf_ctx ctx, void* /*user*/) {
   ++P->inits;
+  if (P->submit_in_init) {
+    (void)P->host->submit_task(ctx, &holding_task, P, hf_str{"holds", 5});
+    (void)P->host->submit_task(ctx, &queued_task, P, hf_str{"queued", 6});
+  }
   P->slot = abi::slot_of(ctx);
   P->in_init_during_init = P->slot->in_init;
   P->may_call_during_init = abi::may_call_host(P->slot->state);
@@ -64,7 +95,8 @@ hf_status probe_shutdown(hf_ctx /*ctx*/, void* /*user*/) {
 }
 
 template <Probe* P>
-hf_status probe_entry(const hf_host_api* /*host*/, hf_plugin_api* out) {
+hf_status probe_entry(const hf_host_api* host, hf_plugin_api* out) {
+  P->host = host;
   out->struct_size = sizeof(hf_plugin_api);
   out->api_major = HF_API_VERSION_MAJOR;
   out->api_minor = HF_API_VERSION_MINOR;
@@ -130,6 +162,27 @@ TEST_CASE("Failing init does not block startup (through the C ABI)", kLife) {
   // After the failure the slot is not callable: no later host call succeeds.
   REQUIRE(g_a.slot != nullptr);
   CHECK_FALSE(abi::may_call_host(g_a.slot->state));
+}
+
+// Regression (PR #207's linux-asan leg): the tasks a failing init submitted
+// were stopped only after the slot was marked failed, so a queued task was
+// dropped without its run (leaking the plugin's `user`) and a running one
+// could not see its cancellation (task_cancelled answered HF_E_STATE).
+TEST_CASE("Tasks submitted by a failing init run once, cancelled, before the plugin is marked failed", kLife) {
+  g_a = Probe{};
+  g_a.init_status = HF_E_INTERNAL;
+  g_a.submit_in_init = true;
+  platform::ThreadPoolExecutor one_worker{1};
+  RuntimeFixture f;
+  f.tasks = &one_worker;
+  FakeNativeLoader native;
+  install_native(f, native, "org.example.a", "aaa", &probe_entry<&g_a>);
+  auto runtime = f.make(RuntimeFixture::default_options(), &native);
+  runtime->start();
+  CHECK(runtime->state("org.example.a") == State::failed);
+  CHECK(g_a.queued_runs == 1);
+  CHECK(g_a.queued_saw_cancelled);
+  CHECK(runtime->threads().tasks().running(*g_a.slot) == 0);
 }
 
 TEST_CASE("registrations are accepted only inside init; the slot carries the declared kinds", kLife) {
