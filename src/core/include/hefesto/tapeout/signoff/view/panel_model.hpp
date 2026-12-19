@@ -107,6 +107,10 @@ class SignoffPanelModel {
   [[nodiscard]] std::span<const Marker> markers(std::string_view item, std::size_t first, std::size_t count) const;
 
   [[nodiscard]] std::vector<PanelAction> actions() const;
+  /// The loaded result of `item` (its messages and evidence for the details
+  /// pane), or nullptr.
+  [[nodiscard]] const ItemResult* item_result(std::string_view item) const noexcept { return find(item); }
+  [[nodiscard]] const RunResult& run() const noexcept { return run_; }
 
  private:
   [[nodiscard]] const ItemResult* find(std::string_view item) const noexcept;

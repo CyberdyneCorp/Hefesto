@@ -21,6 +21,7 @@
 #include <nlohmann/json.hpp>
 
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/tapeout/signoff/profile/program.hpp"
 #include "hefesto/tapeout/signoff/run/order.hpp"
 #include "tapeout/signoff/model/json_text.hpp"
 #include "tapeout/signoff/model/codes.hpp"
@@ -459,6 +460,11 @@ diag::Outcome<ChecklistProfile> parse_profile(std::string_view json, const Profi
   if (json.size() > limits.max_bytes) {
     return diag::make(profile_codes::kTooLarge, "checklist profile is " + std::to_string(json.size()) +
                                                     " bytes, over the limit of " + std::to_string(limits.max_bytes));
+  }
+  // A program profile file (m13-tapeout-shuttle's format) is read by the
+  // shuttle reader and mapped (Q-TAPEOUT-27, -65, -320).
+  if (is_program_profile_text(json)) {
+    return parse_program_profile(json);
   }
   if (detail::json_too_deep(json)) {
     return diag::make(profile_codes::kNotJson, "checklist profile nests deeper than " +

@@ -4,7 +4,8 @@
 // Streaming SHA-256 (FIPS 180-4) for PDK download verification
 // (capability hefesto-pdk-manager, "Download integrity verification").
 //
-// Portable implementation in the core, as design.md D9 of the
+// Implemented in the core (with the CPU's SHA-256 instructions where
+// present, src/core/src/pdk/sha256_blocks.hpp), as design.md D9 of the
 // m1-core-viewer change allows ("tar parsing and SHA-256 are implemented in
 // the core"). hefesto-licensing D-13 assigns SHA-256 to CryptoKit (Apple)
 // and libsodium (Linux) behind the platform-services layer; until that

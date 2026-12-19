@@ -36,4 +36,4 @@ to = "pdk/sky130A/libs.tech/magic"
 name = "fill_pattern.gds"
 source = "fill_pattern.gds"
 comparator = "stream-geometry"
-masks = []
+masks = ["gds-mod-dates"]

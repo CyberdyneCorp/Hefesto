@@ -143,3 +143,30 @@ Compatibility: native
 - **GIVEN** the `block` workload with every cell expanded and the default `pnmmaxmem` (65536 KB)
 - **WHEN** a script runs `plot pnm <file> 4000`, and the same script runs without the plot
 - **THEN** the peak resident set of the first run SHALL exceed that of the second by at most `pnmmaxmem` + 64 MiB
+
+### Requirement: Shuttle export throughput
+Shuttle export (capability `tapeout-shuttle-packages`) SHALL meet these gates, tracked in CI (`perf.yml` job `shuttle-bench`, `bench/shuttle/`), each workload measured by subtraction (the script with the operation minus the same script without it):
+- **Tiny Tapeout tile.** `shuttle export tinytapeout-sky130A` of a 1x1 tile of about 20 000 rectangles, with the stub sign-off port (the sign-off checklist run that the build's default sign-off port starts is not counted; the manifest hash and the validation scan are, Q-TAPEOUT-339), SHALL take at most 1.10 × the callgrind instructions of `gds write` plus `lef write` of the same top on the Linux x86_64 runner, and at most 1.0 s on the Apple M3 Pro.
+- **ChipFoundry wrapper.** `shuttle export chipfoundry-caravel` of a `user_project_wrapper` holding 500 000 rectangles SHALL take at most 1.10 × the callgrind instructions of its `gds write`, `lef write` and `def write`, and its peak resident set SHALL be at most 1.2 × that of the same three writes in one session (the LEF and DEF writes of a flat top dominate; `gds write` alone is reported).
+- **Manifest and archive.** Copying and hashing a 200 MB package file into `MANIFEST.sha256` SHALL run at 300 MB/s or more, and writing it into the `.zip` archive at 50 MB/s or more, on the M3 Pro.
+- **Validation and profiles.** `shuttle validate` of the Tiny Tapeout package SHALL take at most 200 ms, loading every built-in profile at most 20 ms, and a wizard step change (view model) at most 100 ms, on the M3 Pro.
+
+Once a workload's instruction count is recorded as its baseline, it SHALL take at most that baseline + 2 %. The wall-time and throughput targets are the M3 Pro's; the numbers of the CI runner, the Apple M1 Mac and an iPad are recorded, not gated.
+
+Compatibility: native
+
+(Hefesto decisions: docs/decisions/product.md#P-13, docs/decisions/product.md#P-15)
+
+#### Scenario: Tile export against the views
+- **GIVEN** the Tiny Tapeout tile workload and no recorded baseline
+- **WHEN** `shuttle export` runs under callgrind on the x86_64 runner, and the same top's `gds write` and `lef write` run in a second script
+- **THEN** the export's instruction count SHALL be at most 1.10 × that of the two writes
+
+#### Scenario: Sign-off checklist run left out of the export count
+- **GIVEN** the build's default sign-off port, which runs the sign-off checklist on the written package GDS
+- **WHEN** the tile or wrapper export runs under callgrind
+- **THEN** the instructions of the checklist run SHALL not be counted (the stub sign-off port of the target), the manifest hash and the validation scan SHALL be counted, and a workload whose export or views count is zero SHALL fail the gate (Q-TAPEOUT-339)
+
+#### Scenario: Wrapper export memory
+- **WHEN** the ChipFoundry wrapper workload is exported, and the same top is written with `gds write`, `lef write` and `def write` in a second script
+- **THEN** the export's peak resident set SHALL be at most 1.2 × that of the three writes

@@ -1,0 +1,8 @@
+@magic
+tech sky130seal_ring
+magscale 1 2
+timestamp 1
+<< type48 >>
+rect 290 2244 350 51210
+rect 0 0 51200 256000
+<< end >>

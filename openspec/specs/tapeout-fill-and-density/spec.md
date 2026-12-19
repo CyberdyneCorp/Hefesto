@@ -79,7 +79,7 @@ For a `magic-tiled-style` recipe, Hefesto SHALL produce the same fill geometry a
 5. Create a cell `<top>_fill_pattern`. Place each tile `<top>_fill_pattern_<x>_<y>` at the origin, with identity transform. Each tile is a read-only abstract whose `FIXED_BBOX` is `(xlo ylo xhi yhi)` without clipping, and which carries `GDS_FILE` and `GDS_START 0` properties.
 6. Write `<top>_fill_pattern.gds.gz` with hierarchical and array generation disabled and compression level 9. Write it into `gds/` if that directory exists next to the input, else into `../gds/` if that exists, else next to the input.
 
-Hefesto SHALL also offer this flow on `.mag` input, as open_pdks `generate_fill_mag.py` does. The PDK's `.magicrc` is used instead of the `-GDS.tech` file. When the layout contains abstract views of vendor GDS, Hefesto SHALL warn that implant and thick-oxide layers may be missing (open_pdks documents this hazard). The intermediate scripts, the multi-process mode and the temporary files of the reference are host mechanics and are informative. Hefesto MAY process tiles in parallel, provided the output is identical.
+Hefesto SHALL also offer this flow on `.mag` input, as open_pdks `generate_fill_mag.py` does. The PDK's `.magicrc` is used instead of the `-GDS.tech` file: its technology, and its `scalegrid 1 2` before the steps above (without the GDS steps of step 1); its other steps (search paths, device scripts) do not reach the fill and are not run (Q-TAPEOUT-311). When the layout contains abstract views of vendor GDS, Hefesto SHALL warn that implant and thick-oxide layers may be missing (open_pdks documents this hazard). The intermediate scripts, the multi-process mode and the temporary files of the reference are host mechanics and are informative. Hefesto MAY process tiles in parallel, provided the output is identical.
 
 Compatibility: exact
 
@@ -174,11 +174,21 @@ Every recipe SHALL treat these as obstructions:
 
 Hefesto SHALL let the user paint fill-blockage on any layer in the editor. The user SHALL be able to mark a cell instance as "no fill over", which adds its bounding box to every fill layer's obstruction. The mark SHALL be stored as the parent cell's property `HEFESTO_NOFILL`, a space-separated list of use ids (Q-TAPEOUT-49): renaming a use SHALL update the list, and an id with no matching use SHALL be ignored and dropped on the next write. Hefesto SHALL never place fill that overlaps drawn geometry on the same mask layer.
 
-The seal ring area SHALL be found through capability `tapeout-seal-ring` (Requirement: Seal ring recognition), and shuttle-reserved regions SHALL be passed to fill by the caller as rectangles.
+The seal ring area SHALL be found through capability `tapeout-seal-ring` (Requirement: Seal ring recognition): its band, the ring's outer rectangle less its inner one, obstructs every fill layer, and the chip inside the ring is filled (Q-TAPEOUT-312). Shuttle-reserved regions SHALL be passed to fill by the caller as rectangles. A fill shape that the recipe's style or lattice made and that overlaps a "no fill over" instance, the seal ring band or a reserved region SHALL be left out whole, never clipped, so no fill piece smaller than the recipe's fill rules appears; touching is not overlap (Q-TAPEOUT-314).
 
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-15)
+
+#### Scenario: Seal ring band
+- **GIVEN** a top cell whose seal ring tapeout-seal-ring recognises, with outer rectangle (0, 0, 100, 100) and inner rectangle (6, 6, 94, 94) in µm
+- **WHEN** fill runs
+- **THEN** the band (four rectangles between the two) SHALL obstruct every fill layer, and fill MAY be placed inside (6, 6, 94, 94)
+
+#### Scenario: Fill shape across a protected edge
+- **GIVEN** a "no fill over" instance whose box cuts through a 2 µm fill square of the sky130 style
+- **WHEN** fill runs
+- **THEN** that square SHALL be left out whole, and every fill shape outside the box SHALL be the reference's
 
 #### Scenario: Analog block protected
 - **GIVEN** an instance marked "no fill over"
@@ -392,7 +402,7 @@ Compatibility: native
 ### Requirement: In-process execution on every platform
 Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable; the density checks SHALL also report progress and check for cancellation once per window row of each rule. Cancelling SHALL leave the previous fill cell unchanged.
 
-The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
+The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`, the project being the layout's folder; Q-TAPEOUT-313) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. The flow runs the reference's steps in private sessions with their own technology, at most 8 of them (one per worker, never more than the tiles; Q-TAPEOUT-316); the user's session, technology and output style are not changed. Without a layout file, the window's root cell and the cells it uses (the fill cell left out) are written as `.mag` text into the tile store and filled as `generate_fill_mag.py` fills a saved layout (Q-TAPEOUT-313). With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
 
 Compatibility: native
 
@@ -432,7 +442,7 @@ Compatibility: native
 
 ### Requirement: Fill and density commands
 Hefesto SHALL provide the native commands `fillgen` and `density` (Q-TAPEOUT-44). The name `fill` stays Magic's paint command.
-- `fillgen run [-recipe <id>] [-gds_layers x99|x28] [-keep] [-o <dir>]` generates fill for the window's root cell; `fillgen clear` removes the fill cell in one undo group; `fillgen status` prints `none`, `current` or `stale` (and returns it in list form); `fillgen recipe list|show <id>` prints the recipes; `fillgen nofill add|remove|list [<use>]` edits the "no fill over" marks of the selected or named uses.
+- `fillgen run [<layout>] [-recipe <id>] [-gds_layers x99|x28] [-keep] [-o <dir>]` generates fill for the window's root cell, or for a named layout file: the fill flow reads that file as the reference reads it, writes its output where the reference writes it (`gds/` beside the layout, else `../gds/`, else beside it; `-o` overrides), and applies the fill to the session's cell named after the file, which is read into the session first when absent (Q-TAPEOUT-310). The result is `pass`, or `fail` when a window stays below its minimum (`TAPEOUT-FILLGEN-007`); `fillgen clear` removes the fill cell in one undo group; `fillgen status` prints `none`, `current` or `stale` (and returns it in list form); `fillgen recipe list|show <id>` prints the recipes; `fillgen nofill add|remove|list [<use>]` edits the "no fill over" marks of the selected or named uses.
 - `density check [<layout>...] [-rules <id>] [-o <dir>]` runs every rule of the PDK profile and writes the reports, for the window's root cell or for each named layout: a GDS file is read into the session first and its top cell is the cell named after the file, as `check_density.py` names it; the reports go to `-o <dir>`, else to the project's `tapeout/density/` (beside the layout without a project), and the reference text names the layout by its file name (Q-TAPEOUT-237). `density rules [<pdk>|<rule-set>] [-json <file>]` lists the rule sets as Tcl lists, or writes one as a `hefesto.density/1` rule list; `density report [json|text]` prints the last report.
 
 `hefesto-cli --fill <layout>` and `hefesto-cli --density <layout> [--rules <id>] [-o <dir>]` SHALL run the same operations headless and exit with status 0 when every blocking rule passes, 10 when a density rule fails or fill could not reach a window minimum, and 1 for any other error. `--fill` accepts `-keep` as `generate_fill.py` does, and `-gds_layers x99|x28`. Without `-gds_layers`, the recipe's or the shuttle profile's `gds_layers` value applies (Q-TAPEOUT-79).
@@ -455,6 +465,11 @@ Compatibility: native
 - **GIVEN** fill was generated and a met2 wire was then painted
 - **WHEN** the script evaluates `fillgen status`
 - **THEN** the result SHALL be `stale`
+
+#### Scenario: Fill a named layout
+- **GIVEN** a session on the sky130A technology and the file `chip.gds` with no cell `chip` in the session
+- **WHEN** `fillgen run chip.gds` runs
+- **THEN** `chip.gds` SHALL be read into the session, `chip_fill_pattern.gds.gz` SHALL be written beside it with the reference's fill, the cell `chip` SHALL instance `chip_fill_pattern`, and the result SHALL be `pass`
 
 #### Scenario: x/28 from the command line
 - **GIVEN** a sky130A project whose recipe leaves `gds_layers` at `x99`
@@ -499,7 +514,7 @@ At generation, Hefesto SHALL compute a SHA-256 digest of the drawn geometry reac
 - `stale` when the recomputed digest or the recipe id differs from the stored one, or when the property is missing
 - `current` otherwise
 
-The desktop SHALL recompute the status after each command that modified a cell, without blocking the UI. Undoing a fill regeneration SHALL restore the previous property value.
+The desktop SHALL recompute the status after each command that modified a cell, without blocking the UI. Undoing a fill regeneration SHALL restore the previous property value, in both `magic-compat` modes: the change is recorded as an undo event of the regeneration even though property changes are otherwise recorded only with `magic-compat` OFF (Q-TAPEOUT-315).
 
 Compatibility: native
 
@@ -509,6 +524,11 @@ Compatibility: native
 - **GIVEN** fill was generated and saved, and the layout was then edited outside Hefesto
 - **WHEN** the layout is reopened and `fillgen status` runs
 - **THEN** the status SHALL be `stale`
+
+#### Scenario: Undo restores the digest
+- **GIVEN** fill was generated, a metal2 wire was added and fill was generated again
+- **WHEN** the regeneration is undone, with `magic-compat` ON or OFF
+- **THEN** the previous fill cell and the previous `HEFESTO_FILL_DIGEST` SHALL be back, and the status SHALL be `stale`
 
 #### Scenario: Label edit keeps fill current
 - **WHEN** only a label is added after fill

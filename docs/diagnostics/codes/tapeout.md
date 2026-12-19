@@ -63,7 +63,9 @@ there).
   minimum after fill (blockages or drawn geometry leave no legal site).
 - `TAPEOUT-FILLGEN-008` (info): the fill is stale: the drawn geometry or the
   recipe changed since fill was generated (Requirement: Fill staleness).
-- `TAPEOUT-FILLGEN-009`: a fill output file could not be written.
+- `TAPEOUT-FILLGEN-009`: a fill output file could not be written, or a step
+  of the private session the sky130 fill runs in failed (the text names the
+  step and the inner code: a technology load, `gds read`, `gds write`, ...).
 - `TAPEOUT-FILLGEN-010` (warning): gf180mcu `difffill` or `polyfill` is
   enabled; their obstructions are reproduced as the reference writes them
   and the DRC step flags the result (Q-TAPEOUT-6).
@@ -417,7 +419,15 @@ sign-off adapters land; none of them can make a package `ready`.
   the stub fill port's `ensure`; same rule as 001.
 - `TAPEOUT-SHUTTLE-003`: `sign-off checklist not available in this build`.
   The stub sign-off port reports every profile check `not-run` with
-  `ready = false` and this reason (Q-TAPEOUT-25).
+  `ready = false` and this reason (Q-TAPEOUT-25). Since round 3 the sign-off port of
+  `shuttle export` and `hefesto-cli --shuttle` is the checklist adapter
+  (Q-TAPEOUT-330, -331), so 003 comes only from the stub ports.
+
+Round 3 (Q-TAPEOUT-332): in a `shuttle export` session whose technology has
+a seal-ring generator (sky130, ihp-sg13g2 with the PDK templates), the
+seal-ring adapter also answers `TAPEOUT-SHUTTLE-001` with `seal ring: ...`
+when it cannot place the generated ring in the assembled top; the
+generator's own `TAPEOUT-SEALRING-*` errors pass through unchanged.
 
 ### Profiles
 
@@ -697,7 +707,7 @@ fails when the two disagree.
 | `TAPEOUT-FILLGEN-006` | error | Fill generation was cancelled; the previous fill is unchanged. |
 | `TAPEOUT-FILLGEN-007` | warning | A density window stays below the rule minimum after fill. |
 | `TAPEOUT-FILLGEN-008` | info | The fill is stale: the drawn geometry or the recipe changed since fill was generated. |
-| `TAPEOUT-FILLGEN-009` | error | A fill output file could not be written. |
+| `TAPEOUT-FILLGEN-009` | error | A fill output file could not be written, or a step of the private fill session failed. |
 | `TAPEOUT-FILLGEN-010` | warning | gf180mcu diffusion or poly fill is enabled; its obstructions follow the reference and DRC flags the result. |
 | `TAPEOUT-FILLGEN-011` | error | fillgen nofill names a use that is not in the cell, or no use is named or current. |
 | `TAPEOUT-SEALRING-001` | error | `sealring` usage error: an unknown subcommand or option, an option that does not apply to the recipe, or a missing or extra argument; nothing is written. |

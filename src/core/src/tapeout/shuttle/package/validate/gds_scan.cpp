@@ -7,6 +7,7 @@
 
 #include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -15,6 +16,7 @@
 #include <optional>
 #include <span>
 #include <system_error>
+#include <vector>
 
 #include "hefesto/gds/stream/gzip.hpp"
 #include "hefesto/gds/stream/io.hpp"
@@ -169,30 +171,59 @@ diag::Outcome<std::size_t> read_exact(gds::ByteSource& source, std::span<std::by
   return done;
 }
 
-/// A plain GDS file read from disk as it is scanned.
+/// A plain GDS file read from disk in 1 MiB blocks as it is scanned: the scan asks for every record's
+/// header and body separately, and two stream reads per record cost more
+/// than the scan itself (D15, perf run 50279194556).
 class StreamSource final : public gds::ByteSource {
  public:
-  explicit StreamSource(std::ifstream& in) : in_(&in) {}
+  explicit StreamSource(std::ifstream& in) : in_(&in), buffer_(kBlock) {}
 
   diag::Outcome<std::size_t> read(std::span<std::byte> out) override {
-    in_->read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));  // NOLINT(*-reinterpret-cast)
-    const auto n = static_cast<std::size_t>(in_->gcount());
-    if (n < out.size() && in_->bad()) {
-      return diag::make(codes::kLayoutUnreadable, "the package GDS cannot be read");
+    std::size_t done = 0;
+    while (done < out.size()) {
+      if (next_ == filled_) {
+        auto refilled = refill();
+        if (!refilled) {
+          return refilled.error();
+        }
+        if (filled_ == 0) {
+          break;
+        }
+      }
+      const std::size_t take = std::min(out.size() - done, filled_ - next_);
+      std::memcpy(out.data() + done, buffer_.data() + next_, take);
+      next_ += take;
+      done += take;
     }
-    position_ += n;
-    return n;
+    position_ += done;
+    return done;
   }
   [[nodiscard]] std::uint64_t position() const noexcept override { return position_; }
   diag::Status seek(std::uint64_t offset) override {
     in_->clear();
     in_->seekg(static_cast<std::streamoff>(offset));
     position_ = offset;
+    next_ = filled_ = 0;
     return diag::Done{};
   }
 
  private:
+  static constexpr std::size_t kBlock = std::size_t{1} << 20U;
+
+  diag::Status refill() {
+    in_->read(reinterpret_cast<char*>(buffer_.data()), static_cast<std::streamsize>(buffer_.size()));  // NOLINT(*-reinterpret-cast)
+    filled_ = static_cast<std::size_t>(in_->gcount());
+    next_ = 0;
+    if (filled_ < buffer_.size() && in_->bad()) {
+      return diag::make(codes::kLayoutUnreadable, "the package GDS cannot be read");
+    }
+    return diag::Done{};
+  }
+
   std::ifstream* in_;
+  std::vector<std::byte> buffer_;
+  std::size_t next_ = 0;
+  std::size_t filled_ = 0;
   std::uint64_t position_ = 0;
 };
 

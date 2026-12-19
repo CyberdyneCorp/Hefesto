@@ -185,6 +185,11 @@ bool WaiverEvaluation::covers(std::string_view item_id) const noexcept {
   return std::find(covered.begin(), covered.end(), item_id) != covered.end();
 }
 
+const WaiverEvaluation::ItemState* WaiverEvaluation::item_state(std::string_view item_id) const noexcept {
+  const auto it = std::find_if(items.begin(), items.end(), [item_id](const ItemState& s) { return s.item == item_id; });
+  return it == items.end() ? nullptr : &*it;
+}
+
 std::string waiver_id(const Waiver& waiver) {
   pdk::Sha256 hash;
   hash.update(waiver.item + "|" + waiver.rule.value_or(std::string{}) + "|" + geometry_text(waiver.geometry) + "|" +
@@ -324,6 +329,7 @@ diag::Outcome<WaiverEvaluation> evaluate(const WaiverStore& store, const RunResu
     if (!result.lapsed.empty()) {
       out.lapsed_items.push_back(item.id);
     }
+    out.items.push_back(WaiverEvaluation::ItemState{item.id, result.active, result.lapsed});
     if (result.covered) {
       out.covered.push_back(item.id);
     }

@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
-#include <iterator>
 #include <set>
 #include <string_view>
 #include <system_error>
@@ -20,6 +19,7 @@
 
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
 #include "hefesto/tapeout/shuttle/package/fs/atomic_writer.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/read.hpp"
 
 namespace hefesto::tapeout::shuttle {
 
@@ -137,11 +137,11 @@ diag::Status check_entries(std::span<const ZipEntry> entries, const ZipLimits& l
 }
 
 diag::Outcome<std::string> read_file(const fs::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
+  std::optional<std::string> bytes = read_whole_file(path);
+  if (!bytes) {
     return diag::make(codes::kZipFailed, "cannot read " + path.string());
   }
-  return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  return std::move(*bytes);
 }
 
 }  // namespace

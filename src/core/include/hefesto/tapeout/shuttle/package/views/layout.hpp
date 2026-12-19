@@ -51,7 +51,8 @@ struct ViewBytes {
                                                   const ProgramProfile& profile, const gds::SubtreeLoader& subtree = {});
 
 /// `lef` with the `USE` line of every PIN named in `pins` set to POWER or
-/// GROUND (inserted after the PIN line when the pin has none).
+/// GROUND, in place (after DIRECTION, as the LEF writer orders a pin), or
+/// before the pin's first other statement when it has none.
 [[nodiscard]] std::string mark_power_pins(std::string_view lef, std::span<const PowerPin> pins);
 
 /// The port labels of `cell` as black-box ports: one per port name, the

@@ -237,7 +237,12 @@ TEST_CASE("shuttle export writes the package and returns its summary", COMMAND_T
     CHECK(fs::exists(s.root / "out/MANIFEST.sha256"));
     CHECK(fs::exists(s.root / "out.zip"));
     CHECK(has_code(r, "TAPEOUT-SHUTTLE-403"));  // the readiness summary
-    CHECK(has_code(r, "TAPEOUT-SHUTTLE-003"));  // the stub sign-off port
+    // Round 3 (task 11.1, Q-TAPEOUT-331): the command runs the sign-off
+    // checklist adapter, not the stub; its run folder is <project>/signoff,
+    // outside the package.
+    CHECK_FALSE(has_code(r, "TAPEOUT-SHUTTLE-003"));
+    CHECK(fs::is_directory(s.root / "proj/signoff"));
+    CHECK_FALSE(fs::exists(s.root / "out/signoff"));
   }
 }
 
@@ -290,6 +295,26 @@ TEST_CASE("shuttle validate and metadata work on the written package", COMMAND_T
   const auto none = session.run("shuttle metadata waferspace-gf180mcu " + out + " get x");
   REQUIRE_FALSE(none.ok());
   CHECK(none.diagnostics.back().code == "TAPEOUT-SHUTTLE-402");
+}
+
+TEST_CASE("shuttle metadata set keeps booleans and integers plain", COMMAND_TAGS) {
+  // Q-TAPEOUT-334 (regression): `set project.uses_vapwr true` wrote the
+  // string "true", which PyYAML (and tt::validate) read as a string, so the
+  // VAPWR rule never fired. A quoted value stays a string.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const Scratch s;
+    write_file(s.root / "proj/info.yaml", info_yaml("tt_um_x"));
+    Session session{compat};
+    const std::string proj = (s.root / "proj").string();
+    REQUIRE(session.run("shuttle metadata tinytapeout-sky130A " + proj + " set project.uses_vapwr true").ok());
+    REQUIRE(session.run("shuttle metadata tinytapeout-sky130A " + proj + " set project.analog_pins 0").ok());
+    REQUIRE(session.run("shuttle metadata tinytapeout-sky130A " + proj + " set project.title 42").ok());
+    const std::string text = read_file(s.root / "proj/info.yaml");
+    CHECK(text.find("uses_vapwr: true\n") != std::string::npos);
+    CHECK(text.find("analog_pins: 0\n") != std::string::npos);
+    CHECK(text.find("title: \"42\"") != std::string::npos);  // was quoted: stays a string
+  }
 }
 
 TEST_CASE("shuttle argument errors", COMMAND_TAGS) {

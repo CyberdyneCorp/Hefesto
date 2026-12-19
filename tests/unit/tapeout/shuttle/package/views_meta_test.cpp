@@ -250,7 +250,7 @@ TEST_CASE("Sign-off checklist not available", "[cap:tapeout-shuttle-packages][re
     INFO(id);
     const auto profile = builtin(id);
     shuttle::StubSignoffPort stub;
-    auto ran = stub.run(shuttle::SignoffRequest{"x.gds", "", "", profile}, shuttle::CancelToken{});
+    auto ran = stub.run(shuttle::SignoffRequest{"x.gds", "", "", profile, {}}, shuttle::CancelToken{});
     REQUIRE(ran.ok());
     const auto mapped = shuttle::map_signoff(profile, ran.value(), "");
     auto r = shuttle::build_readiness(profile, shuttle::ValidationReport{}, mapped, false, true);

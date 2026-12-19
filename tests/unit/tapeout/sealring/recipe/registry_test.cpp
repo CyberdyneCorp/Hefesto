@@ -30,7 +30,7 @@ TEST_CASE("built-in recipes by technology name", "[cap:tapeout-seal-ring][req:Se
   REQUIRE(ihp.size() == 1);
   CHECK(ihp[0].kind == sr::Kind::ihp_side_corner);
   CHECK(sr::kind_name(ihp[0].kind) == "ihp-side-corner");
-  CHECK(ihp[0].top_cell == "sealring_complete");
+  CHECK(ihp[0].top_cell == "sealring");  // the PCell ring (task 6.4); -magic gives sealring_complete
   CHECK(ihp[0].grid_nm == 5);
   for (const std::string name : {"gf180mcuA", "gf180mcuB", "gf180mcuC", "gf180mcuD"}) {
     const auto gf = sr::recipes_for_name(name);

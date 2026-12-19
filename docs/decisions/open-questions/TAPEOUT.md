@@ -150,6 +150,8 @@ Sources:
 - Status: approved 2026-12-02 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: verify, as a conditional rule. The Magic-cell assembly is the one the PDK's own `generate_seal.py` builds (Q-TAPEOUT-32). The golden capture runs it in Magic, runs IHP's KLayout `sealring` PCell in KLayout 0.30.0 for a 2 × 2 mm and a 1 × 3 mm die (TAPEOUT-SEAL-07), and XORs the two per GDS layer. If the XOR is empty, Hefesto's IHP ring is the Magic-cell assembly. If it is not, Hefesto's default IHP ring follows the PCell geometry (the ring LibreLane's flow inserts), the Magic-cell assembly stays available as `sealring generate ihp-sg13g2 … -magic` with its exact geometry, and the outcome is recorded here as a `Verified` line with the capture run id before the IHP assembly task starts (`openspec/changes/m13-tapeout-sealring`, task 2.6, design D6). LibreLane's apparent `width`/`height` swap is not reproduced: the capture calls the PCell with the die's real width and height, and a non-square case shows which orientation the PCell draws.
 
+- Verified 2026-12-17 (task 2.6, round 3): the PCell differs. TAPEOUT-SEAL-07 was captured in run 50025353256 once the batch driver gave `sg13g2_pycell_lib` its layer table (the pinned `tech/sg13g2.lyp`, `[pdk_scripts.ihp_sealring_lyp]`; without it every `Layer()` of the PCell raised inside `PCellWrapper.produce` and the cell came out empty, run 47678656056). The per-layer XOR of `generate_seal.py`'s Magic assembly against the PCell, aligned on Metal1 8/0, is non-empty on every drawn layer for both dies (2 × 2 mm: Metal1 XOR 19 219 µm² of 27 111 and 32 448 µm²; 1 × 3 mm: 5 391 µm²; Cont, vias, Passiv and EdgeSeal 39/0 likewise; 39/4 and 189/4 are each on one side only), `xor_2000x2000.txt` and `xor_1000x3000.txt` in `tests/golden/TAPEOUT/cases/TAPEOUT-SEAL-07/expected/`; verify runs 50030986624 and 50031000880 re-capture it. So the default IHP ring is the PCell geometry and `-magic` gives the assembly (task 6.4, Q-TAPEOUT-302); Hefesto's PCell ring matches both captured PCell dies under `stream-geometry` (zero XOR, labels included).
+
 ### Q-TAPEOUT-14: Project pin versus global `current` for child processes
 - Kind: platform
 - Question: When a project pins a version that is not ciel's `current`, how do child tools see it? This covers desktop child tools such as KLayout decks and LibreLane, which read `PDK_ROOT/<variant>`.
@@ -1810,3 +1812,346 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Recommendation: (a). Memory no longer grows with the tokens outside the pins, and the limits are far above a Tiny Tapeout or Caravel LEF.
 - Implemented: (a) (`pins/pins.cpp` `Cursor`, `parse_file`; `tests/fuzz/fuzz_signoff_pins.cpp`).
 - Resolution: approved 2026-12-06 with (a): "Sign-off input safety and limits" lists the pin limits; scenario "Pin input over a limit"; tests `tests/unit/tapeout/signoff/pins/pins_test.cpp` "pin inputs over a limit are refused" and "a LEF RECT with a MASK number reads its four coordinates".
+
+<!-- Q-TAPEOUT-300..309: m13-tapeout-sealring round 3 -->
+
+### Q-TAPEOUT-300: Storing gf180mcu seal ring references too large to commit
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-sealring` round 3 (GOLDEN, task 2.5).
+- Finding: the capture of TAPEOUT-SEAL-08 (run 47626531183) wrote five reference streams of 4 to 40 MB (120 MB in all) and TAPEOUT-SEAL-16 one of 40 MB; the largest golden file committed so far is about 10 MB. Most of each stream is the ring's vias (about 33 per micrometre of edge).
+- Options:
+  - (a) Commit a compact oracle instead of the stream: the `stream-geometry` canonical text summarised per layer (shape counts, twice the area, SHA-256 of the layer's canonical lines, SHA-256 of the whole text) as a new comparator `stream-geometry-digest`; the capture stores that digest in `expected/` and `provenance.json` keeps the SHA-256 of the raw stream, which any CI capture regenerates; the replay digests Hefesto's stream the same way, so a difference names its layers.
+  - (b) Commit the streams gzip-compressed (about 6 MB per 40 MB stream), compared after decompression.
+  - (c) Keep the streams out of the repository in a new external data set fetched by digest.
+- Recommendation: (a). The digest keeps the exact per-layer equality of `stream-geometry` (zero XOR) at a few hundred bytes per stream, needs no new storage, and a fresh capture in CI reproduces the raw stream whose SHA-256 is pinned; (b) still adds tens of MB per die size, (c) adds a data set for files only the golden tests read.
+- Implemented: (a) (`tools/golden/compare/geometry_digest.py`, registered in `compare/__init__.py` with `STORED_CANONICAL`; `tools/golden/capture.py` `stored_outputs`; TAPEOUT-SEAL-08 and -16 outputs use `stream-geometry-digest`).
+- Resolution: approved 2026-12-17 with (a): "Native gf180mcu seal ring" amended with scenario "Reference too large to commit"; tests `tools/golden/tests/test_geometry_digest.py` (digest lines, a digest equals its stream, fragmentation and order ignored, a differing layer named, the capture stores the digest). The behaviour is the golden tooling's; Hefesto's output is the same in both magic-compat modes.
+
+### Q-TAPEOUT-301: The Magic view of a generated gf180mcu ring
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option; a behaviour no row covered). Raised by `m13-tapeout-sealring` round 3 (GF, task 7.1).
+- Finding: the pinned reference writes a GDS ring with 45-degree corners and GUARD_RING_MK (167/5), which the gf180mcuD Magic technology cannot hold (its cifinput ignores 167/5, Q-TAPEOUT-198). Design D7 allows a GDS-backed vendor view for shapes with no Magic layer; it does not say whether the shapes that do map are also painted in the cell. Magic itself only ever sees the reference ring through `gds read` (TAPEOUT-SEAL-18), whose DRC reports nothing on the ring.
+- Options:
+  - (a) `sealring.mag` is a GDS-backed vendor view only (`FIXED_BBOX`, `GDS_FILE`, `GDS_START`, `GDS_END`, no paint), and `sealring.gds` is Hefesto's own stream of the ported geometry; `gds write` copies it verbatim, in both magic-compat modes.
+  - (b) Also paint the layers that map (metals, contacts, COMP) in the cell, Manhattan approximations of the corners included.
+- Recommendation: (a). The written GDS is then exactly the reference's geometry (TAPEOUT-SEAL-08 zero XOR on every layer), the ring is recognised by its cell (Q-TAPEOUT-198), and no approximate paint can add DRC results Magic does not report for the reference ring; (b) would need a cifinput-equivalent conversion of the non-Manhattan corners for display only.
+- Implemented: (a) (`src/core/src/tapeout/sealring/gf180/{ring,gf180}.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Native gf180mcu seal ring" amended with scenario "gf180mcu ring cell is a vendor view"; tests `tests/unit/tapeout/sealring/gf180/gf180_test.cpp` "gds write copies the gf180mcu ring's vendor GDS" and "wafer.space 1x1 die" (both modes).
+
+### Q-TAPEOUT-302: The default IHP ring once the PCell differs (cell, die, labels, wrap offset)
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option; behaviours Q-TAPEOUT-13's conditional branch left open). Raised by `m13-tapeout-sealring` round 3 (IHP, task 6.4).
+- Finding: Q-TAPEOUT-13's Verified line makes the PCell geometry the default IHP ring, with `-magic` for the assembly. It does not say what the size arguments of `sealring generate ihp-sg13g2 W [H] [-separation E]` mean for the PCell (which takes the die), how the ring cell is named and written (the PCell has no Magic layers for EdgeSeal's boundary purpose or the labels), what its `PDK version` label says, or where `sealring wrap` puts the chip.
+- Options:
+  - (a) Keep W, H and E as the padframe: the PCell die is W + 82.2 µm + 2·E by H + 82.2 µm + 2·E, so its metal coincides with the assembly's (the alignment TAPEOUT-SEAL-07 measures); the ring is the PCell's flat geometry as Hefesto's own GDS behind a GDS-backed vendor view named `sealring` (as LibreLane's script names the cell; no `sealring_top` wrapper), with the PCell's two labels, the version label as the PCell writes it for a PDK installed without git (ciel): `PDK version: Unknown (Not a Git repo or Git not installed)`; recognition knows `sealring` and `sealring_complete` for ihp-sg13g2; `sealring wrap` puts the chip at 41.1 µm + E; the same in both magic-compat modes.
+  - (b) Make the arguments the die for the PCell and the padframe for `-magic`.
+- Recommendation: (a). One meaning of the arguments for both rings, the PCell's geometry reproduced exactly (zero XOR, labels included), and the vendor view writes what the PCell writes without inventing Magic layers.
+- Implemented: (a) (`src/core/src/tapeout/sealring/ihp/pcell_geometry.cpp`; `place::generate_ring`, `ring_cell_band_nm`, `inner_offset_nm`; the recipe's top cell `sealring`).
+- Resolution: approved 2026-12-17 with (a): "IHP seal ring assembly" amended (default ring and scenario "Default IHP ring is the PCell"); tests `tests/unit/tapeout/sealring/ihp/pcell_test.cpp` ("the IHP PCell ring follows sealring_code.py", "the IHP PCell labels", "the default IHP ring is the PCell, -magic the assembly", both modes) and `place/wrap_test.cpp` "wrap an IHP chip at the padframe corner". TAPEOUT-SEAL-07 deviations: the hierarchy outputs (`sealring_top` is the script's wrapper), the KLayout-only XOR reports and the assembly outputs Hefesto's replay does not write.
+
+### Q-TAPEOUT-303: The console of a reference ring read with `gds read` (TAPEOUT-SEAL-18)
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-sealring` round 3 (CLEAN, task 12.1).
+- Finding: TAPEOUT-SEAL-18 compares Magic's DRC of a chip sealed with the gf180mcu reference ring, which Magic reads with `gds read ring.gds`, with Hefesto's DRC of the chip sealed with its own generated ring. Magic's console then holds the read's lines (`Warning: Calma reading is not undoable!  I hope that's OK.`, `Library written using GDS-II Release 6.0`, `Library name: LIB`, `Reading "sealring$1".` …) that Hefesto's run, which reads no GDS, does not print. The DRC lines (`drc listall why`, `drc count total`) are the same.
+- Options:
+  - (a) A documented deviation of `stdout.txt` for those read lines only, with the DRC lines compared through a replay check of the case's other outputs; both modes.
+  - (b) Make Hefesto's run read its own ring's GDS too (different structure names, so the lines would still differ).
+- Recommendation: (a). The case is about DRC cleanliness; the read messages belong to the reference's way of getting the ring.
+- Implemented: (a) (`tests/golden/deviations.toml` TAPEOUT-SEAL-18; Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`).
+- Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the deviation names this row.
+
+### Q-TAPEOUT-304: Where the Tapeout menu sits on the menu bar
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-3 integration (2026-12-18, PR #204).
+- Finding: design D10 creates the Hefesto-native "Tapeout" menu "at the end of the bar". The menu bar keeps Hefesto's menus (Magic's wrapper menus, Digital, Agent) before a divider, and the PDK's toolkit menus (Devices 1, Devices 2) after it, so a menu appended at the end lands after the toolkit menus, past the divider. The desktop menu-bar tests caught this on CI run 50347852473 (macos-arm64-latest).
+- Options:
+  - (a) Insert "Tapeout" as the last menu before the divider, after Agent, and move the divider, as the Digital and Agent menus do.
+  - (b) Append it after the toolkit menus.
+- Recommendation: (a). The divider then separates Hefesto's menus from the PDK's, as it does for every other native menu.
+- Implemented: (a) (`src/shell/desktop/src/menu_bar_model.cpp` `add_tapeout_menu_item`).
+- Resolution: approved 2026-12-17 with (a): "Seal Ring dialog" amended with scenario "Tapeout menu before the toolkit menus". Tests: `tests/unit/shell/sealring_dialog_test.cpp` "Tapeout > Seal Ring… creates the Tapeout menu once", and `m4_menu_bar_test.cpp` "the trusted sky130A startup puts its device menus on the menu bar" and "declined sky130A scripts leave the bar without device menus".
+
+<!-- Q-TAPEOUT-310..319: m13-tapeout-fill round 3 -->
+
+### Q-TAPEOUT-310: `fillgen run <layout>`
+- Kind: native-choice
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (SKYFILL, COMMANDS).
+- Finding: the spec's `fillgen run` fills the window's root cell, but `generate_fill.py` and `generate_fill_mag.py` fill a layout file, and the TAPEOUT-FILL golden cases (and `hefesto-cli --fill <layout>`) name one. Reading the file the way the reference reads it is what makes the output equal to the reference's.
+- Options:
+  - (a) `fillgen run [<layout>] [options]`: with a layout, the private sessions read that file as the reference does (`gds read` with `gds rescale false`, or `load` of a `.mag`), the output goes where the reference writes it (`gds/`, `../gds/` or beside the layout, unless `-o`), and the fill is applied to the session's cell named after the file (read into the session first when it is not there); without one, the root cell is filled (Q-TAPEOUT-313). The result is `pass`, or `fail` when a window stays below its minimum (`TAPEOUT-FILLGEN-007`); `fillgen clear` returns the new status. `hefesto-cli --fill <layout>` runs `fillgen run <layout>`.
+  - (b) Root cell only; the golden cases and the CLI read the file into the session first and fill the root cell.
+- Recommendation: (a). The reference's input is a file; (b) would fill a layout re-derived from the session's technology, not the bytes the reference reads.
+- Implemented: (a) (`cmd/fillgen_command.cpp` `layout_top`, `fill_generate`; `cmd/commands.cpp` `cli_fill_words`; `src/cli/app.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Fill and density commands" amended; scenario "Fill a named layout"; tests `tests/unit/tapeout/fill/sky130/flow_test.cpp` "fillgen run fills a layout file as generate_fill_mag.py does", `cmd/commands_test.cpp` "fillgen run checks its options and the session's recipe"; TAPEOUT-FILL-01, -02 and -04 replay.
+
+### Q-TAPEOUT-311: The magicrc step of `generate_fill_mag.py`
+- Kind: magic-difference
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by `m13-tapeout-fill` round 3 (SKYFILL), from TAPEOUT-FILL-04.
+- Finding: `generate_fill_mag.py` runs Magic with `-rcfile <variant>.magicrc`. The sky130 magicrc runs `scalegrid 1 2` before its `tech load`, so the internal grid of the `.mag` flow is half a lambda; without it every fill slot moved (TAPEOUT-FILL-04 differed on every layer). The magicrc's other steps (search paths, device scripts, DRC style, `snap lambda`, overridden by the script's `snap internal`) do not reach the fill.
+- Options:
+  - (a) Both modes: the `.mag` flow's private sessions run `scalegrid 1 2` first, as the magicrc does, and nothing else of it (the device scripts are host mechanics that run Tcl from the PDK).
+  - (b) Source the whole magicrc in the private session.
+- Recommendation: (a). It is the one step that changes the geometry, and (b) would run PDK Tcl in-process for a fill.
+- Implemented: (a) (`sky130/tiled.cpp` `preamble`).
+- Resolution: approved 2026-12-17 with (a): "sky130 tiled fill generation" amended; TAPEOUT-FILL-04 replays (local, 2026-12-17); test `flow_test.cpp` "fillgen run fills a layout file as generate_fill_mag.py does".
+
+### Q-TAPEOUT-312: The seal ring as a fill obstruction
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (FILLCELL).
+- Finding: design D10 says the recognised seal ring's "outer rectangle obstructs every fill layer", but the outer rectangle holds the whole chip; read literally, no fill would be placed inside a sealed chip. The spec says "the seal ring cell area".
+- Options:
+  - (a) The ring's band obstructs every layer: `find_seal_ring`'s outer rectangle less its inner one, as four rectangles; the chip inside is filled.
+  - (b) The outer rectangle.
+- Recommendation: (a), the spec's "seal ring cell area".
+- Implemented: (a) (`obstruct/obstruct.cpp` `ring_band`, `collect_obstructions`; `find_seal_ring` of `tapeout/sealring/place/place.hpp`, read only).
+- Resolution: approved 2026-12-17 with (a): "Fill blockage and protected regions" amended; scenario "Seal ring band"; test `tests/unit/tapeout/fill/obstruct/obstruct_test.cpp` "Seal ring band".
+
+### Q-TAPEOUT-313: Filling the session's layout
+- Kind: native-choice
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (SKYFILL).
+- Finding: `fillgen run` without a layout fills the window's root cell, which may be unsaved, while the sky130 flow reads a file in a session of its own. There is also no project folder in the session for the spec's `<project>/.hefesto/cache/tapeout-fill/`.
+- Options:
+  - (a) The root cell and the cells it uses (the fill cell left out) are written as `.mag` text into the flow's tile store and read as `generate_fill_mag.py` reads a saved layout (the session's technology, Q-TAPEOUT-311); the output goes where the reference would write it for the top cell's file (else the working folder). The project folder of the cache is the layout's folder (the top cell's file's folder, else the working folder).
+  - (b) Require a saved layout and read its file.
+- Recommendation: (a). An unsaved edit is filled as the user sees it, and the files never leave the store unless spilled.
+- Implemented: (a) (`sky130/export.cpp` `export_hierarchy`, `sky130/tiled.cpp` `cache_folder`).
+- Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; test `flow_test.cpp` "The session's layout is filled as a saved one" (equal to the file form's output).
+
+### Q-TAPEOUT-314: Fill shapes over a protected region
+- Kind: native-choice
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-fill` round 3 (FILLCELL, SKYFILL, GFFILL).
+- Finding: the reference flows have no "no fill over" instance, seal ring or reserved region; their styles only see blockage layers. Hefesto has to keep fill off those regions after the style has made it.
+- Options:
+  - (a) Remove every fill shape whose box overlaps a region (touching is not overlap): from the sky130 tile streams before the assembly, from the painted plan before `apply()`. Shapes are never clipped, so no piece below the style's minimum size appears; the fill elsewhere stays the reference's.
+  - (b) Clip the shapes to the region's outside.
+  - (c) Paint the recipe's blockage layer over the region before the style runs.
+- Recommendation: (a). (b) makes slivers below the fill rules; (c) needs a blockage type every PDK style reads (sky130's GDS style has one per layer and none for li).
+- Implemented: (a) (`sky130/stream_edit.cpp` `drop_obstructed`; `paint/painted.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Fill blockage and protected regions" amended; scenario "Fill shape across a protected edge"; tests `sky130/tiled_test.cpp` "Obstructed fill elements leave the tile stream", `flow_test.cpp` "Analog block protected", `paint/painted_test.cpp` "No painted fill over a "no fill over" use"; TAPEOUT-FILL-08 (equal to the reference outside the instance box, nothing inside; `tests/golden/deviations.toml` names Q-TAPEOUT-49).
+
+### Q-TAPEOUT-315: Undo of HEFESTO_FILL_DIGEST with magic-compat ON
+- Kind: magic-difference
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: magic-compat ON copies the reference, OFF does the intended thing; no row covered it). Raised by `m13-tapeout-fill` round 3 (FILLCELL).
+- Finding: the undo recorder records property changes only with magic-compat OFF (D-10, Magic records none), but "Fill staleness" requires that undoing a fill regeneration restores the previous `HEFESTO_FILL_DIGEST`. Magic has no fill command, so nothing of the reference is copied by leaving it out.
+- Options:
+  - (a) `apply()` and `fillgen clear` record the property change as their own undo event in both modes, with the cell creation and deletion events of the same step.
+  - (b) Record it only with magic-compat OFF.
+- Recommendation: (a). Otherwise an undone regeneration leaves the new digest on the old fill and the status is wrong.
+- Implemented: (a) (`cell/apply.cpp` `DigestEvent`).
+- Resolution: approved 2026-12-17 with (a): "Fill staleness" amended; scenario "Undo restores the digest"; tests `tests/unit/tapeout/fill/cell/apply_test.cpp` "Edit after fill, then regenerate and undo (magic-compat ON)" and "(magic-compat OFF)".
+
+### Q-TAPEOUT-316: Worker sessions of the sky130 fill
+- Kind: input-limit
+- Status: approved 2026-12-17 (user's standing rule for crafted-input resource limits in both modes: the recommended values). Raised by `m13-tapeout-fill` round 3 (SKYFILL).
+- Finding: each worker of the tiled fill is a private session that reads the whole input layout; with one worker per hardware thread (design D13) a large chip on a many-core host would hold the layout that many times.
+- Options:
+  - (a) At most 8 worker sessions (and never more than the tiles), `threads` still lowering it; the output is the same for any count.
+  - (b) One per hardware thread.
+- Recommendation: (a). Past 8 the tile writes no longer scale on the M3 Pro, and memory stays bounded.
+- Implemented: (a) (`sky130/tiled.cpp` `kMaxWorkers`, `worker_count`).
+- Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; test `flow_test.cpp` "Tile results do not depend on the thread count".
+
+<!-- Q-TAPEOUT-320..329: m13-tapeout-signoff round 3 -->
+
+### Q-TAPEOUT-320: How the checklist reads the shuttle change's program profiles
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
+- Finding: the shuttle change's program profile model and reader (`hefesto/tapeout/shuttle/profile/`) are on main, so Q-TAPEOUT-27 and -65 call for the checklist to read program profiles through them and retire its interim reader. The program format names checks by the program's own ids (`boundary-check`, `layer-check`, `klayout-feol`), gives severity as `error`/`warning`, decks as `klayout {deck, variables[]}`, layers as `{name, layer, datatype}`, top rules with several literal names and seal ring/fill cell patterns as lists, and lacks the checklist's optional fields (grid, informational categories, seal ring marker and cells, pin template, cell-name rules, a check's title and category). The generic profiles use those optional fields.
+- Options:
+  - (a) Read a program profile (a built-in id or alias of `shuttle::embedded_profiles`, or a file whose root has `package` and whose checks are not in the checklist's format) with `shuttle::read_profile` and map it with `from_program_profile`: the program check ids of a fixed table become the checklist's stable ids, a check with a deck becomes `klayout:<id>`, `error` is blocking, the waivable flag is the program's, the first literal name and the first seal ring/fill pattern are used, layers are `layer/datatype` when numbered (pin layers by name), optional power pins are left out, `seal-ring`, `fill` and `lvs` are added when required and not listed, a second check for one item is left out, and the checklist's optional fields are read from the members the shuttle reader keeps as unknown. The checklist reader stays for the generic profiles and checklist-format files until the program format carries the optional fields (M13 exit).
+  - (b) Rewrite the generic profiles in the program format now and retire the checklist reader at once.
+  - (c) Keep reading program profiles with the checklist reader.
+- Recommendation: (a). It reads every program profile through the one model of Q-TAPEOUT-27, keeps the generic profiles' optional fields, and leaves the last step (the shuttle format's optional fields) to the M13 exit as Q-TAPEOUT-65 planned.
+- Implemented: (a) (`profile/program.{hpp,cpp}`: `from_program_profile`, `parse_program_profile`, `is_program_profile_text`, `find_builtin_program_profile`, `builtin_program_profile_ids`; `parse_profile` routes program files; `resolve_profile` and `signoff profiles` list the program ids after the generic ones).
+- Resolution: approved 2026-12-17 with (a): "Checklist profiles" gains the scenario "Program profile by id"; tests `tests/unit/tapeout/signoff/profile/program_test.cpp` (every built-in program profile maps and validates; the Tiny Tapeout and wafer.space mappings; a program file with the optional fields; refusals) and the TAPEOUT-SIGNOFF-04 and -15 replays in `tests/unit/tapeout/signoff/cli/signoff_cli_test.cpp`. Native: no magic-compat mode is read.
+
+### Q-TAPEOUT-321: The result an item shows when waivers cover all its failures
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (REPORT, 12.2).
+- Finding: "Checklist model" lists `waived` as a result and TAPEOUT-SIGNOFF-15's oracle expects `waived` after a marker waiver, but `results.json` and `results.md` showed `fail` with a `waived` flag; the reports did not show lapsed waivers at all ("Waiver store": "shown as lapsed in every report").
+- Options:
+  - (a) The reports show `waived` for a failing or warning item of a waivable item whose failures the waivers cover (`results.json` `result`, the `results.md` table; `results.xml` already passes it with a `waived` property), and keep what the run found as `evaluated_result`, which the reader takes back so that a later `signoff unwaive` restores the failure; every item lists its waivers with their state (`active`, `lapsed`) in `results.json`, `results.md` gains a Waivers table and `results.xml` a `lapsed_waivers` property.
+  - (b) Keep `fail` with the flag.
+- Recommendation: (a). It is the model's result and the case's oracle, and the stored runs stay re-evaluable.
+- Implemented: (a) (`report/results_json.cpp`, `report/results_text.cpp` `reported_result`; `waivers/waivers.cpp` `WaiverEvaluation::items`).
+- Resolution: approved 2026-12-17 with (a): "Waiver store" gains the scenario "Lapsed waiver in the reports"; tests `tests/unit/tapeout/signoff/waivers/waivers_test.cpp` "reports list lapsed waivers as well as covered ones", "an item covered by waivers reads waived in the reports and reads back as evaluated". Native.
+
+### Q-TAPEOUT-322: The seal ring provider over `find_seal_ring`
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
+- Finding: `tapeout::sealring::place::find_seal_ring` (on main) recognises a recipe top cell placed by the top cell on a loaded layout and gives its outer and inner rectangles, but not the gf180mcu `GUARD_RING_MK` 167/5 marker or the profile's own cell names, which the record-based rule of Q-TAPEOUT-42/-64 recognises.
+- Options:
+  - (a) `SealRingQueryProvider` asks `find_seal_ring` on the sign-off session's read-back (opened only when the profile requires a seal ring); a ring it finds passes with its recipe and instance (the "seal ring found" note TAPEOUT-SIGNOFF-143) and the outer and inner rectangles as markers; otherwise, and without a session, the record rule decides, so the provider never recognises less than the fallback. Registered by `signoff run` and `hefesto-cli --signoff`.
+  - (b) The provider decides alone (the 167/5 marker and profile cells would fail).
+- Recommendation: (a).
+- Implemented: (a) (`providers/tapeout_providers.cpp`).
+- Resolution: approved 2026-12-17 with (a): "Density, fill and seal ring items" gains the scenario "Seal ring found by the seal ring query"; tests `tests/unit/tapeout/signoff/session/engine_test.cpp` "the seal ring adapter finds a recipe ring with find_seal_ring on the read-back", "the seal ring adapter falls back to the records without a session or a recipe ring". Native.
+
+### Q-TAPEOUT-323: The density provider over the fill change's density check
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (INTEGRATION 18.1).
+- Finding: `tapeout::fill::check` (on main) runs a density rule set on a loaded layout; the checklist's density item was `not-run` without a provider. A layout under the 700 um density grid of sky130 stops the check (TAPEOUT-DENSITY-001): with magic-compat OFF before measuring, ON after measuring the tiles, with the note in the report (Q-TAPEOUT-247).
+- Options:
+  - (a) `DensityCheckProvider` runs the PDK's default rule set (`fill::default_rule_set` of the catalog with the pinned PDK's pack) on the read-back: `pass` when the report passes, else the item's failure result, one TAPEOUT-DENSITY-005 message and the failing windows (markers) per failing rule, the report's notes kept; the density reports of Q-TAPEOUT-50 are written into the item's evidence folder. No rule set, no session, a stopped check, or a too-small layout make the item `not-run` with the reason under the density check's own code (TAPEOUT-DENSITY-001, -011, ...) in both modes. Registered by `signoff run` and `hefesto-cli --signoff`.
+  - (b) Leave the density item `not-run` until the fill change registers its own provider.
+- Recommendation: (a). The item gives the check's verdict wherever the check can run.
+- Implemented: (a) (`providers/tapeout_providers.cpp` `DensityCheckProvider`, `density_item_outcome`).
+- Resolution: approved 2026-12-17 with (a): "Density, fill and seal ring items" gains the scenario "Density by the density check"; tests `tests/unit/tapeout/signoff/session/engine_test.cpp` "the density adapter runs the PDK's rule set and reports why it could not" (both modes), "the density outcome fails on a failing blocking rule and lists its windows". "Density provider missing" still holds for a run without the provider (a host that does not register it).
+
+### Q-TAPEOUT-324: How Window > Sign-off and the DRC panel's Sign-off row open the panel
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (SHELL, 16.2).
+- Finding: design D15 says every panel action goes through the `signoff` command, but opening the panel had no command, and the menu and the DRC row would need hooks in the main window.
+- Options:
+  - (a) A tenth subcommand, `signoff panel`, opens the host's Sign-off panel through `SignoffHost::open_panel`; hosts without a panel (hefesto-cli, headless scripts) answer PLATFORM-UNSUPPORTED-001. Window > Sign-off runs it as its menu script and the DRC row runs it through the console.
+  - (b) A desktop-only menu word intercepted by the main window.
+- Recommendation: (a). The console logs the action, scripts can open the panel, and the menu and the row need no main-window hook.
+- Implemented: (a) (`cmd/command.cpp` `panel_sub`; `src/shell/desktop/src/signoff_menu.*`, `drc_panel.cpp` Sign-off row, `signoff_tool_runner.hpp` `DesktopSignoffHost::set_open_panel`).
+- Resolution: approved 2026-12-17 with (a): "Sign-off command and headless mode" lists `panel`; "Sign-off panel" gains the scenario "Open the panel from the menu"; tests `tests/unit/tapeout/signoff/cmd/command_test.cpp` "signoff panel opens the host's Sign-off panel or says the host has none" (both modes), `tests/unit/shell/signoff_shell_test.cpp` "Window > Sign-off opens the panel through signoff panel".
+
+### Q-TAPEOUT-325: TAPEOUT-SIGNOFF-15's DRC marker that Magic does not report
+- Kind: divergence
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (12.2 replay).
+- Finding: TAPEOUT-SIGNOFF-15's hand oracle expects one Magic DRC marker on a 0.10 um met1 strap at x = 20 um. Magic does not report a strap at that place: the captured Magic report of TAPEOUT-SIGNOFF-09 (the same tile with straps at 20, 30 and 40 um) lists only the straps at 30 and 40 um, and Hefesto's Magic DRC, which replays that report byte for byte, finds no error on -15's file either (also with the strap alone at 30 um). The case cannot reach its `waived` and `lapsed` states as authored.
+- Options:
+  - (a) Keep Magic's behaviour (Hefesto copies it in both modes, as -09 shows); the replay runs the waiver steps on -09's tile (all three straps; both markers waived, then all moved by 5 nm) and checks the case's own file for the DRC verdict and the Tiny Tapeout refusal; GOLDEN regenerates -15 with -09's straps in `signoff_cases.py`.
+  - (b) Change the oracle to `pass` and drop the waiver steps.
+- Recommendation: (a). The waiver lapse stays tested end to end through the real Magic DRC item.
+- Implemented: (a) in the replay test; the case regeneration is GOLDEN's (open item).
+- Resolution: approved 2026-12-17 with (a): test `tests/unit/tapeout/signoff/cli/signoff_cli_test.cpp` "TAPEOUT-SIGNOFF-15 replay: a waiver lapses and a Tiny Tapeout boundary waiver is refused".
+
+### Q-TAPEOUT-326: The Sign-off panel as a secondary window until the main-window wiring
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (SHELL, 16.2).
+- Finding: "Sign-off panel" asks for a dockable panel; docking goes through the main window's panel host, which this workstream does not own, and the main window must construct the panel and call its per-frame sync.
+- Options:
+  - (a) The panel opens as a secondary window (as the Digital menu's screens) built from the raven_ui wrappers over the toolkit-free `SignoffPanelSession`; the main window constructs it, syncs it each frame and tears it down (an INTEGRATION edit of `main_window.hpp` and `m4_window.cpp`, listed in the round's open items); docking into the side panels follows in round 4.
+  - (b) Wait for the main-window edits before building the panel.
+- Recommendation: (a).
+- Implemented: (a) (`src/shell/desktop/src/signoff_panel.{hpp,cpp}`).
+- Resolution: approved 2026-12-17 with (a); "Sign-off panel" stays as written (dockable at the exit, 18.3).
+
+### Q-TAPEOUT-327: Device-class pin lists in the LVS JSON file
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-signoff` round 3 (10.2, the TAPEOUT-SIGNOFF-14 replay).
+- Finding: netgen's `-json` file, and Hefesto's `lvs -json`, which writes the same format, start with one object per device class holding only its `pins` comparison (`{"pins": [["1","2","3","4"], ["1","2","3","4"]]}`), then the circuit pairs. The checklist's reader required a `name` pair in every object and refused such a file (TAPEOUT-SIGNOFF-404), so the LVS item of a real run was `not-run`.
+- Options:
+  - (a) An object with only `pins` carries no pair: equal pins are skipped; unequal pins are a problem of the run ("(device pins): pins differ"), so the item fails. Any other object without a `name` pair is still refused.
+  - (b) Skip every object without a name.
+- Recommendation: (a). It reads the reference format and still fails a run whose device pins differ.
+- Implemented: (a) (`providers/providers.cpp` `read_lvs_json`, `pins_only`).
+- Resolution: approved 2026-12-17 with (a): "LVS item" gains the scenario "LVS file with device pin lists"; test `tests/unit/tapeout/signoff/providers/providers_test.cpp` "TAPEOUT-SIGNOFF-14 replay: the LVS JSON of netgen and of lvs give the one mismatching pair" (fails without the fix). Native.
+
+<!-- Q-TAPEOUT-330..339: m13-tapeout-shuttle round 3 -->
+
+### Q-TAPEOUT-330: Program checks run as sign-off checklist items
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.1).
+- Finding: the shuttle profiles name each check by the program's id (`pin-check`, `check-size`, `topcell-check`, `klayout-feol`), while the sign-off checklist (`m13-tapeout-signoff`) evaluates items by its own stable ids (`pins`, `boundary`, `top-cell`, `klayout:<deck>`) and reports results the shuttle model has no word for (`warning`, `not-applicable`). The SignoffPort adapter needs a rule for both.
+- Options:
+  - (a) A check with a KLayout deck runs as `klayout:<id>`; a check whose id is a checklist id keeps it; a fixed table maps the program's structural ids to the checklist item with the same semantics (`topcell-check`/`check-top-level` -> `top-cell`, `boundary-check`/`check-size` -> `boundary`, `layer-check` -> `layers`, `cell-name-check`/`illegal-cellname-check` -> `cell-names`, `pin-check` -> `pins`, `power-pin-check` -> `power-pins`, `zero-area-polygons` -> `zero-area`, `seal-ring-present` -> `seal-ring`, `fillers-included` -> `fill`, `klayout-offgrid` without a deck -> `off-grid`); any other check keeps its id and is `not-run`. `warning` and `not-applicable` are `pass` with a message; `ready` is the checklist's own readiness of a complete run. Both modes.
+  - (b) Only exact ids; every program-named check stays `not-run`.
+- Recommendation: (a). The structural checks Hefesto evaluates natively then show their real result under the program's name, as "Reproduced program prechecks" asks; the program's CI still runs its own check.
+- Implemented: (a) (`tapeout/shuttle/ports/signoff_adapter.cpp` `checklist_item_id`, `to_checklist_profile`, `ChecklistSignoffPort`).
+- Resolution: approved 2026-12-17 with (a): scenario "Checklist items under the program's names" in "Reproduced program prechecks"; tests `tests/unit/tapeout/shuttle/ports/adapters_test.cpp` "program check ids run as checklist items", "every built-in profile is a valid checklist profile", "the checklist adapter runs the checklist on the written GDS" and "the checklist adapter reports a failing structural check" (both modes).
+
+### Q-TAPEOUT-331: Where shuttle export's sign-off run folder goes
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.1).
+- Finding: the checklist writes a run folder (reports, evidence) under an output base. Inside the package folder it would be shipped to the program and read by its precheck; the port request carried no base.
+- Options:
+  - (a) `SignoffRequest::report_base` (additive): `<project>/signoff` (the checklist's own default folder) when the export has a project, else `<folder>.signoff` beside the package folder; never inside the package. Both modes.
+  - (b) A temporary folder, removed after the export.
+- Recommendation: (a). The reports stay with the project, where `signoff status` and the Checks step find them.
+- Implemented: (a) (`package/export.cpp` `signoff_base`, `ports/signoff_port.hpp`).
+- Resolution: approved 2026-12-17 with (a): scenario "Sign-off reports outside the package" in "Submission readiness summary"; tests `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle export writes the package and returns its summary" and `adapters_test.cpp` "the checklist adapter runs the checklist on the written GDS" (both modes).
+
+### Q-TAPEOUT-332: Port adapters on main and existing seal-ring and fill cells
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.1).
+- Finding: on origin/main the sign-off run API (`tapeout/signoff/run`) and the seal-ring placement (`tapeout/sealring/place::seal_into`) are available; the native gf180mcu ring generator still answers CORE-NOTIMPL-011 (m13-tapeout-sealring task 7.1) and the fill generation lands in parallel this round. With an available seal-ring port, assembly placed a second ring around a design that already holds one.
+- Options:
+  - (a) The sign-off checklist adapter is the default sign-off port (CLI and command); the seal-ring adapter serves the command's session where the technology's ring generator runs (sky130 and ihp-sg13g2 with the PDK's `libs.tech/magic`), and is unavailable for gf180mcu until its generator lands; FillPort stays the stub, which can never make a package ready. A cell matching the profile's `seal_ring_cell` or `fill_cell` patterns passes its step even when the port is available. Both modes.
+  - (b) Keep every stub until all three adapters can land together.
+- Recommendation: (a). Packages get real sign-off results and generated rings now; the existing-cell rule keeps a user's own ring.
+- Implemented: (a) (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp` `plan_steps`).
+- Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session's seal-ring port is available" (round-3 integration: the native gf180mcu generator landed, so the gf180mcu port is available as (a) says), `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs".
+
+### Q-TAPEOUT-333: File > "Export for Shuttle…" before the wizard window is wired
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (SHELL, tasks 10.2, 10.3).
+- Finding: the wizard's view model landed (task 10.2), but the main window's menu dispatch (`m4_window.cpp`, outside this change's files) does not open a wizard window yet, and a menu item's script that the window does not handle runs as Tcl.
+- Options:
+  - (a) Add the item after "Export Image…" with the script `hefesto::export_shuttle`, shown disabled with a tooltip ("the wizard window is not wired in this build; use the shuttle command") until the dispatch opens the wizard; `add_export_shuttle_item(view, true)` enables it then.
+  - (b) Leave the item out until the window lands.
+  - (c) Add it enabled (its sentinel would run as an unknown Tcl command).
+- Recommendation: (a). The menu shows where the feature lives without running anything wrong.
+- Implemented: (a) (`src/shell/desktop/src/shuttle_wizard_model.cpp` `add_export_shuttle_item`, one call in `menu_bar_model.cpp`).
+- Resolution: approved 2026-12-17 with (a): scenario "Menu entry before the wizard window" in "Export for Shuttle wizard"; test `tests/unit/shell/shuttle_wizard_model_test.cpp` "File > Export for Shuttle… follows Export Image…". No magic-compat difference (a native menu).
+
+### Q-TAPEOUT-334: Types of `shuttle metadata set` values in `info.yaml`
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (SHELL, task 10.2; found by the wizard's metadata form).
+- Finding: `shuttle metadata <profile> <folder> set project.uses_vapwr true` wrote `uses_vapwr: "true"`, a string. PyYAML (and so tt-support-tools) and `tt::validate` read it as a string, not a boolean, so the VAPWR rule never fired; integers such as `analog_pins` had the same problem.
+- Options:
+  - (a) `yaml::typed_scalar`: a value replacing a quoted scalar stays a string; otherwise `true`/`false` are written as plain booleans and a decimal integer (optional `-`, at most 18 digits) as a plain integer; anything else a double-quoted string. Both modes.
+  - (b) A type argument on `shuttle metadata set`.
+- Recommendation: (a). It writes what a person editing the file would, keeps quoted fields quoted, and needs no new argument.
+- Implemented: (a) (`meta/yaml/document.cpp` `typed_scalar`; `cmd/commands.cpp` `yaml_set`; the wizard's metadata form).
+- Resolution: approved 2026-12-17 with (a): scenario "Typed metadata values" in "Tiny Tapeout metadata"; regression test `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle metadata set keeps booleans and integers plain" (both modes).
+
+### Q-TAPEOUT-335: What the weekly shuttle-drift job reports
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (INTEGRATION, task 11.3).
+- Finding: Q-TAPEOUT-21 asks for an informative weekly job; it does not say which facts it compares, whether a change fails it, or how a change to the job itself is checked.
+- Options:
+  - (a) `tools/golden/shuttle_drift.py` reads tt-support-tools, cf-precheck, gf180mcu-precheck and Open-Silicon-MPW at their heads (blob-less clones; files read as data, no program code run) and compares with the `[program_tools.*]` pins: tile tables, pin-template names, the precheck check list and `yaml_version` (tt-support-tools), `ALL_CHECKS` (cf-precheck), `precheck.py` (gf180mcu-precheck), the IP categories, the `info.json` keys and the TRL templates (Open-Silicon-MPW), plus the changed files under those paths. A change never fails the job; an unreadable repository does. Weekly, on dispatch, and on a push that changes the job or its script.
+  - (b) Fail the job on any change.
+- Recommendation: (a). Drift is work for the re-verification of task 13.1, not a broken build.
+- Implemented: (a) (`.github/workflows/shuttle-drift.yml`, `tools/golden/shuttle_drift.py`).
+- Resolution: approved 2026-12-17 with (a): scenario "Weekly drift report" in "Program sources and verification"; runs 50028713145 (push) and 50029804021 (dispatch). The first report lists the tt-support-tools precheck check list as changed (19 -> 24 entries at head a329b99e), for task 13.1.
+
+### Q-TAPEOUT-336: Catalog profile source without a `programs` index
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PROFILE, task 11.2).
+- Finding: Q-TAPEOUT-22 plans `CatalogProfileSource` "once the catalog has a `programs` index". On origin/main the PDK catalog (`hefesto/pdk/`) has no `programs` field or index.
+- Options:
+  - (a) Record the catalog source as a later item: the registry keeps `ProfileOrigin::catalog` and its precedence (project > catalog > built-in); the adapter is written with the catalog change that adds the additive optional `programs` field, with a signed-catalog fixture.
+  - (b) Add the `programs` field to the catalog in this change.
+- Recommendation: (a). The catalog schema belongs to the PDK capability; adding a field from this change would edit another capability's files.
+- Implemented: (a) (no code; task 11.2 left open with this row).
+- Resolution: approved 2026-12-17 with (a): no behaviour change, so no scenario or test; open item for the PDK catalog owner.
+
+### Q-TAPEOUT-337: Where gf180mcu-precheck runs in the capture image
+- Kind: platform
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (GOLDEN, task 8.6).
+- Finding: gf180mcu-precheck @ `9b4e7dab` imports LibreLane (`from librelane.flows ...`) and runs its steps; a Python virtual environment as in Q-TAPEOUT-101 cannot hold it, while LibreLane is already pinned for the digital fixtures (`pins.toml` `[tools.librelane]`, run as its official image).
+- Options:
+  - (a) Run gf180mcu-precheck inside the pinned LibreLane image in the shuttle-validate job (a later round, with the wafer.space captures of TAPEOUT-SHUTTLE-11 and -12); until then its verdicts are `not-run` with the reason.
+  - (b) Install LibreLane into the capture image.
+- Recommendation: (a). One LibreLane pin and image serve both changes, and the capture image stays small.
+- Implemented: not yet (later round); `shuttle_validate.py` reports `not-run` for `waferspace`.
+- Resolution: approved 2026-12-17 with (a); no Hefesto behaviour changes, so no scenario or test.
+
+### Q-TAPEOUT-338: Peak-memory reference of the ChipFoundry export workload
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PERF, task 12.1).
+- Finding: design D15 sets the ChipFoundry wrapper export's peak RSS at most 1.2 × that of `gds write` alone. The package also holds the LEF and DEF of the top, and those writers flatten a 500 000-rectangle top: on this Mac (debug build) `gds write` alone peaked at 128 MB, the three writes in one session at 272 MB and the export at 309 MB. No export that writes the required LEF and DEF can meet the D15 figure.
+- Options:
+  - (a) Compare the export's peak RSS with that of `gds write`, `lef write` and `def write` of the same top in one session, at most 1.2 ×; report the ratio to `gds write` alone for information.
+  - (b) Keep the D15 figure and leave the gate failing.
+- Recommendation: (a). It bounds what the export adds over the views it must write, which is what D15 means to catch.
+- Implemented: (a) (`bench/shuttle/shuttle_gate.py` `rss_check`; `hefesto-performance` "Shuttle export throughput").
+- Resolution: approved 2026-12-17 with (a): the requirement text and scenario "Wrapper export memory" of `hefesto-performance` say so; test `bench/shuttle/tests/test_shuttle_bench.py` "test_rss_above_1_2_times_the_views_fails".
+
+### Q-TAPEOUT-339: What the shuttle export's instruction gate counts
+- Kind: ambiguity
+- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PERF, task 12.1), 2026-12-18.
+- Finding: design D15 sets the Tiny Tapeout tile target "with the stub sign-off port"; the `hefesto-performance` text says "with the build's default ports". Since round 3 the default sign-off port is the checklist adapter (Q-TAPEOUT-332), whose run (m13-tapeout-signoff's code) cost 283 M instructions on the runner against 515 M for the tile's views (perf run 50245591219). Without it (runs 50279194556, 50285976396) the tile export is 1.41 × the views and the ChipFoundry wrapper 1.18 ×. Most of the rest is the manifest hash: `pdk::Sha256` takes about 70 instructions per byte (hash workload, run 50285976396), so hashing the 19.6 MB of the wrapper's LEF and DEF alone adds 14 % to its views; the tile adds about 150 M for hashing and 45 M for the validation scan of its GDS.
+- Options:
+  - (a) Count the export as D15 states it, with the stub sign-off port: callgrind leaves out the checklist adapter's `run` (`--toggle-collect`). The 1.10 × ratio is kept and still counts the manifest hash and the validation scan. The gate fails until `pdk::Sha256` is accelerated (a full-block fast path and SHA-NI / ARMv8 SHA-2 instructions with the portable code as fallback; outside this change, an open item for the `pdk` area) and the tile's remaining overhead is measured again; no baseline is recorded before the ratios are met.
+  - (b) Count the checklist run as well (the "default ports" text) and keep 1.10 ×.
+  - (c) Raise the ratios to what the current code measures (1.45 × and 1.20 ×).
+- Recommendation: (a). The gate bounds what the shuttle export adds to the views it must write; the checklist run is the sign-off change's cost and its own requirement covers it. (c) would weaken a target that the measurements show is reachable once the hash is fast, and recording a baseline now would replace the ratio with today's numbers.
+- Implemented: (a) (`bench/shuttle/shuttle_bench.py` `SIGNOFF_TOGGLE`; `shuttle_gate.py` fails a workload with no instruction count; `hefesto-performance` "Shuttle export throughput" says the stub sign-off port). In this round: the layout hashed once (the sign-off request reuses the manifest hash), package files read in one read, the validation scan reads 1 MiB blocks (tile: 746 M to 724 M; hash workload 88 to 72 instructions per byte).
+- Resolution: approved 2026-12-17 with (a): the requirement text and scenario "Tile export against the views" of `hefesto-performance` name the stub sign-off port; tests `bench/shuttle/tests/test_shuttle_bench.py` "test_signoff_toggle_keeps_collection_on" and "test_views_counted_as_nothing_fails". Both modes (the bench measures the default mode; magic-compat does not change the export path).

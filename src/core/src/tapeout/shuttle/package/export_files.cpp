@@ -10,8 +10,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <fstream>
-#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -20,6 +18,7 @@
 #include "hefesto/tapeout/shuttle/meta/tinytapeout/info_yaml.hpp"
 #include "hefesto/tapeout/shuttle/meta/yaml/yaml.hpp"
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/read.hpp"
 #include "hefesto/tapeout/shuttle/package/templates.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/validate.hpp"
 #include "hefesto/tapeout/shuttle/package/views/layout.hpp"
@@ -44,11 +43,7 @@ std::optional<std::string> read_regular(const fs::path& path) {
   if (path.empty() || !fs::is_regular_file(fs::symlink_status(path, ec)) || fs::file_size(path, ec) > kMaxCopyBytes) {
     return std::nullopt;
   }
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
-    return std::nullopt;
-  }
-  return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  return read_whole_file(path);
 }
 
 bool is_tt(const ProgramProfile& profile) {

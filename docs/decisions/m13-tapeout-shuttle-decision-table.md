@@ -10,6 +10,7 @@ The change `openspec/changes/m13-tapeout-shuttle` (capability `tapeout-shuttle-p
 | Entries raised by the round-1 review fix (Q-TAPEOUT-104 to -108) | 5 |
 | Entries raised by round 2 (Q-TAPEOUT-156 to -164) | 9 |
 | Entries raised by the round-2 review fix (Q-TAPEOUT-245, -246) | 2 |
+| Entries raised by round 3 (Q-TAPEOUT-330 to -339) | 10 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02; the round-2 rows (Q-TAPEOUT-156 to -164) approved 2026-12-06.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-24 under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`. `python3 scripts/check_milestone_readiness.py --milestone M13` reports no `tapeout-shuttle-packages` entry (checked 2026-12-02, round 1).
@@ -112,6 +113,37 @@ Added to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-06; "Packa
 | Built-in program profiles | met5 in a Tiny Tapeout package | Q-TAPEOUT-245 |
 | Built-in program profiles | Forbidden layer without numbers | Q-TAPEOUT-245 |
 | Package input limits | Package GDS over a scan limit | Q-TAPEOUT-246 |
+
+## Rows raised by round 3
+
+All approved 2026-12-17 under the user's standing rule of 2026-12-02 (every proposed decision row is approved with its recommended option); full text in `docs/decisions/open-questions/TAPEOUT.md`.
+
+| Row | Topic | Approved option | Status | Resolution | Implemented by | Spec requirement |
+|---|---|---|---|---|---|---|
+| Q-TAPEOUT-330 | Program checks run as sign-off checklist items | (a) deck items as `klayout:<id>`, checklist ids kept, a table for the program's structural ids, others `not-run`; `warning`/`not-applicable` shown as `pass` with a message | approved 2026-12-17 (standing rule) | Structural checks show their native result under the program's name. Both modes. | R3 INTEGRATION (`ports/signoff_adapter.cpp`, task 11.1) | Reproduced program prechecks |
+| Q-TAPEOUT-331 | Sign-off run folder of an export | (a) `<project>/signoff`, else `<folder>.signoff`; never inside the package | approved 2026-12-17 (standing rule) | `SignoffRequest::report_base` (additive). Both modes. | R3 INTEGRATION (`package/export.cpp`, task 11.1) | Submission readiness summary |
+| Q-TAPEOUT-332 | Port adapters on main; existing seal-ring and fill cells | (a) checklist adapter by default, seal-ring adapter in command sessions where the generator runs (not gf180mcu yet), fill stub; an existing matching cell passes the step even with an available port | approved 2026-12-17 (standing rule) | No second ring around a design that has one. Both modes. | R3 INTEGRATION (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp`, task 11.1) | Final layout assembly |
+| Q-TAPEOUT-333 | File > "Export for Shuttle…" before the wizard window | (a) item after "Export Image…", disabled with a tooltip until the window dispatch opens the wizard | approved 2026-12-17 (standing rule) | The dispatch hook in `m4_window.cpp` is an open item outside this change. | R3 SHELL (task 10.2) | Export for Shuttle wizard |
+| Q-TAPEOUT-334 | Types of `shuttle metadata set` values | (a) `yaml::typed_scalar`: booleans and integers plain unless the replaced value is quoted | approved 2026-12-17 (standing rule) | Regression: `uses_vapwr` was written as a string. Both modes. | R3 META/CMD (`meta/yaml/document.cpp`, `cmd/commands.cpp`) | Tiny Tapeout metadata |
+| Q-TAPEOUT-335 | What the shuttle-drift job reports | (a) the listed facts per program at head against the pins; informative; fails only on an unreadable repository | approved 2026-12-17 (standing rule) | Runs 50028713145 (push) and 50029804021 (dispatch). | R3 INTEGRATION (`.github/workflows/shuttle-drift.yml`, `tools/golden/shuttle_drift.py`, task 11.3) | Program sources and verification |
+| Q-TAPEOUT-336 | Catalog profile source without a `programs` index | (a) a later item; registry keeps the catalog origin and precedence | approved 2026-12-17 (standing rule) | No catalog `programs` index on main; task 11.2 left open. | — | Program profile format |
+| Q-TAPEOUT-337 | Where gf180mcu-precheck runs in the capture image | (a) in the pinned LibreLane image, a later round; `not-run` until then | approved 2026-12-17 (standing rule) | It imports LibreLane; no venv can hold it. | — (task 8.6, later round) | Reproduced program prechecks |
+| Q-TAPEOUT-338 | Peak-memory reference of the ChipFoundry export workload | (a) at most 1.2 × the peak of gds + lef + def write of the same top; `gds write` alone reported | approved 2026-12-17 (standing rule) | D15's figure against `gds write` alone cannot be met by an export that writes the LEF and DEF. | R3 PERF (`bench/shuttle/shuttle_gate.py`, task 12.1) | hefesto-performance: Shuttle export throughput |
+| Q-TAPEOUT-339 | What the shuttle export's instruction gate counts | (a) the stub sign-off port of D15: callgrind leaves out the checklist adapter's run; 1.10 × kept, the manifest hash and validation scan counted; no baseline before the ratios are met | approved 2026-12-17 (standing rule) | The checklist run cost 0.55 × the tile's views; `pdk::Sha256` at about 70 instructions per byte keeps both ratios above 1.10 (1.41 ×, 1.18 ×, run 50285976396) until it is accelerated (open item, `pdk` area). | R3 PERF (`bench/shuttle/shuttle_bench.py`, `shuttle_gate.py`, task 12.1) | hefesto-performance: Shuttle export throughput |
+
+## Spec scenarios added in round 3
+
+Added to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-17. `openspec validate --all --strict` passes.
+
+| Requirement | Scenario | Row |
+|---|---|---|
+| Reproduced program prechecks | Checklist items under the program's names | Q-TAPEOUT-330 |
+| Submission readiness summary | Sign-off reports outside the package | Q-TAPEOUT-331 |
+| Final layout assembly | Existing seal ring with an available port | Q-TAPEOUT-332 |
+| Final layout assembly | Seal ring generated in the session | Q-TAPEOUT-332 |
+| Export for Shuttle wizard | Menu entry before the wizard window | Q-TAPEOUT-333 |
+| Tiny Tapeout metadata | Typed metadata values | Q-TAPEOUT-334 |
+| Program sources and verification | Weekly drift report | Q-TAPEOUT-335 |
 
 ## Personal items (pending; never marked approved here)
 
