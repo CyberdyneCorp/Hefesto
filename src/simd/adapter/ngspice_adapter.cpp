@@ -415,7 +415,12 @@ void send_vector(const std::string& full_name, ComplexSplit& split, void* user, 
   ngSpice_UnlockRealloc();
 }
 
-// The current plot's vector names, copied ("const" has none of the job's).
+// The current plot's vector names, copied ("const" has none of the job's),
+// in the order the analysis created them: the scale first, as ngspice's raw
+// files list it ("Final vector retrieval"). ngSpice_AllVecs walks the plot's
+// list, to which ngspice prepends every new vector (vec_new), so its order is
+// the reverse and its scale comes last; a 1 000-node `tran` was stored as
+// plot "dc1" with `vin#branch` as its scale (PR #190).
 std::vector<std::string> vector_names(std::string& plot) {
   const char* current = ngSpice_CurPlot();
   plot = current != nullptr ? current : "";
@@ -427,6 +432,7 @@ std::vector<std::string> vector_names(std::string& plot) {
   for (std::size_t i = 0; all != nullptr && all[i] != nullptr; ++i) {
     names.emplace_back(all[i]);
   }
+  std::reverse(names.begin(), names.end());
   return names;
 }
 

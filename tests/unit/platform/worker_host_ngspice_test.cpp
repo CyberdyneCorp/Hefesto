@@ -12,6 +12,8 @@
 #include <atomic>
 #include <memory>
 #include <cmath>
+#include <filesystem>
+#include <iterator>
 #include <fstream>
 #include <mutex>
 #include <string>
@@ -19,6 +21,13 @@
 #include <utility>
 #include <vector>
 
+#include "hefesto/cmd/all_commands.hpp"
+#include "hefesto/cmd/dispatcher.hpp"
+#include "hefesto/cmd/registry.hpp"
+#include "hefesto/editor/editor_state.hpp"
+#include "hefesto/platform/services.hpp"
+#include "hefesto/settings/project_settings.hpp"
+#include "hefesto/sim/engine/job_manager.hpp"
 #include "worker_fixture.hpp"
 
 using hefesto::test::Recorder;
@@ -90,6 +99,110 @@ TEST_CASE("Engine adapter boundary: an RC transient runs in the worker and its v
   // tau = 1 us: at 1 us the output has charged to about 1 - 1/e.
   const auto at_1us = std::lower_bound(time->real.begin(), time->real.end(), 1e-6) - time->real.begin();
   CHECK(std::abs(out->real[static_cast<std::size_t>(at_1us)] - 0.632) < 0.02);
+}
+
+// PR #190 regression: ngSpice_AllVecs lists a plot's vectors newest first, so
+// the adapter sent the scale last and a `tran` was stored as plot "dc1" with
+// the source's branch current as its scale. The scale now comes first, in
+// the order of ngspice's own raw files, for every analysis type.
+TEST_CASE("Final vector retrieval: the real adapter sends the scale vector first",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  const TempDir job{"ng-scale"};
+  hefesto::cli::PosixWorkerHost host;
+  Recorder recorder;
+  const auto engine = start(host, real(job), recorder);
+  const std::vector<std::pair<std::string, std::string>> analyses{
+      {".tran 10n 1u", "time"}, {".dc vin 0 1 0.5", "v-sweep"}, {".ac dec 2 1 1meg", "frequency"}};
+  for (const auto& [card, scale] : analyses) {
+    INFO(card);
+    const std::vector<sim::Vector> vectors = hefesto::test::run_job(
+        *engine, recorder, {"* scale", "Vin in 0 dc 0 ac 1", "R1 in out 1k", "C1 out 0 1n", card, ".end"});
+    REQUIRE(vectors.size() == 4);
+    CHECK(vectors.front().name == scale);
+    CHECK(vectors[1].name == "in");
+    CHECK(vectors[2].name == "out");
+    CHECK(vectors.back().name == "vin#branch");
+  }
+}
+
+namespace {
+
+// Makes `folder` the working folder for its lifetime.
+struct WorkingFolder {
+  explicit WorkingFolder(const std::filesystem::path& folder) { std::filesystem::current_path(folder); }
+  WorkingFolder(const WorkingFolder&) = delete;
+  WorkingFolder& operator=(const WorkingFolder&) = delete;
+  ~WorkingFolder() { std::filesystem::current_path(previous); }
+  std::filesystem::path previous = std::filesystem::current_path();
+};
+
+// A `sim` console over the local file system with the real worker pool.
+struct RealConsole {
+  hefesto::platform::PortableServices services;
+  hefesto::settings::ProjectSettings project;
+  hefesto::cmd::ScriptSession script{project};
+  hefesto::cmd::CommandRegistry registry;
+  hefesto::editor::EditorState editor;
+  hefesto::cli::PosixWorkerHost host;
+  std::unique_ptr<hefesto::cmd::Dispatcher> dispatcher;
+
+  RealConsole(const TempDir& folder, bool magic_compat)
+      : services(hefesto::platform::PortableOptions{folder.path(), {}, false, true}) {
+    project.compat.magic_compat = magic_compat;
+    REQUIRE(hefesto::cmd::register_all_commands(registry));
+    dispatcher = std::make_unique<hefesto::cmd::Dispatcher>(registry, services.view(), project, script);
+    dispatcher->set_editor(&editor);
+    sim::JobManagerOptions options;
+    options.make_engine = [this]() {
+      sim::WorkerEngineOptions worker;
+      worker.program = HEFESTO_SIMD;
+      worker.live_data = false;
+      return sim::make_worker_engine(&host, worker);
+    };
+    options.pool = sim::PoolInputs{16, 0, 0, 1};
+    editor.sim.jobs = sim::JobManager(std::move(options));
+    editor.sim.engine = sim::EngineStatus::available;
+  }
+
+  std::string ok(std::vector<std::string> args) {
+    hefesto::cmd::Invocation invocation;
+    invocation.name = "sim";
+    invocation.args = std::move(args);
+    invocation.origin = hefesto::cmd::Origin::script;
+    const auto result = dispatcher->execute(invocation);
+    INFO((result.diagnostics.empty() ? std::string{} : result.diagnostics.front().text));
+    REQUIRE(result.ok());
+    return result.value.to_string();
+  }
+};
+
+}  // namespace
+
+TEST_CASE("Final vector retrieval: a transient job is stored as tran1 with time first, in both compat modes",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const TempDir folder{compat ? "ng-store-compat" : "ng-store-native"};
+    {
+      std::ofstream deck{folder.path() / "rc.cir"};
+      deck << "* rc\nVin in 0 PULSE(0 1 0 1n 1n 1u 2u)\nR1 in out 1k\nC1 out 0 1n\n.tran 10n 2u\n.end\n";
+    }
+    const WorkingFolder inside{folder.path()};  // the deck and the result store are relative to it
+    RealConsole console{folder, compat};
+    console.ok({"testbench", "new", "rc"});
+    console.ok({"dut", "none", "rc.cir"});
+    const std::string id = console.ok({"run", "-wait"});
+    CHECK(console.ok({"plots", id}) == "tran1");
+    CHECK(console.ok({"vectors", id, "tran1"}) == "time v(in) v(out) i(vin)");
+    std::ifstream raw{folder.path() / "sim" / id / "result.raw", std::ios::binary};
+    REQUIRE(raw.good());
+    const std::string text{std::istreambuf_iterator<char>{raw}, std::istreambuf_iterator<char>{}};
+    CHECK(text.find("Plotname: tran1\n") != std::string::npos);
+    CHECK(text.find("Variables:\n\t0\ttime\ttime\n\t1\tv(in)\tvoltage\n") != std::string::npos);
+    std::ifstream json{folder.path() / "sim" / id / "job.json"};
+    const std::string metadata{std::istreambuf_iterator<char>{json}, std::istreambuf_iterator<char>{}};
+    CHECK(metadata.find("\"scale\": \"time\"") != std::string::npos);
+  }
 }
 
 // M9 R10 (sim-bench overhead): the adapter no longer gathers points closer
