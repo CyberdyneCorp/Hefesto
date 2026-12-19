@@ -167,6 +167,12 @@ class TilePlane {
   /// Visits every internal tile (for copy, statistics and tests).
   void for_each_tile(util::FunctionRef<void(const Tile*)> visit) const;
 
+  /// The bounding box of the tiles with a non-space side (a null Rect when
+  /// there is none), from the tiles along the plane's left and right sides
+  /// only, as DBBoundPlane (database/DBtiles.c): its cost grows with the
+  /// horizontal bands of the plane, not with its tiles.
+  [[nodiscard]] Rect nonspace_bounds() const;
+
   /// The split-tile fractures and joins of the operations are appended to
   /// `log` while it is set (Plane::record_splits).
   void set_split_log(std::vector<SplitEdit>* log) noexcept { split_log_ = log; }
