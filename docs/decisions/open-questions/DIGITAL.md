@@ -1115,3 +1115,14 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
 - Recommendation: (2).
 - Status: approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation; raised by m10-digital-flow round 3 perflive)
 - Resolution: option (2); `gates.json` `machines: ["m3pro"]` on spm-import and large-import; `digital_gate.py` reports them as information on the runner.
+
+### Q-DIGITAL-119: Switching a block back from abstract to full
+- Kind: ambiguity
+- Finding: the full representation is built by reading the GDS view (read-only) and annotating it with the LEF view; switching full -> abstract cleared the cell and switching back read the GDS view again. That is the same work as the import's own read, so design D18's row "abstract -> full <= the import time" compared two equal costs (about 10 minutes each for the 200 MiB block on the CI runner) and passed or missed on runner noise (perf.yml 49882193084: 759 s against 712 s; 50294191964: 613 s against 540 s). Block views never change (an update writes a new folder and new hashes), so the cell a second read builds is the cell the first one built.
+- Options:
+  1. Keep re-reading the GDS view and give the row a tolerance.
+  2. Measure both sides with callgrind instruction counts.
+  3. Keep the full representation's cell contents for the session while the block is shown abstract (paint planes, labels, elements, properties, flags, uses with their identifiers) and restore them when switching back, as long as the views (GDS path, GDS and LEF hashes) are unchanged and the subcells the uses place are still the loaded cells of that GDS file; otherwise read the GDS view again.
+- Recommendation: (3). It makes the switch back a restore (about 5 s for 1,000,000 uses, against about 27 s for the import on the same block on an M-series Mac, and about 0.1 s against 8 s for 100,000 uses), so the row keeps its target and statistic and passes by a wide margin; (1) weakens the gate and (2) would take hours under callgrind for a 10-minute read. The cost is memory: while the block is shown abstract the session keeps the full cell contents it held while full was shown (the switch to abstract no longer frees them); they are freed by the switch back, by an update or by closing the project.
+- Status: approved 2026-12-18 (user's standing rule: follow the recommendation; raised by the m10-digital-flow D18 rep-to-full gate fix)
+- Resolution: option (3); `src/core/src/digital/block/rep/held.cpp` (`hold_full`, `restore_full`), `BlockRecord::held_full`; spec scenario "Switching back to full restores the held cell" in `digital-flow-block-import`; tests in `tests/unit/digital/block/rep_test.cpp`. No measurement change: `bench/digital/gates.json` keeps `rep-to-full.seconds <= large-import.seconds`.
