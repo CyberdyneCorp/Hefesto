@@ -94,6 +94,21 @@ class Engine {
   virtual void begin_close() {}
 };
 
+/// Added in M9 R10 (sim-bench, PR #190): the worker's only environment
+/// variable, GLIBC_TUNABLES with this value. A 1 000-node transient keeps
+/// ~40 MB of vectors in ngspice's memory, allocated ~80 KiB at a time on
+/// ngspice's background thread; with 4 KiB pages that is ~10 000 page faults
+/// and a TLB entry per vector page at every time point. One malloc arena
+/// (`arena_max=1`: the background thread allocates from the main heap), a
+/// 64 MiB top pad (the heap grows in large steps) and `hugetlb=1` (glibc
+/// marks each step MADV_HUGEPAGE) put those vectors on transparent huge
+/// pages where the kernel offers them. Only glibc reads it; other C
+/// libraries, macOS included, ignore it. It changes allocation only, never
+/// a result (simulation-engine-embedding: results do not depend on the
+/// environment).
+inline constexpr std::string_view kWorkerMallocTunables =
+    "glibc.malloc.hugetlb=1:glibc.malloc.arena_max=1:glibc.malloc.top_pad=67108864";
+
 /// How to start the worker (passed to WorkerHost as a WorkerSpec).
 struct WorkerEngineOptions {
   std::string program = "hefesto-simd";

@@ -565,6 +565,7 @@ diag::Outcome<std::unique_ptr<Engine>> make(platform::WorkerHost* host, const Wo
   if (!options.live_data) {
     spec.args.emplace_back("--no-live-data");
   }
+  spec.env = {{"GLIBC_TUNABLES", std::string{kWorkerMallocTunables}}};
   spec.job_dir = options.job_dir;
   spec.readonly_roots = options.readonly_roots;
   spec.max_frame_bytes = bounded.max_frame_bytes;

@@ -27,7 +27,8 @@
 // each progress report of `tran` the engine thread sends the points the
 // adapter's stored_vectors reports (a prefix of the final vectors), and after
 // the run only the rest, so most of a large result crosses the pipe while
-// the analysis goes on instead of after it.
+// the analysis goes on instead of after it. The chunks of one send are
+// gathered into whole-frame writes of up to 1 MiB (FrameBatch).
 //
 // Exit statuses: 0 quit or end of input, 3 engine fault, 5 protocol error.
 //
@@ -102,6 +103,7 @@ class Server {
 
   const hefesto_engine_api& api_;
   FrameWriter& out_;
+  FrameBatch batch_;  // the engine thread's vector frames (send_vectors, send_stored_vectors)
   std::chrono::milliseconds heartbeat_;
   bool live_data_;
   hefesto_engine* engine_ = nullptr;

@@ -217,7 +217,7 @@ TEST_CASE("the worker spec carries the program, job directory and read-only root
   CHECK(host.spec_.job_dir == "/jobs/1");
   CHECK(host.spec_.readonly_roots == std::vector<std::string>{"/pdks"});
   CHECK(host.spec_.max_frame_bytes == frames::kMaxFrameBytes);
-  CHECK(host.spec_.env.empty());
+  CHECK(host.spec_.env.size() == 1);  // only the malloc tunables (below)
 }
 
 // M9 R10 (sim-bench): without a live viewer the worker is started with
@@ -233,6 +233,20 @@ TEST_CASE("the worker spec asks for no live data when live_data is off",
   const auto without = sim::worker::make(&quiet, options, {}, {"--heartbeat-ms=100"});
   REQUIRE(without.ok());
   CHECK(quiet.spec_.args == std::vector<std::string>{"--heartbeat-ms=100", "--no-live-data"});
+}
+
+// M9 R10 (sim-bench, PR #190): the worker's environment is exactly the
+// malloc tunables that put ngspice's vectors on huge pages under glibc;
+// nothing of the user's environment.
+TEST_CASE("the worker spec's only environment is the malloc tunables",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  REQUIRE(engine != nullptr);
+  using Env = std::vector<std::pair<std::string, std::string>>;
+  CHECK(host.spec_.env == Env{{"GLIBC_TUNABLES", std::string{sim::kWorkerMallocTunables}}});
+  CHECK(sim::kWorkerMallocTunables.find("glibc.malloc.hugetlb=1") != std::string_view::npos);
+  CHECK(sim::kWorkerMallocTunables.find("glibc.malloc.arena_max=1") != std::string_view::npos);
 }
 
 TEST_CASE("an unsupported host makes the engine unavailable with the platform diagnostic",

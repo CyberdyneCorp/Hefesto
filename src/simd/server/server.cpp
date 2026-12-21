@@ -23,16 +23,20 @@ namespace frames = sim::frames;
 
 namespace {
 
+// The vector frames of one send go through `batch` (flushed by the caller
+// before anything that follows them), so a round of ~500 chunks is a few
+// writes instead of one per chunk (M9 R10, PR #190).
 struct VectorSink {
-  FrameWriter& out;
+  FrameBatch& batch;
   SentVectors& sent;
   std::uint32_t count = 0;
 };
 
-// One chunk of a vector: its frame header, then the values straight from the
-// engine's arrays on a little-endian host (M9 R10 sim-bench: no copy of a
-// ~40 MB 1 000-node result into frame bodies), else an encoded body.
-bool send_chunk(FrameWriter& out, const hefesto_engine_vector& vector, bool complex, std::size_t offset,
+// One chunk of a vector: its frame header, then the values from the engine's
+// arrays on a little-endian host (M9 R10 sim-bench: no ~40 MB frame bodies
+// for a 1 000-node result; the values are gathered into the batch's reused
+// buffer while the engine's arrays are valid), else an encoded body.
+bool send_chunk(FrameBatch& out, const hefesto_engine_vector& vector, bool complex, std::size_t offset,
                 std::size_t count) {
   const std::string_view name = vector.name != nullptr ? vector.name : "";
   const std::string_view type = vector.type != nullptr ? vector.type : "";
@@ -42,16 +46,21 @@ bool send_chunk(FrameWriter& out, const hefesto_engine_vector& vector, bool comp
   if constexpr (std::endian::native == std::endian::little) {
     const std::vector<std::byte> header = frames::encode_vec_header(name, type, complex, vector.length, offset, count);
     const std::array<std::span<const std::byte>, 3> parts{header, std::as_bytes(real), std::as_bytes(imag)};
-    return out.write_parts(parts);
+    return out.add(parts);
   } else {
-    return out.write_body(frames::encode_vec_chunk(name, type, complex, vector.length, offset, real, imag));
+    const std::vector<std::byte> body =
+        frames::encode_vec_chunk(name, type, complex, vector.length, offset, real, imag);
+    const std::array<std::span<const std::byte>, 1> parts{body};
+    return out.add(parts);
   }
 }
 
 // Voids what the run has sent so far (Q-SIM-33).
 void reset_sent(VectorSink& sink, std::string_view plot) {
   if (!sink.sent.values.empty()) {
-    (void)sink.out.write(frames::VectorsReset{});
+    const std::vector<std::byte> body = frames::encode(frames::VectorsReset{});
+    const std::array<std::span<const std::byte>, 1> parts{body};
+    (void)sink.batch.add(parts);  // after the chunks it voids, in order
   }
   sink.sent.values.clear();
   sink.sent.plot = plot;
@@ -79,7 +88,7 @@ void send_vector(void* user, const hefesto_engine_vector* vector) {
   const bool complex = vector->complex != 0 && vector->imag != nullptr;
   do {
     const std::size_t count = std::min(frames::kVectorChunkValues, vector->length - offset);
-    (void)send_chunk(sink.out, *vector, complex, offset, count);
+    (void)send_chunk(sink.batch, *vector, complex, offset, count);
     offset += count;
   } while (offset < vector->length);
   it->second = offset;
@@ -93,7 +102,7 @@ frames::State to_state(int state) {
 }  // namespace
 
 Server::Server(const hefesto_engine_api& api, FrameWriter& out, std::chrono::milliseconds heartbeat, bool live_data)
-    : api_(api), out_(out), heartbeat_(heartbeat), live_data_(live_data) {}
+    : api_(api), out_(out), batch_(out), heartbeat_(heartbeat), live_data_(live_data) {}
 
 Server::~Server() {
   if (engine_ != nullptr) {
@@ -340,8 +349,10 @@ void Server::finish_run(int state) {
 
 // The rest of the run's vectors, then vectors_done; the next run starts afresh.
 void Server::send_vectors() {
-  VectorSink sink{out_, sent_};
-  if (api_.vectors(engine_, &sink, send_vector) == HEFESTO_ENGINE_FAULT) {
+  VectorSink sink{batch_, sent_};
+  const int status = api_.vectors(engine_, &sink, send_vector);
+  (void)batch_.flush();
+  if (status == HEFESTO_ENGINE_FAULT) {
     fault();
   }
   out_.write(frames::VectorsDone{sink.count});
@@ -351,8 +362,10 @@ void Server::send_vectors() {
 // Q-SIM-33: the points the running analysis has stored so far, not yet sent.
 void Server::send_stored_vectors() {
   stream_pending_.store(false);
-  VectorSink sink{out_, sent_};
-  if (api_.stored_vectors(engine_, &sink, send_vector) == HEFESTO_ENGINE_FAULT) {
+  VectorSink sink{batch_, sent_};
+  const int status = api_.stored_vectors(engine_, &sink, send_vector);
+  (void)batch_.flush();
+  if (status == HEFESTO_ENGINE_FAULT) {
     fault();
   }
 }

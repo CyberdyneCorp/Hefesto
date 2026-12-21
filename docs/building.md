@@ -464,7 +464,10 @@ stand-in `tests/unit/platform/fake_adapter.cpp`); `--heartbeat-ms=<n>` lowers
 the heartbeat interval. The core starts the worker through
 `platform::WorkerHost` (`src/cli/worker_host_posix.hpp` on Linux and macOS),
 which adds `--job-dir=<dir>` and one `--readonly-root=<dir>` per read-only
-root, runs it in the job directory and gives it an empty environment.
+root, runs it in the job directory and gives it no environment of the user's:
+its only variable is `GLIBC_TUNABLES` with glibc's malloc tunables
+(`sim::kWorkerMallocTunables`: one arena, a 64 MiB top pad and transparent huge
+pages for ngspice's result vectors; other C libraries ignore it).
 
 Confinement is applied before the plugin is loaded:
 
