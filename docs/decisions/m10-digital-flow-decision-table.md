@@ -15,8 +15,9 @@ The M10 digital-flow change (`openspec/changes/m10-digital-flow`: `digital-flow-
 | New entries raised by round 3 core (Q-DIGITAL-97 to -103; approved 2026-12-15) | 7 |
 | New entries raised by round 3 shell (Q-DIGITAL-105 to -110; approved 2026-12-15) | 6 |
 | New entries raised by round 3 perflive (Q-DIGITAL-113 to -118; approved 2026-12-15) | 6 |
+| New entry raised by the D18 rep-to-full gate fix (Q-DIGITAL-119; approved 2026-12-18) | 1 |
 | Unused numbers (Q-DIGITAL-75, -76, -86 to -88, -95, -96, -104, -111, -112) | 0 |
-| Total rows below | 107 |
+| Total rows below | 108 |
 
 **Status: approved 2026-12-03.** Every row was approved with its recommended option on 2026-12-03 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-DIGITAL-18 is also an input-limit row, which the user's standing rule for crafted-input resource limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-03 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/DIGITAL.md`; the living specs carry the answers (G0, design D1). `python3 scripts/check_milestone_readiness.py --milestone M10` reports no `digital-flow-*` entry.
 
@@ -141,6 +142,7 @@ The **Implemented by** column names the round of design D1 and the workstream of
 | Q-DIGITAL-116 | How the run-watcher latency is measured | `state_out.json` appearance to the counting `RunWatcher` poll. | approved 2026-12-15 | R3 perflive |
 | Q-DIGITAL-117 | gds write instruction gate once a baseline exists | min(Magic's count, baseline + 2 %). | approved 2026-12-15 | R3 perflive |
 | Q-DIGITAL-118 | D18 rows named for the M3 Pro, when run on the CI runner | Information on the runner; gated only on an `m3pro` record. | approved 2026-12-15 | R3 perflive |
+| Q-DIGITAL-119 | Switching a block back from abstract to full | The full cell contents are held while abstract and restored when the views and subcells are unchanged; otherwise the GDS view is read. | approved 2026-12-18 | R4 perf (D18 gate fix) |
 
 ## Round 1 summary
 
@@ -168,3 +170,4 @@ The **Implemented by** column names the round of design D1 and the workstream of
 - **Reserved numbers for rows round 3 raises** (appended by the round 3 integration, each approved under the user's decision of 2026-12-15 or the standing rule, with its spec scenario): Q-DIGITAL-97 to -104 for the core workstream, Q-DIGITAL-105 to -112 for the shell workstream, Q-DIGITAL-113 to -118 for the perflive workstream (live cases and performance). Numbers a workstream does not use stay unused.
 - **Round 3 implements** the open tasks of `openspec/changes/m10-digital-flow/tasks.md` toward the exit list of design D20; the rows above keep their round and workstream.
 - **Raised by round 3 (appended at integration, 2026-12-16):** core Q-DIGITAL-97 to -103 (block extraction mode, H6 supply maps, `HEFESTO_BLOCK_OF`, hash piece, fuzz limits), shell Q-DIGITAL-105 to -110 (window commands, Reveal file, launch warnings, log paging, Compare baseline, supply picks), perflive Q-DIGITAL-113 to -118 (live-case tolerance, ldo power pins, bench workload, watcher latency, gds write gate, M3 Pro rows). Each is approved 2026-12-15 with its recommended option (-101 and -103 also under the input-limit pre-approval), implemented, and carried by a spec scenario where it changes behaviour. -104, -111 and -112 are unused. None has a magic-compat branch.
+- **Raised by the D18 rep-to-full gate fix (2026-12-18):** Q-DIGITAL-119 (switch back to full restores the held cell instead of re-reading the GDS view), approved under the standing rule with its recommended option, implemented, and carried by the spec scenario "Switching back to full restores the held cell". It changes no gate: `rep-to-full` keeps its target and wall-time statistic.

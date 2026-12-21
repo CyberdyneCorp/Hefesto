@@ -64,6 +64,54 @@ bool notes_have(const digital::BlockRecord& record, std::string_view code) {
   return std::any_of(record.notes.begin(), record.notes.end(), [&](const auto& d) { return d.code == code; });
 }
 
+std::string rect_text(const db::Rect& r) {
+  return std::to_string(r.x0) + " " + std::to_string(r.y0) + " " + std::to_string(r.x1) + " " + std::to_string(r.y1);
+}
+
+// Everything a full read puts in the block's top cell, in the cell's own
+// orders: every plane's tiles, labels, uses (with the child's instance
+// order), linked use ids, properties, flags, timestamp and boxes.
+std::string cell_state(const db::CellDef& def) {
+  std::string out;
+  for (std::size_t p = 0; p < def.plane_count(); ++p) {
+    out += "plane " + std::to_string(p) + ":";
+    (void)def.plane(static_cast<hefesto::tech::PlaneId>(p))
+        .enumerate(db::whole_plane(), hefesto::tech::TypeMask::all(), [&](const db::TileView& t) {
+          out += " " + std::to_string(t.type) + "@" + rect_text(t.area);
+          return true;
+        });
+    out += "\n";
+  }
+  for (const db::Label& label : def.labels()) {
+    out += "label " + label.text + " " + std::to_string(label.type) + " " + rect_text(label.rect) + "\n";
+  }
+  for (const auto& use : def.uses()) {
+    const auto& parents = use->def->instances();
+    const auto at = std::find(parents.begin(), parents.end(), use.get()) - parents.begin();
+    out += "use " + use->id + " " + use->def->name() + " " + rect_text(use->bbox) + " " +
+           std::to_string(use->transform.a) + " " + std::to_string(use->transform.c) + " " +
+           std::to_string(use->transform.f) + " at " + std::to_string(at) + "\n";
+  }
+  for (const std::string& id : def.linked_use_ids()) {
+    out += "id " + id + "\n";
+  }
+  def.properties().for_each([&](std::string_view name, const db::PropertyValue& value) {
+    out += "property " + std::string{name} + " " + db::property_text(value) + "\n";
+  });
+  const db::CellFlags& f = def.flags();
+  out += "flags " + std::to_string(f.available) + std::to_string(f.modified) + std::to_string(f.no_edit) +
+         std::to_string(f.vendor_gds) + std::to_string(f.fixed_bbox) + " stamp " + std::to_string(def.timestamp()) +
+         " bbox " + rect_text(def.bbox()) + " " + rect_text(def.extended_bbox()) + "\n";
+  return out;
+}
+
+std::size_t reads_of(const digital::BlockStore& store, std::string_view suffix) {
+  const auto& read = store.files_read();
+  return static_cast<std::size_t>(std::count_if(read.begin(), read.end(), [&](const auto& path) {
+    return path.generic_string().ends_with(suffix);
+  }));
+}
+
 }  // namespace
 
 TEST_CASE("the full representation is the read-only GDS annotated with the LEF (DF-IMP-07)", REPS) {
@@ -134,6 +182,74 @@ TEST_CASE("Switching to abstract keeps placement", REPS) {
   CHECK(db::find_use(*top.value(), "u_spm")->transform == db::Transform{0, 1, 1000, -1, 0, 2000});
   REQUIRE(s.session.run("redo").ok());
   CHECK(s.store().find("spm")->active == digital::Representation::abstract);
+}
+
+// Regression (design D18, perf.yml digital-bench rep-to-full): switching
+// back to full read the GDS view again, the same work as the import, so the
+// "abstract -> full <= the import time" row compared two equal costs and
+// missed on runner noise. The full representation's contents are held while
+// the block is abstract and come back without a read, identical to the cell
+// the read built.
+TEST_CASE("Switching back to full restores the held cell", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  auto top = s.editor().cells.create("top", s.editor().technology->plane_count());
+  REQUIRE(top.ok());
+  top.value()->flags().available = true;
+  db::PlaceOptions options;
+  options.id = "u_spm";
+  REQUIRE(db::place(*top.value(), *s.editor().cells.find("spm"), options).ok());
+  const db::CellDef* spm = s.editor().cells.find("spm");
+  const std::string built = cell_state(*spm);
+  const std::size_t gds_reads = reads_of(s.store(), "spm.gds");
+  const std::size_t lef_reads = reads_of(s.store(), "spm.lef");
+  REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::abstract).ok());
+  CHECK(cell_state(*spm) != built);
+  CHECK(reads_of(s.store(), "spm.lef") == lef_reads + 1);  // the abstract is the LEF view
+  REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::full).ok());
+  CHECK(cell_state(*spm) == built);
+  CHECK(reads_of(s.store(), "spm.gds") == gds_reads);  // held, not read again
+  CHECK(reads_of(s.store(), "spm.lef") == lef_reads + 1);
+  CHECK(s.store().find("spm")->held_full == nullptr);
+  CHECK(db::find_use(*top.value(), "u_spm")->bbox == spm->bbox());
+  // Undo and redo of the switches go through the hold too.
+  REQUIRE(s.session.run("block representation spm abstract").ok());
+  REQUIRE(s.session.run("undo").ok());
+  CHECK(cell_state(*spm) == built);
+  CHECK(reads_of(s.store(), "spm.gds") == gds_reads);
+}
+
+TEST_CASE("a held full representation is not used once a subcell it places is gone", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  db::CellDef* spm = s.editor().cells.find("spm");
+  const std::string built = cell_state(*spm);
+  const std::size_t gds_reads = reads_of(s.store(), "spm.gds");
+  REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::abstract).ok());
+  db::CellDef* cell_a = s.editor().cells.find("cell_a");
+  REQUIRE(cell_a != nullptr);
+  REQUIRE(cell_a->instances().empty());
+  REQUIRE(s.editor().cells.remove(*cell_a).ok());
+  REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::full).ok());
+  CHECK(reads_of(s.store(), "spm.gds") == gds_reads + 1);  // read again, which loads cell_a again
+  REQUIRE(s.editor().cells.find("cell_a") != nullptr);
+  CHECK(spm->uses().size() == 1);
+  CHECK(cell_state(*spm).find("use cell_a_0 cell_a") != std::string::npos);
+  CHECK(s.store().find("spm")->held_full == nullptr);
+}
+
+TEST_CASE("a held full representation is not used for other views of the block", REPS) {
+  BlockSession s;
+  REQUIRE(s.import_final("spm_final").ok());
+  REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::abstract).ok());
+  digital::BlockRecord* record = s.store().find("spm");
+  REQUIRE(record->held_full != nullptr);
+  const std::size_t gds_reads = reads_of(s.store(), "spm.gds");
+  // An update writes new hashes into the manifest: the held cell is stale.
+  record->manifest->views.at("gds").files.front().sha256 = std::string(64, '0');
+  REQUIRE(digital::set_representation(s.editor(), "spm", digital::Representation::full).ok());
+  CHECK(reads_of(s.store(), "spm.gds") == gds_reads + 1);
+  CHECK(record->held_full == nullptr);
 }
 
 TEST_CASE("representations are the same with magic-compat ON and OFF", REPS) {

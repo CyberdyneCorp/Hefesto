@@ -27,6 +27,7 @@
 #include <string>
 #include <utility>
 
+#include "digital/block/rep/held.hpp"
 #include "hefesto/compat/compat_settings.hpp"
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/hierarchy.hpp"
@@ -274,7 +275,12 @@ diag::Status read_full(editor::EditorState& editor, BlockStore& store, const Blo
 }
 
 // The full representation; false when a subcell clash keeps it abstract.
+// The contents held since the last switch to abstract come back when they
+// were built from the same views (rep_detail::restore_full).
 diag::Outcome<bool> build_full(editor::EditorState& editor, BlockStore& store, BlockRecord& record, db::CellDef& top) {
+  if (rep_detail::restore_full(editor, store, record, top, rep_detail::held_key(record))) {
+    return true;
+  }
   const platform::Path path = record.dir / first_file(*record.manifest, "gds")->path;
   auto summary = scan_block_gds(store, record, path);
   if (!summary) {
@@ -447,6 +453,9 @@ diag::Outcome<Representation> build_cells(editor::EditorState& editor, BlockStor
     active = full.value() ? Representation::full : Representation::abstract;
   }
   if (active == Representation::abstract) {
+    if (record.loaded && record.active == Representation::full) {
+      rep_detail::hold_full(record, top, rep_detail::held_key(record));  // for the switch back (design D18)
+    }
     clear_cell(top);
     if (auto lef = read_lef_view(editor, store, record, top, /*annotate=*/false); !lef) {
       return lef.error();
