@@ -7,8 +7,9 @@
   python3 bench/mcp/mcp_gate.py mcp-bench.json --record RUN --commit SHA [--baseline bench/mcp/baseline.json]
 
 Each workload of gates.json is checked on the machines it lists (default: every machine); on another
-machine it is information. A workload that failed to run is a miss on a gating machine. The rows under
-``pending`` are listed as pending (not measured), never as passed. --record writes the result under
+machine it is information. A workload that failed to run, or that the result reports as ``skipped``
+(no valgrind) or ``pending`` (no desktop probe), is a miss on a gating machine. The rows under the
+gates file's ``pending`` (none since round 3) are listed as pending (not measured), never as passed. --record writes the result under
 ``machines.<machine>`` of the baseline file (the evidence of D20/D21; a record never changes a gate).
 
 Exit status: 0 when every gating check passed, 1 when one missed, 2 on unreadable input.
@@ -25,12 +26,18 @@ HERE = Path(__file__).resolve().parent
 OPS = {"<=": operator.le, ">=": operator.ge}
 
 
+NOT_RUN = ("skipped", "pending")  # reported, never passed: a miss where the row gates, else information
+
+
 def check_row(name: str, spec: dict, result: dict | None) -> tuple[str, str]:
-    """(verdict, measured text) of one workload: pass, miss, failed or missing."""
+    """(verdict, measured text) of one workload: pass, miss, failed, skipped, pending or missing."""
     if result is None:
         return "missing", "-"
-    if result.get("status") != "ok":
-        return "failed", result.get("error", "")[:120]
+    status = result.get("status")
+    if status in NOT_RUN:
+        return status, result.get("reason", "")[:120]
+    if status != "ok":
+        return "failed", (result.get("error") or result.get("reason") or "")[:120]
     measured, verdict = [], "pass"
     for field, op, value in spec["checks"]:
         got = result.get(field)

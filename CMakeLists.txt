@@ -149,6 +149,7 @@ endif()
 
 if(HEFESTO_BUILD_BENCH AND HEFESTO_BUILD_DESKTOP)
   add_subdirectory(bench/canvas)
+  add_subdirectory(bench/mcp/desktop)  # m11-agent-mcp-server task 17.3 (D20 desktop rows)
 endif()
 
 if(HEFESTO_BUILD_VIEW3D_BENCH AND NOT HEFESTO_IS_IOS)

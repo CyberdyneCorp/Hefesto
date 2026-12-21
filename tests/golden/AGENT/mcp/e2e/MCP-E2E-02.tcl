@@ -7,6 +7,7 @@ catch {paint metal1}
 catch {box values 1.1um 0um 2.1um 1um}
 catch {paint metal1}
 catch {select top cell}
+catch {box grow c 630i}
 catch {drc check}
 catch {drc catchup}
 catch {drc count total}
@@ -17,6 +18,7 @@ puts "@@MCP-PARITY-END@@"
 catch {box values 1um 0um 1.1um 1um}
 catch {paint metal1}
 catch {select top cell}
+catch {box grow c 630i}
 catch {drc check}
 catch {drc catchup}
 catch {drc count total}

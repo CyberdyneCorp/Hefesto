@@ -15,6 +15,8 @@
 
 #include "hefesto/cmd/value.hpp"
 #include "hefesto/db/cell.hpp"
+#include "hefesto/db/geometry.hpp"
+#include "hefesto/drc/types.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mcp/codes.hpp"
 #include "hefesto/mcp/tools/catalogue/catalogue.hpp"
@@ -76,12 +78,23 @@ void progress(CallContext& ctx, double step, const char* message) {
   progress(ctx, step, 4.0, message);
 }
 
+/// drc_check's region without `region` (Q-AGENT-47): the cell's bounding
+/// box grown by the loaded DRC style's halo (its largest rule distance), so
+/// the markers of shapes on the cell's edge, which lie outside the bounding
+/// box, are listed as well as counted. The equivalent script is
+/// `select top cell; box grow c <halo>i`.
+db::Rect default_region(const CallContext& ctx, const db::CellDef& cell) {
+  const bool has_style = ctx.editor != nullptr && ctx.editor->drc.rules != nullptr;
+  const db::Coord halo = has_style ? ctx.editor->drc.rules->halo().value : 0;
+  return db::expand(cell.bbox(), halo);
+}
+
 ToolResult drc_check(CallContext& ctx, const Json& args) {
   const auto root = support::window_cell(ctx, args);
   if (!root) {
     return support::error(root.error());
   }
-  db::Rect region = root.value()->bbox();
+  db::Rect region = default_region(ctx, *root.value());
   if (args.contains("region")) {
     const auto r = support::rect_arg(ctx, args.at("region"));
     if (!r) {
