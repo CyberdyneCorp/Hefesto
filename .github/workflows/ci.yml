@@ -590,6 +590,9 @@ jobs:
             # The golden reference leg (GOLDEN_REFERENCE_LEG) restores the xschem sets too, so the SCHEM cases
             # with PDK inputs write outputs here as on the other xschem legs (cross-platform determinism).
             xschem: true
+            # Line tables only, as on gcc-11: with full -g this leg's build reached 111 GB and left 11 GB free
+            # (main run 50294126086), then ran out linking the plugin SDK tests (PR #190 job 155499440351).
+            debug_level: '-g1'
           - name: linux-x64-clang-latest
             os: ubuntu-24.04
             cc: clang-18
@@ -598,7 +601,8 @@ jobs:
             desktop: true
           # Linux aarch64 with GCC and Clang (roadmap M0; unsigned `char` matters for the signed-byte hash rule).
           # Also restores the xschem sets: the PDK netlist digests (m8 design D20, task 8.6) run on the three platforms.
-          - { name: linux-arm64-gcc, os: ubuntu-24.04-arm, cc: gcc, cxx: g++, preset: ci-linux, xschem: true }
+          # -g1 for the same reason as gcc-latest: a 104 GB build with 19 GB free (main run 50294126086).
+          - { name: linux-arm64-gcc, os: ubuntu-24.04-arm, cc: gcc, cxx: g++, preset: ci-linux, xschem: true, debug_level: '-g1' }
           - { name: linux-arm64-clang, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, preset: ci-linux }
           # Oldest Apple Clang available on hosted runners and the newest runner image. GitHub retired the
           # macos-14 image, and macos-15 has no Xcode 15, so the oldest leg selects the oldest Xcode installed
@@ -1235,11 +1239,21 @@ jobs:
       # outgrew the runner's ~118 GB once M10 digital flow round 2 merged
       # (2026-12-15: "No space left on device" at link, or the runner dropping
       # off); the local presets keep full debug info.
+      # HEFESTO_SHARED_CORE: the ~290 test and fuzz executables load one shared,
+      # instrumented libhefesto_core.so instead of each linking its own static
+      # copy. With the static core the build reached 83-86 GB on 2026-12-18 and
+      # the runner dropped off ("received a shutdown signal") while linking the
+      # fuzz targets; every test still runs, under the same sanitizers.
       - run: >-
           cmake --preset linux-asan
           -DCMAKE_C_FLAGS_DEBUG=-gline-tables-only
           -DCMAKE_CXX_FLAGS_DEBUG=-gline-tables-only
-      - run: cmake --build --preset linux-asan && df -h / && du -sh build/linux-asan
+          -DHEFESTO_SHARED_CORE=ON
+      - run: |
+          cmake --build --preset linux-asan
+          df -h /
+          # One du per path: du counts each file once, so nested arguments would print 0.
+          for d in build/linux-asan build/linux-asan/src/core build/linux-asan/tests/unit build/linux-asan/tests/fuzz; do du -sh "$d"; done
       - run: ctest --preset linux-asan -LE 'golden-slow|golden-gds-rt'
 
   # m3-drc design D8 (Q-DRC-12): the background DRC worker reads the database under the shared lock while
