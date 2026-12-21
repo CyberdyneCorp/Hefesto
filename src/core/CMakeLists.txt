@@ -11,7 +11,14 @@
 configure_file(include/hefesto/version.hpp.in
   "${CMAKE_CURRENT_BINARY_DIR}/include/hefesto/version.hpp" @ONLY)
 
-add_library(hefesto_core STATIC
+# STATIC everywhere except test builds with HEFESTO_SHARED_CORE (top-level
+# CMakeLists.txt): then one shared copy instead of one per test executable.
+if(HEFESTO_SHARED_CORE)
+  set(_hefesto_core_type SHARED)
+else()
+  set(_hefesto_core_type STATIC)
+endif()
+add_library(hefesto_core ${_hefesto_core_type}
   src/version.cpp
   src/cmd/all_commands.cpp
   src/cmd/builtins.cpp
