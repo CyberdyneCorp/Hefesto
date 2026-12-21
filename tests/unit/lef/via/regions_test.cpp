@@ -3,7 +3,7 @@
 //
 // The DEF-write side of the via code: contact regions (Q-LEFDEF-111),
 // generated via names and records (Q-LEFDEF-105, 106), registration, and
-// the VIAS RECT lines (Q-LEFDEF-107, 115) (capability def-write;
+// the VIAS RECT lines (Q-LEFDEF-107, 115, 150, 154) (capability def-write;
 // openspec/changes/archive/2026-11-22-m6-lef-def-oasis tasks.md 4.5). The cells are painted
 // directly; DEF write itself lands with DEFW.
 //
@@ -332,6 +332,39 @@ TEST_CASE("a cut array of exactly 1,000,000 cuts is written in full", "[cap:def-
   const auto rects = via_rects(via_record(l, 33994), "v", &style, l.context());
   CHECK(rects.size() == 2 + 1'000'000);
   CHECK(l.sink.take().empty());
+}
+
+TEST_CASE("regression: the cut arrays of one DEF write share a budget of 1,000,000 cuts",
+          "[cap:def-write][req:VIAS section content]") {
+  // Q-LEFDEF-154 (fuzz_lef_reader timeout): every record below the
+  // per-record cap took up to 1,000,000 cuts, so a 16 KiB LEF made a
+  // 124 MB DEF. The budget is lowered here to keep the test fast.
+  CHECK(Layout{}.context().cuts_left == kMaxDefWriteCuts);
+  CHECK(kMaxDefWriteCuts == 1'000'000);
+  for (const bool compat : {true, false}) {
+    Layout l{compat};
+    const mask::OutputStyle style = cut_style(l);
+    const DefViaContext context = l.context();
+    context.cuts_left = 6;
+    // half 80: a 2 x 2 array (see "a two-by-two cut array").
+    CHECK(via_rects(via_record(l, 80), "first", &style, context).size() == 2 + 4);
+    CHECK(context.cuts_left == 2);
+    CHECK(l.sink.take().empty());
+    const auto rects = via_rects(via_record(l, 80), "second", &style, context);
+    REQUIRE(rects.size() == 3);
+    CHECK(rects.back() == ViaRect{"via1", -400, -400, 400, 400});
+    CHECK(context.cuts_left == 2);
+    const auto diagnostics = l.sink.take();
+    REQUIRE(diagnostics.size() == 1);
+    CHECK(diagnostics.front().code == "LEF-VIA-013");
+    CHECK(diagnostics.front().severity == diag::Severity::error);
+    CHECK(diagnostics.front().text ==
+          "Via \"second\": cut array of 4 cuts is beyond the 1000000 cuts one DEF write may hold; one cut the "
+          "size of the via area is written.");
+    // A single centred cut still fits in what is left.
+    CHECK(via_rects(via_record(l, 26), "third", &style, context).size() == 3);
+    CHECK(context.cuts_left == 1);
+  }
 }
 
 TEST_CASE("regression: a DEF scale beyond the int range saturates the cut arithmetic",

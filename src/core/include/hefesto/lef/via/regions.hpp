@@ -62,6 +62,11 @@ struct ContactRegion {
 [[nodiscard]] std::vector<ContactRegion> contact_regions(const db::CellDef& cell, const tech::Technology& tech,
                                                          const compat::CompatSettings& compat);
 
+/// The most cuts the cut arrays of one `def write` may hold together
+/// (Q-LEFDEF-154, security.md M6-S2): a record whose cut array does not fit
+/// in what is left gets one cut the size of its area (LEF-VIA-013).
+inline constexpr std::int64_t kMaxDefWriteCuts = 1'000'000;
+
 /// What DEF write's via code reads.
 struct DefViaContext {
   const tech::Technology& tech;
@@ -73,6 +78,9 @@ struct DefViaContext {
   float scale = 1.0F;  // s, DEF units per internal unit (binary32)
   const compat::CompatSettings& compat;
   diag::DiagnosticSink& sink;
+  /// The cuts the cut arrays of this write may still hold (Q-LEFDEF-154);
+  /// via_rects takes each array it writes from it.
+  mutable std::int64_t cuts_left = kMaxDefWriteCuts;
 };
 
 /// The LEF names of `table` (LayerTable::magic_to_lef, canonical names),

@@ -16,7 +16,8 @@
 //
 // Resource caps of the writes: at most kMaxWriteCells cells are written;
 // a VIAS cut array is capped at 1,000,000 cuts by the writer itself
-// (Q-LEFDEF-150); the rest of a write is bounded by what the read built,
+// (Q-LEFDEF-150), and so are all the cut arrays of one `def write`
+// together (Q-LEFDEF-154); the rest of a write is bounded by what the read built,
 // which the input size bounds. No `.ext` file exists, so `def write`
 // discovers no net geometry.
 //

@@ -375,6 +375,7 @@ The user's decision E3 of 2026-11-20 approved three resource caps on writes, eac
 | ID | Question | Kind | Resolution |
 |---|---|---|---|
 | Q-LEFDEF-150 | DEF write of a LEF VIA whose cut array is unbounded | **fix** | both modes: above 1,000,000 cuts one cut the size of the via area is written (LEF-VIA-012) |
+| Q-LEFDEF-154 | DEF write cut budget per write (added 2026-12-18, fuzz finding; approved under the standing rule of 2026-11-25 for crafted-input limits) | **fix** | both modes: the cut arrays of one `def write` hold at most 1,000,000 cuts together; a record that does not fit gets one cut the size of its area (LEF-VIA-013) |
 
 ## Decided 2026-11-21: LEF/DEF rows (G3, G4)
 

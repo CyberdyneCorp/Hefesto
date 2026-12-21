@@ -29,6 +29,10 @@ release notices.
 - **Plugin fault handling.** A plugin failing 5 callbacks in a row is disabled for the session (`PLUGIN-FAULT-001`); `hefesto-cli` keeps a crash breadcrumb in `<app state>/plugins/breadcrumb` and names the plugin a crashed session was in at the next start (`PLUGIN-FAULT-002`).
 - **Plugin panels and overlays (core).** Plugins can register declarative panels and publish overlay datasets (`register_panel`, `panel_set`, `overlay_publish`, `overlay_clear`); `hefesto-cli` keeps them headless, and the desktop hosts that draw them come in the next round.
 
+### Fixed
+
+- `def write` no longer writes unbounded VIAS sections: the cut arrays of one write hold at most 1,000,000 cuts together, and a via that does not fit gets one cut the size of its area with the error `LEF-VIA-013` (Q-LEFDEF-154, both modes). A 16 KiB LEF had made a 124 MB DEF. VIAS lines are also written about 5x faster.
+
 ## Unreleased (M13: plugins, round 1)
 
 ### Added
