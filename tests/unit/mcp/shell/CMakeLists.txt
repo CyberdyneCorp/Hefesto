@@ -20,6 +20,7 @@ if(TARGET hefesto_shell_desktop)
       mcp_highlight_test.cpp
       mcp_scratch_test.cpp
       mcp_sheet_test.cpp
+      mcp_window_wiring_test.cpp
     LIBS
       hefesto::shell_desktop)
   target_include_directories(hefesto_mcp_shell_tests PRIVATE

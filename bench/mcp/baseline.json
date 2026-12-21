@@ -2,148 +2,199 @@
   "comment": "Results of bench/mcp/mcp_bench.py recorded by bench/mcp/mcp_gate.py --record (m11-agent-mcp-server design D20, task 19.1): machines.runner is the perf.yml mcp-bench run on ubuntu-24.04 (GCC 14 Release); machines.m3pro the user's M3 Pro (task 19.2; run by delegation of 2026-12-04 for the headless rows). A record is evidence for D20/D21; the gates are bench/mcp/gates.json and a record never loosens them.",
   "machines": {
     "m3pro": {
-      "run": "local-2026-12-05 (the user's M3 Pro, delegated)",
-      "commit": "cf209ed3d",
+      "run": "local-2026-12-16 (the user's M3 Pro, delegated; macOS Release; load averages 1.85/2.32/3.48 at start, 2.26/2.26/3.08 at end)",
+      "commit": "7b065c383",
       "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
       "workloads": {
         "start-initialize": {
           "status": "ok",
-          "seconds": 0.07267899997532368,
-          "plain_seconds": 0.07653612550348043,
-          "ratio": 0.9496038569658016
+          "seconds": 0.057447583007160574,
+          "plain_seconds": 0.05833500000881031,
+          "ratio": 0.9847875717576805
         },
         "tools-list": {
           "status": "ok",
-          "seconds": 0.000861896201968193
+          "seconds": 0.0005425625131465495
         },
         "set-box-overhead": {
           "status": "ok",
-          "median_s": 0.00020865988107398152,
-          "p99_s": 0.00207670297594741,
-          "direct_s": 8.131525199860334e-06,
+          "median_s": 0.00017443710694788024,
+          "p99_s": 0.000933999613521155,
+          "direct_s": 3.2083958969451486e-06,
           "calls": 10000
         },
         "paint-calls": {
           "status": "ok",
-          "calls_per_s": 1334.0421696185838,
-          "busy_s": 7.496014914475381,
-          "paced_wall_s": 175.71763287484646,
+          "calls_per_s": 2562.649822594665,
+          "busy_s": 3.902210872445721,
+          "paced_wall_s": 174.4648613749887,
           "calls": 10000
         },
         "paint-10k-rects": {
           "status": "ok",
-          "seconds": 0.6701378328725696,
-          "script_seconds": 0.6893701255321503,
-          "ratio": 0.9721016447518166
+          "seconds": 0.5166024999925867,
+          "script_seconds": 0.50624970899662,
+          "ratio": 1.020449969277979
         },
         "query-region-1m": {
           "status": "ok",
-          "seconds": 0.05405287444591522,
+          "seconds": 0.02024762495420873,
           "items": 10000,
-          "open_seconds": 4.04155966732651
+          "open_seconds": 3.1368464159895666
         },
         "cancel-drc": {
           "status": "ok",
-          "median_s": 2.836392791941762,
-          "max_s": 3.5435470836237073
+          "median_s": 0.00014320795889943838,
+          "max_s": 0.0007632079650647938
         },
         "cancel-extract": {
           "status": "ok",
-          "median_s": 23.58265116624534,
-          "max_s": 37.394575917162
-        },
-        "peak-rss": {
-          "status": "ok",
-          "bytes": -3915776,
-          "mcp_bytes": 111476736,
-          "script_bytes": 115392512
+          "median_s": 0.008908791991416365,
+          "max_s": 0.008995041018351912
         },
         "view-image-inv": {
           "status": "ok",
-          "seconds": 0.022524959000293165,
-          "max_s": 0.023077500001818407,
-          "run": "local-2026-12-06 (the user's M3 Pro, delegated; macos-release)",
-          "commit": "55d784831"
+          "seconds": 0.02156570798251778,
+          "max_s": 0.022760874999221414,
+          "p90_s": 0.022446250019129366,
+          "warmup_s": [
+            0.022144332993775606,
+            0.02171612501842901,
+            0.022121916990727186
+          ],
+          "calls": 15
         },
         "view-image-1m": {
           "status": "ok",
-          "seconds": 0.031094750003830995,
-          "max_s": 0.034346291999099776,
-          "run": "local-2026-12-06 (the user's M3 Pro, delegated; macos-release)",
-          "commit": "55d784831"
+          "seconds": 0.03127950005000457,
+          "max_s": 0.03172266704495996,
+          "p90_s": 0.031573374988511205,
+          "warmup_s": [
+            0.03251637500943616,
+            0.030891208036337048,
+            0.031502290978096426
+          ],
+          "calls": 15
+        },
+        "peak-rss": {
+          "status": "ok",
+          "bytes": 1261568,
+          "mcp_bytes": 119504896,
+          "script_bytes": 118243328
+        },
+        "drc-check-callgrind": {
+          "status": "skipped",
+          "reason": "valgrind not found (callgrind runs on the Linux runner)"
+        },
+        "desktop-frame-time": {
+          "status": "pending",
+          "reason": "no desktop probe (hefesto-bench-mcp-desktop needs a desktop build)"
+        },
+        "desktop-approval-latency": {
+          "status": "pending",
+          "reason": "no desktop probe (hefesto-bench-mcp-desktop needs a desktop build)"
         }
       }
     },
     "runner": {
-      "run": "47605460148",
-      "commit": "b004953f1",
-      "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+      "run": "49836398521",
+      "commit": "eec969e2e",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
       "workloads": {
         "start-initialize": {
           "status": "ok",
-          "seconds": 0.09621919999995043,
-          "plain_seconds": 0.10112592500001938,
-          "ratio": 0.9514790593997731
+          "seconds": 0.10576202799984458,
+          "plain_seconds": 0.1096179179999126,
+          "ratio": 0.9648242726150746
         },
         "tools-list": {
           "status": "ok",
-          "seconds": 0.0004902329999936228
+          "seconds": 0.000659361499856459
         },
         "set-box-overhead": {
           "status": "ok",
-          "median_s": 6.604547107526741e-05,
-          "p99_s": 0.00041407947103080006,
-          "direct_s": 3.902528900016478e-06,
+          "median_s": 9.412495595415749e-05,
+          "p99_s": 0.00035199345623868793,
+          "direct_s": 5.394544099999621e-06,
           "calls": 10000
         },
         "paint-calls": {
           "status": "ok",
-          "calls_per_s": 7674.686647183717,
-          "busy_s": 1.302984794000622,
-          "paced_wall_s": 173.29681886100002,
+          "calls_per_s": 5842.845882282416,
+          "busy_s": 1.711494741000024,
+          "paced_wall_s": 173.29253230099994,
           "calls": 10000
         },
         "paint-10k-rects": {
           "status": "ok",
-          "seconds": 0.695620665999968,
-          "script_seconds": 0.7041207320000922,
-          "ratio": 0.9879281128735135
+          "seconds": 0.7827025770002365,
+          "script_seconds": 0.8513191950000873,
+          "ratio": 0.9193996583151824
         },
         "query-region-1m": {
           "status": "ok",
-          "seconds": 0.1293978009998682,
+          "seconds": 0.05238714900042396,
           "items": 10000,
-          "open_seconds": 4.87420707299998
+          "open_seconds": 4.314324883999689
         },
         "cancel-drc": {
           "status": "ok",
-          "median_s": 3.8560646769999494,
-          "max_s": 3.9067438790000324
+          "median_s": 0.00013579500000560074,
+          "max_s": 0.00020632099995054887
         },
         "cancel-extract": {
           "status": "ok",
-          "median_s": 27.102311807999968,
-          "max_s": 27.722565343000042
-        },
-        "peak-rss": {
-          "status": "ok",
-          "bytes": 10543104,
-          "mcp_bytes": 87560192,
-          "script_bytes": 77017088
+          "median_s": 0.025160584999866842,
+          "max_s": 0.02577339799972833
         },
         "view-image-inv": {
           "status": "ok",
-          "seconds": 0.03073697700028788,
-          "max_s": 0.033072903999709524,
-          "run": "perf.yml run 47693233361 (ubuntu-24.04, GCC 14 Release)",
-          "commit": "55d784831"
+          "seconds": 0.03407891999995627,
+          "max_s": 0.03533994700001131,
+          "p90_s": 0.035214537999763706,
+          "warmup_s": [
+            0.03864110199992865,
+            0.03800723899985314,
+            0.03385923899986665
+          ],
+          "calls": 15
         },
         "view-image-1m": {
           "status": "ok",
-          "seconds": 0.06530942799963668,
-          "max_s": 0.06960911299984218,
-          "run": "perf.yml run 47693233361 (ubuntu-24.04, GCC 14 Release)",
-          "commit": "55d784831"
+          "seconds": 0.07721554399995512,
+          "max_s": 0.08358749899980467,
+          "p90_s": 0.08160177199988539,
+          "warmup_s": [
+            0.07821128099976704,
+            0.07659350900030404,
+            0.07705732599970361
+          ],
+          "calls": 15
+        },
+        "peak-rss": {
+          "status": "ok",
+          "bytes": 13438976,
+          "mcp_bytes": 90378240,
+          "script_bytes": 76939264
+        },
+        "drc-check-callgrind": {
+          "status": "ok",
+          "ratio": 1.0029934299120002,
+          "mcp_instructions": 33945400129,
+          "script_instructions": 33844090217
+        },
+        "desktop-frame-time": {
+          "frames": 570,
+          "median_s": 0.003749069,
+          "p99_s": 0.004422812,
+          "reads_per_s": 99.90698888580228,
+          "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+          "status": "ok"
+        },
+        "desktop-approval-latency": {
+          "frames": 1,
+          "latency_s": 0.019940032,
+          "status": "ok"
         }
       }
     }

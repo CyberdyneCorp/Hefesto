@@ -17,7 +17,9 @@ catch {box values 0um 4um 1um 5um} result; puts $result
 catch {paint metal1} result; puts $result
 catch {box values 1.1um 4um 2.1um 5um} result; puts $result
 catch {paint metal1} result; puts $result
+catch {drc *halo} result; puts $result
 catch {select top cell} result; puts $result
+catch {box grow c 630i} result; puts $result
 catch {drc check} result; puts $result
 catch {drc catchup} result; puts $result
 catch {drc count total} result; puts $result

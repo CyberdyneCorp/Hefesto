@@ -64,9 +64,8 @@ inline constexpr std::string_view kEndpointConnections = "MCP-ENDPOINT-004";
 inline constexpr std::string_view kEndpointNoSession = "MCP-ENDPOINT-005";
 inline constexpr std::string_view kEndpointUnavailable = "MCP-ENDPOINT-006";
 
-/// Unimplemented paths of the change until their workstream lands (design
-/// D18); the row is retired at the change's exit (tasks.md 20.1).
-inline constexpr std::string_view kNotImplemented = "CORE-NOTIMPL-013";
+// CORE-NOTIMPL-013 (design D18) is retired (tasks.md 20.1): its table row
+// stays, never reused, and has no constant.
 
 }  // namespace hefesto::mcp::codes
 

@@ -120,12 +120,12 @@ class Client:
             raise BenchError(f"{name}: {json.dumps(body)[:300]}")
         return seconds, body
 
-    def initialize(self) -> float:
+    def initialize(self, timeout_s: float = 120.0) -> float:
         """Sends initialize and initialized; returns the seconds from process start to the response."""
         params = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "mcp-bench", "version": "1"}}
         message = self.request(1, "initialize", params)
         self.send(message)
-        got = self.response(1, 120)
+        got = self.response(1, timeout_s)
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         return got.at - self.started
 

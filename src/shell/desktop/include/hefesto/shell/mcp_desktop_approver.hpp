@@ -68,6 +68,11 @@ class McpConnectionApprover final : public hefesto::mcp::Approver {
   std::optional<ApprovalLabel> last_;
 };
 
+/// Writes the approval answer of a `tool` record into it (`"approval":
+/// "denied"`, ...): `label`, or "not asked" for a read call without one;
+/// other records are left as they are.
+void annotate_approval(hefesto::mcp::AuditRecord& record, std::optional<ApprovalLabel> label);
+
 /// The audit sink of one connection: the inner sink's records with the
 /// connection's approval answer added to each `tool` record.
 class McpApprovalAuditSink final : public hefesto::mcp::AuditSink {
