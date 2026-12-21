@@ -12,6 +12,8 @@
 // Owner: DEFW (openspec/changes/archive/2026-11-22-m6-lef-def-oasis/design.md D2).
 
 #include <array>
+#include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -48,10 +50,23 @@ LefMapping mapping(const InfoEntry& e) {
 
 }  // namespace
 
-std::string g10(double value) {
+void append_g10(std::string& out, double value) {
   std::array<char, 64> buffer{};
-  std::snprintf(buffer.data(), buffer.size(), "%.10g", value);
-  return buffer.data();
+  if (std::isnan(value)) {
+    // printf's sign of a NaN is the C library's; std::to_chars always shows it.
+    std::snprintf(buffer.data(), buffer.size(), "%.10g", value);
+    out += buffer.data();
+    return;
+  }
+  const std::to_chars_result r =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::general, 10);
+  out.append(buffer.data(), r.ptr);
+}
+
+std::string g10(double value) {
+  std::string out;
+  append_g10(out, value);
+  return out;
 }
 
 lef::LayerClass InfoEntry::layer_class() const noexcept {

@@ -22,3 +22,4 @@ HEFESTO_LEF_CODE("LEF-VIA-009", warning, "DEF write: a via's cut is wider than i
 HEFESTO_LEF_CODE("LEF-VIA-010", warning, "DEF write: a via's cut height check (inverted in Magic) fired.")
 HEFESTO_LEF_CODE("LEF-VIA-011", warning, "DEF write: a via layer has no LEF name; its RECT is skipped.")
 HEFESTO_LEF_CODE("LEF-VIA-012", error, "DEF write: a via's cut array is above 1,000,000 cuts (Q-LEFDEF-150); one cut the size of the via area is written.")
+HEFESTO_LEF_CODE("LEF-VIA-013", error, "DEF write: a via's cut array is beyond the 1,000,000 cuts one write may hold (Q-LEFDEF-154); one cut the size of the via area is written.")
