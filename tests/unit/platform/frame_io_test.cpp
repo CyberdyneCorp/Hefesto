@@ -54,7 +54,7 @@ struct Pipe {
     ::fcntl(fds[0], F_SETFL, flags | O_NONBLOCK);
     std::byte probe{};
     const ssize_t n = ::read(fds[0], &probe, 1);
-    const bool nothing = n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK);
+    const bool nothing = n < 0 && errno == EAGAIN;  // EWOULDBLOCK is EAGAIN on Linux and macOS
     ::fcntl(fds[0], F_SETFL, flags);
     return nothing;
   }
