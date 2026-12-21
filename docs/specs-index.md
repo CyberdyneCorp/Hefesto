@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2054 requirements, 4441 scenarios, 1536 open questions.
+**Totals:** 163 capabilities, 2054 requirements, 4443 scenarios, 1537 open questions.
 
 ## Hefesto product (native)
 
@@ -114,12 +114,12 @@ Open questions: [53](decisions/open-questions/OASIS.md) · Golden cases: [CASES.
 
 ## LEF / DEF (LEFDEF)
 
-Open questions: [134](decisions/open-questions/LEFDEF.md) · Golden cases: [CASES.md](../tests/golden/LEFDEF/CASES.md)
+Open questions: [135](decisions/open-questions/LEFDEF.md) · Golden cases: [CASES.md](../tests/golden/LEFDEF/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`def-read`](../openspec/specs/def-read/spec.md) | 30 | 70 | Defines how Hefesto reads a DEF (Design Exchange Format) file into a layout cell, compatibly with Magic's `def read` command. It covers the command and its options, the accepted DE… |
-| [`def-write`](../openspec/specs/def-write/spec.md) | 25 | 56 | Defines the `def write` command and the DEF 5.7 file that it writes for one cell. The file contains the die area, generated via definitions, placed components, pins, non-default ru… |
+| [`def-write`](../openspec/specs/def-write/spec.md) | 25 | 57 | Defines the `def write` command and the DEF 5.7 file that it writes for one cell. The file contains the die area, generated via definitions, placed components, pins, non-default ru… |
 | [`lef-read`](../openspec/specs/lef-read/spec.md) | 23 | 50 | Defines how a LEF file is read into the layout database by `lef read`: the shared LEF/DEF tokenizer and error reporting, unit conversion, LEF layer name resolution, the technology … |
 | [`lef-tech-section`](../openspec/specs/lef-tech-section/spec.md) | 10 | 21 | Defines the `lef` section of the technology file: the table that maps LEF/DEF layer, cut and via names to magic tile types, the per-entry LEF class, the obstruction types, and the … |
 | [`lef-write`](../openspec/specs/lef-write/spec.md) | 40 | 75 | Defines how Hefesto writes LEF (Library Exchange Format) abstract views of layout cells so that the result is byte-compatible with Magic VLSI 8.3.694. It covers the `lef write`, `l… |
@@ -247,7 +247,7 @@ Open questions: [68](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`plugin-api`](../openspec/specs/plugin-api/spec.md) | 25 | 64 | Defines what Hefesto plugins can do and the binary contract they use (decision P-20). A plugin extends Hefesto through a fixed set of extension points: commands in the single comma… |
+| [`plugin-api`](../openspec/specs/plugin-api/spec.md) | 25 | 65 | Defines what Hefesto plugins can do and the binary contract they use (decision P-20). A plugin extends Hefesto through a fixed set of extension points: commands in the single comma… |
 | [`plugin-packaging-and-distribution`](../openspec/specs/plugin-packaging-and-distribution/spec.md) | 15 | 19 | Defines how Hefesto plugins are packaged, described, signed, found, installed, updated and removed (decision P-20). It covers: - the `.hfplugin` package and its `plugin.json` manif… |
 | [`plugin-sdk`](../openspec/specs/plugin-sdk/spec.md) | 9 | 11 | Defines the Hefesto plugin SDK (decision P-20). The SDK contains: - the C ABI header and the C++20 wrapper - the build integration and the packaging and signing tool - the required… |
 | [`plugin-security-and-platforms`](../openspec/specs/plugin-security-and-platforms/spec.md) | 15 | 20 | Defines the security model for Hefesto plugins and their availability on each platform (decision P-20). It covers: - capability-based permissions - how permissions are enforced for… |
