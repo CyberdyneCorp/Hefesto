@@ -330,13 +330,7 @@ tech::TileType Plane::type_at(Point p) const {
 }
 
 Rect Plane::bounding_box() const {
-  Rect box;
-  impl_->tiles.for_each_tile([&](const detail::Tile* t) {
-    if (detail::left_type(t->body) != tech::kSpace || detail::right_type(t->body) != tech::kSpace) {
-      box = include(box, detail::tile_rect(t));
-    }
-  });
-  return box;
+  return impl_->tiles.nonspace_bounds();
 }
 
 bool Plane::empty() const {

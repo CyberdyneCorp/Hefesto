@@ -159,7 +159,7 @@ Each block SHALL have two representations of one cell named after the block, and
 - **Abstract.** Built by reading the LEF view in creation mode (capability `lef-read`): the macro box, ports from `PIN` geometry, obstruction geometry from `OBS`, and the `LEFview` property. Downstream capabilities treat it as an abstract view.
 - **Full.** Built by reading the GDS view in read-only mode (capability `gds-read`, Requirement "Read-only vendor views"), then annotating the top cell with the LEF view in annotation mode (capability `lef-read`, Requirement "Annotation of existing cells") so that ports, port order and LEF properties match the abstract. Subcells of the GDS, such as standard cells, SHALL also be read-only. Both reads SHALL run with `magic-compat` ON whatever the session setting, so both modes build the same cells (Q-DIGITAL-43).
 
-Switching the active representation SHALL NOT change any instance's placement, transform, instance name or connections, and SHALL be recorded as one undoable operation. The default SHALL be `full` when a GDS view exists and `abstract` otherwise. The representation is chosen per block, not per instance, because both representations share one cell definition. GDS output (capability `gds-write`) SHALL be refused with error `DIGITAL-BLOCK-004` naming the block while a block that has a GDS view is shown abstract in the written hierarchy, because its cell then holds only LEF geometry (Q-DIGITAL-45).
+Switching the active representation SHALL NOT change any instance's placement, transform, instance name or connections, and SHALL be recorded as one undoable operation. Switching from full to abstract SHALL keep the full representation's cell contents for the session, and switching back to full SHALL restore them without reading the GDS view again while the block's views (paths and hashes) are unchanged and the subcells they place are still loaded; otherwise the GDS view SHALL be read again (Q-DIGITAL-119). The default SHALL be `full` when a GDS view exists and `abstract` otherwise. The representation is chosen per block, not per instance, because both representations share one cell definition. GDS output (capability `gds-write`) SHALL be refused with error `DIGITAL-BLOCK-004` naming the block while a block that has a GDS view is shown abstract in the written hierarchy, because its cell then holds only LEF geometry (Q-DIGITAL-45).
 
 Compatibility: native
 
@@ -169,6 +169,11 @@ Compatibility: native
 - **GIVEN** block `spm` in full representation, placed in cell `top` as instance `u_spm` with transform `(0 1 1000 / -1 0 2000)`
 - **WHEN** the user switches `spm` to the abstract representation
 - **THEN** `u_spm` SHALL keep the same transform and instance name, `spm` SHALL show only LEF pin and obstruction geometry, and one undo SHALL restore the full representation
+
+#### Scenario: Switching back to full restores the held cell
+- **GIVEN** block `spm` imported in the full representation and then switched to the abstract representation
+- **WHEN** the user switches `spm` back to the full representation
+- **THEN** the cell `spm` SHALL hold the same paint, labels, uses, instance names, properties and flags as after the import, and the GDS view SHALL NOT be read again; when a subcell of `spm` was deleted in between, or the block's views changed, the GDS view SHALL be read again
 
 #### Scenario: GDS output of a block shown abstract
 - **GIVEN** block `spm` with a GDS view, switched to the abstract representation and placed in cell `top`

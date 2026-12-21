@@ -86,10 +86,10 @@
       "commit": "50731729"
     },
     "LEG-MZ-29": {
-      "instructions": 232085,
-      "magic": 445306,
-      "run": "47150338001",
-      "commit": "50731729"
+      "instructions": 237197,
+      "magic": 444720,
+      "run": "50378494019",
+      "commit": "94f31fb7"
     },
     "mazeroute": {
       "instructions": 99960303,
