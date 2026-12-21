@@ -215,13 +215,16 @@ TEST_CASE("removing uses keeps the lists in order", HI "[req:Cell instances]") {
 TEST_CASE("removing all uses of a cell is linear", HI "[req:Cell instances]") {
   // Regression (m10-digital-flow D18 rep-to-abstract): clearing a cell removed
   // its last use each time, and each removal scanned the parent's whole use
-  // list: O(n^2) (133 s for 1 M uses on the runner). Four times the uses must
-  // take well under the sixteen times a quadratic clear takes; the shorter
-  // time is floored at 2 ms so timer noise cannot inflate the ratio.
-  const double small = clear_seconds(25000);
+  // list: O(n^2) (133 s for 1 M uses on the runner). Ten times the uses
+  // must take well under the hundred times a quadratic clear takes. The
+  // 4x-under-8 form this replaced failed on linear code (8.2 on gcc-latest
+  // runners, the larger lists leaving the cache), so the bound keeps a wide
+  // gap both ways; the shorter time is floored at 2 ms so timer noise cannot
+  // inflate the ratio.
+  const double small = clear_seconds(10000);
   const double large = clear_seconds(100000);
-  INFO("25,000 uses " << small << " s, 100,000 uses " << large << " s");
-  CHECK(large / std::max(small, 0.002) < 8.0);
+  INFO("10,000 uses " << small << " s, 100,000 uses " << large << " s");
+  CHECK(large / std::max(small, 0.002) < 40.0);
 }
 
 TEST_CASE("observers of a cleared cell see no destroyed use in the child lists", HI "[req:Cell instances]") {
