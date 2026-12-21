@@ -75,6 +75,8 @@ class NativeInstance final : public Instance {
       s.in_init = false;
     }
     if (status != HF_OK) {
+      // Tasks init submitted run (cancelled) while the plugin may still call the host, then it is marked.
+      stop_threads(s);
       s.state = abi::SlotState::failed;
       return hefesto::diag::make(codes::kLoadInitFailed, "init of " + s.id + " " + s.version + " returned status " +
                                                              std::to_string(status));
@@ -86,9 +88,7 @@ class NativeInstance final : public Instance {
 
   void shutdown() override {
     abi::PluginSlot& s = *slot_;
-    if (thread::Threads* threads = threads_of(s); threads != nullptr) {
-      threads->stop(s);  // its tasks cancelled and joined, posted commands dropped, before its shutdown
-    }
+    stop_threads(s);  // its tasks cancelled and joined, posted commands dropped, before its shutdown
     if (initialized_ && s.plugin_api.shutdown != nullptr) {
       s.emitter.begin_callback();
       (void)bridge::invoke(s, fault::CallbackKind::shutdown,
@@ -111,6 +111,11 @@ class NativeInstance final : public Instance {
   static thread::Threads* threads_of(const abi::PluginSlot& s) {
     const bridge::Services* services = bridge::services_of(s);
     return services == nullptr ? nullptr : services->threads;
+  }
+  static void stop_threads(abi::PluginSlot& s) {
+    if (thread::Threads* threads = threads_of(s); threads != nullptr) {
+      threads->stop(s);
+    }
   }
 
   std::unique_ptr<abi::PluginSlot> slot_;

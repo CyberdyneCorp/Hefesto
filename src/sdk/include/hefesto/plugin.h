@@ -292,8 +292,11 @@ typedef struct hf_exporter_desc {
 } hf_exporter_desc;
 
 /* The body of a task submitted with host->submit_task (Requirement
- * "Threading rules"): runs once on a host background worker. `task` is valid
- * until the function returns; the task reports progress with
+ * "Threading rules"): runs once on a host background worker. The host calls
+ * it exactly once for every task it accepted (submit_task returned HF_OK),
+ * also when the task is cancelled before it starts (host->task_cancelled then
+ * answers true from the first call), so `user`, which the host never frees,
+ * can always be released here. `task` is valid until the function returns; the task reports progress with
  * host->task_progress and checks host->task_cancelled, returning
  * HF_E_CANCELLED when it stops early. The status counts for the plugin's
  * fault counter like any callback's (Requirement "Fault counter and
@@ -454,7 +457,8 @@ typedef struct hf_host_api {
    * any-thread; layout.read, layout.write or project.write by the command's
    * class, checked when it runs; since 1.0 (provisional). */
   hf_status (*post_command)(hf_ctx ctx, hf_str line);
-  /* Runs run(ctx, user, task) once on a host background worker; `name`
+  /* Runs run(ctx, user, task) exactly once on a host background worker,
+   * also when the task is cancelled before it starts; `name`
    * (at most 4 KiB) labels its progress. At most 64 tasks per plugin are
    * queued or running (HF_E_LIMIT, PLUGIN-THR-003). Tasks are cancelled and
    * joined before the plugin's shutdown runs.

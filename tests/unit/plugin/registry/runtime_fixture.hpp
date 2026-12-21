@@ -105,6 +105,7 @@ class RuntimeFixture {
     services.builtins = builtins;
     services.host_version = *manifest::SemVer::parse("1.5.0");
     services.breadcrumbs = breadcrumbs;
+    services.tasks = tasks;
     if (native == nullptr && !builtin_abi) {
     services.factory = [this](const LoadRequest& request) -> hefesto::diag::Outcome<std::unique_ptr<Instance>> {
       ++loads;
@@ -162,6 +163,7 @@ class RuntimeFixture {
   int loads = 0;
   bool builtin_abi = false;  // built-ins through the C ABI path (default factory)
   std::function<BreadcrumbStore*()> breadcrumbs;  // Services::breadcrumbs (empty: in memory)
+  platform::TaskExecutor* tasks = nullptr;         // Services::tasks (null: the runtime's own pool)
   mutable std::vector<hefesto::diag::Diagnostic> seen;
 };
 
