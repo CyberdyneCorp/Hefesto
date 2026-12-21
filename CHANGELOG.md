@@ -75,6 +75,7 @@ release notices.
 
 ### Changed
 
+- **Switching a block back to full is fast.** `block representation <name> full` after a switch to abstract restores the cell the GDS read built (held while the block is shown abstract) instead of reading the GDS view again; a changed view or a deleted subcell reads it again. The held cell stays in memory while the block is shown abstract.
 - **Edits in a subcell of a full block** name the block in the read-only refusal (`HEFESTO_BLOCK_OF`). Attachments are hashed in 64 KiB pieces. `CORE-NOTIMPL-012` is retired: no `block` or `flow` subcommand answers it.
 
 ### Fixed
