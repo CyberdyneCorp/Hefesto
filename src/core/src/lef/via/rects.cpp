@@ -4,7 +4,7 @@
 // The RECT lines of a VIAS record in DEF write: the residue rectangles and
 // the cut array of the output style (defWriteVias, lef/defWrite.c:2099-2256;
 // CIFGetContactSize, cif/CIFtech.c:2327-2382; capability def-write "VIAS
-// section content", Q-LEFDEF-107, 115, 150). Magic is (c) the Regents of the
+// section content", Q-LEFDEF-107, 115, 150, 154). Magic is (c) the Regents of the
 // University of California, BSD-style licence (see THIRD_PARTY_NOTICES.md).
 //
 // Owner: LEFVIA (openspec/changes/archive/2026-11-22-m6-lef-def-oasis/design.md D2).
@@ -153,8 +153,18 @@ void refuse_cut_array(std::string_view via_name, const Axis& ax, const Axis& ay,
                                                   " cuts; one cut the size of the via area is written."));
 }
 
+/// Q-LEFDEF-154: a cut array beyond what is left of the write's cut
+/// budget, refused in both modes.
+void refuse_write_budget(std::string_view via_name, std::int64_t cuts, const DefViaContext& context) {
+  context.sink.emit(diag::make("LEF-VIA-013", "Via \"" + std::string{via_name} + "\": cut array of " +
+                                                  std::to_string(cuts) + " cuts is beyond the " +
+                                                  std::to_string(kMaxDefWriteCuts) +
+                                                  " cuts one DEF write may hold; one cut the size of the via area "
+                                                  "is written."));
+}
+
 /// The cut array of `via`; false (nothing written) when it is above
-/// kMaxCuts.
+/// kMaxCuts or beyond the write's cut budget, which it is taken from.
 bool add_cut_array(const ViaDefinition& via, std::string_view via_name, const std::string& layer,
                    const CutArray& cut, const DefViaContext& context, std::vector<ViaRect>& out) {
   const std::int32_t x0 = half_output(via.area.x0, context.scale);
@@ -175,6 +185,11 @@ bool add_cut_array(const ViaDefinition& via, std::string_view via_name, const st
     refuse_cut_array(via_name, ax, ay, context);
     return false;
   }
+  if (cuts > context.cuts_left) {
+    refuse_write_budget(via_name, cuts, context);
+    return false;
+  }
+  context.cuts_left -= cuts;
   out.reserve(out.size() + static_cast<std::size_t>(cuts));
   for (std::int64_t i = 0; i < ay.count; ++i) {
     const std::int64_t b = ay.start + i * cut.pitch();

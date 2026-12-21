@@ -58,6 +58,10 @@ inline constexpr std::string_view kMagicCrash = "DEF-WRITE-012";    // Hefesto-o
 [[nodiscard]] std::vector<std::string> output_names(std::string_view base, std::string_view cell_name,
                                                     bool magic_compat);
 
+/// Appends %.10g of `value` to `out` (std::to_chars, which formats as
+/// printf does, without the temporary strings of g10; a NaN goes through
+/// printf).
+void append_g10(std::string& out, double value);
 /// %.10g of a binary32 value widened to binary64.
 [[nodiscard]] std::string g10(double value);
 [[nodiscard]] inline std::string g10(float value) {
