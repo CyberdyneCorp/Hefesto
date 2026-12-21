@@ -409,6 +409,11 @@ Compatibility: native
 - **WHEN** it calls `host->run_command("box")`, then `host->run_command("paint m1")`
 - **THEN** the first call SHALL run on the command thread and return its result, and the second SHALL return `HF_E_PERMISSION` with `PLUGIN-SEC-001`; a script plugin's exporter SHALL run on the command thread (See Q-PLUGIN-51.)
 
+#### Scenario: Task cancelled before it starts
+- **GIVEN** a plugin task still queued behind other work when the plugin is disabled (or its `init` fails)
+- **WHEN** the host cancels and joins the plugin's tasks
+- **THEN** the host SHALL still call the task's function exactly once, with `host->task_cancelled` answering true from its first call, so the plugin can release the `user` pointer it passed to `submit_task` (the host never frees it); the C++ wrapper SHALL then free its task record without starting the body
+
 #### Scenario: Export while the plugin's tasks fill the workers
 - **GIVEN** a plugin with as many tasks running as the task workers, each waiting until it is cancelled
 - **WHEN** the user runs `export` with that plugin's native exporter

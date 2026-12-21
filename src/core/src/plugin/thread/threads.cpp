@@ -122,11 +122,12 @@ hf_status Tasks::submit(abi::PluginSlot& slot, hf_task_fn run, void* user, std::
 
 void Tasks::execute(Running* task) noexcept {
   abi::PluginSlot& slot = *task->slot;
-  hf_status status = HF_E_CANCELLED;
-  if (!task->cancelled.load(std::memory_order_acquire) && abi::may_call_host(slot.state)) {
-    status = bridge::invoke(slot, fault::CallbackKind::task,
-                            [&] { return task->run(slot.ctx(), task->user, static_cast<hf_task>(task)); });
-  }
+  // Every accepted task runs exactly once, also one cancelled before it started (task_cancelled then answers
+  // true from its first call): `user` belongs to the plugin until run returns, and skipping run would leak
+  // whatever the plugin passed there (the C++ wrapper's task record). The plugin's tasks are always stopped
+  // while it may still call the host (NativeInstance: before shutdown, and before a failed init marks it).
+  const hf_status status = bridge::invoke(
+      slot, fault::CallbackKind::task, [&] { return task->run(slot.ctx(), task->user, static_cast<hf_task>(task)); });
   if (status != HF_OK && status != HF_E_CANCELLED) {
     try {
       slot.emitter.emit_host(hefesto::diag::make(codes::kTaskFailed, "task \"" + task->name + "\" of " + slot.id +

@@ -519,7 +519,7 @@ class Task {
 };
 
 class Host;
-// The body of a task: runs once on a host background worker.
+// The body of a task: runs once on a host background worker, unless the task is cancelled before it starts.
 using TaskBody = std::function<Status(Host&, Task&)>;
 
 // ---- the host -------------------------------------------------------------------------------------------
@@ -595,6 +595,7 @@ struct Host::TaskRecord {
     std::unique_ptr<TaskRecord> self(static_cast<TaskRecord*>(user));  // one run per submission
     Host host(self->api, ctx, self->prefix);
     Task running(self->api, ctx, task);
+    if (running.cancelled()) return HF_E_CANCELLED;  // stopped before it started: the body never runs
 #if HF_HPP_EXCEPTIONS
     try {
 #endif
@@ -617,7 +618,7 @@ inline Result<void> Host::submit(std::string_view name, TaskBody body) const {
   record->body = std::move(body);
   const hf_status s = api_->submit_task(ctx_, &TaskRecord::run, record.get(), str(name));
   if (s != HF_OK) return from_c(s);
-  (void)record.release();  // owned by the task until it runs
+  (void)record.release();  // the host calls run exactly once for an accepted task, which frees it
   return {};
 }
 

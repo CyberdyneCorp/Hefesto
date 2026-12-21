@@ -372,9 +372,14 @@ TEST_CASE("Cancellation after the call committed", CANCEL_TAGS) {
   // although the edit stayed applied.
   test::ServerHarness h{CallQueue::Mode::immediate};
   add_echo_tool(h);
-  h.audit.on_append = [&h](const AuditRecord& r) {
+  // The audit hook runs on the server's reader thread; Catch2 assertions are
+  // not thread-safe (TSan race in Catch's output redirect), so the hook only
+  // records the cancel result and the test thread checks it.
+  std::atomic<bool> cancel_signalled{false};
+  h.audit.on_append = [&h, &cancel_signalled](const AuditRecord& r) {
     if (r.kind == "tool" && r.request_id == "5") {
-      CHECK(h.queue->cancel(h.server->connection(), "i:5") == CallQueue::CancelResult::signalled);
+      cancel_signalled =
+          h.queue->cancel(h.server->connection(), "i:5") == CallQueue::CancelResult::signalled;
     }
   };
   h.start();
@@ -383,6 +388,7 @@ TEST_CASE("Cancellation after the call committed", CANCEL_TAGS) {
   h.send(R"({"jsonrpc":"2.0","id":6,"method":"ping"})");
   h.lines(3);
   h.finish();
+  CHECK(cancel_signalled.load());
   const Json answered = response(h.all(), Json(5));
   REQUIRE_FALSE(answered.is_null());
   CHECK(answered["result"]["isError"] == false);
