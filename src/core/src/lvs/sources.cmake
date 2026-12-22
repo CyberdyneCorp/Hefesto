@@ -17,8 +17,8 @@
 # Add files to your subdirectory's sources.cmake; never edit this file.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/codes.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/not_implemented.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/codes.cpp)
+# lvs::not_implemented (CORE-NOTIMPL-009) was removed in M9 round 11 (no caller left).
 
 foreach(_lvs_sub IN ITEMS net read setup cmp reduce prop hier report cmd)
   include("${CMAKE_CURRENT_LIST_DIR}/${_lvs_sub}/sources.cmake")

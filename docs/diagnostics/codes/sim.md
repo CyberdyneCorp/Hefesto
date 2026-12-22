@@ -20,10 +20,11 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/sim/runset/codes.inc` | `SIM-RUNSET-*` | SIMADV |
 | `src/core/src/sim/meas/codes.inc` | `SIM-MEAS-*` | SIMMEAS |
 
-The M9 scaffold (tasks.md 4.1, 4.2) declared no code. While M9 is in
+The M9 scaffold (tasks.md 4.1, 4.2) declared no code. While M9 was in
 progress, a function the scaffold declared before its workstream implemented
-it fails with the core code `CORE-NOTIMPL-009` ([../codes.md](../codes.md));
-INTEGRATION retires it at M9 exit.
+it failed with the core code `CORE-NOTIMPL-009` ([../codes.md](../codes.md)).
+That code is retired (M9 round 11): no sim path reports it, and `sim opt`,
+the last user, answers `SIM-CMD-016` until M11.
 
 Each resource cap of design D18 (prepared deck, deck include depth, IPC
 frame, worker start-up and heartbeat, result memory, points per run set,
@@ -319,6 +320,9 @@ leaves the testbench unchanged. The run-set options also report the
 - `SIM-CMD-014`: `sim deck write` or `sim export` cannot write its file.
 - `SIM-CMD-015` (warning): the result files of a finished job (`result.raw`,
   `log.txt`, `deck.spice` under `sim/<job>/`) could not be written.
+- `SIM-CMD-016` `sim opt: not available before M11 (simulation-optimization-hooks)`:
+  every `sim opt` call until M11 lands the optimisation sessions, in both
+  compat modes (M9 R11 decision R11-DEC-2; it replaced `CORE-NOTIMPL-009`).
 
 `SIM-ENGINE-040` (SIMENG, added for `sim engine workers` and `sim engine
 reset`): the pool size or the engines cannot change while a job loads, runs
@@ -429,6 +433,7 @@ fails when the two disagree.
 | `SIM-CMD-013` | error | Bad keyword value of a sim option. |
 | `SIM-CMD-014` | error | A file sim writes (deck or export) cannot be written. |
 | `SIM-CMD-015` | warning | A finished job's results could not be stored. |
+| `SIM-CMD-016` | error | sim opt is not available before M11 (simulation-optimization-hooks). |
 | `SIM-DECK-001` | error | A file the deck includes cannot be read. |
 | `SIM-DECK-002` | error | Deck include depth limit exceeded. |
 | `SIM-DECK-003` | error | Prepared deck size limit exceeded. |

@@ -22,10 +22,11 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/lvs/report/codes.inc` | `LVS-REPORT-*` | LVSREP |
 | `src/core/src/lvs/cmd/codes.inc` | `LVS-CMD-*` | LVSCMD |
 
-The M9 scaffold (tasks.md 4.1, 4.2) declared no code. While M9 is in
+The M9 scaffold (tasks.md 4.1, 4.2) declared no code. While M9 was in
 progress, a command or function the scaffold declared before its workstream
-implemented it fails with the core code `CORE-NOTIMPL-009`
-([../codes.md](../codes.md)); INTEGRATION retires it at M9 exit.
+implemented it failed with the core code `CORE-NOTIMPL-009`
+([../codes.md](../codes.md)). That code is retired (M9 round 11): no lvs
+path reports it, and `lvs::not_implemented` is removed.
 
 Each resource cap of design D18 (include depth, logical line, name length,
 hierarchy depth, devices per run, setup evaluation) gets its own code from
@@ -34,9 +35,9 @@ the workstream that enforces it.
 ## LVSREAD
 
 Codes of the netlist database and the readers (`lvs/net/`, `lvs/read/`;
-capability lvs-netlist-input). M9 round 1 implements SPICE and CDL; the
-Verilog, `.sim` and `.ext` readers (tasks.md 6.3) still fail with
-`CORE-NOTIMPL-009`. Constants: `hefesto/lvs/net/codes.hpp`,
+capability lvs-netlist-input). M9 round 1 implemented SPICE and CDL; the
+Verilog, `.sim` and `.ext` readers (tasks.md 6.3) no longer fail with the
+retired `CORE-NOTIMPL-009`. Constants: `hefesto/lvs/net/codes.hpp`,
 `hefesto/lvs/read/codes.hpp`.
 
 - **Errors stop the read** and are the error of `lvs::read_netlist` (the

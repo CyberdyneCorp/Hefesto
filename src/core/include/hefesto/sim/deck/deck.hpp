@@ -22,8 +22,8 @@
 // `* hefesto end include` comments) so that sanitisation sees every line
 // the engine parses and a stored deck re-runs identically. `.lib` lines are
 // left to the model descriptors (task 13.2). The layout and schematic
-// sources (task 13.4) and ModelDescriptor::load (task 13.2) still fail with
-// CORE-NOTIMPL-009.
+// sources (task 13.4) and ModelDescriptor::load (task 13.2) are implemented
+// (CORE-NOTIMPL-009 is retired, M9 round 11).
 //
 // M9 R2 fix pass (review of PR #132): a raw deck's first line is its title
 // and is neither inlined nor sanitised (ngspice never parses it); a deck

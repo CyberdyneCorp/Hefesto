@@ -47,7 +47,10 @@ TEST_CASE("the sim code area is declared", "[cap:hefesto-diagnostics][req:Struct
   REQUIRE(area.has_value());
   CHECK(area->prefix == "SIM");
   CHECK(area->doc == "docs/diagnostics/codes/sim.md");
-  CHECK(diag::codes::kM9NotImplemented == kNotImplemented);
+  // M9 R11: CORE-NOTIMPL-009 is retired; its row stays and is never reused.
+  const auto retired = diag::find_code(kNotImplemented);
+  REQUIRE(retired.has_value());
+  CHECK(retired->summary.starts_with("Retired in M9, never reused. Was: "));
 }
 
 TEST_CASE("EditorState carries an empty simulation session",

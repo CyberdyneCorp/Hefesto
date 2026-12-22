@@ -19,7 +19,6 @@
 
 #include "hefesto/sim/cmd/codes.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
-#include "hefesto/sim/not_implemented.hpp"
 #include "sim/cmd/sim_command.hpp"
 
 namespace hefesto::sim::cmdimpl {
@@ -35,8 +34,11 @@ Result viewer_cmd(Call& call) {
   return Call::fail(cmd_codes::kNeedsWindow, "sim " + call.option + ": requires a layout or waveform window");
 }
 
+// M9 R11 (R11-DEC-2): `opt` answers SIM-CMD-016 until M11 lands the
+// optimisation sessions; it was the last CORE-NOTIMPL-009 user.
 Result delegated_cmd(Call& call) {
-  return Call::fail(not_implemented("sim " + call.option + " (simulation-optimization-hooks, M11)"));
+  return Call::fail(cmd_codes::kOptBeforeM11,
+                    "sim " + call.option + ": not available before M11 (simulation-optimization-hooks)");
 }
 
 }  // namespace hefesto::sim::cmdimpl

@@ -58,11 +58,6 @@ inline constexpr std::string_view kCliLog = "CLI-LOG-001";
 // 5.2): a function the M8 scaffold declared before its workstream
 // implemented it (schem/not_implemented.hpp). Retired at M8 exit.
 inline constexpr std::string_view kSchemNotImplemented = "CORE-NOTIMPL-007";
-// Scaffold stubs of the M9 areas lvs and sim
-// (openspec/changes/m9-lvs-simulation/design.md D24, tasks.md 4.2): a command
-// or function the M9 scaffold declared before its workstream implemented it
-// (lvs/not_implemented.hpp, sim/not_implemented.hpp). Retired at M9 exit.
-inline constexpr std::string_view kM9NotImplemented = "CORE-NOTIMPL-009";
 // Scaffold stubs of the M13 tapeout area, shared by the four tapeout changes
 // (fill, sealring, signoff, shuttle; openspec/changes/m13-tapeout-shuttle/
 // design.md D3): a command or function declared before its workstream
