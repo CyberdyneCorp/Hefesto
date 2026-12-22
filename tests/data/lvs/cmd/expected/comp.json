@@ -23,13 +23,13 @@
    ],
    "pins": [
       [
-        "A",
         "Y",
+        "A",
         "VDD",
         "VSS"
       ], [
-        "A",
         "Y",
+        "A",
         "VDD",
         "VSS"
       ]
@@ -58,14 +58,14 @@
    "pins": [
       [
         "IN",
-        "OUT",
         "VDD",
-        "VSS"
+        "VSS",
+        "OUT"
       ], [
         "IN",
-        "OUT",
         "VDD",
-        "VSS"
+        "VSS",
+        "OUT"
       ]
    ]
   }
