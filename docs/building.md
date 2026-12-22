@@ -386,6 +386,26 @@ statically; configure the library with `-DHEFESTO_NGSPICE_OSDI_DIR=<dir>` to lin
 (`third_party/ngspice/README.md`, "OSDI modules"; `ngspice.yml` job `openvaf`). Without it the
 library has no built-in sg13g2 models and IHP decks that need them fail to load.
 
+The modules are built the same way in `ci.yml` job `beta-e2e` (M9 R11, task 20.2), on Linux x86_64 and
+macOS arm64, so the IHP `simulate` and `postlayout` Beta steps run there: OpenVAF-reloaded is built from
+source at the pin of `tools/golden/pins.toml` `[tools.openvaf]` with LLVM 18 (`cargo build --release
+--features llvm18`), the IHP Verilog-A sources are fetched at the `ihp-ngspice` pin
+(`scripts/fetch_pdk.py` `IHP_PIN`), and each of `psp103`, `psp103_nqs`, `r3_cmc`, `mosvar`, `cap_cmomi`
+and `cap_cmomf` is compiled into `build/osdi`; the main build is then configured with
+`-DHEFESTO_NGSPICE_OSDI_DIR=$PWD/build/osdi` and the job checks that `ngspice-manifest.json` lists the six
+modules. The OpenVAF binary and `build/osdi` are cached per runner, keyed on the two pins and
+`osdi_static.py`. Locally, with an `openvaf-r` on hand:
+
+```sh
+for m in psp103 psp103_nqs r3_cmc mosvar cap_cmomi cap_cmomf; do
+  python3 third_party/ngspice/tools/osdi_static.py compile --openvaf openvaf-r \
+      --openvaf-arg=-D__NGSPICE__ --openvaf-arg=--target_cpu --openvaf-arg=generic \
+      --source "$(find .cache/pdks/ihp-ngspice -name "$m.va" | head -n 1)" --module "$m" --out-dir build/osdi \
+      --objcopy llvm-objcopy --nm llvm-nm --ld ld
+done
+cmake --preset macos-release -DHEFESTO_BUILD_NGSPICE=ON -DHEFESTO_NGSPICE_OSDI_DIR=$PWD/build/osdi
+```
+
 ### Desktop Beta steps and the M9 benchmarks
 
 The Beta chain of task 20.2 runs per PDK as CTests `e2e.beta.<pdk>.<step>` (`tests/e2e/beta/run_beta.py`):

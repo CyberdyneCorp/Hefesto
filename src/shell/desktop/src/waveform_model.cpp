@@ -212,8 +212,14 @@ WaveformViewer::Added WaveformViewer::add(const std::string& job, const std::str
     return Added{std::nullopt, "Cannot mix " + scale_type_ + " and " + scale.type + " scales in one viewer"};
   }
   const sim::Vector& v = vectors[*index];
-  WaveformTrace trace{job, corner, v.name, sim::display_name(v), scale.type, v.type, {}, {}, {}, ComplexMode::db,
-                      false, false};
+  WaveformTrace trace;
+  trace.job = job;
+  trace.corner = corner;
+  trace.vector = v.name;
+  trace.display = sim::display_name(v);
+  trace.scale_type = scale.type;
+  trace.type = v.type;
+  trace.plot = plot_name_of(vectors);
   fill_trace_values(trace, scale, v);
   const bool first = traces_.empty();
   scale_type_ = scale.type;
@@ -222,6 +228,9 @@ WaveformViewer::Added WaveformViewer::add(const std::string& job, const std::str
   std::size_t at = traces_.size();
   if (same != traces_.end()) {
     at = static_cast<std::size_t>(same - traces_.begin());
+    trace.panel = same->panel;
+    trace.mode = same->mode;
+    trace.unwrap = same->unwrap;
     *same = std::move(trace);
   } else {
     traces_.push_back(std::move(trace));
@@ -239,6 +248,8 @@ void WaveformViewer::remove(std::size_t index) {
 
 void WaveformViewer::clear() {
   traces_.clear();
+  panels_ = 1;
+  y_log_ = false;
   scale_type_.clear();
   selected_.reset();
   cursor_a_.reset();
@@ -253,10 +264,51 @@ bool WaveformViewer::several_jobs() const {
 std::string WaveformViewer::legend(std::size_t index) const {
   if (index >= traces_.size()) return {};
   const WaveformTrace& t = traces_[index];
+  if (t.missing) return "missing: " + t.vector + " [" + t.job + "]";
   std::string text = t.display;
   if (several_jobs()) text += " [" + (t.corner.empty() ? t.job : t.corner) + "]";
   if (t.complex()) text += " (" + std::string{complex_mode_name(t.mode)} + ")";
   return text;
+}
+
+bool WaveformViewer::add_panel(std::size_t at) {
+  if (at > panels_) return false;
+  for (WaveformTrace& t : traces_) {
+    if (t.panel >= at) ++t.panel;
+  }
+  ++panels_;
+  return true;
+}
+
+bool WaveformViewer::remove_panel(std::size_t at) {
+  if (at >= panels_ || panels_ == 1) return false;
+  std::erase_if(traces_, [at](const WaveformTrace& t) { return t.panel == at; });
+  for (WaveformTrace& t : traces_) {
+    if (t.panel > at) --t.panel;
+  }
+  --panels_;
+  if (selected_ && *selected_ >= traces_.size()) selected_.reset();
+  if (traces_.empty()) scale_type_.clear();
+  return true;
+}
+
+bool WaveformViewer::move_trace(std::size_t index, std::size_t panel) {
+  if (index >= traces_.size() || panel >= panels_) return false;
+  traces_[index].panel = panel;
+  return true;
+}
+
+std::size_t WaveformViewer::add_missing(const std::string& job, const std::string& plot, const std::string& vector,
+                                        std::size_t panel) {
+  WaveformTrace trace;
+  trace.job = job;
+  trace.vector = vector;
+  trace.display = vector;
+  trace.plot = plot;
+  trace.panel = std::min(panel, panels_ - 1);
+  trace.missing = true;
+  traces_.push_back(std::move(trace));
+  return traces_.size() - 1;
 }
 
 bool WaveformViewer::set_mode(std::size_t index, ComplexMode mode, bool unwrap) {
@@ -328,6 +380,17 @@ std::size_t WaveformViewer::update_job(const std::string& job, const std::vector
   return updated;
 }
 
+// The rule of `sim` (sim/cmd/job_cmds.cpp plot_name): by the scale's name.
+std::string plot_name_of(const std::vector<sim::Vector>& vectors) {
+  if (vectors.empty()) return {};
+  const std::string scale = lower(vectors.front().name);
+  if (scale == "time") return "tran1";
+  if (scale == "frequency") {
+    return vectors.size() > 1 && lower(vectors[1].name).starts_with("onoise") ? "noise1" : "ac1";
+  }
+  return vectors.front().real.size() <= 1 ? "op1" : "dc1";
+}
+
 void LiveTraces::add(std::string_view vector, double value) {
   auto it = index_.find(vector);
   if (it == index_.end()) {
@@ -341,6 +404,22 @@ void LiveTraces::add(std::string_view vector, double value) {
   }
   values.push_back(value);
   fresh_ = true;
+}
+
+bool LiveTraces::due(const sim::LivePoints& live, Clock::time_point now) {
+  if ((serial_ && *serial_ == live.serial) || (last_ && now - *last_ < kLivePeriod)) return false;
+  serial_ = live.serial;
+  last_ = now;
+  return true;
+}
+
+void LiveTraces::reset() {
+  serial_.reset();
+  vectors_.clear();
+  index_.clear();
+  last_.reset();
+  fresh_ = false;
+  dropped_ = 0;
 }
 
 std::optional<std::vector<sim::Vector>> LiveTraces::take(Clock::time_point now) {

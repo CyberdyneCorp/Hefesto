@@ -472,8 +472,14 @@ class WorkerEngine final : public Engine {
   }
 
   void handle(frames::VectorsReset& /*reset*/) {
-    std::lock_guard lock{mutex_};
-    clear_partial();
+    {
+      std::lock_guard lock{mutex_};
+      clear_partial();
+    }
+    // M9 R11 (VIEWS): the job manager voids the job's live points too.
+    if (const EngineCallbacks c = callbacks(); c.on_vectors_reset) {
+      c.on_vectors_reset();
+    }
   }
 
   // Under mutex_.

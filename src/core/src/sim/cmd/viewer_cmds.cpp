@@ -9,9 +9,10 @@
 // -selection`, `probe -device`, `view`, `cursor` and `annotate` fail with
 // `sim <option>: requires a layout or waveform window`. `probe <net>`
 // works headless and returns the net's voltage vector name. The waveform
-// viewer itself is the desktop shell's (SHELL, task 17.2): until it
-// attaches, a session with a display answers the same error, because no
-// waveform window is open.
+// viewer itself is the desktop shell's (SHELL, task 17.2): since M9 R11 a
+// window attaches it as Session::viewer, which then answers `view`,
+// `cursor` and `probe -selection`; without it (headless, or no window yet)
+// they fail as above. `probe -device` and `annotate` keep that error.
 //
 // Owner: SIMCMD.
 
@@ -23,6 +24,18 @@
 
 namespace hefesto::sim::cmdimpl {
 
+namespace {
+
+// M9 R11: the options an attached viewer answers.
+bool viewer_answers(const Call& call) {
+  if (call.option == "probe") {
+    return call.args.size() == 1 && call.args[0] == "-selection";
+  }
+  return call.option == "view" || call.option == "cursor";
+}
+
+}  // namespace
+
 Result viewer_cmd(Call& call) {
   const bool net_probe = call.option == "probe" && call.args.size() == 1 && !call.args[0].starts_with("-");
   if (net_probe) {
@@ -30,6 +43,13 @@ Result viewer_cmd(Call& call) {
   }
   if (call.option == "probe" && call.args.size() > 1) {
     return call.usage();
+  }
+  if (call.session.viewer && viewer_answers(call)) {
+    const auto answer = call.session.viewer(call.option, call.args);
+    if (!answer.ok()) {
+      return Call::fail(answer.error());
+    }
+    return Result::success(list_value(answer.value()));
   }
   return Call::fail(cmd_codes::kNeedsWindow, "sim " + call.option + ": requires a layout or waveform window");
 }

@@ -178,6 +178,7 @@ MainWindow::MainWindow(ui::Runtime& runtime, const ShellOptions& options, std::m
 MainWindow::~MainWindow() {
   save_panels();  // the panel layout as the user leaves it (not in a scripted capture)
   teardown_mcp();  // M11: the endpoint closes before the session's state goes
+  teardown_waveforms();  // M9 R11: the session's viewer hook points into this window
   teardown_m4();
   teardown_m4b();
   label_popup_.reset();  // closes it (if open) while the window is whole
@@ -756,6 +757,7 @@ void MainWindow::poll_background() {
   if (pending_why_ && !in_command_) show_why_popover();
   // M9 (R3-11): the `lvs` of a confirmed replacement, once the stopped run ended.
   if (auto line = lvs_link_->take_ready_line(in_command_ || ScriptInputBlock::active())) run_line(*line);
+  poll_sim_jobs();  // M9 R11: a running job's live points (waveform_window.cpp)
 }
 
 void MainWindow::run_pending_pinch() {
@@ -800,6 +802,7 @@ void MainWindow::play_pending_input() {
       std::fflush(stdout);
     }
     report_extract_button();  // M7: the Extract button's state and place (CI capture)
+    report_sim_controls();    // M9 R11: the LVS chip and the Simulate button (CI capture)
     if (view3d_->window_open()) {
       view3d_->report_overlay();  // M10: the 3D overlay controls (CI capture)
     } else {
