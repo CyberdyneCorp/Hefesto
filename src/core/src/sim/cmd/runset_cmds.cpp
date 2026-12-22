@@ -240,7 +240,10 @@ Result run_set_result(Call& call, diag::Outcome<RunSet> rs, bool wait) {
   if (!index.ok()) {
     return Call::fail(index.error());
   }
-  const RunSet& set = call.session.run_sets[index.value()];
+  RunSet& set = call.session.run_sets[index.value()];
+  if (wait) {
+    (void)store_run_set_files(call, set);  // M9 R10: "Run set storage" (task 15.1)
+  }
   const std::string state = status_state(set, call.jobs());
   if (wait && state != "completed") {
     return Call::fail(cmd_codes::kRunSet, "sim: run set " + set.spec.id + " " + state);
@@ -248,7 +251,7 @@ Result run_set_result(Call& call, diag::Outcome<RunSet> rs, bool wait) {
   return Result::success(cmd::Value{set.spec.id});
 }
 
-Result start_runset(Call& call, bool wait) {
+Result start_runset(Call& call, bool wait, std::optional<Retention> keep = std::nullopt) {
   auto tb = call.require_testbench();
   if (!tb.ok()) {
     return Call::fail(tb.error());
@@ -261,7 +264,11 @@ Result start_runset(Call& call, bool wait) {
   if (!dims.ok()) {
     return Call::fail(dims.error());
   }
-  return run_set_result(call, make_run_set(call, *tb.value(), std::move(dims.value())), wait);
+  auto rs = make_run_set(call, *tb.value(), std::move(dims.value()));
+  if (rs.ok()) {
+    rs.value().keep = keep;
+  }
+  return run_set_result(call, std::move(rs), wait);
 }
 
 diag::Outcome<const RunSet*> run_set_arg(Call& call, std::size_t i) {
@@ -600,7 +607,8 @@ Result corners_set(Call& call) {
       if (!merged.ok()) {
         return merged.error();
       }
-      auto levels = expand_corner_set(merged.value(), set.value().name, 1.0);
+      // M9 R10: names with the supply stimulus's volts, as the run names them.
+      auto levels = expand_corner_set(merged.value(), set.value().name, nominal_supply(tb));
       if (!levels.ok()) {
         return levels.error();
       }
@@ -624,7 +632,8 @@ Result corners_select(Call& call, const Testbench& tb) {
   });
 }
 
-/// `corners rerun`: a new run set of the levels whose point did not complete.
+/// `corners rerun`: a new run set of the levels whose matrix verdict is
+/// fail or error (M9 R10: with the testbench's specifications).
 Result corners_rerun(Call& call, const Testbench& tb) {
   const auto opts = parse_options(call.args, 1, {}, {"regenerate", "wait"});
   if (!opts || opts->positional.size() != 1) {
@@ -639,10 +648,8 @@ Result corners_rerun(Call& call, const Testbench& tb) {
     return Call::fail(diag::make("SIM-RUNSET-018", "sim corners rerun: " + old.spec.id + " is not a corner run set"));
   }
   std::vector<CornerLevel> failed;
-  for (std::size_t i = 0; i < old.points.size(); ++i) {
-    if (call.jobs().state(old.records[i].job) != JobState::completed) {
-      failed.push_back(old.dimensions.front().corners[old.points[i].levels.front()]);
-    }
+  for (const std::size_t level : failed_corner_levels(call, old)) {
+    failed.push_back(old.dimensions.front().corners[level]);
   }
   if (failed.empty()) {
     return Call::fail(diag::make("SIM-RUNSET-018", "sim corners rerun: no corner of " + old.spec.id + " failed"));
@@ -662,16 +669,8 @@ Result corners_matrix(Call& call) {
   if (k >= call.session.run_sets.size()) {
     return Call::fail(cmd_codes::kRunSet, "sim corners: no run set " + call.args[1]);
   }
-  // Without specifications (SIMMEAS, task 15.4) a corner passes when its
-  // point completed; there are no measurement columns.
-  const RunSet& rs = call.session.run_sets[k];
-  cmd::Value::List rows;
-  for (std::size_t i = 0; i < rs.points.size(); ++i) {
-    const bool pass = call.jobs().state(rs.records[i].job) == JobState::completed;
-    const std::string corner = rs.points[i].corner.empty() ? rs.context.corner : rs.points[i].corner;
-    rows.emplace_back(cmd::Value::List{cmd::Value{corner}, cmd::Value{pass ? "pass" : "fail"}});
-  }
-  return Result::success(cmd::Value{std::move(rows)});
+  // M9 R10: the verdicts use the testbench's specifications (SIMMEAS).
+  return corner_matrix_of(call, call.session.run_sets[k]);
 }
 
 // --- mc ---
@@ -902,6 +901,38 @@ Result doe_cmd(Call& call) {
   });
 }
 
+Result runset_run(Call& call) {
+  const auto opts = parse_options(call.args, 1, {"keep"}, {"wait"});
+  const auto keep = opts && opts->get("keep")
+                        ? Call::keyword(*opts->get("keep"), {"all", "failing", "none", "measured"})
+                        : std::nullopt;
+  if (!opts || !opts->positional.empty() || (opts->get("keep") && !keep)) {
+    return call.usage();
+  }
+  return start_runset(call, opts->has("wait"),
+                      keep ? std::optional<Retention>{static_cast<Retention>(*keep)} : std::nullopt);
+}
+
+Result runset_status(Call& call) {
+  auto rs = run_set_arg(call, 1);
+  if (!rs.ok()) {
+    return Call::fail(rs.error());
+  }
+  call.jobs().poll();
+  (void)store_run_set_files(call, call.session.run_sets[find_run_set(call.session, rs.value()->spec.id)]);
+  return Result::success(run_set_status(*rs.value(), call.jobs()));
+}
+
+Result runset_list(Call& call) {
+  std::vector<std::string> ids;
+  for (const RunSet& rs : call.session.run_sets) {
+    if (call.args.size() < 2 || rs.context.testbench == call.args[1]) {
+      ids.push_back(rs.spec.id);
+    }
+  }
+  return Result::success(list_value(ids));
+}
+
 Result runset_cmd(Call& call) {
   const Args& a = call.args;
   const auto k = a.empty() ? std::nullopt
@@ -910,30 +941,12 @@ Result runset_cmd(Call& call) {
     return call.usage();
   }
   switch (*k) {
-    case 0: {
-      const auto opts = parse_options(a, 1, {"keep"}, {"wait"});
-      if (!opts || !opts->positional.empty() ||
-          (opts->get("keep") && !Call::keyword(*opts->get("keep"), {"all", "failing", "none"}))) {
-        return call.usage();
-      }
-      return start_runset(call, opts->has("wait"));
-    }
-    case 1: {
-      auto rs = run_set_arg(call, 1);
-      return rs.ok() ? Result::success(run_set_status(*rs.value(), call.jobs())) : Call::fail(rs.error());
-    }
+    case 0: return runset_run(call);
+    case 1: return runset_status(call);
     case 2:
     case 3:
     case 4: return runset_control(call, *k - 2);
-    case 5: {
-      std::vector<std::string> ids;
-      for (const RunSet& rs : call.session.run_sets) {
-        if (a.size() < 2 || rs.context.testbench == a[1]) {
-          ids.push_back(rs.spec.id);
-        }
-      }
-      return Result::success(list_value(ids));
-    }
+    case 5: return runset_list(call);
     case 6: return runset_points(call);
     default: return runset_rerun(call);
   }

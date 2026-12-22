@@ -29,7 +29,7 @@ std::string console_text(const LvsResult& result, bool logging) {
   std::string out;
   for (std::size_t i = 0; i < result.output.size(); ++i) {
     const auto& text = result.output[i];
-    if (!logging || text.console_only || i >= result.final_output) {
+    if (!logging || text.console_only || text.echoed || i >= result.final_output) {
       out += text.text;
     }
   }

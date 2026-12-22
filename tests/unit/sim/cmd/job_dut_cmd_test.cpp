@@ -34,7 +34,7 @@ TEST_CASE("A netlist-source job has no DUT cell and keeps its vectors", kTags) {
   CHECK(rec->job.state == sim::JobState::completed);
   CHECK(rec->job.dut.empty());
   REQUIRE(rec->job.vectors != nullptr);
-  CHECK(rec->job.vectors->size() == rec->vectors.size());
+  CHECK(rec->job.vectors->size() == sim::result_vectors(*rec).size());
   // A spice source has no net-name map: the 3D feed says so.
   CHECK(sim::OverlayFeed{}.voltages(rec->job, 0.0).error().code == "SIM-PROBE-007");
 }

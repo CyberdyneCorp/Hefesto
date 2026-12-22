@@ -1,0 +1,9 @@
+* SIMADV-MC-12 deck nom (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param rload=10k
+V1 in 0 1
+R1 in out 10k
+R2 out 0 {rload}
+.op
+.end

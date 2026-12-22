@@ -66,10 +66,11 @@ diag::Diagnostic no_job(const std::string& id) {
 /// The result of a job: the manager's record, else the stored raw file.
 diag::Outcome<Plot> job_plot(Call& call, const std::string& id) {
   if (const JobRecord* rec = call.jobs().record(id)) {
-    if (rec->vectors.empty()) {
+    const std::vector<Vector>& vectors = result_vectors(*rec);
+    if (vectors.empty()) {
       return diag::make(cmd_codes::kNoJob, "sim: job " + id + " has no results (" + state_name(rec->job.state) + ")");
     }
-    return Plot{plot_name(rec->vectors), rec->vectors};
+    return Plot{plot_name(vectors), vectors};
   }
   ResultStore& store = call.results();
   const platform::Path path = store.root / id / "result.raw";

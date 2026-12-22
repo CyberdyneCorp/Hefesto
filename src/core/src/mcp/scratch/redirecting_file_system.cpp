@@ -128,6 +128,14 @@ diag::Status RedirectingFileSystem::write_atomic(const Path& path, std::string_v
   return base_.write_atomic(target.value(), data);
 }
 
+diag::Status RedirectingFileSystem::write_atomic_stream(const Path& path, const platform::ChunkProducer& produce) {
+  auto target = write_path(path);
+  if (!target) {
+    return target.error();
+  }
+  return base_.write_atomic_stream(target.value(), produce);
+}
+
 diag::Status RedirectingFileSystem::append(const Path& path, std::string_view data) {
   // Appending to a visible project file appends to its scratch copy, which
   // starts as the project file's content.

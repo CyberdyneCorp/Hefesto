@@ -71,6 +71,14 @@ struct Partner {
   friend bool operator==(const Partner&, const Partner&) = default;
 };
 
+/// Whether the device `db_name` of an LVS database (`<model>:<n>`,
+/// `/<n>` or the netlist word itself) is the netlist device `map_name` of a
+/// name map (`M1000`): equal names (exact or without case), or `map_name`
+/// without its first letter equal to the part of `db_name` after its last
+/// `:` (or its leading `/`), without case. `nfet:1000` and `/1000` match
+/// `M1000`. Added in M9 R10 so the schematic side (SCHEM) shares the rule.
+[[nodiscard]] bool device_name_matches(std::string_view map_name, std::string_view db_name);
+
 /// The pair (index in LvsResult::reports) whose circuit-`circuit` cell is
 /// `cell`; an empty `cell` names the top pair (the last one compared).
 [[nodiscard]] std::optional<std::size_t> find_pair(const LvsResult& result, int circuit, std::string_view cell);
@@ -122,9 +130,11 @@ struct ProbeMaps {
 };
 
 /// The places of `request` and of its partner. LVS-CMD-011 `no layout
-/// counterpart` when no layout place is found (no layout side, an object
-/// without a place, or a schematic object without a matched partner);
-/// LVS-CMD-002 for a pair or circuit that does not exist.
+/// counterpart` when no layout place and no schematic place is found (no
+/// layout side, an object without a place); a schematic object without a
+/// matched partner gives its schematic places with the note `no layout
+/// counterpart` (M9 R10); LVS-CMD-002 for a pair or circuit that does not
+/// exist.
 [[nodiscard]] diag::Outcome<ProbeResult> probe(const LvsResult& result, const ProbeMaps& maps,
                                                const ProbeRequest& request);
 

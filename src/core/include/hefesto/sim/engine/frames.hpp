@@ -27,10 +27,17 @@
 //            vectors_done  u32 vector count
 //            data          u32 count, then count times: str name, f64 value
 //                          (one streamed point; added in M9 R2)
+//            vectors_reset no payload: drop the vectors received since the
+//                          last vectors_done (protocol 2, Q-SIM-33)
 //   vec    worker -> core  str name, str type, u8 complex, u64 length, u64
 //                          offset, u32 count, f64[count] real, f64[count] imag
 //                          when complex; a vector longer than one frame is
-//                          sent as several chunks
+//                          sent as several chunks. Since protocol 2 the
+//                          chunks of a run's vectors may come while it runs
+//                          (Q-SIM-33): a chunk at offset 0 starts a vector, a
+//                          later one continues the vector of its name where
+//                          it stopped, and `length` is the vector's length
+//                          when the chunk was sent
 //   beat   worker -> core  u64 sequence
 //
 // decode() never reads outside the body and never allocates more than the
@@ -46,6 +53,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -57,7 +65,9 @@
 
 namespace hefesto::sim::frames {
 
-inline constexpr std::uint32_t kProtocolVersion = 1;
+/// 2 (M9 R10, Q-SIM-33): vectors may arrive while the run goes on, and the
+/// vectors_reset event.
+inline constexpr std::uint32_t kProtocolVersion = 2;
 /// The largest frame body in either direction (Q-SIM-25).
 inline constexpr std::uint32_t kMaxFrameBytes = 64U * 1024U * 1024U;
 /// Values per vec chunk: 8 MiB of doubles per part, well inside the limit.
@@ -67,7 +77,15 @@ inline constexpr std::size_t kLoadChunkBytes = 32U * 1024U * 1024U;
 
 enum class Kind : std::uint8_t { hello = 1, load = 2, cmd = 3, event = 4, vec = 5, beat = 6 };
 enum class Command : std::uint8_t { run = 1, pause = 2, resume = 3, cancel = 4, reset = 5, quit = 6 };
-enum class EventKind : std::uint8_t { output = 1, progress = 2, state = 3, reply = 4, vectors_done = 5, data = 6 };
+enum class EventKind : std::uint8_t {
+  output = 1,
+  progress = 2,
+  state = 3,
+  reply = 4,
+  vectors_done = 5,
+  data = 6,
+  vectors_reset = 7
+};
 enum class Stream : std::uint8_t { output = 0, error = 1 };
 /// sim::EngineState in the same order (the core checks the range).
 enum class State : std::uint8_t { idle = 0, loaded = 1, running = 2, paused = 3, failed = 4 };
@@ -117,6 +135,11 @@ struct VectorsDone {
   std::uint32_t count = 0;
   friend bool operator==(const VectorsDone&, const VectorsDone&) = default;
 };
+/// Protocol 2 (Q-SIM-33): the vectors sent since the last vectors_done are
+/// void (the run's plot changed after some were sent while it ran).
+struct VectorsReset {
+  friend bool operator==(const VectorsReset&, const VectorsReset&) = default;
+};
 struct VecChunk {
   std::string name;
   std::string type;
@@ -145,7 +168,8 @@ struct Data {
 };
 inline constexpr std::size_t kMaxDataValues = 1U << 16U;
 
-using Message = std::variant<Hello, Load, Cmd, Output, Progress, StateChange, Reply, VectorsDone, VecChunk, Beat, Data>;
+using Message =
+    std::variant<Hello, Load, Cmd, Output, Progress, StateChange, Reply, VectorsDone, VectorsReset, VecChunk, Beat, Data>;
 
 enum class Error : std::uint8_t { none, malformed, unknown_kind, oversize };
 
@@ -186,11 +210,20 @@ class Writer {
       str(s);
     }
   }
-  void doubles(const std::vector<double>& values) {
-    for (const double v : values) {
-      f64(v);
+  // One bulk copy on little-endian hosts (sim-bench overhead: a 1 000-node
+  // result is ~40 MB of doubles, byte-wise appends dominated its transfer).
+  void doubles(std::span<const double> values) {
+    if constexpr (std::endian::native == std::endian::little) {
+      const auto* p = reinterpret_cast<const std::byte*>(values.data());  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+      bytes_.insert(bytes_.end(), p, p + values.size() * sizeof(double));
+    } else {
+      bytes_.reserve(bytes_.size() + values.size() * sizeof(double));
+      for (const double v : values) {
+        f64(v);
+      }
     }
   }
+  void reserve(std::size_t extra) { bytes_.reserve(bytes_.size() + extra); }
   [[nodiscard]] std::vector<std::byte> take() { return std::move(bytes_); }
 
  private:
@@ -205,6 +238,31 @@ class Writer {
 inline void encode_event_kind(Writer& w, EventKind kind) {
   w.u8(static_cast<std::uint8_t>(Kind::event));
   w.u8(static_cast<std::uint8_t>(kind));
+}
+
+/// A vec frame's body from borrowed values (hefesto-simd encodes straight
+/// from the engine's arrays, without a VecChunk copy first). `imag` is
+/// written only when `complex`, and must then have real.size() values.
+/// The fields of a vec frame before its values (the count is real.size()).
+inline void encode_vec_header(Writer& w, std::string_view name, std::string_view type, bool complex,
+                              std::uint64_t length, std::uint64_t offset, std::size_t count) {
+  w.u8(static_cast<std::uint8_t>(Kind::vec));
+  w.str(name);
+  w.str(type);
+  w.u8(complex ? 1 : 0);
+  w.u64(length);
+  w.u64(offset);
+  w.u32(static_cast<std::uint32_t>(count));
+}
+
+inline void encode_vec(Writer& w, std::string_view name, std::string_view type, bool complex, std::uint64_t length,
+                       std::uint64_t offset, std::span<const double> real, std::span<const double> imag) {
+  w.reserve(64 + name.size() + type.size() + (real.size() + (complex ? imag.size() : 0)) * sizeof(double));
+  encode_vec_header(w, name, type, complex, length, offset, real.size());
+  w.doubles(real);
+  if (complex) {
+    w.doubles(imag);
+  }
 }
 
 struct EncodeVisitor {
@@ -249,18 +307,9 @@ struct EncodeVisitor {
     encode_event_kind(w, EventKind::vectors_done);
     w.u32(m.count);
   }
+  void operator()(const VectorsReset& /*m*/) const { encode_event_kind(w, EventKind::vectors_reset); }
   void operator()(const VecChunk& m) const {
-    w.u8(static_cast<std::uint8_t>(Kind::vec));
-    w.str(m.name);
-    w.str(m.type);
-    w.u8(m.complex ? 1 : 0);
-    w.u64(m.length);
-    w.u64(m.offset);
-    w.u32(static_cast<std::uint32_t>(m.real.size()));
-    w.doubles(m.real);
-    if (m.complex) {
-      w.doubles(m.imag);
-    }
+    encode_vec(w, m.name, m.type, m.complex, m.length, m.offset, m.real, m.imag);
   }
   void operator()(const Beat& m) const {
     w.u8(static_cast<std::uint8_t>(Kind::beat));
@@ -283,6 +332,31 @@ struct EncodeVisitor {
 [[nodiscard]] inline std::vector<std::byte> encode(const Message& message) {
   detail::Writer w;
   std::visit(detail::EncodeVisitor{w}, message);
+  return w.take();
+}
+
+/// The body of a vec frame from borrowed values; the same bytes as
+/// encode(VecChunk{...}) with copies of `real` and `imag`.
+[[nodiscard]] inline std::vector<std::byte> encode_vec_chunk(std::string_view name, std::string_view type, bool complex,
+                                                             std::uint64_t length, std::uint64_t offset,
+                                                             std::span<const double> real,
+                                                             std::span<const double> imag) {
+  detail::Writer w;
+  detail::encode_vec(w, name, type, complex, length, offset, real, imag);
+  return w.take();
+}
+
+/// The part of a vec frame's body before its values: the body is these bytes
+/// followed by `count` doubles of the real parts and, when `complex`, `count`
+/// of the imaginary parts, each 8 little-endian bytes. On a little-endian
+/// host hefesto-simd sends the engine's arrays after it as they are, without
+/// copying them into a body first (M9 R10 sim-bench: a 1 000-node `tran`
+/// result is ~40 MB).
+[[nodiscard]] inline std::vector<std::byte> encode_vec_header(std::string_view name, std::string_view type,
+                                                              bool complex, std::uint64_t length, std::uint64_t offset,
+                                                              std::size_t count) {
+  detail::Writer w;
+  detail::encode_vec_header(w, name, type, complex, length, offset, count);
   return w.take();
 }
 
@@ -337,6 +411,39 @@ inline void append_length(std::vector<std::byte>& out, std::span<const std::byte
 
 namespace detail {
 
+/// Reads unaligned 8-byte doubles in host byte order, one per step, so a
+/// vector can be constructed from frame bytes without value-initialising it
+/// first.
+class LeDoubles {
+ public:
+  using iterator_category = std::forward_iterator_tag;
+  using value_type = double;
+  using difference_type = std::ptrdiff_t;
+  using pointer = const double*;
+  using reference = double;
+
+  LeDoubles() = default;
+  explicit LeDoubles(const std::byte* at) : at_(at) {}
+  double operator*() const {
+    double v = 0;
+    std::memcpy(&v, at_, sizeof v);
+    return v;
+  }
+  LeDoubles& operator++() {
+    at_ += sizeof(double);  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    return *this;
+  }
+  LeDoubles operator++(int) {
+    LeDoubles before = *this;
+    ++*this;
+    return before;
+  }
+  friend bool operator==(const LeDoubles& a, const LeDoubles& b) noexcept { return a.at_ == b.at_; }
+
+ private:
+  const std::byte* at_ = nullptr;
+};
+
 /// Bounds-checked reader: every read past the end sets failed() and returns
 /// a zero value; nothing is read outside the span.
 class Reader {
@@ -375,11 +482,20 @@ class Reader {
       failed_ = true;
       return {};
     }
-    std::vector<double> values(count);
-    for (double& v : values) {
-      v = f64();
+    static_assert(sizeof(double) == 8);
+    if constexpr (std::endian::native == std::endian::little) {
+      // Built from the bytes in one pass: no zero-filled vector written over
+      // by a memcpy after it (M9 R10 sim-bench).
+      const std::byte* first = bytes_.data() + pos_;
+      pos_ += std::size_t{count} * sizeof(double);
+      return std::vector<double>(LeDoubles{first}, LeDoubles{first + std::size_t{count} * sizeof(double)});
+    } else {
+      std::vector<double> values(count);
+      for (double& v : values) {
+        v = f64();
+      }
+      return values;
     }
-    return values;
   }
   [[nodiscard]] bool failed() const noexcept { return failed_; }
   [[nodiscard]] std::size_t remaining() const noexcept { return bytes_.size() - pos_; }
@@ -498,6 +614,7 @@ inline Decoded decode_event(Reader& r) {
     case EventKind::reply: return decode_reply(r);
     case EventKind::vectors_done: return finish(r, VectorsDone{r.u32()}, "vectors_done event");
     case EventKind::data: return decode_data(r);
+    case EventKind::vectors_reset: return finish(r, VectorsReset{}, "vectors_reset event");
   }
   return malformed("event frame has an unknown event kind");
 }

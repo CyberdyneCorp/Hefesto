@@ -170,6 +170,8 @@ class SandboxedFileSystem final : public platform::FileSystem {
                                                       std::span<std::byte> out) override;
   [[nodiscard]] bool ranged_reads() const noexcept override { return base_.ranged_reads(); }
   [[nodiscard]] diag::Status write_atomic(const platform::Path& path, std::string_view data) override;
+  [[nodiscard]] diag::Status write_atomic_stream(const platform::Path& path,
+                                                 const platform::ChunkProducer& produce) override;
   [[nodiscard]] diag::Status append(const platform::Path& path, std::string_view data) override;
   [[nodiscard]] bool exists(const platform::Path& path) override;
   [[nodiscard]] diag::Outcome<std::uint64_t> size(const platform::Path& path) override;

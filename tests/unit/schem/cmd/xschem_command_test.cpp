@@ -447,7 +447,8 @@ TEST_CASE("xschem subcommands of M9 and the editor fail as the table says", kXsc
   CHECK(s.tcl("xschem raw loaded").value.to_string() == "-1");
   // M9 R5: the raw queries run (no results loaded); M9 R7: annotate_op runs
   // and has nothing to annotate.
-  CHECK(caught(s, "xschem raw values x") == "1 {xschem raw: no simulation results loaded}");
+  // M9 R10 (R7-GOLDEN-3): with xschem-compat ON, xschem's text.
+  CHECK(caught(s, "xschem raw values x") == "1 {No raw file loaded}");
   CHECK(caught(s, "xschem annotate_op") == "1 {schematic annotate: no simulation results to annotate}");
   CHECK(caught(s, "xschem place_symbol res.sym") == "1 {xschem command 'place_symbol' needs the editor}");
   CHECK(caught(s, "xschem logic_set 1") == "0 {}");

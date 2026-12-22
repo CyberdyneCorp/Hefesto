@@ -243,4 +243,9 @@ bool same_schematic(const netlist::SchematicRef& ref, const platform::Path& docu
   return !document_path.empty() && platform::Path{ref.schematic}.lexically_normal() == document_path.lexically_normal();
 }
 
+std::optional<std::string> schematic_open_line(const netlist::SchematicRef& ref, const platform::Path& active_path) {
+  if (ref.schematic.empty() || same_schematic(ref, active_path)) return std::nullopt;
+  return "schematic open " + command_word(ref.schematic);
+}
+
 }  // namespace hefesto::shell

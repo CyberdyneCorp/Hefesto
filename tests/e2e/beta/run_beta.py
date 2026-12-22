@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The Hefesto Authors
-"""Desktop Beta flow steps (Q-SIM-27; m9-lvs-simulation task 20.2): layout, schematic, simulate, extract, lvs.
+"""Desktop Beta flow steps (Q-SIM-27; m9-lvs-simulation task 20.2): layout to post-layout simulation.
 
     run_beta.py --cli <hefesto-cli> --source-dir <Hefesto checkout> --pdk sky130|gf180mcu|ihp
-                --work <dir> [--step layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken]
+                --work <dir> [--step layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken|postlayout]
 
 layout (default): runs tests/e2e/beta/<pdk>/beta_inv.tcl with the PDK's Magic rc file (so its tech
 file and DRC rules) from the pinned data set in <source>/.cache/pdks/ciel (scripts/fetch_pdk.py, the
@@ -22,14 +22,15 @@ model include of the PDK descriptor (`sim pdk <variant>`; the ngspice set of fet
 <pdk>-ngspice is the PDK root). Passes when the job completes and its log (sim/<job>/log.txt) has
 the measurements tpd_hl, tpd_lh and tpd. The engine is hefesto-simd with the ngspice adapter
 (HEFESTO_BUILD_NGSPICE); hefesto-cli starts the worker next to its own executable, so the step links
-the three files into <work>/bin. Skipped without the engine or the ngspice set.
+the three files into <work>/engine. Skipped without the engine or the ngspice set.
 
 extract: the layout step, then `extract all` and `ext2spice lvs` with the PDK's rc file. Passes when
 beta_inv_ext.spice has the `.subckt beta_inv` with ports A, Y, VDD, VSS and exactly the PDK's two
 transistors.
 
 lvs: the extract and schematic steps (in <work>/layout and <work>/schematic), then `lvs` on the
-extracted netlist and beta_inv.spice with the PDK's netgen setup file (sky130A from the sky130-xschem
+extracted netlist and the LVS-mode netlist of beta_inv.sch (`schematic netlist -lvs`, beta_inv_lvs.spice;
+row R10-BETA-1: the simulation netlist beta_inv.spice carries simulation-only properties) with the PDK's netgen setup file (sky130A from the sky130-xschem
 set, gf180mcuD and ihp-sg13g2 from the <pdk>-netgen sets). Passes when the circuits match (exit 0
 and `Circuits match uniquely.` in comp.out).
 
@@ -45,6 +46,13 @@ lvs-broken (M9 R9): as lvs-sch with the layout beta_inv_broken (beta_inv with th
 <pdk>/beta_inv_broken.tcl). Passes when the run reports the mismatch (exit 1, `Netlists do not
 match.`), comp.json lists Y among the bad nets, and, when `lvs probe` is available, every layout
 reference of net Y lies on Y's drawn geometry (BROKEN_Y_BOXES, in microns).
+
+postlayout (M9 R10): the simulate step in <work>/schematic, the layout step in <work>/layout, then, in
+one Magic-mode session on a PDK root that joins the Magic and ngspice sets, beta_tb rebuilt around the
+layout DUT (`sim dut layout beta_inv -parasitics rc`: extraction with resistance and capacitance): the
+DUT call becomes the port bindings, the four FO4 loads stay the schematic inverter, and the sources,
+`.tran` and the measurements are those of beta_tb.spice. Passes when the job completes with tpd_hl,
+tpd_lh and tpd, and tpd is within 30 % of the schematic run. Needs the engine, like simulate.
 
 Exit status 77 (CTest SKIP_RETURN_CODE) when the step's PDK set (or the engine) is absent.
 """
@@ -296,27 +304,58 @@ def link_into(src: Path, folder: Path) -> Path:
 
 
 def engine_cli(cli: str, work: Path) -> Path | None:
-    """hefesto-cli, hefesto-simd and the adapter side by side in <work>/bin (the worker host starts
+    """hefesto-cli, hefesto-simd and the adapter side by side under <work>/engine (the worker host starts
     `hefesto-simd` next to its own executable); None when the build has no engine."""
     engine = find_engine(Path(cli))
     if engine is None:
         return None
-    folder = work / "bin"
-    folder.mkdir(parents=True, exist_ok=True)
+    libraries = engine_library_folder(Path(cli), engine[1])
+    folder, library_target = engine_layout(engine[1], libraries, work)
     for src in engine:
         link_into(src, folder)
+    found = sorted(libraries.glob("libngspice-hefesto.*")) if libraries else []
+    if found:
+        library_target.mkdir(parents=True, exist_ok=True)
+    for src in found:
+        link_into(src, library_target)
     return link_into(Path(cli), folder)
+
+
+def engine_library_folder(cli: Path, adapter: Path) -> Path | None:
+    """The folder of libngspice-hefesto: beside the adapter (install layout) or the build tree's
+    third_party/ngspice."""
+    for folder in (adapter.parent, cli.resolve().parents[2] / "third_party" / "ngspice"):
+        if any(folder.glob("libngspice-hefesto.*")):
+            return folder
+    return None
+
+
+def engine_layout(adapter: Path, libraries: Path | None, work: Path) -> tuple[Path, Path]:
+    """The folders under <work>/engine for the executables with the adapter, and for the library. On
+    Linux the adapter's runpath is relative to it ($ORIGIN/../../third_party/ngspice in a build tree),
+    so the copy keeps the build tree's relative placement (M9 R10 fix: Linux worker exit status 4)."""
+    root = work / "engine"
+    if libraries is None or libraries.resolve() == adapter.parent.resolve():
+        root.mkdir(parents=True, exist_ok=True)
+        return root, root
+    here, there = adapter.parent.resolve(), libraries.resolve()
+    common = Path(os.path.commonpath([here, there]))
+    folder = root / here.relative_to(common)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder, root / there.relative_to(common)
+
+
+# A measurement line of the job log: `O stdout tpd = 5.89e-11` (the stream tag since the R7 job log;
+# M9 R10 fix: the step was written for `O tpd = ...` and never matched a real job log).
+MEASURE_LINE = r"^O\s+(?:stdout\s+)?{name}\s*=\s*([-+0-9.eE]+)"
 
 
 def check_measures(log: str) -> list[str]:
     """tpd_hl, tpd_lh and tpd on the job log's output lines, each a plausible gate delay."""
-    problems = []
-    for name in MEASURES:
-        match = re.search(rf"^O\s*{name}\s*=\s*([-+0-9.eE]+)", log, re.MULTILINE)
-        if not match:
-            problems.append(f"no measurement {name} in the job log")
-        elif not 0.0 < float(match.group(1)) < 1e-9:
-            problems.append(f"{name} = {match.group(1)} s is not a gate delay")
+    values = measure_values(log)
+    problems = [f"no measurement {name} in the job log" for name in MEASURES if name not in values]
+    problems += [f"{name} = {value} s is not a gate delay" for name, value in values.items()
+                 if not 0.0 < value < 1e-9]
     return problems
 
 
@@ -325,28 +364,73 @@ def simulate_script(variant: str) -> str:
             "set jobs [sim run -wait]\nputs \"BETA job [lindex $jobs 0]\"\nquit\n")
 
 
-def simulate_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+def measure_values(log: str) -> dict[str, float]:
+    """The measurements of MEASURES found on the job log's output lines."""
+    values = {}
+    for name in MEASURES:
+        match = re.search(MEASURE_LINE.format(name=name), log, re.MULTILINE)
+        if match:
+            values[name] = float(match.group(1))
+    return values
+
+
+def job_log(output: str, work: Path) -> tuple[str, list[str]]:
+    """The log text of the job that the script announced with `BETA job <id>`, or the problem."""
+    job = re.search(r"^BETA job (\S+)\s*$", output, re.MULTILINE)
+    if not job:
+        return "", ["the simulation job did not complete"]
+    log = work / "sim" / job.group(1) / "log.txt"
+    if not log.is_file():
+        return "", [f"no job log {log}"]
+    return log.read_text(encoding="utf-8", errors="replace"), []
+
+
+def missing_osdi(work: Path) -> bool:
+    """True (SKIP printed) when a failed job's log shows that the engine has no compiled-in OSDI model
+    the PDK needs (sg13g2's PSP103: a library built without HEFESTO_NGSPICE_OSDI_DIR)."""
+    for log in sorted(work.glob("sim/*/log.txt")):
+        if "Unknown model type psp103va" in log.read_text(encoding="utf-8", errors="replace"):
+            print("SKIP: the engine has no compiled-in sg13g2 OSDI models (PSP103); build libngspice-hefesto with "
+                  "HEFESTO_NGSPICE_OSDI_DIR (third_party/ngspice/README.md, OSDI modules)")
+            return True
+    return False
+
+
+def engine_or_skip(cli: str, source: Path, pdk: str, work: Path) -> tuple[Path, str, Path] | None:
+    """(ngspice set root, variant, hefesto-cli beside the engine), or None (SKIP printed)."""
     root, variant = pdk_root(source, pdk, "ngspice")
     if not (root / variant / "libs.tech").is_dir():
         print(f"SKIP: ngspice data set not installed ({root / variant}); run scripts/fetch_pdk.py {pdk}-ngspice")
-        return SKIP
+        return None
     runner = engine_cli(cli, work)
     if runner is None:
         print("SKIP: no simulation engine in this build (hefesto-simd and the ngspice adapter, HEFESTO_BUILD_NGSPICE)")
-        return SKIP
+        return None
+    return root, variant, runner
+
+
+def simulate_schematic(cli: str, source: Path, pdk: str, work: Path, engine: tuple[Path, str, Path]
+                       ) -> tuple[int, dict[str, float]]:
+    """The schematic step, then beta_tb.spice through `sim`; (status, measurements)."""
+    root, variant, runner = engine
     status = schematic_step(cli, source, pdk, work)
     if status != 0:
-        return status
+        return status, {}
     script = work / "run_simulate.tcl"
     script.write_text(simulate_script(variant), encoding="utf-8")
     code, output = run_cli([str(runner), "--no-log", f"--pdk-root={root}", str(script)], work, dict(os.environ))
-    job = re.search(r"^BETA job (\S+)\s*$", output, re.MULTILINE)
-    if not job:
-        return report(["the simulation job did not complete"], code)
-    log = work / "sim" / job.group(1) / "log.txt"
-    if not log.is_file():
-        return report([f"no job log {log}"], code)
-    return report(check_measures(log.read_text(encoding="utf-8", errors="replace")), code)
+    log, problems = job_log(output, work)
+    if not log and missing_osdi(work):
+        return SKIP, {}
+    problems += check_measures(log) if log else []
+    return report(problems, code), measure_values(log)
+
+
+def simulate_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    engine = engine_or_skip(cli, source, pdk, work)
+    if engine is None:
+        return SKIP
+    return simulate_schematic(cli, source, pdk, work, engine)[0]
 
 
 # --------------------------------------------------------------- extract step
@@ -391,6 +475,23 @@ def setup_file(source: Path, pdk: str) -> tuple[Path, Path]:
     return root / variant / "libs.tech" / "netgen" / f"{variant}_setup.tcl", root
 
 
+def lvs_netlist(cli: str, source: Path, pdk: str, schematic: Path) -> tuple[int, Path]:
+    """beta_inv.sch netlisted in LVS mode (`schematic netlist -lvs -topsubckt`) to beta_inv_lvs.spice.
+
+    Row R10-BETA-1 (approved 2026-12-05 under the standing rule): the lvs step compares against the
+    LVS-mode netlist, not the simulation netlist beta_inv.spice, whose sg13 devices carry the
+    simulation-only `mm_ok=1` that the IHP setup file does not delete."""
+    root, variant = pdk_root(source, pdk, "xschem")
+    out = schematic / "beta_inv_lvs.spice"
+    out.unlink(missing_ok=True)
+    script = schematic / "run_lvs_netlist.tcl"
+    script.write_text(f"schematic pdk {variant}\nschematic open beta_inv.sch\n"
+                      "schematic netlist beta_inv_lvs.spice -lvs -topsubckt\nquit -noprompt\n", encoding="utf-8")
+    code, _ = run_cli([cli, "--no-log", f"--pdk-root={root}", str(script)], schematic,
+                      dict(os.environ, PDK_ROOT=str(root), PDK=variant))
+    return (code if out.is_file() else report([f"no LVS-mode netlist {out}"], code or 1)), out
+
+
 def lvs_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     setup, setup_root = setup_file(source, pdk)
     if not setup.is_file():
@@ -402,10 +503,13 @@ def lvs_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     status = extract_step(cli, source, pdk, layout) or schematic_step(cli, source, pdk, schematic)
     if status != 0:
         return status
+    status, netlist = lvs_netlist(cli, source, pdk, schematic)
+    if status != 0:
+        return status
     comp = work / "comp.out"
     comp.unlink(missing_ok=True)
     script = work / "run_lvs.tcl"
-    script.write_text(f"lvs {{{layout / 'beta_inv_ext.spice'} beta_inv}} {{{schematic / 'beta_inv.spice'} beta_inv}} "
+    script.write_text(f"lvs {{{layout / 'beta_inv_ext.spice'} beta_inv}} {{{netlist} beta_inv}} "
                       f"{{{setup}}} comp.out -json\nquit\n", encoding="utf-8")
     code, _ = run_cli([cli, "--no-log", f"--pdk-root={setup_root}", str(script)], work, dict(os.environ))
     if not comp.is_file():
@@ -424,10 +528,10 @@ BROKEN_Y_BOXES = {
     "gf180mcu": [(1.88, 1.60, 2.20, 3.77), (1.50, 3.00, 2.40, 4.22)],
     "ihp": [(1.00, 1.40, 1.26, 2.89), (0.83, 2.20, 1.33, 3.32)],
 }
-# Known gap (open item of M9 R9): `lvs probe net 2 Y` gives no schematic place for a net of an
-# in-memory netlisted .sch. While True, a missing schematic place prints a NOTE; set it to False when
-# the gap is closed so that a missing place fails the step. Every other probe failure always fails.
-SCHEMATIC_PROBE_KNOWN_GAP = True
+# Was a known gap of M9 R9 (`lvs probe net 2 Y` gave no schematic place for a net of an in-memory
+# netlisted .sch); closed in M9 R10, so a missing schematic place fails the step. A net without wires
+# has its first instance with a pin on the net as its origin, so the place may be the nfet or pfet.
+SCHEMATIC_PROBE_KNOWN_GAP = False
 
 
 def joined_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | None:
@@ -568,7 +672,7 @@ def schematic_object(sch: Path, kind: str, index: int) -> str:
 
 
 def check_schematic_probe(work: Path, output: str) -> list[str]:
-    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire or a label of Y."""
+    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire, a label of Y or a device M1/M2."""
     text, error = probe_text(output, 2)
     if error:
         return [f"lvs probe net 2 Y: {error}"]
@@ -584,8 +688,8 @@ def check_schematic_probe(work: Path, output: str) -> list[str]:
         record = schematic_object(work / "beta_inv.sch", kind, int(index))
         if not file.strip("{}").endswith("beta_inv.sch") or not record:
             problems.append(f"schematic place {file} {kind} {index} is not an object of beta_inv.sch")
-        elif kind == "instance" and not re.search(r"\blab=Y\b", record):
-            problems.append(f"schematic place {kind} {index} is not a label of Y: {record}")
+        elif kind == "instance" and not (re.search(r"\blab=Y\b", record) or re.search(r"\bname=M[12]\b", record)):
+            problems.append(f"schematic place {kind} {index} is not a label or device of Y: {record}")
     return problems
 
 
@@ -635,6 +739,154 @@ def lvs_broken_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     return report(problems, 0)
 
 
+# ------------------------------------------------------------- postlayout step
+
+POSTLAYOUT_BAND = 0.30  # tpd of the rc post-layout run within 30 % of the schematic run (Q-SIM-27)
+SUBCKT_LINE = re.compile(r"^\.subckt\s+beta_inv\s+(.*)$", re.MULTILINE | re.IGNORECASE)
+
+
+def sim_pdk_root(source: Path, pdk: str, work: Path) -> tuple[Path, str] | None:
+    """<work>/pdk/<version>: one PDK root whose libs.tech joins copies of the Magic set's magic folder
+    and the whole ngspice set (the rc file, the extraction rules and the model descriptor's
+    files in one store); None when a set is absent."""
+    magic, variant = pdk_root(source, pdk)
+    ngspice = pdk_root(source, pdk, "ngspice")[0]
+    if not (magic / variant / "libs.tech" / "magic").is_dir() or not (ngspice / variant / "libs.tech").is_dir():
+        print(f"SKIP: Magic or ngspice data set not installed ({magic}, {ngspice}); run scripts/fetch_pdk.py")
+        return None
+    version = magic.relative_to(source / ".cache" / "pdks")
+    tech = work / "pdk" / version / variant / "libs.tech"
+    tech.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(magic / variant / "libs.tech" / "magic", tech / "magic", dirs_exist_ok=True)
+    # The whole ngspice set: sky130's model trees include libs.ref/sky130_fd_pr/spice.
+    shutil.copytree(ngspice / variant, tech.parent, dirs_exist_ok=True)
+    return work / "pdk" / version, variant
+
+
+def joined_cards(text: str) -> list[list[str]]:
+    """The cards of a SPICE netlist as words: title, blank and comment lines left out, `+` continuation
+    lines joined to their card."""
+    cards: list[list[str]] = []
+    for line in text.splitlines()[1:]:
+        words = line.split()
+        if not words or words[0].startswith("*"):
+            continue
+        if words[0].startswith("+") and cards:
+            cards[-1] += [w for w in [words[0][1:]] + words[1:] if w]
+        elif not words[0].startswith("+"):
+            cards.append(words)
+    return cards
+
+
+def spice_cards(text: str) -> tuple[list[list[str]], list[list[str]]]:
+    """The cards outside `.subckt beta_inv` .. `.ends` (without `.end`) and the cards of that block."""
+    outside: list[list[str]] = []
+    block: list[list[str]] = []
+    inside = False
+    for words in joined_cards(text):
+        head = words[0].lower()
+        inside = inside or (head == ".subckt" and words[1:2] == ["beta_inv"])
+        if inside:
+            block.append(words)
+        elif head != ".end":
+            outside.append(words)
+        inside = inside and head != ".ends"
+    return outside, block
+
+
+def port_order(text: str) -> list[str]:
+    match = SUBCKT_LINE.search(text)
+    return match.group(1).split() if match else []
+
+
+def renamed(card: list[str]) -> str:
+    """A card of the schematic beta_inv block, its subcircuit named beta_inv_sch."""
+    words = list(card)
+    if words[0].lower() in (".subckt", ".ends") and len(words) > 1:
+        words[1] = "beta_inv_sch"
+    return " ".join(words)
+
+
+def postlayout_commands(tb: str, layout_ports: list[str]) -> list[str]:
+    """The `sim` commands that rebuild beta_tb around the layout DUT: the DUT call (the beta_inv call on
+    `in`) becomes the port bindings, by port name; the four FO4 loads keep the schematic inverter
+    (beta_inv_sch, its block copied from beta_tb.spice); `.tran` is the analysis, and the sources and
+    measurements stay as extra lines. A layout port the schematic does not have goes to ground."""
+    cards, block = spice_cards(tb)
+    schematic_ports = block[0][2:] if block else []
+    commands = [f"sim extra add {{{renamed(card)}}}" for card in block]
+    for card in cards:
+        head = card[0].lower()
+        if head[0] == "x" and card[-1] == "beta_inv" and "in" in card[1:-1]:
+            nodes = dict(zip(schematic_ports, card[1:-1]))
+            commands += [f"sim bind {port} {nodes.get(port, '0')}" for port in layout_ports]
+        elif head[0] == "x" and card[-1] == "beta_inv":
+            commands.append(f"sim extra add {{{' '.join(card[:-1] + ['beta_inv_sch'])}}}")
+        elif head == ".tran":
+            commands.append("sim analysis add tran " + " ".join(card[1:]))
+        else:
+            commands.append(f"sim extra add {{{' '.join(card)}}}")
+    return commands
+
+
+def postlayout_script(variant: str, commands: list[str], deck_only: bool) -> str:
+    lines = ["load beta_inv", "sim testbench new beta_post", f"sim pdk {variant}",
+             "sim dut layout beta_inv -parasitics rc"] + commands
+    if deck_only:
+        lines.append("sim deck write beta_post.cir")
+    else:
+        lines += ["sim deck write beta_post.cir", "set jobs [sim run -wait]", 'puts "BETA job [lindex $jobs 0]"']
+    return "\n".join(lines + ["quit -noprompt"]) + "\n"
+
+
+def run_postlayout(runner: Path, work: Path, root: Path, variant: str, script_text: str) -> tuple[int, str]:
+    script = work / "run_postlayout.tcl"
+    script.write_text(script_text, encoding="utf-8")
+    rc = root / variant / "libs.tech" / "magic" / f"{variant}.magicrc"
+    cmd = [str(runner), "--trust-pdk", variant, f"--pdk-root={root}", "--magic", "-dnull", "-noconsole",
+           "-rcfile", str(rc), str(script)]
+    return run_cli(cmd, work, dict(os.environ, PDK_ROOT=str(root), PDK=variant))
+
+
+def check_band(schematic: dict[str, float], post: dict[str, float]) -> list[str]:
+    if "tpd" not in schematic or "tpd" not in post:
+        return ["tpd missing from the schematic or the post-layout run"]
+    ratio = post["tpd"] / schematic["tpd"]
+    print(f"BETA tpd schematic {schematic['tpd']:.4g} s, post-layout rc {post['tpd']:.4g} s (ratio {ratio:.3f})")
+    if abs(ratio - 1.0) > POSTLAYOUT_BAND:
+        return [f"post-layout tpd {post['tpd']:.4g} s is not within 30 % of the schematic's {schematic['tpd']:.4g} s"]
+    return []
+
+
+def postlayout_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    """Schematic run of beta_tb, then the drawn beta_inv as layout DUT with rc parasitics in the same
+    testbench (FO4 loads, sources, measurements); tpd within 30 % of the schematic run."""
+    engine = engine_or_skip(cli, source, pdk, work)
+    joined = sim_pdk_root(source, pdk, work) if engine else None
+    if engine is None or joined is None:
+        return SKIP
+    schematic, layout = work / "schematic", work / "layout"
+    for folder in (schematic, layout):
+        folder.mkdir(parents=True, exist_ok=True)
+    status, reference = simulate_schematic(cli, source, pdk, schematic, engine)
+    status = status or layout_step(cli, source, pdk, layout)
+    if status != 0:
+        return status
+    root, variant = joined
+    tb = (schematic / "beta_tb.spice").read_text(encoding="utf-8")
+    # First session: the deck of the layout DUT alone, for the extracted subcircuit's ports.
+    run_postlayout(engine[2], layout, root, variant, postlayout_script(variant, [], True))
+    deck = layout / "beta_post.cir"
+    layout_ports = port_order(deck.read_text(encoding="utf-8")) if deck.is_file() else []
+    if not layout_ports:
+        return report(["no `.subckt beta_inv` in the layout DUT's deck"], 1)
+    commands = postlayout_commands(tb, layout_ports)
+    code, output = run_postlayout(engine[2], layout, root, variant, postlayout_script(variant, commands, False))
+    log, problems = job_log(output, layout)
+    problems += check_measures(log) if log else []
+    return report(problems + (check_band(reference, measure_values(log)) if log else []), code)
+
+
 def report(problems: list[str], status: int) -> int:
     for p in problems:
         print(f"FAIL: {p}")
@@ -642,7 +894,7 @@ def report(problems: list[str], status: int) -> int:
 
 
 STEPS = {"layout": layout_step, "schematic": schematic_step, "simulate": simulate_step, "extract": extract_step,
-         "lvs": lvs_step, "lvs-sch": lvs_sch_step, "lvs-broken": lvs_broken_step}
+         "lvs": lvs_step, "lvs-sch": lvs_sch_step, "lvs-broken": lvs_broken_step, "postlayout": postlayout_step}
 
 
 def main(argv: list[str]) -> int:

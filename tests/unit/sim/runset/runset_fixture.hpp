@@ -154,7 +154,7 @@ inline std::vector<std::vector<sim::Vector>> vectors_by_point(const sim::RunSet&
   std::vector<std::vector<sim::Vector>> out;
   for (const sim::PointRecord& r : rs.records) {
     const sim::JobRecord* rec = jobs.record(r.job);
-    out.push_back(rec != nullptr ? rec->vectors : std::vector<sim::Vector>{});
+    out.push_back(rec != nullptr ? sim::result_vectors(*rec) : std::vector<sim::Vector>{});
   }
   return out;
 }

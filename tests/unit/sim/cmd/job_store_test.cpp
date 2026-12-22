@@ -10,8 +10,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -19,8 +22,10 @@
 #include <nlohmann/json.hpp>
 
 #include "hefesto/pdk/sha256.hpp"
+#include "hefesto/platform/worker_host.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/result/job_json.hpp"
+#include "hefesto/sim/session.hpp"
 #include "sim_fixture.hpp"
 
 using hefesto::test::simcmd::Console;
@@ -172,4 +177,78 @@ TEST_CASE("The sim command writes the descriptor's model lines at the corner",
   INFO(deck);
   CHECK(deck.find(".include \"/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice\"") != std::string::npos);
   CHECK(deck.find(".lib \"/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice\" ss") != std::string::npos);
+}
+
+namespace {
+
+// Records the arguments of every worker start and starts none (the engine
+// factory then fails, which is all these tests need).
+class ArgsHost final : public hefesto::platform::WorkerHost {
+ public:
+  [[nodiscard]] bool supported() const noexcept override { return true; }
+  hefesto::diag::Outcome<std::unique_ptr<hefesto::platform::WorkerChannel>> start(
+      const hefesto::platform::WorkerSpec& spec) override {
+    const std::lock_guard lock{mutex_};
+    starts_.push_back(spec.args);
+    return hefesto::diag::make("PLATFORM-PROCESS-001", "not started (test)");
+  }
+  [[nodiscard]] std::vector<std::vector<std::string>> starts() {
+    const std::lock_guard lock{mutex_};
+    return starts_;
+  }
+
+ private:
+  std::mutex mutex_;
+  std::vector<std::vector<std::string>> starts_;
+};
+
+// Starts the session's workers once and returns the arguments of the last start.
+std::vector<std::string> warm_start_args(sim::JobManager& jobs, ArgsHost& host) {
+  const std::size_t before = host.starts().size();
+  REQUIRE(jobs.prestart() > 0);
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+  while ((host.starts().size() == before || jobs.warming() > 0) && std::chrono::steady_clock::now() < deadline) {
+    (void)jobs.poll_for(std::chrono::milliseconds(5));
+  }
+  REQUIRE(host.starts().size() > before);
+  return host.starts().back();
+}
+
+bool has_no_live_data(const std::vector<std::string>& args) {
+  return std::find(args.begin(), args.end(), "--no-live-data") != args.end();
+}
+
+}  // namespace
+
+// M9 R10 (sim-bench): ngspice's per-point data callback is registered only
+// while a live waveform viewer is subscribed; headless sessions start their
+// workers with --no-live-data, and a subscription change replaces them.
+TEST_CASE("Workers register the live data callback only while a viewer is subscribed",
+          "[cap:simulation-engine-embedding][req:Callback contract]") {
+  Console c;
+  auto host = std::make_unique<ArgsHost>();
+  ArgsHost& args = *host;
+  c.services.set_worker_host(std::move(host));
+  c.editor.sim.engine = sim::EngineStatus::unknown;  // job_manager() sets the session up over `args`
+  Context context{c};
+  sim::Session& session = c.editor.sim;
+  sim::JobManager& jobs = sim::job_manager(context.ctx, session);
+  REQUIRE(session.engine == sim::EngineStatus::available);
+
+  CHECK_FALSE(sim::live_data_wanted(session));
+  CHECK(has_no_live_data(warm_start_args(jobs, args)));
+
+  sim::subscribe_live_data(session);
+  sim::subscribe_live_data(session);  // subscriptions nest
+  CHECK(sim::live_data_wanted(session));
+  CHECK_FALSE(session.live_reset_pending);
+  CHECK_FALSE(has_no_live_data(warm_start_args(jobs, args)));
+
+  sim::unsubscribe_live_data(session);
+  CHECK(sim::live_data_wanted(session));
+  CHECK_FALSE(has_no_live_data(warm_start_args(jobs, args)));
+  sim::unsubscribe_live_data(session);
+  sim::unsubscribe_live_data(session);  // one too many: stays at none
+  CHECK_FALSE(sim::live_data_wanted(session));
+  CHECK(has_no_live_data(warm_start_args(jobs, args)));
 }

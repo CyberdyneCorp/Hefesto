@@ -1,0 +1,9 @@
+* SIMADV-MC-07 deck tb (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_tt
+Ib 0 d 10u
+Vd dd 0 1.2
+XM1 d d 0 0 sg13_lv_nmos w=1e-6 l=0.5e-6 mm_ok=1
+.op
+.end

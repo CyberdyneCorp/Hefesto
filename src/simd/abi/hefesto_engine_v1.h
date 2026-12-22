@@ -28,8 +28,10 @@
 extern "C" {
 #endif
 
-/* 2 (M9 R2): hefesto_engine_callbacks gained on_data. */
-#define HEFESTO_ENGINE_ABI_VERSION 2u
+/* 2 (M9 R2): hefesto_engine_callbacks gained on_data.
+ * 3 (M9 R10, Q-SIM-33): hefesto_engine_vector gained plot and the table
+ * gained stored_vectors. */
+#define HEFESTO_ENGINE_ABI_VERSION 3u
 #define HEFESTO_ENGINE_ENTRY "hefesto_engine_v1"
 
 /* Engine states, in sim::EngineState's order. */
@@ -70,7 +72,7 @@ typedef struct hefesto_engine_callbacks {
   void (*on_data)(void* user, const hefesto_engine_value* values, size_t count);
 } hefesto_engine_callbacks;
 
-/* One final vector, valid only during the sink call. */
+/* One vector, or its first `length` points, valid only during the sink call. */
 typedef struct hefesto_engine_vector {
   const char* name;
   const char* type; /* ngspice's type name: "voltage", "time", ... */
@@ -78,6 +80,7 @@ typedef struct hefesto_engine_vector {
   size_t length;
   const double* real;
   const double* imag; /* NULL unless complex */
+  const char* plot;   /* ABI 3: the plot the vector belongs to ("tran1") */
 } hefesto_engine_vector;
 
 typedef void (*hefesto_engine_vector_sink)(void* user, const hefesto_engine_vector* vector);
@@ -108,6 +111,12 @@ typedef struct hefesto_engine_api {
   int (*vectors)(hefesto_engine* engine, void* user, hefesto_engine_vector_sink sink);
   /* The message of the last failed call; valid until the next call. */
   const char* (*last_error)(hefesto_engine* engine);
+  /* ABI 3 (Q-SIM-33), may be NULL: while an analysis runs, calls `sink` once
+   * per vector of the running plot with the points the engine had stored
+   * completely at its last progress report (a prefix of the final vector);
+   * no call when it has reported none. The only call allowed while the
+   * analysis runs besides pause and cancel. */
+  int (*stored_vectors)(hefesto_engine* engine, void* user, hefesto_engine_vector_sink sink);
 } hefesto_engine_api;
 
 typedef const hefesto_engine_api* (*hefesto_engine_entry_fn)(void);

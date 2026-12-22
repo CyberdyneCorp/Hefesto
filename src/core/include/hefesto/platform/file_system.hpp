@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -32,6 +33,13 @@ struct StreamRead {
   std::string text;
   std::error_code error;
 };
+
+/// Receives the next piece of a streamed write; false when it could not be
+/// written (the producer then stops and returns false).
+using ChunkSink = std::function<bool(std::string_view)>;
+/// Produces a file's content piece by piece into the sink; false aborts the
+/// write.
+using ChunkProducer = std::function<bool(const ChunkSink&)>;
 
 class FileSystem {
  public:
@@ -64,6 +72,13 @@ class FileSystem {
   /// Replaces the file atomically: readers see the old or the new content,
   /// never a partial file. Parent directories must exist.
   [[nodiscard]] virtual diag::Status write_atomic(const Path& path, std::string_view data) = 0;
+  /// write_atomic() of the content `produce` streams into its sink, for
+  /// large files (a simulation's result.raw) that need not be built as one
+  /// string first. A producer that returns false fails the write and leaves
+  /// the old file. The default gathers the pieces and calls write_atomic()
+  /// (wrappers that check or redirect paths keep their behaviour);
+  /// LocalFileSystem writes each piece to the temporary sibling as it comes.
+  [[nodiscard]] virtual diag::Status write_atomic_stream(const Path& path, const ChunkProducer& produce);
   /// Appends to the file, creating it if needed (used by logs).
   [[nodiscard]] virtual diag::Status append(const Path& path, std::string_view data) = 0;
   [[nodiscard]] virtual bool exists(const Path& path) = 0;
@@ -112,6 +127,7 @@ class LocalFileSystem final : public FileSystem {
   [[nodiscard]] bool ranged_reads() const noexcept override { return true; }
   StreamRead read_stream(const Path& path) override;
   diag::Status write_atomic(const Path& path, std::string_view data) override;
+  diag::Status write_atomic_stream(const Path& path, const ChunkProducer& produce) override;
   diag::Status append(const Path& path, std::string_view data) override;
   bool exists(const Path& path) override;
   diag::Outcome<std::uint64_t> size(const Path& path) override;

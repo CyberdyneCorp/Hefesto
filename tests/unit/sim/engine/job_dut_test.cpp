@@ -144,7 +144,7 @@ TEST_CASE("A completed job shares its vectors and keeps the deck's resistor edge
   const sim::JobRecord* rec = jobs.record(id.value());
   REQUIRE(rec->job.state == sim::JobState::completed);
   REQUIRE(rec->job.vectors != nullptr);
-  CHECK(rec->job.vectors->size() == rec->vectors.size());
+  CHECK(rec->job.vectors->size() == sim::result_vectors(*rec).size());
   CHECK(rec->job.vectors->front().name == "xdut.a");
 
   // A deck without a map (raw or spice source) reads no resistors.

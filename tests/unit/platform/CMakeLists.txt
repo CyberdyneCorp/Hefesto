@@ -37,7 +37,14 @@ if(_have_simd AND HEFESTO_BUILD_NGSPICE)
     list(APPEND _platform_sources worker_host_devhost_test.cpp)
   endif()
 endif()
+if(_have_simd)
+  # FrameBatch (hefesto-simd) against FrameReader (the worker host), over a pipe.
+  list(APPEND _platform_sources frame_io_test.cpp "${PROJECT_SOURCE_DIR}/src/simd/ipc/frame_io.cpp")
+endif()
 hefesto_add_unit_test(hefesto_platform_tests SOURCES ${_platform_sources} LIBS hefesto_cli_lib)
+if(_have_simd)
+  target_include_directories(hefesto_platform_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/simd")
+endif()
 add_dependencies(hefesto_platform_tests hefesto_test_worker hefesto_fake_adapter)
 target_compile_definitions(hefesto_platform_tests PRIVATE
   HEFESTO_TEST_WORKER="$<TARGET_FILE:hefesto_test_worker>"

@@ -14,6 +14,8 @@
 #include <nlohmann/json.hpp>
 
 #include "hefesto/sim/engine/job_manager.hpp"
+#include "hefesto/sim/deck/spice_text.hpp"
+#include "hefesto/sim/result/raw.hpp"
 #include "hefesto/sim/runset/runset.hpp"
 
 namespace hefesto::sim {
@@ -123,9 +125,19 @@ std::vector<Vector> retained_vectors(Retention keep, const std::vector<Vector>& 
   if (keep != Retention::measured || vectors.empty()) {
     return vectors;
   }
+  std::vector<std::string> wanted;
+  for (const std::string& r : referenced) {
+    std::string lower = ascii_lower(r);
+    if (lower.size() > 3 && lower.starts_with("v(") && lower.back() == ')') {
+      wanted.push_back(lower.substr(2, lower.size() - 3));
+    }
+    wanted.push_back(std::move(lower));
+  }
   std::vector<Vector> out{vectors.front()};  // the scale vector
   for (std::size_t i = 1; i < vectors.size(); ++i) {
-    if (std::find(referenced.begin(), referenced.end(), vectors[i].name) != referenced.end()) {
+    const std::string name = ascii_lower(vectors[i].name);
+    if (std::find(wanted.begin(), wanted.end(), name) != wanted.end() ||
+        std::find(wanted.begin(), wanted.end(), ascii_lower(display_name(vectors[i]))) != wanted.end()) {
       out.push_back(vectors[i]);
     }
   }

@@ -1,0 +1,6 @@
+gf_typical: Warning: m=xx on .subckt line will override multiplier m hierarchy!
+gf_ss: Warning: m=xx on .subckt line will override multiplier m hierarchy!
+gf_ff: Warning: m=xx on .subckt line will override multiplier m hierarchy!
+ihp_mos_tt: Warning: m=xx on .subckt line will override multiplier m hierarchy!
+ihp_mos_ss: Warning: m=xx on .subckt line will override multiplier m hierarchy!
+ihp_mos_ff: Warning: m=xx on .subckt line will override multiplier m hierarchy!

@@ -7,8 +7,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <fcntl.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -274,4 +276,54 @@ TEST_CASE("a program that does not exist cannot be started",
   const auto channel = host.start(s);
   REQUIRE_FALSE(channel.ok());
   CHECK(channel.error().code == "PLATFORM-PROCESS-001");
+}
+
+// m9-lvs-simulation task 14.1 (round-4 open item (2)): the build tree puts
+// hefesto-cli in src/cli and hefesto-simd in src/simd; the install tree puts
+// both in bin/.
+TEST_CASE("Worker program found beside the host, else in the build tree's simd folder",
+          "[cap:hefesto-architecture][req:Long-lived worker processes]") {
+  std::vector<std::string> present;
+  const auto exists = [&](const std::string& path) {
+    return std::find(present.begin(), present.end(), path) != present.end();
+  };
+  const std::string cli_dir = (std::filesystem::path{"build"} / "src" / "cli").string();
+  const std::string beside = (std::filesystem::path{cli_dir} / "hefesto-simd").string();
+  const std::string sibling = (std::filesystem::path{"build"} / "src" / "simd" / "hefesto-simd").string();
+
+  SECTION("only in the simd folder") {
+    present = {sibling};
+    CHECK(hefesto::cli::resolve_worker_program("hefesto-simd", cli_dir, exists) == sibling);
+  }
+  SECTION("beside the host wins") {
+    present = {beside, sibling};
+    CHECK(hefesto::cli::resolve_worker_program("hefesto-simd", cli_dir, exists) == beside);
+  }
+  SECTION("nowhere: the path beside the host, whose start then fails with its name") {
+    CHECK(hefesto::cli::resolve_worker_program("hefesto-simd", cli_dir, exists) == beside);
+  }
+  SECTION("a path and an unknown executable folder are kept") {
+    present = {sibling};
+    CHECK(hefesto::cli::resolve_worker_program("/opt/x/hefesto-simd", cli_dir, exists) == "/opt/x/hefesto-simd");
+    CHECK(hefesto::cli::resolve_worker_program("hefesto-simd", "", exists) == "hefesto-simd");
+  }
+}
+
+// M9 R10 (sim-bench, PR #190): the worker's result pipe had Linux's 64 KiB
+// default, so a 40 MB rc1000 result took ~1 600 voluntary context switches.
+// The host now asks for 1 MiB where the system allows it.
+TEST_CASE("The worker's frame pipe is widened where the system allows it",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  int fds[2] = {-1, -1};
+  REQUIRE(::pipe(fds) == 0);
+  const int size = hefesto::cli::widen_pipe(fds[0]);
+#if defined(F_GETPIPE_SZ)
+  CHECK(size >= hefesto::cli::kWorkerPipeBytes);
+  CHECK(::fcntl(fds[1], F_GETPIPE_SZ) == size);
+#else
+  CHECK(size == 0);  // no F_SETPIPE_SZ: the pipe keeps its default
+#endif
+  ::close(fds[0]);
+  ::close(fds[1]);
+  CHECK(hefesto::cli::widen_pipe(-1) == 0);
 }

@@ -1,0 +1,9 @@
+* SIMADV-SW-04 deck vdd2 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param vdd=1.8
+V1 a 0 {vdd}
+R1 a 0 1k
+.param vdd=1.62
+.op
+.end

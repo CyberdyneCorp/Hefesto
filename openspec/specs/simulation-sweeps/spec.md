@@ -249,7 +249,7 @@ The `sim` command (capability `simulation-command`) SHALL accept these additiona
 |---|---|---|
 | `sweep` | `sweep add <var> lin <start> <stop> -points <n>` \| `sweep add <var> lin <start> <stop> -step <s>` \| `sweep add <var> dec\|oct <start> <stop> <m>` \| `sweep add <var> list <v…>` \| `sweep delete <var>` \| `sweep clear` \| `sweep list` | Define sweep dimensions, outermost first in order of `add`. `list` returns `<var> <mode> <count>` per dimension. |
 | `doe` | `doe <full\|oat\|lhs\|random> [-points <n>] [-seed <s>] <factor…>`, each factor `<var>:<lo>:<hi>[:log][:<levels>]` \| `doe clear` | Define the DOE block. |
-| `runset` | `runset run [-keep all\|failing\|none] [-wait]` \| `runset status [<id>]` \| `runset pause\|resume\|cancel <id>` \| `runset list [<testbench>]` \| `runset points <id>` \| `runset rerun <id> <index>` | Run and manage run sets. `run` returns the run set id; `status` returns `<state> <done>/<total> <progress>`. |
+| `runset` | `runset run [-keep all\|failing\|none\|measured] [-wait]` \| `runset status [<id>]` \| `runset pause\|resume\|cancel <id>` \| `runset list [<testbench>]` \| `runset points <id>` \| `runset rerun <id> <index>` | Run and manage run sets. `run` returns the run set id; `status` returns `<state> <done>/<total> <progress>`. |
 
 With `-wait`, `runset run` SHALL return when the run set reaches a final state, and SHALL raise `sim: run set <id> <state>` if it is not `completed`. Sweep and DOE definitions SHALL be saved in `testbench.json` (capability `simulation-command`, Requirement "Testbench persistence") and SHALL be undoable as one undo event per command. In headless mode, every option above SHALL work.
 

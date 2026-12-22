@@ -21,10 +21,12 @@
 #include <vector>
 
 #include "hefesto/sim/deck/deck.hpp"
+#include "hefesto/sim/meas/meas.hpp"
 #include "hefesto/sim/result/analysis.hpp"
 #include "hefesto/sim/runset/corners.hpp"
 #include "hefesto/sim/runset/montecarlo.hpp"
 #include "hefesto/sim/runset/sweep.hpp"
+#include "hefesto/sim/runset/verdict.hpp"
 
 namespace hefesto::sim {
 
@@ -54,6 +56,11 @@ struct TestbenchExtras {
   UserCorners user_corners;             // `corners define`, `corners set`, `corner sweep`
   std::optional<MonteCarloSpec> monte_carlo;
   std::vector<StatParameter> stat_parameters;
+  // Added in M9 R10 (SIMMEAS, task 15.4): `sim meas` and `sim spec`
+  // (simulation-measurements-and-statistics "Measurement and statistics
+  // command options"), in definition order.
+  std::vector<Measurement> measurements;
+  std::vector<CornerSpec> specs;
 };
 
 /// The extras of `tb`, or the defaults when it has none.

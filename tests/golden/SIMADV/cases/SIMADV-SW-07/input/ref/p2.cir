@@ -1,0 +1,14 @@
+* SIMADV-SW-07 reference deck p2: input/p2.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 1.8
+R1 in out 1k
+R2 out 0 2000
+.op
+.control
+set numdgt=12
+run
+let hv_vout_p2 = v(out)
+echo "CSV vout_p2,$&hv_vout_p2"
+.endc
+.end

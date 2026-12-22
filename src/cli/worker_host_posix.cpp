@@ -20,12 +20,16 @@ extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*,
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cerrno>
 #include <condition_variable>
 #include <csignal>
 #include <cstring>
+#include <filesystem>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -36,6 +40,22 @@ extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*,
 #include "hefesto/platform_posix/executable.hpp"
 
 namespace hefesto::cli {
+
+std::string resolve_worker_program(const std::string& program, const std::string& exe_dir,
+                                   const std::function<bool(const std::string&)>& exists) {
+  if (program.find('/') != std::string::npos || exe_dir.empty()) {
+    return program;
+  }
+  const std::filesystem::path dir{exe_dir};
+  const std::string beside = (dir / program).string();
+  if (exists(beside)) {
+    return beside;
+  }
+  // The build tree puts hefesto-simd in src/simd and hefesto-cli in src/cli
+  // (m9-lvs-simulation task 14.1, round-4 open item (2)).
+  const std::string sibling = (dir.parent_path() / "simd" / program).string();
+  return exists(sibling) ? sibling : beside;
+}
 
 namespace {
 
@@ -83,6 +103,20 @@ bool make_pipe(std::array<int, 2>& fds) {
 #endif
 }
 
+}  // namespace
+
+int widen_pipe(int fd) noexcept {
+#if defined(F_SETPIPE_SZ)
+  const int size = ::fcntl(fd, F_SETPIPE_SZ, kWorkerPipeBytes);
+  return size > 0 ? size : 0;
+#else
+  (void)fd;
+  return 0;
+#endif
+}
+
+namespace {
+
 // Reads exactly `size` bytes; false on end of file or error.
 bool read_exact(int fd, std::byte* data, std::size_t size) {
   while (size > 0) {
@@ -119,6 +153,74 @@ WorkerExit exit_of(int status) {
   }
   return exit;
 }
+
+}  // namespace
+
+FrameReader::FrameReader(int fd, std::uint32_t max_frame, std::size_t capacity)
+    : fd_(fd),
+      max_frame_(max_frame),
+      capacity_(std::max(capacity, kLengthBytes)),
+      buffer_(std::make_unique_for_overwrite<std::byte[]>(capacity_)) {}
+
+// At least `need` (<= capacity_) unread bytes in the buffer, moving the
+// unread ones to its front first when `need` would not fit after them;
+// false at the end of the stream.
+bool FrameReader::fill(std::size_t need) {
+  if (end_ - begin_ >= need) {
+    return true;
+  }
+  if (capacity_ - begin_ < need) {
+    std::memmove(buffer_.get(), buffer_.get() + begin_, end_ - begin_);
+    end_ -= begin_;
+    begin_ = 0;
+  }
+  while (end_ - begin_ < need) {
+    const ssize_t n = ::read(fd_, buffer_.get() + end_, capacity_ - end_);
+    if (n > 0) {
+      end_ += static_cast<std::size_t>(n);
+    } else if (n == 0 || errno != EINTR) {
+      return false;
+    }
+  }
+  return true;
+}
+
+FrameReader::Result FrameReader::next(std::span<const std::byte>& frame) {
+  if (!fill(kLengthBytes)) {
+    return Result::end;
+  }
+  std::uint32_t size = 0;
+  for (std::size_t i = 0; i < kLengthBytes; ++i) {
+    size |= static_cast<std::uint32_t>(buffer_[begin_ + i]) << (8U * i);
+  }
+  begin_ += kLengthBytes;
+  if (size == 0 || size > max_frame_) {
+    error_ = size == 0 ? std::string{"empty frame"}
+                       : "oversize frame of " + std::to_string(size) + " bytes (limit " + std::to_string(max_frame_) +
+                             ")";
+    return Result::error;
+  }
+  if (size > capacity_) {
+    // Larger than the buffer: what is buffered of it, then the rest read straight into its own storage.
+    large_ = std::make_unique_for_overwrite<std::byte[]>(size);
+    const std::size_t buffered = end_ - begin_;
+    std::memcpy(large_.get(), buffer_.get() + begin_, buffered);
+    begin_ = end_ = 0;
+    if (!read_exact(fd_, large_.get() + buffered, size - buffered)) {
+      return Result::end;
+    }
+    frame = std::span<const std::byte>{large_.get(), size};
+    return Result::frame;
+  }
+  if (!fill(size)) {
+    return Result::end;
+  }
+  frame = std::span<const std::byte>{buffer_.get() + begin_, size};
+  begin_ += size;
+  return Result::frame;
+}
+
+namespace {
 
 class PosixWorkerChannel final : public WorkerChannel {
  public:
@@ -208,36 +310,18 @@ class PosixWorkerChannel final : public WorkerChannel {
     return stopping_ ? Handler{} : handler;
   }
 
-  // One frame from the worker: false at end of stream or on a frame error
-  // (which is recorded in frame_error_).
-  bool read_frame(std::vector<std::byte>& frame) {
-    std::array<std::byte, kLengthBytes> prefix{};
-    if (!read_exact(from_worker_, prefix.data(), prefix.size())) {
-      return false;
-    }
-    std::uint32_t size = 0;
-    for (std::size_t i = 0; i < kLengthBytes; ++i) {
-      size |= static_cast<std::uint32_t>(prefix[i]) << (8U * i);
-    }
-    if (size == 0 || size > max_frame_) {
-      frame_error_ = size == 0 ? std::string{"empty frame"}
-                               : "oversize frame of " + std::to_string(size) + " bytes (limit " +
-                                     std::to_string(max_frame_) + ")";
-      return false;
-    }
-    frame.resize(size);
-    return read_exact(from_worker_, frame.data(), frame.size());
-  }
-
   void read_loop() {
-    std::vector<std::byte> frame;
-    while (read_frame(frame)) {
+    FrameReader reader{from_worker_, max_frame_};
+    std::span<const std::byte> frame;
+    FrameReader::Result result = FrameReader::Result::end;
+    while ((result = reader.next(frame)) == FrameReader::Result::frame) {
       if (const FrameHandler handler = wait_for(frame_handler_)) {
         handler(frame);
       }
     }
     closed_.store(true);
-    if (!frame_error_.empty()) {
+    if (result == FrameReader::Result::error) {
+      frame_error_ = reader.error();
       terminate();
     }
     WorkerExit exit = reap();
@@ -279,11 +363,9 @@ class PosixWorkerChannel final : public WorkerChannel {
 };
 
 std::string resolve_program(const std::string& program) {
-  if (program.find('/') != std::string::npos) {
-    return program;
-  }
   const platform::Path dir = platform_posix::executable_dir();
-  return dir.empty() ? program : (dir / program).string();
+  return resolve_worker_program(program, dir.string(),
+                                [](const std::string& path) { return ::access(path.c_str(), X_OK) == 0; });
 }
 
 std::vector<std::string> worker_arguments(const WorkerSpec& spec, const std::string& program) {
@@ -388,6 +470,7 @@ diag::Outcome<std::unique_ptr<WorkerChannel>> PosixWorkerHost::start(const Worke
     }
     return start_error(program, "create pipes for", error);
   }
+  (void)widen_pipe(out[0]);  // the worker's frames, results included
   SpawnSetup setup;
   if (const int chdir_error = setup.configure(in[0], out[1], spec.job_dir); chdir_error != 0) {
     for (int& fd : in) {

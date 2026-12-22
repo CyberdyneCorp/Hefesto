@@ -1,0 +1,12 @@
+* SIMADV-CO-02 reference deck ihp_mos_ff: input/ihp_mos_ff.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_ff
+V1 a 0 1
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

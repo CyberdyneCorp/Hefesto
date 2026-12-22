@@ -3,7 +3,7 @@
 How the M9 desktop items match the forge design system (`openspec/specs/hefesto-design-system/spec.md`, decision P-23)
 and the M9 boards (`openspec/changes/m9-lvs-simulation/design.md` D23). This file is seeded with the LVS rows (task
 17.1, LVS half, and task 17.2, LVS half); the Waveforms rows (`Waveforms.dc.html`, the Simulate button, the testbench
-panel, the Waveforms tab, run-set, corner and Monte Carlo views, the stale M8 labels) are added by a later round.
+panel, the Waveforms tab, run-set, corner and Monte Carlo views, the stale M8 labels) were added in round 10 (sections "Waveforms ..." below).
 
 Every row names one element, how the shell implements it, and any gap with its reason. Where Raven cannot match the
 board, the shell does the closest faithful thing and the gap is recorded here; a gap that needs a Raven change is also
@@ -105,3 +105,72 @@ setup.tcl` (an empty setup file), open the chip's browser, click "Net: A".
 No capture was taken in this round: this Mac has no Vulkan SDK, so the desktop app cannot be built here, and the
 captures come from the CI desktop legs. A capture step for the LVS browser (an LVS run of a Hefesto-authored netlist
 pair, the chip clicked, a fragment row selected) needs an edit of `.github/workflows/ci.yml` (shared file): open item.
+
+## Waveforms board review (DESIGN + SHELL, task 17.1, M9 R10)
+
+Round 10 (branch `m9-round10-waveforms`, 2026-12-05; SHELL/SCHEMSIM session, on neither LVS team).
+`docs/design/mockups/Waveforms.dc.html` was drawn in the M2–M4 board format (the LVS board's token block, numbered
+annotation pins, "Notes for SHELL") from design D23 and the `simulation-ui-and-crossprobe` requirements "Waveform viewer
+layout", "Axes, units and complex display", "Cursors and readouts", "Waveform rendering performance", "Live waveforms
+during a run", "Highlighting the layout net of a trace", "Probing a layout net" and "Simulate button":
+
+| Board part | Source | Review finding |
+|---|---|---|
+| Viewer as a card over the layout canvas, opened by the Waveforms tab | D23; the LVS browser card pattern; the layout stays visible for the cross-probe | Keep. One panel this round (the spec's stacked panels are a later step; recorded as a gap below). |
+| Plot: SI-prefixed x ticks, unit at the top left, cursors A and B | "Axes, units and complex display", "Tick labels"; "Cursors and readouts" | Keep. Click places A, secondary click B. |
+| Readout line `ΔX = 10n s`, `1/ΔX = 100M Hz`; trace table Trace / A / B / ΔY | "Period readout" | Keep. |
+| Live trace: dashed swatch and "(live)" | "Live then final" | Keep. |
+| Complex modes db, mag, phase, re, im | "Axes, units and complex display" | Keep; Mode cycles them on the selected trace. |
+| Decimated drawing, a glitch as a vertical span | "Glitch remains visible" | Keep. |
+| Cross-probe: the trace's net outlined in white on the canvas; schematic net highlighted | "Highlighting the layout net of a trace"; schematic-simulation-integration "Waveform cross-probing" | Keep: client `sim-probe` on the M2 highlight layer (outline style as `lvs-probe`). |
+| Simulate disabled with `simulation engine unavailable: <reason>` | "Simulate button", "Worker missing" | Keep. |
+| Testbench panel: testbenches, Run / Run corners / Simulate schematic | "Simulate button"; simulation-command `sim run` | Keep: each action a typed command line with `-wait`. |
+| Run-set table, corner states, Monte Carlo histogram, spec and yield | simulation-measurements-and-statistics (SIMMEAS) | Keep on the board; the views wait for SIMMEAS's statistics (written in parallel this round). |
+
+**Sign-off:** signed off 2026-12-05 by the user (delegated; checked on the user's M3 Pro: `Waveforms.dc.html` rendered at
+1440 × 1600 in WKWebView (offscreen, `createPDF`, converted with `sips`) in the dark and the light theme and compared part by
+part with the requirements above; the first render showed the testbench row's DUT running into the Corner column, the right
+column's plots overflowing it, and, in the light theme, the selected trace row of the viewer card (over the dark canvas)
+light on light; all three were fixed on the board (`.hf .cv{--sel:…}`, ellipsized cells, plot widths) and re-rendered
+clean). Renders kept outside the repository (session scratchpad). No PNG in `docs/images/ui/` yet.
+
+## Waveforms tab, viewer and Simulate (task 17.2, Waveforms half, M9 R10)
+
+| Element | Implemented as | Status / gap |
+|---|---|---|
+| Waveforms tab enabled; `tab waveforms` | `click_view_tab` / `tab_command` → `show_waveforms` (`waveform_window.cpp`); `EditorTab::waveforms` | model: `parse_tab_command({"waveforms"})` (`schematic_panels_test.cpp`) |
+| Stale "arrive in M9" labels | view-tab tooltip and accessible name (`main_window.cpp`), `deferred_view_tabs`/`deferred_actions` (`view_models.cpp`), the netlist bar hint and the property card line (`schematic_view.cpp`) | done in code; capture pending |
+| Simulate button: opens the testbench panel; disabled with the engine reason | `add_simulate_button`, `simulate_button_view` (`sim_simulate.hpp`), refreshed after each command | model: "Worker missing", "The Simulate button opens the testbench panel" |
+| Testbench panel | `TestbenchPanel` (`waveform_panel.cpp`) over `testbench_panel_view` | model; capture pending |
+| Traces from a job's vectors, legend, refused scale mix | `WaveformViewer::add`, `legend` (`waveform_model.hpp`); `load_latest_job` takes the newest running or ended job with vectors | model: "Corner overlay", "A plot of another scale type is refused" |
+| Tick labels, cursors, ΔX, 1/ΔX, ΔY | `si_label`, `WaveformViewer::readout` | model: "Tick labels", "Period readout" |
+| Complex display | `ComplexMode`, `displayed`, Mode button | model: "Complex display modes" |
+| Decimated rendering | `decimate` (min/max per pixel column), drawn by `WaveformPanel::paint_trace` | model: "Glitch remains visible", "Few samples are drawn as they are" |
+| Live traces | `WaveformViewer::update_job(…, final)`, `LiveTraces` (≤ 10 updates/s, `kMaxLivePoints`) | model: "Live then final"; the job manager does not keep a running job's streamed points yet (open item for SIMENG), so a running job shows its partial vectors only |
+| Trace → layout net | `trace_layout_highlight` (sim::trace_highlight + the LVS probe's connectivity search), client `sim-probe` | model: "Trace to layout", "Current trace has no layout net", "A window rooted at another cell highlights nothing" |
+| Trace → schematic net | `trace_schematic_lines` → `schematic hilight net <name>` (top level of the shown document) | model (code path); nets below the top level are not highlighted yet |
+| Layout probe → trace (selected paint's type) | `layout_probe_target` + `selected_paint_type` → `sim::probe_vectors` | model: "The layout probe names the node on the selected paint's type" |
+| Schematic probe → trace | `schematic probe -selection` (SCHEM's command) → `add_probed_vectors` | code path; capture pending |
+| Viewer actions as commands (`sim view`, `sim cursor`, `sim probe -selection`) | not yet: SIMCMD's `viewer_cmd` answers "requires a layout or waveform window" | gap: open item for SIMCMD (attach hook) |
+| Stacked panels, pan/zoom input, iPad gestures | one panel; Fit and `WaveformViewer::zoom` | later |
+| Run-set, corner, Monte Carlo and yield views | — | todo: wait for SIMMEAS statistics (task 15.4) |
+
+## Waveforms screenshots
+
+GUI check of 2026-12-05 by the user (delegated; checked on the user's M3 Pro, macos-debug build of this branch against
+MoltenVK's headers; the app's own `--capture` frame buffer, no screen capture, no key events): `hefesto --theme dark|light
+--width 1440 --height 900 --run 'sim import tran.raw; tab waveforms' --press 640,300 --capture waveforms-<theme>.ppm`, with a
+Hefesto-authored 2001-point transient raw file (`v(in)` pulse, `v(out)` its inverted RC response). Seen and compared with
+the board: the Waveforms tab selected in the segmented control; the viewer card over the layout canvas with
+`Waveforms · <date>-import`, Probe, Mode, Fit, Clear, ✕, the notice `Stored results`; both traces with x ticks `0 4n 8n 12n
+16n 20n` and the unit `s`; the press placed cursor A (`A 4.231n s   B –`) and the trace table showed `v(in) 0 V` and
+`v(out) 1.8 V` at A; the light theme keeps the dark plot over the light card. Deltas (not board changes, open for the next
+SHELL round): the trace table has no color swatches (the board draws them); each trace is scaled to its own y range (the
+board shares one y axis per panel); the first capture (card 520 px) was cut by the canvas of a 900 px window with the
+Console open, fixed in this round (card 440 px, plot 180 px) and re-captured. Not checked here: the Simulate button and
+testbench panel (hidden in the 1440 px top bar's narrow-width group, no engine on this Mac) and a cross-probe on a layout
+(no simulated layout job without `hefesto-simd`). Captures kept in the session scratchpad (`gui/waveforms-dark.png`,
+`gui/waveforms-light.png`).
+
+The CI capture step for `waveforms-<leg>.ppm` and `lvs-browser-<leg>.ppm` needs an edit of `.github/workflows/ci.yml`
+(owned by beta-exit): open item with the exact step in the round-10 report.

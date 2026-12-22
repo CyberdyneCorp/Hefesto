@@ -1,0 +1,51 @@
+{
+  "comment": "sim-bench baseline on the M3 Pro (macOS arm64), macos-release build with HEFESTO_BUILD_NGSPICE=ON and the pinned ngspice executable (third_party/ngspice, HEFESTO_NGSPICE_EXECUTABLE=ON); bench/sim/sim_bench.py --workers 4 --repeat 3, recorded 2026-12-06 by the M9 round-10 BETA-EXIT workstream (task 19.2). The sweep and mc decks save v(n500) only (R10-PERF-3). `measured` storage was not reachable from the command line at this revision (`sim runset run -keep` without `measured`) and `-keep all` stored no run-set files, so storage is not available.",
+  "revision": "c6a656d9f",
+  "host": "m3-pro",
+  "workers": 4,
+  "overhead": {
+    "inv": {
+      "job_s": 0.0408,
+      "analysis_s": 0.0268,
+      "overhead": 0.521
+    },
+    "rc1000": {
+      "job_s": 0.6261,
+      "analysis_s": 0.4486,
+      "overhead": 0.3957
+    },
+    "sweep": {
+      "job_s": 452.7328,
+      "analysis_s": 429.813,
+      "overhead": 0.0533
+    }
+  },
+  "scaling": {
+    "1": {
+      "s": 440.2143,
+      "speedup": 1.0,
+      "required": 0.6
+    },
+    "2": {
+      "s": 231.2353,
+      "speedup": 1.9038,
+      "required": 1.2
+    },
+    "3": {
+      "s": 151.1624,
+      "speedup": 2.9122,
+      "required": 1.8
+    },
+    "4": {
+      "s": 117.7475,
+      "speedup": 3.7386,
+      "required": 2.4
+    }
+  },
+  "storage": {
+    "all_bytes": 0,
+    "measured_bytes": null,
+    "ratio": null
+  },
+  "elapsed_s": 3194.7
+}
