@@ -125,6 +125,11 @@ class Runtime {
   [[nodiscard]] bool compared(const std::string& file) const;
   /// M9 R11: the session database's new circuit for a read of `name`.
   [[nodiscard]] Circuit* session_circuit(const std::string& name);
+  /// M9 R11: forgets the session's file `name` after a failed read.
+  void drop_session_read(const std::string& name);
+  /// M9 R11: completes the session's file of a read (its format, top cell
+  /// and the session's next file number).
+  void keep_session_read(const Netlist& destination, Format format, CellId top);
   [[nodiscard]] diag::Outcome<Netlist> read_destination(const ReadRequest& request, const Source& source,
                                                         bool from_content);
   void add_read(const Netlist& destination, const LoadedFile& file);

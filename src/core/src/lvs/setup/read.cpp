@@ -146,6 +146,23 @@ diag::Outcome<Netlist> Runtime::read_destination(const ReadRequest& request, con
   return Netlist{loaded_.get(), 0, number, number, source.name, 0};
 }
 
+void Runtime::drop_session_read(const std::string& name) {
+  if (context_.session_files != nullptr) {
+    context_.session_files->erase(name);
+  }
+}
+
+void Runtime::keep_session_read(const Netlist& destination, Format format, CellId top) {
+  if (context_.session_files == nullptr) {
+    return;
+  }
+  destination.circuit->format = format;
+  destination.circuit->top = top;
+  if (context_.session_next_file != nullptr) {
+    *context_.session_next_file = std::max(*context_.session_next_file, destination.number + 1);
+  }
+}
+
 Circuit* Runtime::session_circuit(const std::string& name) {
   // The new file's database follows the case sensitivity of the files the
   // session read before it (netgen keeps one database; NG-READ-01).
@@ -208,20 +225,11 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
   NetlistDb& db = destination.value().circuit->db;
   auto top = read_netlist(db, detected.source, detected.format, options);
   if (!top) {
-    if (context_.session_files != nullptr) {
-      context_.session_files->erase(detected.source.name);
-    }
+    drop_session_read(detected.source.name);
     return top.error();
   }
   add_read(destination.value(), LoadedFile{detected.source.name, destination.value().local, top.value()});
-  if (context_.session_files != nullptr) {
-    Circuit& circuit = *destination.value().circuit;
-    circuit.format = detected.format;
-    circuit.top = top.value();
-    if (context_.session_next_file != nullptr) {
-      *context_.session_next_file = std::max(*context_.session_next_file, destination.value().number + 1);
-    }
-  }
+  keep_session_read(destination.value(), detected.format, top.value());
   return destination.value().number;
 }
 
