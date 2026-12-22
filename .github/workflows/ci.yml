@@ -487,6 +487,12 @@ jobs:
   # lvs (row R10-BETA-1: against the LVS-mode netlist), lvs-sch, lvs-broken and postlayout (the drawn beta_inv
   # with rc parasitics in beta_tb, tpd within 30 % of the schematic run). The PDK sets are fetched by
   # scripts/fetch_pdk.py and cached per OS (the reference-data caches are Linux-only archives).
+  # M9 R11 (task 20.2): the engine has the six sg13g2 OSDI modules compiled in (PSP103 and the others of
+  # simulation-engine-embedding "OSDI compact models"), built as ngspice.yml job `openvaf` builds them
+  # (OpenVAF-reloaded at the pin of tools/golden/pins.toml, tools/osdi_static.py over the IHP Verilog-A
+  # sources at the ihp-ngspice pin) and passed as HEFESTO_NGSPICE_OSDI_DIR, so the IHP simulate and
+  # postlayout steps run; the OpenVAF binary and the compiled modules are cached per runner. OpenVAF is a
+  # GPL-3.0 build-time tool: it is never linked or shipped.
   beta-e2e:
     name: Desktop Beta e2e (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -500,6 +506,10 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ""
       CMAKE_CXX_COMPILER_LAUNCHER: ""
+      OPENVAF_REPO: https://github.com/arpadbuermen/OpenVAF
+      OPENVAF_COMMIT: 44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7
+      IHP_REPO: https://github.com/IHP-GmbH/IHP-Open-PDK
+      IHP_COMMIT: 5e6d592e4002946a4616f798c357f0f3c06cf3b6
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -525,10 +535,79 @@ jobs:
           path: .cache/pdks
           key: pdks-beta-e2e-${{ matrix.name }}-${{ hashFiles('scripts/fetch_pdk.py') }}
           restore-keys: pdks-beta-e2e-${{ matrix.name }}-
-      - name: Build hefesto-cli, hefesto-simd and the ngspice adapter (Release, HEFESTO_BUILD_NGSPICE=ON)
+      - name: OpenVAF and IHP pins agree with tools/golden/pins.toml and scripts/fetch_pdk.py
         run: |
-          cmake --preset ${{ matrix.preset }} -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_NGSPICE=ON
-          cmake --build --preset ${{ matrix.preset }} --target hefesto-cli hefesto-simd hefesto-ngspice-adapter ngspice-hefesto
+          grep -q "upstream_commit = \"${OPENVAF_COMMIT}\"" tools/golden/pins.toml
+          grep -q "IHP_PIN = \"${IHP_COMMIT}\"" scripts/fetch_pdk.py
+      - uses: actions/cache@v4
+        id: osdi-cache
+        with:
+          path: build/osdi
+          key: ihp-osdi-${{ matrix.name }}-${{ env.OPENVAF_COMMIT }}-${{ env.IHP_COMMIT }}-${{ hashFiles('third_party/ngspice/tools/osdi_static.py') }}
+      - uses: actions/cache@v4
+        id: openvaf-cache
+        if: steps.osdi-cache.outputs.cache-hit != 'true'
+        with:
+          path: .cache/openvaf/bin
+          key: openvaf-${{ matrix.name }}-${{ env.OPENVAF_COMMIT }}-llvm18
+      # LLVM 18 builds OpenVAF and provides llvm-objcopy and llvm-nm for the symbol renaming.
+      - name: Install LLVM 18
+        if: steps.osdi-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            brew install llvm@18
+            prefix="$(brew --prefix llvm@18)"
+            echo "OSDI_LD=/usr/bin/ld" >> "$GITHUB_ENV"
+          else
+            sudo apt-get install -y --no-install-recommends llvm-18 llvm-18-dev libclang-18-dev clang-18 lld-18 \
+              libzstd-dev zlib1g-dev
+            prefix=/usr/lib/llvm-18
+            echo "OSDI_LD=$(command -v ld)" >> "$GITHUB_ENV"
+          fi
+          echo "LLVM_SYS_181_PREFIX=${prefix}" >> "$GITHUB_ENV"
+          echo "LLVM_BIN=${prefix}/bin" >> "$GITHUB_ENV"
+      - name: Build OpenVAF-reloaded
+        if: steps.osdi-cache.outputs.cache-hit != 'true' && steps.openvaf-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          export PATH="${LLVM_BIN}:$PATH"
+          git init -q "$RUNNER_TEMP/openvaf"
+          cd "$RUNNER_TEMP/openvaf"
+          git fetch -q --depth 1 "$OPENVAF_REPO" "$OPENVAF_COMMIT"
+          git checkout -q FETCH_HEAD
+          rustup show active-toolchain || rustup default stable
+          cargo build --release --features llvm18
+          mkdir -p "$GITHUB_WORKSPACE/.cache/openvaf/bin"
+          install -m 0755 target/release/openvaf-r "$GITHUB_WORKSPACE/.cache/openvaf/bin/openvaf-r"
+      - name: Compile the six sg13g2 OSDI modules (IHP Verilog-A sources at the pin)
+        if: steps.osdi-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          .cache/openvaf/bin/openvaf-r --version | head -n 1
+          git init -q "$RUNNER_TEMP/ihp"
+          (cd "$RUNNER_TEMP/ihp" && git remote add origin "$IHP_REPO" && git config core.sparseCheckout true \
+            && printf '%s\n' "ihp-sg13g2/libs.tech/verilog-a/" > .git/info/sparse-checkout \
+            && git fetch -q --depth 1 --filter=blob:none origin "$IHP_COMMIT" && git checkout -q FETCH_HEAD)
+          va="$RUNNER_TEMP/ihp/ihp-sg13g2/libs.tech/verilog-a"
+          for module in psp103 psp103_nqs r3_cmc mosvar cap_cmomi cap_cmomf; do
+            src="$(find "$va" -name "${module}.va" | head -n 1)"
+            if [ -z "$src" ]; then echo "::error::no ${module}.va in the IHP tree"; exit 1; fi
+            python3 third_party/ngspice/tools/osdi_static.py compile --openvaf .cache/openvaf/bin/openvaf-r \
+              --openvaf-arg=-D__NGSPICE__ --openvaf-arg=--target_cpu --openvaf-arg=generic \
+              --source "$src" --module "$module" --out-dir build/osdi \
+              --objcopy "$LLVM_BIN/llvm-objcopy" --nm "$LLVM_BIN/llvm-nm" --ld "$OSDI_LD" \
+              --compiler-id "OpenVAF-reloaded ${OPENVAF_COMMIT}"
+          done
+          ls -l build/osdi
+      - name: Build hefesto-cli, hefesto-simd and the ngspice adapter (Release, HEFESTO_BUILD_NGSPICE=ON, sg13g2 OSDI built in)
+        run: |
+          cmake --preset ${{ matrix.preset }} -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_NGSPICE=ON \
+            -DHEFESTO_NGSPICE_OSDI_DIR="$PWD/build/osdi"
+          cmake --build --preset ${{ matrix.preset }} --target hefesto-cli hefesto-simd hefesto-ngspice-adapter ngspice-hefesto \
+            ngspice_hefesto_manifest
+          python3 -c "import json, sys; m = json.load(open(sys.argv[1])); mods = sorted(x['module'] for x in m['osdi_modules']); print(mods); assert len(mods) == 6" \
+            build/${{ matrix.preset }}/third_party/ngspice/ngspice-manifest.json
       - name: Verify or fetch the PDK data sets (Magic, xschem, netgen, ngspice)
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -544,15 +623,12 @@ jobs:
       - name: No Beta step skipped
         shell: bash
         run: |
-          # A missing engine or data set makes a step exit 77 (skipped); in this job every step must run, except
-          # the IHP simulate and postlayout steps while this job's library has no compiled-in sg13g2 OSDI models
-          # (PSP103 needs OpenVAF, HEFESTO_NGSPICE_OSDI_DIR; ngspice.yml job `openvaf` builds them): reported.
+          # A missing engine, data set or compiled-in OSDI model makes a step exit 77 (skipped); in this job every
+          # step must run, the IHP simulate and postlayout steps included (M9 R11: the sg13g2 OSDI modules are
+          # built in above).
           log="build/${{ matrix.preset }}/Testing/Temporary/LastTest.log"
-          if grep "^SKIP: " "$log" | grep -v "no compiled-in sg13g2 OSDI models"; then
+          if grep "^SKIP: " "$log"; then
             echo "::error::a Beta step was skipped"; exit 1
-          fi
-          if grep -q "no compiled-in sg13g2 OSDI models" "$log"; then
-            echo "::warning::IHP simulate and postlayout skipped: no compiled-in sg13g2 OSDI models in this build"
           fi
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -1036,6 +1112,68 @@ jobs:
         with:
           name: waveforms-captures-${{ matrix.name }}
           path: waveforms-captures/
+          if-no-files-found: ignore
+
+      # m9-lvs-simulation task 17.2 (M9 R11, VIEWS): the LVS result browser, a layout cross-probe, the Simulate
+      # panel and the viewer commands, for the rows of docs/design/m9-ui-conformance.md. The matching pair is
+      # Hefesto's own: EX-026's cell `ex` (exttest technology) against the netlist Hefesto's `ext2spice lvs`
+      # writes for it. Runs of the product app at 1920 x 1000 in the work directory:
+      #   places         the LVS run; the app prints the LVS chip's and the Simulate button's places after --input;
+      #   lvs-browser    the LVS run, `lvs probe net 1 d` (the browser row's command: the net outlined on the
+      #                  highlight layer, the layout cross-probe), then a click on the chip opens the browser;
+      #   simulate       a testbench, then a click on the Simulate button (its panel, or the disabled tooltip
+      #                  when no engine can start);
+      #   views          a three-point transient raw file imported, two stacked panels, a trace added to the
+      #                  second with `sim view trace add` and cursor A set with `sim cursor a 1n`.
+      # Not gating (the rows are checked by hand from the artifact); the logs keep the app's output.
+      - name: Capture the LVS browser, a layout cross-probe, the Simulate panel and the viewer commands
+        if: matrix.desktop || matrix.moltenvk
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$PWD/lvs-browser-captures"
+          work="$RUNNER_TEMP/lvs-browser-work"
+          app="$PWD/build/${{ matrix.preset }}/src/shell/desktop/hefesto"
+          name="${{ matrix.name }}"
+          mkdir -p "$out" "$work"
+          cp tests/golden/EXTRACT/cases/EX-026/input/exttest.tech tests/golden/EXTRACT/cases/EX-026/input/ex.mag "$work/"
+          : > "$work/setup.tcl"
+          printf 'Title: t\nDate: x\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 2\nNo. Points: 3\nVariables:\n\t0\ttime\ttime\n\t1\tv(out)\tvoltage\nValues:\n0\t0\n\t0\n1\t1e-9\n\t1.8\n2\t2e-9\n\t0\n' > "$work/tran.raw"
+          run_app() {  # STATE ARGS...: runs the app in the work directory, its output kept as STATE-NAME.log
+            local state="$1"
+            shift
+            local args=(--width 1920 --height 1000 --capture "$out/$state-$name.ppm" --no-vsync "$@")
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              (cd "$work" && RAVEN_WINDOW_SYSTEM=x11 timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" "$app" "${args[@]}") \
+                | tee "$out/$state-$name.log"
+            else
+              (cd "$work" && "$app" "${args[@]}") | tee "$out/$state-$name.log"
+            fi
+          }
+          setup="addpath $work; tech load $work/exttest -noprompt; load ex; extract all; ext2spice lvs; ext2spice -o ex_ref.spice"
+          lvs="lvs -layout ex ex_ref.spice setup.tcl"
+          run_app places --run "$setup; $lvs" --input "wait 500" --capture-frames 60
+          grep "^hefesto: run status" "$out/places-$name.log" || true
+          read -r cx cy cw ch < <(sed -n 's/^hefesto: lvs chip at //p' "$out/places-$name.log" | head -1) || true
+          read -r sx sy sw sh < <(sed -n 's/^hefesto: simulate button at //p' "$out/places-$name.log" | head -1) || true
+          : "${cx:=0}" "${cy:=0}" "${cw:=0}" "${ch:=0}" "${sx:=0}" "${sy:=0}" "${sw:=0}" "${sh:=0}"
+          click_chip="down $((cx + cw / 2)),$((cy + ch / 2)); up $((cx + cw / 2)),$((cy + ch / 2))"
+          run_app lvs-browser --run "$setup; $lvs; lvs probe net 1 d" --input "wait 500; $click_chip; wait 800" \
+            --capture-frames 60
+          click_sim="down $((sx + sw / 2)),$((sy + sh / 2)); up $((sx + sw / 2)),$((sy + sh / 2))"
+          run_app simulate --run "$setup; $lvs; sim testbench new tb_capture; sim analysis add tran 10p 20n" \
+            --input "wait 500; $click_sim; wait 2500" --capture-frames 60
+          run_app views --run "set j [sim import $work/tran.raw]; sim view panel add 2; sim view trace add \$j tran1 v(out) -panel 2; sim cursor a 1n; tab waveforms" \
+            --input "wait 500" --capture-frames 60
+          test -s "$out/lvs-browser-$name.ppm"
+
+      - name: Upload the LVS browser captures
+        if: always() && (matrix.desktop || matrix.moltenvk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lvs-browser-captures-${{ matrix.name }}
+          path: lvs-browser-captures/
           if-no-files-found: ignore
 
       # m11-agent-mcp-server tasks 17.2, 17.4 (round 3): the MCP Server and MCP Activity windows (utility
