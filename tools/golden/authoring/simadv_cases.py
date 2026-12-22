@@ -428,7 +428,7 @@ row("raw_count", len({0, *fails}))
 ''')
     c.decks.append(Deck("tb", ".param r2=1k\nV1 in 0 1.8\nR1 in out 1k\nR2 out 0 {r2}\n.op", [], raw="-"))
     c.hefesto = ["sim testbench new store", "sim dut none input/tb.cir", "sim meas add r op op v(out)",
-                 "sim meas expr r2 1.8 * 1000 / r - 1000", "sim meas expr bad abs(r2 - 1012) * abs(r2 - 1310)",
+                 "sim meas expr r2 1000 * r / (1.8 - r)", "sim meas expr bad abs(r2 - 1012) * abs(r2 - 1310)",
                  "sim spec add bad min 1e-6", "sim sweep add param:r2 lin 1k 1499 -points 500",
                  "set rs [sim runset run -wait]", "set dir simulations/store/$rs",
                  *tcl_values(["puts $f keep,failing", "set n 0",
@@ -1196,9 +1196,6 @@ LEFT: dict[str, tuple[list[str], str]] = {
                        "the no-value texts of the other specifications are not queried yet"),
     "SIMADV-MEAS-06": (["values.csv"], NO_SCRIPT.format(what="the values 1..5, 1 000 values and four pairs")),
     "SIMADV-MEAS-07": (["values.csv"], NO_SCRIPT.format(what="100 counted samples with 95 passes, and none")),
-    "SIMADV-SW-08": (["values.csv"], "with -keep failing only p0 keeps result.raw; p12 and p310 fail the "
-                     "specification but their waveforms are not kept (open item of M9 R11: retention of failing "
-                     "points with a derived measurement)"),
 }
 
 

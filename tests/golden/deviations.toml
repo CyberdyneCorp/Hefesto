@@ -1504,9 +1504,4 @@ deferred = "M14"
 outputs = ["values.csv", "exit.csv"]
 reason = "needs the iPadOS in-process engine (M14)"
 
-[SIMADV-SW-08]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "with -keep failing only p0 keeps result.raw; p12 and p310 fail the specification but their waveforms are not kept (open item of M9 R11: retention of failing points with a derived measurement)"
-
 # --- END SIMADV deferrals ---

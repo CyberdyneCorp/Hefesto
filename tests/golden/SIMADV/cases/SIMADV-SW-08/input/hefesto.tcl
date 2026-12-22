@@ -51,7 +51,7 @@ proc hv_close {} {
 sim testbench new store
 sim dut none input/tb.cir
 sim meas add r op op v(out)
-sim meas expr r2 1.8 * 1000 / r - 1000
+sim meas expr r2 1000 * r / (1.8 - r)
 sim meas expr bad abs(r2 - 1012) * abs(r2 - 1310)
 sim spec add bad min 1e-6
 sim sweep add param:r2 lin 1k 1499 -points 500
