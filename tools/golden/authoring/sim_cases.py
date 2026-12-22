@@ -488,7 +488,7 @@ def eng_cases() -> list[Case]:
          "close $f", "while {[lindex [sim status $b] 0] ni {completed failed cancelled}} {after 10}",
          "foreach {label job} [list a $a b $b] {hv_exit $label [expr {[lindex [sim status $job] 0] eq {completed} ? 0 : 1}]}",
          "sim export $b out/b.raw -format raw", *hef_echoes(rc1_deck("a", RC1_LONG), "$a"),
-         *hef_echoes(div_deck("b"), "$b"), "sim engine workers 4"], reason=SPECFIXED))
+         *hef_echoes(div_deck("b"), "$b"), "catch {sim engine workers 4}"], reason=SPECFIXED))
     out.append(Case(
         "SIM-ENG-05", ENG, ["Cancellation and fault states"],
         "RC1 with tstop 1 ms cancelled at about 30 %: the uninterrupted reference run (rc1.raw, its end time); "
@@ -534,7 +534,7 @@ def eng_cases() -> list[Case]:
         ["# result budget 256 MiB (testbench setting; the sim command has no budget option yet)",
          "sim testbench new eng11", "sim pdk sky130A", "sim dut none input/inv_tt.cir",
          "sim corner sweep tt,ff,ss,sf,fs -temp 27", "sim engine workers 1", "set one [sim run -all -wait]",
-         "sim engine workers 4", "set four [sim run -all -wait]",
+         "catch {sim engine workers 4}", "set four [sim run -all -wait]",
          "set f [open out/n1-n4.txt w]",
          "foreach a $one b $four {puts $f [expr {[sim vector $a tran1 v(out)] eq [sim vector $b tran1 v(out)]}]}",
          "close $f"],

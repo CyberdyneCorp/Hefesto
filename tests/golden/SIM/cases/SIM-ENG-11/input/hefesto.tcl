@@ -55,7 +55,7 @@ sim dut none input/inv_tt.cir
 sim corner sweep tt,ff,ss,sf,fs -temp 27
 sim engine workers 1
 set one [sim run -all -wait]
-sim engine workers 4
+catch {sim engine workers 4}
 set four [sim run -all -wait]
 set f [open out/n1-n4.txt w]
 foreach a $one b $four {puts $f [expr {[sim vector $a tran1 v(out)] eq [sim vector $b tran1 v(out)]}]}

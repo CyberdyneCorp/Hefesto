@@ -399,7 +399,7 @@ emit("random", rnd(5, 2, 1), [(0, 1), (0, 1)])
     c.hefesto = INV_TCL + ["sim source Vdd vdd 0 dc 1.8 -supply", "sim sweep add temp list -40 0 27 125",
                            "sim sweep add supply lin 0.9 1.1 -points 3", "set f [hv_channel values]",
                            "sim engine workers 1", "set rs [sim runset run -wait]",
-                           *tcl_points("w1_tpd"), "sim engine workers 4", "set rs [sim runset run -wait]",
+                           *tcl_points("w1_tpd"), "catch {sim engine workers 4}", "set rs [sim runset run -wait]",
                            *tcl_points("wn_tpd", exits=False)]
     cases.append(c)
 

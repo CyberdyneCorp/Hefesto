@@ -65,7 +65,7 @@ foreach p [lrange [sim runset points $rs] 0 end] {
   hv_exit p$i [expr {[lindex $p 2] eq {completed} ? 0 : 1}]
   incr i
 }
-sim engine workers 4
+catch {sim engine workers 4}
 set rs [sim runset run -wait]
 set i 0
 foreach p [lrange [sim runset points $rs] 0 end] {

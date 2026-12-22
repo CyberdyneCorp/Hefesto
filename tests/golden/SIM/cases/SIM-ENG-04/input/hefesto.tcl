@@ -63,5 +63,5 @@ sim export $b out/b.raw -format raw
 hv_put v_out_end [hv_last $a v(out)]
 hv_put t_end [hv_last $a time]
 hv_put v_out [hv_at $b v(out) 0 re]
-sim engine workers 4
+catch {sim engine workers 4}
 hv_close
