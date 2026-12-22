@@ -317,6 +317,28 @@ void apply_default_setup(SetupContext& context, SetupState& state) {
   setup::apply_property_default(runtime);
 }
 
+std::vector<std::string_view> setup_console_command_names() {
+  std::vector<std::string_view> names;
+  for (const auto& entry : kCommands) {
+    names.push_back(entry.name);
+  }
+  for (const std::string_view name : setup::diagnostic_command_names()) {
+    names.push_back(name);
+  }
+  return names;
+}
+
+cmd::CommandResult run_setup_console_command(SetupContext& context, SetupState& state, std::string_view name,
+                                       const std::vector<std::string>& words) {
+  Runtime runtime(context, state);
+  for (const auto& entry : kCommands) {
+    if (entry.name == name) {
+      return entry.handler(runtime, words);
+    }
+  }
+  return setup::diagnostic_command(runtime, name, words);
+}
+
 diag::Outcome<SetupState> evaluate_setup(const Source& setup, SetupContext& context) {
   if (context.first == nullptr || context.second == nullptr || context.step_budget == 0 ||
       context.step_budget > 2 * kSetupStepBudget || context.time_budget.count() <= 0 ||

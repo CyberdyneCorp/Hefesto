@@ -44,9 +44,13 @@ Runtime::Runtime(SetupContext& context, SetupState& state) : context_(context), 
   number_netlists();
   // R4-1 (A), approved 2026-12-01: `-current` is the most recently read
   // cell. Circuit 2 is read after circuit 1, so before any read of the
-  // setup it is the top cell of circuit 2's last file.
+  // setup it is the top cell of circuit 2's last file. M9 R11: at the
+  // console's top level, with no circuit, the session's last file.
+  number_session_files();
   if (!netlists_.empty()) {
-    const Netlist& last = netlists_.back();
+    const auto compared_last = std::find_if(netlists_.rbegin(), netlists_.rend(),
+                                            [](const Netlist& netlist) { return netlist.side != 0; });
+    const Netlist& last = compared_last != netlists_.rend() ? *compared_last : netlists_.back();
     current_ = Target{last.circuit, last.side, last.top, last.number};
   }
 }
@@ -80,6 +84,33 @@ void Runtime::number_netlists() {
     offset = highest + 1 - lowest;
   }
   add(context_.second, 2, offset);
+}
+
+bool Runtime::compared(const std::string& file) const {
+  return std::any_of(netlists_.begin(), netlists_.end(), [&file](const Netlist& netlist) {
+    return netlist.side != 0 && netlist.name == file;
+  });
+}
+
+void Runtime::number_session_files() {
+  // M9 R11: the console's session database (SetupContext::session_files):
+  // every loaded file that is not one of the two circuits' files, with the
+  // number the session gave it, in number order.
+  if (context_.session_files == nullptr) {
+    return;
+  }
+  std::vector<Netlist> session;
+  for (auto& [name, circuit] : *context_.session_files) {
+    if (compared(name)) {
+      continue;
+    }
+    for (const auto& file : circuit.db.files) {
+      session.push_back(Netlist{&circuit, 0, file.number, file.number, file.name, file.top, true});
+    }
+  }
+  std::stable_sort(session.begin(), session.end(),
+                   [](const Netlist& a, const Netlist& b) { return a.number < b.number; });
+  netlists_.insert(netlists_.end(), session.begin(), session.end());
 }
 
 std::vector<Circuit*> Runtime::circuits() const {
@@ -206,7 +237,14 @@ diag::Outcome<Resolved> Runtime::in_netlist(const Netlist& netlist, std::string_
 Resolved Runtime::everywhere(std::string_view cell) const {
   Resolved out;
   out.wildcard = true;
+  // M9 R11: while two circuits are compared, a wildcard names their files
+  // only, not the other files of the console's session (NG-PROP-07's second
+  // run: `property {* cdev} add` leaves the first run's cdev alone).
+  const bool compared_only = context_.first != nullptr || context_.second != nullptr;
   for (const auto& netlist : netlists_) {
+    if (compared_only && netlist.session) {
+      continue;
+    }
     if (const auto id = netlist.circuit->db.find_cell(cell, netlist.local)) {
       out.targets.push_back(Target{netlist.circuit, netlist.side, *id, netlist.number});
     }

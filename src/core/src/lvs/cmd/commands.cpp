@@ -437,6 +437,13 @@ diag::Status LvsCommand::evaluate(const LvsArguments& args, LvsJob& job) {
     add_read_root(context.sandbox.read_only_roots, *path);
   }
   context.cancel.flag = session().cancel.get();
+  if (session().console && job.options.netgen_compat) {
+    // M9 R11: the setup sees every file of netgen's session database
+    // (NG-RED-03, NG-PROP-01: `property default` names each loaded file's
+    // classes), and its reads add to it.
+    context.session_files = &session().loaded;
+    context.session_next_file = &session().next_file;
+  }
   auto setup = evaluate_setup(Source{name, std::nullopt}, context);
   if (!setup) {
     return setup.error();

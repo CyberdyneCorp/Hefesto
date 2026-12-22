@@ -99,13 +99,33 @@ diag::Outcome<Netlist> Runtime::read_destination(const ReadRequest& request, con
   for (const auto& netlist : netlists_) {
     next = std::max(next, netlist.number + 1);
   }
+  if (context_.session_next_file != nullptr) {
+    next = std::max(next, *context_.session_next_file);
+  }
   const FileNumber number =
       request.number.value_or(automatic_file_number(next, DetectedSource{source, Format::spice, from_content},
                                                     context_.netgen_compat));
+  if (context_.session_files != nullptr) {
+    // M9 R11: the console's session database keeps the file; its numbers
+    // continue the session's (Session::next_file).
+    return Netlist{session_circuit(source.name), 0, number, number, source.name, 0};
+  }
   if (!loaded_) {
     loaded_ = std::make_unique<Circuit>();
   }
   return Netlist{loaded_.get(), 0, number, number, source.name, 0};
+}
+
+Circuit* Runtime::session_circuit(const std::string& name) {
+  // The new file's database follows the case sensitivity of the files the
+  // session read before it (netgen keeps one database; NG-READ-01).
+  Circuit fresh;
+  for (const auto& [loaded_name, circuit] : *context_.session_files) {
+    fresh.db.case_sensitive_read = fresh.db.case_sensitive_read || circuit.db.case_sensitive_read;
+    fresh.db.case_insensitive_read = fresh.db.case_insensitive_read || circuit.db.case_insensitive_read;
+  }
+  fresh.source = Source{name, std::nullopt};
+  return &context_.session_files->insert_or_assign(name, std::move(fresh)).first->second;
 }
 
 void Runtime::add_read(const Netlist& destination, const LoadedFile& file) {
@@ -132,7 +152,8 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
                                                       " netlist reads per setup evaluation is reached");
   }
   ++reads_;
-  script::SandboxedFileSystem files(*context_.files, context_.sandbox);
+  script::SandboxedFileSystem sandboxed(*context_.files, context_.sandbox);
+  platform::FileSystem& files = context_.console_command ? *context_.files : sandboxed;
   DetectedSource detected{Source{request.file, std::nullopt}, request.format.value_or(Format::spice), false};
   if (!request.format) {
     auto resolved = resolve_source(detected.source, files);
@@ -149,7 +170,7 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
   ReadOptions options;
   options.netgen_compat = context_.netgen_compat;
   options.files = &files;
-  options.sink = &sink;
+  options.sink = context_.reader_sink != nullptr ? context_.reader_sink : &sink;
   options.file_number = destination.value().local;
   options.library = request.library;
   options.auto_blackbox = state_.auto_blackbox;
@@ -157,9 +178,20 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
   NetlistDb& db = destination.value().circuit->db;
   auto top = read_netlist(db, detected.source, detected.format, options);
   if (!top) {
+    if (context_.session_files != nullptr) {
+      context_.session_files->erase(detected.source.name);
+    }
     return top.error();
   }
   add_read(destination.value(), LoadedFile{detected.source.name, destination.value().local, top.value()});
+  if (context_.session_files != nullptr) {
+    Circuit& circuit = *destination.value().circuit;
+    circuit.format = detected.format;
+    circuit.top = top.value();
+    if (context_.session_next_file != nullptr) {
+      *context_.session_next_file = std::max(*context_.session_next_file, destination.value().number + 1);
+    }
+  }
   return destination.value().number;
 }
 

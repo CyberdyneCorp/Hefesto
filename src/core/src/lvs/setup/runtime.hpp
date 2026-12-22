@@ -40,6 +40,9 @@ struct Netlist {
   FileNumber number = 0;      // the number setup commands use
   std::string name;           // the file's name (its file cell)
   CellId top = 0;             // LoadedFile::top
+  /// M9 R11: a file of the console's session database that neither circuit
+  /// compares (SetupContext::session_files).
+  bool session = false;
 };
 
 /// A resolved cell: one cell of one circuit.
@@ -115,6 +118,12 @@ class Runtime {
   [[nodiscard]] const Netlist* netlist_by_file_name(std::string_view name) const;
   [[nodiscard]] const Netlist* netlist_by_top_cell(std::string_view name) const;
   void number_netlists();
+  /// M9 R11: appends the console session's files (SetupContext::session_files).
+  void number_session_files();
+  /// Whether `file` is a file of circuit 1 or 2.
+  [[nodiscard]] bool compared(const std::string& file) const;
+  /// M9 R11: the session database's new circuit for a read of `name`.
+  [[nodiscard]] Circuit* session_circuit(const std::string& name);
   [[nodiscard]] diag::Outcome<Netlist> read_destination(const ReadRequest& request, const Source& source,
                                                         bool from_content);
   void add_read(const Netlist& destination, const LoadedFile& file);
