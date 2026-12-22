@@ -1468,6 +1468,7 @@ jobs:
         run: >-
           cmake --build --preset linux-release
           --target hefesto-simd hefesto-ngspice-adapter ngspice-hefesto hefesto-cli hefesto_platform_tests
+          hefesto_sim_deck_tests
       - name: Check the simulation engine boundary (release rules)
         run: python3 scripts/check_engine_boundary.py --build-dir build/linux-release
       - name: Worker tests with the real adapter (confinement, reuse, determinism)
@@ -1486,10 +1487,25 @@ jobs:
         run: >-
           python3 scripts/fetch_pdk.py sky130-ngspice gf180mcu-ngspice ihp-ngspice
           --cli build/linux-release/src/cli/hefesto-cli
+      # M9 R11 (task 13.2): the three pinned ngspice sets pass the descriptor command check of `pdk import`;
+      # they are fetched above, so a missing set fails here instead of skipping.
+      - name: Check the pinned ngspice sets' descriptors
+        env:
+          HEFESTO_REQUIRE_PINNED_NGSPICE: "1"
+        run: >-
+          build/linux-release/tests/unit/sim/deck/hefesto_sim_deck_tests
+          "The pinned ngspice sets pass the descriptor command check"
+      # M9 R11: the PDK cases must find their ngspice sets here (--require-inputs: a missing set fails the case
+      # instead of skipping it); the list is every SIM/SIMADV case with [[external]] PDK inputs.
       - name: Replay the SIM and SIMADV golden cases with the engine
         run: >-
           python3 tools/golden/replay.py --hefesto-cli build/linux-release/src/cli/hefesto-cli
           --engine --json golden-sim-summary.json --output-dir golden-sim-out
+          --require-inputs SIM-CMD-02,SIM-CMD-04,SIM-ENG-02,SIM-ENG-11,SIM-ENG-13,SIM-NET-05,SIM-NET-07,SIM-NET-09
+          --require-inputs SIM-UI-01,SIM-UI-04,SIM-XP-01
+          --require-inputs SIMADV-CO-01,SIMADV-CO-02,SIMADV-CO-03,SIMADV-CO-04,SIMADV-CO-05,SIMADV-CO-07,SIMADV-CO-08
+          --require-inputs SIMADV-MC-04,SIMADV-MC-05,SIMADV-MC-06,SIMADV-MC-07,SIMADV-MEAS-08
+          --require-inputs SIMADV-SW-03,SIMADV-SW-06,SIMADV-SW-10
           tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
       - uses: actions/upload-artifact@v4
         if: always()

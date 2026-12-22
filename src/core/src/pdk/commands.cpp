@@ -30,6 +30,7 @@
 #include "hefesto/pdk/updates.hpp"
 #include "hefesto/platform/session_log.hpp"
 #include "hefesto/script/pdk/trust.hpp"
+#include "hefesto/sim/deck/deck.hpp"
 
 namespace hefesto::pdk {
 
@@ -550,6 +551,30 @@ class PdkRun {
     return path ? CommandResult::success(path.value().string()) : CommandResult::failure(path.error());
   }
 
+  /// M9 R11 (simulation-netlist-preparation "PDK initialisation commands":
+  /// a descriptor command other than set, unset or option "SHALL be
+  /// rejected when the PDK is imported"): the simulation descriptor of each
+  /// imported variant (sim::kDescriptorFile) is checked; on a refusal the
+  /// imported version is uninstalled again and the import fails with the
+  /// descriptor's diagnostic.
+  diag::Status check_simulation_descriptors(const PackManifest& manifest) {
+    const Family* family = manager_.catalog().find_family(manifest.family);
+    if (family == nullptr) {
+      return diag::Done{};
+    }
+    for (const std::string& variant : manifest.variants) {
+      const auto dir = manager_.variant_dir(*family, variant, manifest.version);
+      if (!dir) {
+        continue;
+      }
+      if (diag::Status checked = sim::check_descriptor_file(ctx_.services().files, *dir); !checked.ok()) {
+        (void)manager_.uninstall(*family, manifest.version);
+        return checked;
+      }
+    }
+    return diag::Done{};
+  }
+
   CommandResult import_() {
     const auto file = positional(1);
     if (!file) {
@@ -558,6 +583,9 @@ class PdkRun {
     auto manifest = import_pack(manager_, platform::Path{*file}, install_options(PdkVersion{}), ctx_.sink());
     if (!manifest) {
       return CommandResult::failure(manifest.error());
+    }
+    if (diag::Status checked = check_simulation_descriptors(manifest.value()); !checked.ok()) {
+      return CommandResult::failure(checked.error());
     }
     diag::Status status = diag::Done{};
     if (args_.has("-enable")) {

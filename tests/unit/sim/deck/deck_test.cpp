@@ -11,9 +11,12 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -819,6 +822,44 @@ TEST_CASE("Bundled descriptors match the pinned ngspice data sets",
   }
   if (checked == 0) {
     SKIP("no pinned ngspice data set fetched (scripts/fetch_pdk.py)");
+  }
+}
+
+// M9 R11 (task 13.2): each of the three pinned ngspice sets passes the import
+// check (its descriptor file, if it ships one, and the bundled descriptor's
+// commands: set, unset, option only). A set not fetched is skipped with its
+// name; with HEFESTO_REQUIRE_PINNED_NGSPICE=1 (ci.yml engine-boundary-release,
+// which fetches them) a missing set fails.
+TEST_CASE("The pinned ngspice sets pass the descriptor command check",
+          "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  using hefesto::test::PinnedToolFile;
+  const std::vector<std::tuple<const char*, const char*, const PinnedToolFile*>> sets{
+      {"sky130A", "sky130-ngspice", &hefesto::test::kSky130CombinedLib},
+      {"gf180mcuD", "gf180mcu-ngspice", &hefesto::test::kGf180mcuNgspiceLib},
+      {"sg13g2", "ihp-ngspice", &hefesto::test::kIhpNgspiceMosLib}};
+  const char* required = std::getenv("HEFESTO_REQUIRE_PINNED_NGSPICE");
+  const bool require = required != nullptr && std::string_view{required} == "1";
+  platform::LocalFileSystem files;
+  std::vector<std::string> missing;
+  for (const auto& [pdk, set, file] : sets) {
+    INFO(set);
+    const auto root = pinned_ngspice_root(*file);
+    if (!root) {
+      CHECK_FALSE(require);
+      missing.emplace_back(set);
+      continue;
+    }
+    const auto d = sim::ModelDescriptor::load(pdk);
+    REQUIRE(d.ok());
+    CHECK(sim::check_descriptor_commands(d.value()).ok());
+    CHECK(sim::check_descriptor_file(files, *root / d.value().variant).ok());
+  }
+  if (missing.size() == sets.size()) {
+    std::string names;
+    for (const std::string& name : missing) {
+      names += " " + name;
+    }
+    SKIP("pinned ngspice sets not fetched (scripts/fetch_pdk.py):" + names);
   }
 }
 
