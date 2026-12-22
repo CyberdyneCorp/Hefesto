@@ -180,8 +180,10 @@ jobs:
     needs: plan
     if: needs.plan.outputs.regular != '0'
     runs-on: ubuntu-24.04
-    # 180: the captured KLayout seal ring cases (TAPEOUT-SEAL-07, -08, -16, m13 round 3) took the verify
-    # step from about 11 to 74 minutes (run 50922258111); capture.py prints each case's time.
+    # 180: the captured gf180mcu KLayout seal ring cases (m13 round 3) made the verify step the job's long
+    # pole: run 50963832550 took 118 minutes, TAPEOUT-SEAL-08 3776 s (five single-threaded sealring.py runs,
+    # now run side by side) and TAPEOUT-SEAL-16 1574 s (one 3932 x 5122 um ring). capture.py prints each
+    # case's time.
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
