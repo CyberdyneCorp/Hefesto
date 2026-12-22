@@ -298,7 +298,7 @@ diag::Outcome<std::optional<std::string>> load(const Source& setup, SetupContext
       return std::optional<std::string>{};
     }
     // netgen-compat ON: netgen prints the line between empty lines on
-    // stderr (NG-SET-02; proposed row R11-LVS-3); OFF the line alone.
+    // stderr (NG-SET-02; row R11-LVS-3); OFF the line alone.
     const std::string text = "Error:  Setup file " + setup.name + " does not exist.";
     return diag::make(setup_codes::kMissingFile, context.netgen_compat ? "\n" + text + "\n" : text);
   }

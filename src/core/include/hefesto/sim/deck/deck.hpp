@@ -247,7 +247,7 @@ struct ModelDescriptor {
 /// SIM-DECK-026 `PDK descriptor command not allowed: <cmd>` otherwise.
 [[nodiscard]] diag::Status check_descriptor_commands(const ModelDescriptor& descriptor);
 
-/// Added in M9 R11 (proposed row R11-SIM-6): the simulation descriptor a PDK
+/// Added in M9 R11 (row R11-SIM-6): the simulation descriptor a PDK
 /// version may ship, relative to a variant folder (a JSON object whose
 /// optional `initCommands` is an array of strings).
 inline constexpr std::string_view kDescriptorFile = "libs.tech/hefesto/simulation.json";

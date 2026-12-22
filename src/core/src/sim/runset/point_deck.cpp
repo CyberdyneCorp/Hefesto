@@ -159,7 +159,7 @@ diag::Status set_parameter(std::vector<std::string>& lines, const std::string& n
   return diag::Done{};
 }
 
-/// M9 R11 (proposed row R11-SIM-3): a process statistical parameter line
+/// M9 R11 (row R11-SIM-3): a process statistical parameter line
 /// `.param <name>=<expression>` replaces the expression of the deck's own
 /// top-level assignment of `<name>` in place (a later assignment would win
 /// over one inserted after the model lines); false when the deck has none.

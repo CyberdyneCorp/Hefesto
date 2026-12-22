@@ -1247,7 +1247,7 @@ HASH_ORDER = ("netgen prints the 'Cell:' lines of cells in its hash order, which
               "lvs-setup-file spec compares them as a set, but lvs-canonical keeps them in place (GOLDEN open item)")
 NO_SUMMARY = ("netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds "
               "'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the "
-              "lvs-netlist-input spec prints the summary and the cap (proposed row R11-LVS-7)")
+              "lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)")
 SECOND_RUN = ("a second lvs in the same session: the setup now sees every file of netgen's session database "
               "(M9 R11), but the second run's result still differs")
 FOLLOWS_COMP = "the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED)"

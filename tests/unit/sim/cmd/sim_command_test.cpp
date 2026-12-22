@@ -450,7 +450,7 @@ TEST_CASE("sim pdk selects the descriptor whose model lines the deck gets",
   CHECK(std::get<hefesto::cmd::Value::List>(c.sim({"deck"}).value.data()).size() == 5);
 }
 
-// M9 R11 (proposed rows R11-SIM-1, R11-SIM-2): `sim export` writes the raw
+// M9 R11 (rows R11-SIM-1, R11-SIM-2): `sim export` writes the raw
 // file ngspice's `write` gives: the deck's title line (ngspice's case folding
 // with magic-compat ON, the spec's form OFF), ngspice's plot name and its
 // vector order. Before, Title: held the job id and Plotname: `tran1`.

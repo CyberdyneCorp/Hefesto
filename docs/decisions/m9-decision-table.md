@@ -1605,6 +1605,118 @@ Recorded by the HOUSEKEEPING/DECIDE workstream of M9 round 11 (branch `m9-round1
 - Options: (A) keep `CORE-NOTIMPL-007` and correct the spec text; (B) a `SCHEM-CMD` code of its own; (C) move it to `CORE-NOTIMPL-009` before retiring that (it could then not retire).
 - Recommendation: (A): no behaviour change, no new code for a deferral whose owner is not chosen yet.
 
+### Rows of round 11 recorded at integration (lvs, simgolden, views)
+
+Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-round11-lvs`, `m9-round11-simgolden`, `m9-round11-views`). The round-11 integration (branch `m9-round11`) records them with the recommended option under the user's standing rules: 2026-12-02 (follow the recommendation); crafted-input limits in both modes with the recommended value; behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF. The views workstream raised the row now numbered R11-SIM-8 as `R11-SIM-V1`, and the integration renumbered it.
+
+#### R11-LVS-1: duplicate-cell lines of the SPICE reader
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 integration).
+- Resolution: (A): with `netgen-compat` ON, `Duplicate cell <c> in file` and `Renaming original cell to <c>[[k]]` print on stdout and do not count toward `File <f> read with <n> warnings.` (NG-READ-05). With it OFF they are counted warnings on stderr. Tests: "R11-LVS-1: duplicate-cell lines print on stdout uncounted, netgen-compat ON" and "... are counted warnings, netgen-compat OFF" (`tests/unit/lvs/cmd/console_r11_test.cpp`).
+- Options: (A) as above; (B) both modes warn and count.
+- Recommendation: (A).
+
+#### R11-LVS-2: the console `log` command's texts
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): with `netgen-compat` ON, `log start|end` print `Logging to file "<f>" enabled|disabled` (NG-REP-05). With it OFF they print nothing, as R9-CMD-4 does. Tests: "R11-LVS-2: the console's log command, netgen-compat ON|OFF".
+- Options: (A) as above; (B) both modes print it.
+- Recommendation: (A).
+
+#### R11-LVS-3: a missing setup file's message
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): with `netgen-compat` ON, `Error:  Setup file <f> does not exist.` is printed between empty lines on stderr (NG-SET-02; the lvs-setup-file scenario). With it OFF the line is printed alone. Test: `tests/unit/lvs/setup/runtime_test.cpp`.
+- Options: (A) as above; (B) the empty lines in both modes.
+- Recommendation: (A).
+
+#### R11-LVS-4: a failed top-level `readnet`
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): in both modes a failed top-level `readnet` prints its message (an unknown type on stdout, a missing file on stderr) and returns `-1` as its Tcl error. With ON a missing SPICE file reads `Error in SPICE file read: No file <f>` (NG-READ-01); with OFF it reads `ReadNetlist: unable to find file <f>`. Tests: "R11-LVS-4: a missing SPICE file at the console, netgen-compat ON|OFF".
+- Options: (A) as above; (B) the message becomes the Tcl result.
+- Recommendation: (A).
+
+#### R11-LVS-5: the result of a failed cell lookup at the console
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): with `netgen-compat` ON the result ends in a line end (NG-SET-03, NG-READ-13); with OFF it does not. Tests: "R11-LVS-5: a failed cell lookup at the console ends in a line end, netgen-compat ON" and "..., netgen-compat OFF".
+- Options: (A) as above; (B) no line end in either mode.
+- Recommendation: (A).
+
+#### R11-LVS-6: keys that calls and cards pass to a defined class
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): a class keeps the keys that its calls and cards pass after its definition (`Cell::call_keys`). With ON, `property add` of such a key prints `Device <c> already has property named "<k>"`, and `property default` deleting such a key prints no `No property` line (NG-PROP-06/-16/-17, NG-HIER-13/-18, NG-SET-05). With OFF neither is printed. In both modes, a call that passes a parameter its defined subcircuit does not declare gives the uncounted warning `LVS-READ-030` `Warning:  Property <k> passed to cell <c> which does not define a default.`. Tests: the four "R11-LVS-6" cases of `console_r11_test.cpp`.
+- Options: (A) as above; (B) no call keys.
+- Recommendation: (A).
+
+#### R11-LVS-7: the SPICE reader's warning summary and cap with `netgen-compat` ON
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration). Not implemented yet: it changes lvs-netlist-input spec text, which the LVS spec team owns (cleanroom.md).
+- Resolution: (A): with ON the SPICE reader prints no `File <f> read with <n> warnings.` summary and no `Too many warnings` cap, and it adds `line number <n> = '<line>'` after the `.ENDS`, parameter-mismatch and self-instance warnings, as NG-READ-03/-04/-07/-08 show. OFF keeps the spec's summary and cap. Until the spec team amends the scenario "Warnings counted per file" and the implementation team lands it, NG-READ-03, -04 and -08 stay recorded deviations (`lvs_cases.py`).
+- Options: (A) as above; (B) keep the spec text in both modes and record NG-READ-03/-04/-08 as decided deviations.
+- Recommendation: (A).
+
+#### R11-LVS-8: the pin order of the `-list` result and `comp.json`
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): with ON the pin pairs follow the order in which circuit 1's instances first reach each pin's net (NG-REP-01: `{Y A VSS VDD}`); with OFF they follow circuit 1's port order. Test: "R11-LVS-8: the -list result's pins follow netgen's net order, by mode"; canonical data `tests/data/lvs/cmd/expected/comp.json`, `tests/data/lvs/report/top.json`.
+- Options: (A) as above; (B) port order in both modes.
+- Recommendation: (A).
+
+#### R11-SIM-1: the `Title:` of exported raw files
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): `sim export` writes `Title:` from the first line of the job's stored deck. With `magic-compat` ON it copies ngspice: the leading `*` is kept, ASCII letters are lower case, a double quote becomes a space and the quoted text is kept, and any other unprintable byte becomes `_`. With it OFF the title is the line without its leading `*` and blanks, as the spec gives it. An imported job has no stored deck, so its title is the job id. Tests: the two export title tests of `tests/unit/sim/cmd/sim_command_test.cpp` (ON and OFF).
+- Options: (A) as above; (B) keep the job id as the title.
+- Recommendation: (A): only this lets an exported file equal ngspice's `write` (Q-SIM-17 compares everything but `Date:` and `Command:`).
+
+#### R11-SIM-2: the plot name, vector order and grid of exported raw files
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A), in both modes: `sim export` writes ngspice's analysis name as `Plotname:` (Operating Point, Transient Analysis, AC Analysis, ...), sorts the vectors after the scale in ngspice's name order, and appends ` grid=3` to a frequency scale of at least three points in geometric progression. The stored `result.raw` is unchanged. Tests: `tests/unit/sim/result/result_test.cpp`, `sim_command_test.cpp`.
+- Options: (A) as above; (B) keep `tran1` and the engine's vector order.
+- Recommendation: (A).
+
+#### R11-SIM-3: a statistical parameter the deck itself assigns
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A), in both modes: a process parameter replaces the deck's own top-level `.param` assignment of the same name in place. A deck with two such assignments is refused with `SIM-RUNSET-005`. Before, every sample ran the nominal value (SIMADV-MC-12). Regression test: `tests/unit/sim/runset/montecarlo_test.cpp`.
+- Options: (A) replace in place; (B) insert after the model lines (the old behaviour).
+- Recommendation: (A).
+
+#### R11-SIM-4: SIM-ENG-02's stray `.spiceinit` run
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): a decided deviation on `messages.txt` and `exit.csv`. The `ps` rows come from the reference run, which reads the stray `.spiceinit`; Hefesto never reads it ("Deterministic engine initialisation"). `tests/golden/deviations.toml` `[SIM-ENG-02]` names the row.
+- Options: (A) decided deviation; (B) re-author the case without the `ps` run.
+- Recommendation: (A).
+
+#### R11-SIM-5: decks Hefesto refuses before the engine runs
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): a decided deviation on `messages.txt` and `exit.csv` where Hefesto's validation refuses a deck with its own coded diagnostic, so ngspice never prints its message: SIM-CMD-04 (`SIM-RUNSET-007`), SIM-ENG-06 (`SIM-DECK-006`), SIM-NET-08 (`SIM-DECK-023`), SIM-NET-11 (`SIM-DECK-008`, exit 1 where ngspice exits 0).
+- Options: (A) decided deviation; (B) pass those decks through to ngspice.
+- Recommendation: (A).
+
+#### R11-SIM-6: the location and limits of a PDK's simulation descriptor
+- Status: approved 2026-12-22 (standing rule of 2026-12-02, and the standing rule for crafted-input limits: both modes, the recommended value; recorded at the round-11 integration).
+- Resolution: (A): the descriptor is `<variant>/libs.tech/hefesto/simulation.json`, a JSON object whose optional `initCommands` is an array of strings. `pdk import` checks it (`SIM-DECK-026`, new `SIM-DECK-027`) and uninstalls the version when it is refused. Files over 1 MiB are refused in both modes. Tests: the pdk import descriptor test and the pinned-set deck test (`HEFESTO_REQUIRE_PINNED_NGSPICE=1` on `engine-boundary-release`).
+- Options: (A) as above; (B) derive the commands from `libs.tech/ngspice/.spiceinit` (this would reject IHP, whose file holds `osdi` lines).
+- Recommendation: (A).
+
+#### R11-SIM-7: lines that only ngspice's batch mode prints
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
+- Resolution: (A): a decided deviation for lines that only `ngspice -b` prints, such as `Error: incomplete or empty netlist` after a failed run and the exit status of a run without a circuit. The embedded library prints `Error: circuit not parsed.` instead. Cases: SIM-RES-02, SIM-RES-09, and SIM-RES-03 for its batch-mode lines (its `Timestep too small` status stays an open engine item).
+- Options: (A) decided deviation; (B) emulate the batch-mode lines.
+- Recommendation: (A).
+
+#### R11-SIM-8: the built-in OSDI modules reach the engine (raised as R11-SIM-V1)
+- Status: approved 2026-12-22 (standing rule of 2026-12-02: behaviour no row covers; no compat mode involved; recorded at the round-11 integration).
+- Resolution: (A): before a job's deck, after the PDK initialisation commands, the job manager sends `set hefesto_osdi_static_only` and then `osdi <module>.osdi` for each OSDI module the PDK descriptor names (names of letters, digits and `_` only). The engine therefore uses its built-in modules (sg13g2: psp103, psp103_nqs, r3_cmc, mosvar, cap_cmomi, cap_cmomf) and never loads a `.osdi` file. Regression test: `tests/unit/sim/engine/osdi_load_test.cpp`.
+- Options: (A) as above; (B) leave the models unloaded (the IHP steps of `beta-e2e` fail with `Unknown model type psp103va`).
+- Recommendation: (A).
+
+#### R11-SHELL-1: crafted-input limits of `views.json`
+- Status: approved 2026-12-22 (standing rule for crafted-input limits: both modes, the recommended value; recorded at the round-11 integration).
+- Resolution: (A): a `views.json` is read up to 1 MiB (1 048 576 bytes). A file with more than 64 panels or 1 024 traces, a malformed document, or a field of the wrong type is refused whole with `SIM-CMD-014`, and the viewer keeps its traces. Tests: "A crafted views.json is refused whole" and "Oversized views file" (`tests/unit/shell/waveform_views_test.cpp`).
+- Options: (A) the values above; (B) no limit.
+- Recommendation: (A).
+
+#### R11-SHELL-2: the viewer commands' panel, trace and cursor rules
+- Status: approved 2026-12-22 (standing rule of 2026-12-02: behaviour no row covers, both modes; recorded at the round-11 integration).
+- Resolution: (A): `sim view panel add <k>` inserts an empty panel at k (1 to panels + 1). `panel remove <k>` removes panel k and its traces, and the last panel cannot be removed (`SIM-CMD-001`). `trace add` returns the trace's legend, and `-mode` applies to complex vectors only. `cursor a|b` returns `%.17g`, or an empty list when the cursor is not placed. Tests: `tests/unit/shell/waveform_commands_test.cpp`.
+- Options: (A) as above; (B) leave the commands unspecified.
+- Recommendation: (A).
+
 ### Findings for other workstreams (no decision needed)
 - Nightly fuzz (`fuzz-nightly.yml`, scheduled on main 2026-12-18 to -22): every run was cancelled at the 150-minute job timeout. Cause (run 50953203752): the `linux-fuzz` build takes 55 to 100 minutes on a cold ccache (100 min on shard 0 that night), then 12 or 13 targets of 98 at 10 minutes each per shard do not fit. PR #204 moves to 16 shards (6 or 7 targets, 60 to 70 minutes); with a 100-minute build that can still exceed 150 minutes: this round's dispatches with at most 3 targets per shard took 117 to 128 minutes per job (builds of 85 to 100 minutes on contended runners), so 6 or 7 targets need about 160 to 170 minutes. Open item for PR #204's owner: more shards (about 24 for 98 targets) or a longer timeout, or a shared build artifact.
 - Fuzz findings of the round-11 10-minute runs (fixed this round, both magic-compat settings; no decision needed): `fuzz_tcl_sandbox` left the sandbox root as the process working directory, so libFuzzer could not write new units into the relative corpus path of `fuzz-nightly.yml` (run 51047844726, shard 5); `fuzz_def_reader` hit signed int overflows in the use-index bins (`db/use_index_bins.cpp`, the port of Magic's bpBins.c: roundUp in run 51047844726, shard 0, which crashed the index on a cell about 2e9 units wide; then bin_area in re-run 51078255392), now computed in 64 bits and held to the int range. 600 s re-runs: 51078255392 (fuzz_tcl_sandbox 600 s clean, shard 5 job; the run was cancelled after its other shards had nothing to run) and 51105227785 (fuzz_def_reader 600 s clean, 149 100 runs).

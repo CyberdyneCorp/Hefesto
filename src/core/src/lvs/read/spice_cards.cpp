@@ -353,7 +353,7 @@ diag::Status SpiceReader::add_call(FileState& file, const std::string& name, con
     add_placeholder_keys(cell(*class_id), parameters);
   } else if (!is_primitive(cell(*class_id).device_class)) {
     // M9 R11: a parameter the subcircuit's definition does not declare
-    // (NG-HIER-13, NG-READ-14; proposed row R11-LVS-6), not counted.
+    // (NG-HIER-13, NG-READ-14; row R11-LVS-6), not counted.
     for (const auto& key : note_call_keys(cell(*class_id), parameters)) {
       note(file, codes::kUndeclaredParameter,
            "Warning:  Property " + key + " passed to cell " + cell(*class_id).name +

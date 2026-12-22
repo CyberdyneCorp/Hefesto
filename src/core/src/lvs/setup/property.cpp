@@ -175,7 +175,7 @@ cmd::CommandResult add(Runtime& runtime, const Resolved& cells, std::span<const 
         runtime.print("Device " + cell.name + " already has property named \"" + def.value().key + "\"");
         continue;
       }
-      // M9 R11 (proposed row R11-LVS-6): netgen's class already holds a key
+      // M9 R11 (row R11-LVS-6): netgen's class already holds a key
       // its calls passed; netgen-compat ON says so, and the key still
       // becomes a property of interest of the declared type.
       if (runtime.context().netgen_compat && holds_call_key(cell, def.value().key)) {

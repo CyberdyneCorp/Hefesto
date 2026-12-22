@@ -32,7 +32,7 @@ inline constexpr std::uint64_t kMaxRawImportBytes = std::uint64_t{4} << 30;
 /// vector named by its node, `i(<src>)` for `<src>#branch`, else the name.
 [[nodiscard]] std::string display_name(const Vector& vector);
 
-/// Added in M9 R11 (proposed row R11-SIM-1): the `Title:` text of a raw file
+/// Added in M9 R11 (row R11-SIM-1): the `Title:` text of a raw file
 /// for a deck whose first line is `title_line`. With `ngspice_form` (the
 /// session's compatibility mode ON) the line as ngspice writes it: its
 /// leading `*` kept, ASCII letters in lower case, a double quote written as
@@ -41,7 +41,7 @@ inline constexpr std::uint64_t kMaxRawImportBytes = std::uint64_t{4} << 30;
 /// line without its leading `*` and blanks ("Raw file format").
 [[nodiscard]] std::string raw_title(std::string_view title_line, bool ngspice_form);
 
-/// Added in M9 R11 (proposed row R11-SIM-2): the `Plotname:` ngspice writes
+/// Added in M9 R11 (row R11-SIM-2): the `Plotname:` ngspice writes
 /// for a plot Hefesto names by its type (`op1`, `tran1`, `ac2`, ...):
 /// `Operating Point`, `Transient Analysis`, `AC Analysis`, `DC transfer
 /// characteristic`, `Transfer Function`, `Noise Spectral Density Curves`

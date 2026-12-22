@@ -1188,12 +1188,12 @@ M14_CASES = ("SIM-ENG-07", "SIM-ENG-12")
 M14_LEGS = {"SIM-ENG-01": "ipados-values.csv", "SIM-ENG-13": "ipados-inv.raw"}     # iPadOS legs (design D19)
 
 # M9 R11: the outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why; every
-# other SIM case replays there with nothing deferred. "Proposed row" reasons wait for the decision rows of the
-# DECIDE workstream (reported in the M9 R11 SIMGOLDEN report), after which the entry names the row.
+# other SIM case replays there with nothing deferred. Outputs that differ by an approved row are listed in DECIDED
+# (rows R11-SIM-4, -5, -7, recorded at the M9 R11 integration), and their entries name the row.
 VALIDATION = ("Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), "
-              "so the reference's ngspice messages for that deck have no Hefesto counterpart: proposed row R11-SIM-5")
+              "so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5")
 BATCH = ("ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty "
-         "netlist` after a failed run, the exit status of a run without a circuit): proposed row R11-SIM-7")
+         "netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7")
 OSDI = ("needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without "
         "them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg)")
 ONE_PLOT = ("a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and "
@@ -1207,8 +1207,8 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-CMD-04": (["messages.txt"], "corner xx: " + VALIDATION + " (SIM-RUNSET-007 unknown corner)"),
     "SIM-ENG-02": (["messages.txt", "exit.csv"],
                    "the ps rows are the reference's run that reads the stray .spiceinit (ngbehavior=ps); Hefesto "
-                   "never reads it (\"Deterministic engine initialisation\"), so its side has no such run: proposed "
-                   "row R11-SIM-4"),
+                   "never reads it (\"Deterministic engine initialisation\"), so its side has no such run: row "
+                   "R11-SIM-4"),
     "SIM-ENG-06": (["messages.txt"], "the unbalanced .subckt: " + VALIDATION + " (SIM-DECK-006)"),
     "SIM-ENG-13": (["inv.raw", "values.csv", "exit.csv"], OSDI),
     "SIM-NET-07": (["values.csv", "exit.csv"], "the sg13g2 run: " + OSDI),
@@ -1229,6 +1229,17 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-RUN-03": (["optran.raw", "exit.csv"], ONE_PLOT),
     "SIM-UI-03": (["values.csv"], "the column maximum of a 1 000 000-point trace needs the waveform viewer's rendering "
                   "(task 17.2, views workstream)"),
+}
+# Outputs that differ by an approved decision row: case -> (rows, decided outputs). The other outputs of the
+# case's LEFT entry stay deferred to M9.
+DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "SIM-CMD-04": (("R11-SIM-5",), ("messages.txt",)),
+    "SIM-ENG-02": (("R11-SIM-4",), ("messages.txt", "exit.csv")),
+    "SIM-ENG-06": (("R11-SIM-5",), ("messages.txt",)),
+    "SIM-NET-08": (("R11-SIM-5",), ("messages.txt",)),
+    "SIM-NET-11": (("R11-SIM-5",), ("exit.csv",)),
+    "SIM-RES-02": (("R11-SIM-7",), ("messages.txt",)),
+    "SIM-RES-09": (("R11-SIM-7",), ("exit.csv",)),
 }
 for _id in ("SIM-NET-01", "SIM-NET-02", "SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
             "SIM-UI-05", "SIM-UI-06"):
@@ -1429,7 +1440,19 @@ def _deferral_entry(case: Case) -> str:
         reason += f"; {leg} is the iPadOS leg of design D19: {M14_REASON}"
         return (f"\n[{case.id}]\ndeferred = \"M9\"\ndeferred_outputs = {{ {_q(leg)} = \"M14\" }}\n"
                 f"outputs = {_qlist([*outputs, leg])}\nreason = {_q(reason)}\n")
+    if case.id in DECIDED:
+        return _decided_entry(case.id, outputs, reason)
     return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {_qlist(outputs)}\nreason = {_q(reason)}\n"
+
+
+def _decided_entry(case_id: str, outputs: list[str], reason: str) -> str:
+    """The entry of a case whose outputs differ by an approved row (DECIDED); its other outputs stay deferred."""
+    rows, decided = DECIDED[case_id]
+    head = f"\n[{case_id}]\ndecisions = {_qlist(list(rows))}\n"
+    later = [n for n in outputs if n not in decided]
+    if later:
+        head += "deferred = \"M9\"\ndeferred_outputs = { " + ", ".join(f'{_q(n)} = "M9"' for n in later) + " }\n"
+    return head + f"outputs = {_qlist(outputs)}\nreason = {_q(reason)}\n"
 
 
 def deferral_block(cases: list[Case]) -> str:

@@ -84,7 +84,7 @@ TEST_CASE("ASCII raw of a two-point op-like plot", "[cap:simulation-analyses-and
         "\n");
 }
 
-// M9 R11 (proposed rows R11-SIM-1, R11-SIM-2): the parts of a raw file that
+// M9 R11 (rows R11-SIM-1, R11-SIM-2): the parts of a raw file that
 // ngspice's `write` fixes and Hefesto's `sim export` now copies.
 TEST_CASE("Raw title in both forms", "[cap:simulation-analyses-and-results][req:Raw file format]") {
   CHECK(sim::raw_title("* SIM-ENG-01 deck: input/DIV.cir", true) == "* sim-eng-01 deck: input/div.cir");

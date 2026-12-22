@@ -370,7 +370,7 @@ void PairRun::decide_flattening() {
   report_.black_boxed = true;
 }
 
-/// netgen-compat ON (M9 R11, NG-REP-01; proposed row R11-LVS-8): the pin
+/// netgen-compat ON (M9 R11, NG-REP-01; row R11-LVS-8): the pin
 /// pairs of the `-list` result in netgen's order, by the order in which
 /// circuit 1's instances first reach each pin's net (ports whose net no
 /// instance reaches keep their order after them); each pair stays paired.

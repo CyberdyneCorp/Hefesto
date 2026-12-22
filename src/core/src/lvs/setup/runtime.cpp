@@ -178,7 +178,7 @@ diag::Outcome<Resolved> Runtime::resolve(std::string_view reference) const {
   auto resolved = resolve_words(reference);
   if (!resolved && context_.console_command && context_.netgen_compat) {
     // netgen's console result of a failed lookup ends with a line end
-    // (NG-SET-03, NG-READ-13; proposed row R11-LVS-5).
+    // (NG-SET-03, NG-READ-13; row R11-LVS-5).
     auto error = resolved.error();
     error.text += "\n";
     return error;

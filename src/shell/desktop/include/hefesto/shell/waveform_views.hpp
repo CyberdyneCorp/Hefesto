@@ -16,7 +16,7 @@
 //    "traces": [{"job": "j1", "plot": "tran1", "vector": "v(out)",
 //                "panel": 1, "mode": "db"}]}
 //
-// Crafted-input limits (both modes, proposed row R11-SHELL-1): a views.json
+// Crafted-input limits (both modes, row R11-SHELL-1): a views.json
 // is read up to kMaxViewsBytes; more than kMaxViewPanels panels or
 // kMaxViewTraces traces, a malformed document or a field of the wrong type
 // refuses the whole file (SIM-CMD-014), and the viewer keeps its traces.

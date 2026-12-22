@@ -350,7 +350,7 @@ std::uint64_t SpiceReader::calls_of(CellId klass) const {
 void SpiceReader::rename_duplicate(FileState& file, CellId existing) {
   const std::string base = cell(existing).name;
   const std::string renamed = read::duplicate_name(db_, base, file_);
-  // netgen-compat ON (M9 R11, NG-READ-05; proposed row R11-LVS-1): netgen
+  // netgen-compat ON (M9 R11, NG-READ-05; row R11-LVS-1): netgen
   // prints the two lines on stdout and does not count them, so they add no
   // `File <f> read with <n> warnings.` summary. OFF warns and counts them.
   const auto report = [&](std::string text) {

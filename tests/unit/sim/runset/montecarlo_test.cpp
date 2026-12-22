@@ -339,7 +339,7 @@ TEST_CASE("Mismatch parameters go into the DUT subcircuit and need a netlist DUT
   CHECK(sim::point_deck({"* tb", ".end"}, c, warnings).error().text == "Mismatch parameter dvt needs a layout or netlist DUT");
 }
 
-// M9 R11 (proposed row R11-SIM-3; SIMADV-MC-12): a process parameter the deck
+// M9 R11 (row R11-SIM-3; SIMADV-MC-12): a process parameter the deck
 // itself assigns at top level is replaced in place. Before, its line was
 // inserted after the model lines and the deck's later `.param rload=10k`
 // won, so every sample ran the nominal value.
