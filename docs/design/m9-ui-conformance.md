@@ -199,3 +199,5 @@ screen capture, the scripted pointer of `--input` only; dark and light themes):
   and a simulation cross-probe on a layout (needs a simulated layout job).
 Captures kept in the session scratchpad (`r11views/gui/*.png`). Deltas, none asked as board changes: the divider between
 bands uses the border token, which is light in the light theme over the dark plot.
+
+CI: `ci.yml` run 51069746960 (branch `m9-round11-views`, every job green); artifact `lvs-browser-captures-linux-x64-gcc-latest` (job 157722100180) shows the LVS browser card with `ex vs ex ● match` and the probed net's outline, and the Simulate panel with the row `tb_capture` and Run / Run corners (the Simulate button is shown at 1920 points).
