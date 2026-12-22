@@ -101,6 +101,47 @@ const Vector* find_vector(const Plot& plot, std::string_view name) {
   return nullptr;
 }
 
+/// M9 R11 (R11-SIM-1): the `Title:` of an exported raw file, from the first
+/// line of the job's stored deck (`<root>/<job>/deck.spice`) as raw_title
+/// gives it in the session's mode; the job id for a job without a stored
+/// deck (an import).
+std::string export_title(Call& call, const std::string& id) {
+  ResultStore& store = call.results();
+  if (!is_safe_job_id(id)) {
+    return id;
+  }
+  constexpr std::size_t kTitleBytes = 65536;  // "Deck delivery" cuts the title line there
+  auto deck = store.files->read_at_most(store.root / id / "deck.spice", kTitleBytes);
+  if (!deck.ok() || deck.value().empty()) {
+    return id;
+  }
+  const std::string& text = deck.value();
+  const std::string line = text.substr(0, text.find('\n'));
+  return raw_title(line, call.ctx.project().compat.magic_compat);
+}
+
+/// M9 R11 (R11-SIM-2): ngspice's grid type of a plot's scale: 3 (a
+/// logarithmic scale, which ngspice sets for an `ac` or `noise` sweep by
+/// `dec` or `oct`) for a `frequency` scale of at least 3 positive points
+/// whose successive ratios agree within 1e-9, else 0. A job keeps no
+/// analysis card, so the scale's values decide.
+int frequency_grid(const Plot& plot) {
+  if (plot.vectors.empty() || ascii_lower(plot.vectors.front().name) != "frequency") {
+    return 0;
+  }
+  const std::vector<double>& f = plot.vectors.front().real;
+  if (f.size() < 3 || f[0] <= 0.0) {
+    return 0;
+  }
+  const double ratio = f[1] / f[0];
+  for (std::size_t i = 2; i < f.size(); ++i) {
+    if (ratio <= 1.0 || std::abs(f[i] / f[i - 1] - ratio) > 1e-9 * ratio) {
+      return 0;
+    }
+  }
+  return 3;
+}
+
 /// The job's own diagnostic for `sim: job <id> <state>: <diagnostic>`.
 std::string job_diagnostic(const JobRecord& rec) {
   if (rec.first_error) {
@@ -399,7 +440,12 @@ Result export_cmd(Call& call) {
   } else {
     RawWriteOptions raw;
     raw.binary = *kind == 0;
-    raw.title = w[0];
+    raw.title = export_title(call, w[0]);
+    // M9 R11 (R11-SIM-2): the plot as ngspice's `write` gives it: its
+    // plot name, its vectors in ngspice's order and the scale's grid type.
+    raw.ngspice_plot_names = true;
+    raw.scale_grid = frequency_grid(plot.value());
+    sort_ngspice_order(plot.value().vectors);
     text = render_raw({plot.value()}, raw);
   }
   if (!text.ok()) {

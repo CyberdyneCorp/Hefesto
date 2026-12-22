@@ -254,6 +254,7 @@ Rules for writing:
 - Flags SHALL be `real` if every vector of the plot is real, otherwise `complex`. In a complex plot, real vectors SHALL be written with imaginary part 0.0.
 - Variable names SHALL be the display names: `v(<node>)`, `i(<src>)`, others as reported.
 - ASCII values SHALL use C `%.15e`.
+- A file written by `sim export` (proposed rows R11-SIM-1 and R11-SIM-2, M9 R11) SHALL hold the plot as ngspice's `write` gives it: `Title:` from the first line of the job's stored deck, with `magic-compat` ON as ngspice writes it (the leading `*` kept, ASCII letters in lower case, a double quote written as a space with the text between quotes kept, any other byte that is not printable written as `_`), with `magic-compat` OFF without its leading `*` and blanks as above (the job id for an imported job, which has no stored deck); `Plotname:` the name of ngspice's analysis for a plot named by its type (`op` `Operating Point`, `tran` `Transient Analysis`, `ac` `AC Analysis`, `dc` `DC transfer characteristic`, `tf` `Transfer Function`, `noise1` `Noise Spectral Density Curves`, `noise2` `Integrated Noise`, `pz` `Pole-Zero Analysis`, `disto` `Distortion Analysis`, `sp` `SP Analysis`, `pss` `Periodic Steady State Analysis`); the vectors after the scale sorted by name with runs of digits compared as numbers; and ` grid=3` after the type of a `frequency` scale of at least three points in geometric progression (ngspice's logarithmic scale of an `ac` or `noise` sweep by `dec` or `oct`). The stored `result.raw` keeps the job id as its title and the plot's type name.
 
 Rules for reading:
 - Hefesto SHALL accept the header lines in any order up to `Variables:`, and ignore header lines it does not know.
@@ -268,6 +269,12 @@ Compatibility: native
 - **GIVEN** a real plot `dc1` with scale `v(in)` = [0, 1] and `v(out)` = [0, 0.5]
 - **WHEN** it is exported as ASCII raw
 - **THEN** the data section SHALL be `Values:`, then ` 0\t0.000000000000000e+00`, `\t0.000000000000000e+00`, an empty line, ` 1\t1.000000000000000e+00`, `\t5.000000000000000e-01`, and an empty line
+
+#### Scenario: Exported raw file as ngspice writes it
+- **GIVEN** a completed transient job of the raw deck whose first line is `* My "Q" Deck`, with vectors `time`, `out` and `in`
+- **WHEN** `sim export <job> out.raw -format rawascii` runs with `magic-compat` ON
+- **THEN** the file SHALL start with `Title: * my  Q  deck`, hold `Plotname: Transient Analysis`, and list `time`, `v(in)`, `v(out)` in that order
+- **AND** with `magic-compat` OFF its first line SHALL be `Title: My "Q" Deck`
 
 #### Scenario: Round trip through ngspice
 - **GIVEN** a `result.raw` written by Hefesto
