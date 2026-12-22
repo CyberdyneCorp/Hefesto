@@ -16,6 +16,7 @@
 #include <array>
 #include <set>
 
+#include "hefesto/lvs/hier/run.hpp"
 #include "runtime.hpp"
 
 namespace hefesto::lvs::setup {
@@ -174,14 +175,19 @@ cmd::CommandResult print_lines(Runtime& runtime, const std::vector<std::string>&
   return cmd::CommandResult::success();
 }
 
-std::vector<std::string> describe(const Cell& cell) {
-  std::size_t globals = 0;
-  for (const auto& net : cell.nets) {
-    globals += net.global ? 1U : 0U;
+/// M9 R11: netgen's description (NG-READ-03), the text of the console's
+/// contents block (lvs/hier describe_cell).
+std::vector<std::string> describe(const NetlistDb& db, const Cell& cell) {
+  const auto id = static_cast<CellId>(&cell - db.cells.data());
+  std::vector<std::string> lines;
+  const std::string text = describe_cell(db, id, true);
+  std::size_t start = 0;
+  while (start < text.size()) {
+    const auto end = text.find('\n', start);
+    lines.push_back(text.substr(start, end - start));
+    start = end + 1;
   }
-  return {"Cell " + cell.name + " (" + std::string{device_class_name(cell.device_class)} + "): " +
-          std::to_string(cell.ports.size()) + " ports, " + std::to_string(cell.nets.size()) + " nets (" +
-          std::to_string(globals) + " global), " + std::to_string(cell.instances.size()) + " instances"};
+  return lines;
 }
 
 /// One line per instance of `cell`, as `line` writes it.
@@ -218,10 +224,9 @@ std::vector<std::string> cell_lines(const NetlistDb& db, const Cell& cell, std::
     return instance_lines(cell, [](const Instance& instance) { return instance.name; });
   }
   if (name == "contents") {
-    return instance_lines(
-        cell, [&db](const Instance& instance) { return instance.name + " " + db.cells.at(instance.cell).name; });
+    return contents_lines(db, cell);
   }
-  return name == "leaves" ? leaf_lines(db, cell) : describe(cell);
+  return name == "leaves" ? leaf_lines(db, cell) : describe(db, cell);
 }
 
 }  // namespace
@@ -306,6 +311,11 @@ cmd::CommandResult diagnostic_command(Runtime& runtime, std::string_view name, c
   if (name == "writenet") {
     // R4-2 (B), approved 2026-12-01: a decision deviation, both modes.
     return command_error("writenet: not available while a setup file is evaluated");
+  }
+  if (name == "nodes" && words.size() == 1 && runtime.context().console_command) {
+    // M9 R11: netgen's top-level `nodes` takes an element and a separate
+    // cell and file, so one cell reference is a usage error (NG-READ-08).
+    return wrong_args("nodes ?element? ?cell file?");
   }
   auto target = one_cell(runtime, words, std::string{name} + " <valid_cellname>");
   if (!target) {

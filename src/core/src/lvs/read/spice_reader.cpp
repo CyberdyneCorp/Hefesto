@@ -184,7 +184,12 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
 // and the read succeeds, with no `Missing .ENDS` or summary line. OFF the
 // read fails and nothing of it is kept.
 bool SpiceReader::keeps_read(const diag::Diagnostic& stop) const {
-  if (!options_.netgen_compat || stop.code != codes::kSelfInstance) {
+  // M9 R11 (bug fix): binary input ends the read, which keeps what it read
+  // before the card and gives the file its number, in both modes
+  // (lvs-netlist-input "Unknown card of mostly non-ASCII bytes", R6-1;
+  // NG-NAME-04).
+  const bool kept = stop.code == codes::kBinary || (options_.netgen_compat && stop.code == codes::kSelfInstance);
+  if (!kept) {
     return false;
   }
   if (options_.sink != nullptr) {

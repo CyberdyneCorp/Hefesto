@@ -48,6 +48,10 @@ PairStatus status_of_unique(int unique) noexcept {
 }
 
 namespace hier_detail {
+
+/// netgen's description of a cell (lvs::describe_cell; M9 R11).
+std::string describe_text(const NetlistDb& db, CellId id, bool netgen_compat);
+
 namespace {
 
 using Classes = std::vector<std::pair<std::string, std::string>>;
@@ -124,8 +128,14 @@ std::string right_aligned(std::uint64_t n, std::size_t width) {
 /// console routing", scenario "Contents block text"; the column widths and
 /// the disconnected-pin count are the NG-* captures', M9 R10).
 std::string contents(const NetlistDb& db, CellId id, int circuit, bool netgen_compat) {
+  return "Contents of circuit " + std::to_string(circuit) + ":  " + describe_text(db, id, netgen_compat);
+}
+
+}  // namespace
+
+std::string describe_text(const NetlistDb& db, CellId id, bool netgen_compat) {
   const Cell& cell = db.cells[id];
-  std::string text = "Contents of circuit " + std::to_string(circuit) + ":  Circuit: '" + cell.name + "'\n";
+  std::string text = "Circuit: '" + cell.name + "'\n";
   text += "Circuit " + cell.name + " contains " + std::to_string(cell.instances.size()) + " device instances.\n";
   for (const auto& entry : class_counts(db, id)) {
     text += "  Class: " + padded(entry.name, 21) + " instances: " + right_aligned(entry.count, 3) + "\n";
@@ -142,6 +152,8 @@ std::string contents(const NetlistDb& db, CellId id, int circuit, bool netgen_co
   }
   return text + ".\n";
 }
+
+namespace {
 
 /// The two counts of a pair once reduced: `Circuit 1 contains <a> <what>,`
 /// then circuit 2's, and ` *** MISMATCH ***` when they differ.
@@ -821,6 +833,10 @@ LvsResult run_lvs_in_place(Circuit& first, Circuit& second, const SetupState& /*
     result.diagnostics.push_back(diag::make(hier_codes::kCancelled, "LVS run cancelled."));
   }
   return result;
+}
+
+std::string describe_cell(const NetlistDb& db, CellId id, bool netgen_compat) {
+  return hier_detail::describe_text(db, id, netgen_compat);
 }
 
 }  // namespace hefesto::lvs

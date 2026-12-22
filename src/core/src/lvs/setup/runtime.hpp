@@ -200,6 +200,8 @@ void apply_property_default(Runtime& runtime);
 [[nodiscard]] cmd::CommandResult diagnostic_command(Runtime& runtime, std::string_view name, const Words& words);
 /// `readnet [<format>] <file> [<filenum>]` and `readlib ...` (R4-2).
 [[nodiscard]] cmd::CommandResult read_command(Runtime& runtime, bool library, const Words& words);
+/// M9 R11: the lines of `contents <c>` (contents.cpp).
+[[nodiscard]] std::vector<std::string> contents_lines(const NetlistDb& db, const Cell& cell);
 /// The names diagnostic_command answers.
 [[nodiscard]] std::span<const std::string_view> diagnostic_command_names() noexcept;
 

@@ -130,7 +130,10 @@ TEST_CASE("An empty setup name applies the trivial default setup", "[cap:lvs-set
   REQUIRE(state.ok());
   CHECK(logged(state.value(), "No setup file specified.  Using trivial default setup."));
   // property default deletes as/ad/ps/pd and reports the missing ones (capture of NG-SET-02).
-  CHECK(logged(state.value(), "No property as found for device nfet"));
+  // M9 R11 (R11-LVS-6): nfet's card passes as/ad, which netgen's class
+  // holds, so with netgen-compat ON only ps and pd are reported for it.
+  CHECK_FALSE(logged(state.value(), "No property as found for device nfet"));
+  CHECK(logged(state.value(), "No property ps found for device nfet"));
   CHECK(logged(state.value(), "No property pd found for device pfet"));
   CHECK(state.value().log.front().text.empty());
   CHECK_FALSE(state.value().evaluated);
