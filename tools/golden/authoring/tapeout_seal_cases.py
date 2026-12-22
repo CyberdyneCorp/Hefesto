@@ -755,25 +755,11 @@ def gf_ring_command(output: str, die: str, input_gds: str = "input/chip_top.gds"
             f"-rd output={output} -rd w={width} -rd h={height}")
 
 
-def parallel(commands) -> list[str]:
-    """Shell lines running ``commands`` at once and failing when any of them fails.
-
-    Each gf180mcu ring is one single-threaded KLayout run of 4 to 20 minutes on the capture runner (golden run
-    50963832550: TAPEOUT-SEAL-08 took 3776 s one after the other), and the runs share no files, so running
-    them side by side gives the same outputs in about the time of the largest die.
-    """
-    lines = ["pids="]
-    for command in commands:
-        lines += [f"{command} &", 'pids="$pids $!"']
-    lines += ["status=0", 'for pid in $pids; do wait "$pid" || status=1; done', 'exit "$status"']
-    return lines
-
-
 def seal_08() -> SealCase:
     case_id = "TAPEOUT-SEAL-08"
     description = ("gf180mcuD: the LibreLane-run KLayout sealring.py for the four wafer.space slots "
                    "(3932 x 5122, 1936 x 5122, 3932 x 2531, 1936 x 2531 um) and a 500 x 500 um die")
-    body = parallel(gf_ring_command(f"ring_{die}.gds", die) for die in GF_DIES)
+    body = [gf_ring_command(f"ring_{die}.gds", die) for die in GF_DIES]
     hef = ["set ::recipes [sealring recipes]"]
     for die in GF_DIES:
         width, height = die.split("x")
