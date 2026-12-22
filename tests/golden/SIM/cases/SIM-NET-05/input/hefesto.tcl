@@ -15,6 +15,13 @@ proc hv_plot {job} { lindex [sim plots $job] 0 }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+# hv_levels <run set>: each point's level text, the fourth column of the run set's stored points.csv
+proc hv_levels {rs} {
+  set f [open [lindex [glob simulations/*/$rs/points.csv] 0]]
+  set rows [lrange [split [string trim [read $f]] \n] 1 end]
+  close $f
+  lmap row $rows { lindex [split $row ,] 3 }
+}
 proc hv_log {label job} {
   if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
   set work "[pwd]/"

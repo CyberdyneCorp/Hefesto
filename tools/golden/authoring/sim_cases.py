@@ -844,9 +844,10 @@ def net_more_cases() -> list[Case]:
         [ng("noan", "noan"), ng("rc1", "rc1"),
          "echo \"deck_sha256,$(sha256sum input/rc1.cir | cut -d' ' -f1)\" >> out/values.csv"],
         [raw_out("rc1.raw"), VALUES, MESSAGES, EXITS],
-        ["sim testbench new net11", "catch {sim dut none input/noan.cir; sim run -wait} err", "puts $err",
-         "sim dut none input/rc1.cir", "set job [lindex [sim run -wait] 0]",
-         "sim export $job out/rc1.raw -format raw"], reason=WHOLE))
+        ["sim testbench new net11", "sim dut none input/noan.cir", "hv_run noan",
+         *hef_run(rc1_deck()),
+         "set c [open sim/$job/job.json]; regexp {\"deckSha256\": \"([0-9a-f]+)\"} [read $c] -> sha; close $c",
+         "hv_put deck_sha256 $sha"], reason=WHOLE))
     return out
 
 
@@ -1180,8 +1181,58 @@ def cmd_cases() -> list[Case]:
 # --- assembly -------------------------------------------------------------------------------------------
 
 M14_REASON = "needs the iPadOS in-process engine (M14)"
-M14_CASES = ("SIM-ENG-07", "SIM-ENG-09", "SIM-ENG-10", "SIM-ENG-12", "SIM-RES-07")  # whole cases (design D19)
+# Whole cases of design D19 whose compared files only the iPadOS engine can give. SIM-ENG-09, SIM-ENG-10 and
+# SIM-RES-07 are iPadOS cases too, but their compared files (the reference vectors) match on the desktop engine
+# leg since M9 R11, so they replay there; their iPadOS halves stay with the unit tests and M14.
+M14_CASES = ("SIM-ENG-07", "SIM-ENG-12")
 M14_LEGS = {"SIM-ENG-01": "ipados-values.csv", "SIM-ENG-13": "ipados-inv.raw"}     # iPadOS legs (design D19)
+
+# M9 R11: the outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why; every
+# other SIM case replays there with nothing deferred. "Proposed row" reasons wait for the decision rows of the
+# DECIDE workstream (reported in the M9 R11 SIMGOLDEN report), after which the entry names the row.
+VALIDATION = ("Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), "
+              "so the reference's ngspice messages for that deck have no Hefesto counterpart: proposed row R11-SIM-5")
+BATCH = ("ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty "
+         "netlist` after a failed run, the exit status of a run without a circuit): proposed row R11-SIM-7")
+OSDI = ("needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without "
+        "them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg)")
+ONE_PLOT = ("a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and "
+            "noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final "
+            "vector retrieval\", open item of M9 R11)")
+LAYOUT_LEFT = ("the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run "
+               "testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): "
+               "needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister "
+               "output compared to Magic's (tasks 13.4, 14.2)")
+LEFT: dict[str, tuple[list[str], str]] = {
+    "SIM-CMD-04": (["messages.txt"], "corner xx: " + VALIDATION + " (SIM-RUNSET-007 unknown corner)"),
+    "SIM-ENG-02": (["messages.txt", "exit.csv"],
+                   "the ps rows are the reference's run that reads the stray .spiceinit (ngbehavior=ps); Hefesto "
+                   "never reads it (\"Deterministic engine initialisation\"), so its side has no such run: proposed "
+                   "row R11-SIM-4"),
+    "SIM-ENG-06": (["messages.txt"], "the unbalanced .subckt: " + VALIDATION + " (SIM-DECK-006)"),
+    "SIM-ENG-13": (["inv.raw", "values.csv", "exit.csv"], OSDI),
+    "SIM-NET-07": (["values.csv", "exit.csv"], "the sg13g2 run: " + OSDI),
+    "SIM-NET-08": (["messages.txt"], "$MYLIB: " + VALIDATION + " (SIM-DECK-023)"),
+    "SIM-NET-11": (["exit.csv"], "the deck without an analysis (noan, exit 0 in ngspice): " + VALIDATION +
+                   " (SIM-DECK-008, \"Raw decks\")"),
+    "SIM-RES-01": (["noise.raw", "tf.raw"], ONE_PLOT + "; tf: a one-point plot is named op1 and the tf vectors keep "
+                   "ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"),
+    "SIM-RES-02": (["messages.txt"], BATCH),
+    "SIM-RES-03": (["messages.txt", "exit.csv"],
+                   "the engine marks a run that ends with `doAnalyses: TRAN:  Timestep too small` and `run "
+                   "simulation(s) aborted` completed, not failed (open item of M9 R11 for the job manager: only an "
+                   "error line starting with `Error` fails a job); and " + BATCH),
+    "SIM-RES-09": (["exit.csv"], "the reference's `load` run: " + BATCH),
+    "SIM-RES-11": (["acnopad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"],
+                   "sim export writes padded files (no `unpadded` flag) and " + ONE_PLOT + "; trunc.raw and the "
+                   "plot names of ngspice's `load` (numbered across its session) are reference-side; " + BATCH),
+    "SIM-RUN-03": (["optran.raw", "exit.csv"], ONE_PLOT),
+    "SIM-UI-03": (["values.csv"], "the column maximum of a 1 000 000-point trace needs the waveform viewer's rendering "
+                  "(task 17.2, views workstream)"),
+}
+for _id in ("SIM-NET-01", "SIM-NET-02", "SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
+            "SIM-UI-05", "SIM-UI-06"):
+    LEFT[_id] = ([], LAYOUT_LEFT)  # every output (outputs filled from the case)
 
 
 PDK_NAMES = {"sky130": "sky130A", "gf180": "gf180mcuD", "ihp": "sg13g2"}
@@ -1282,6 +1333,13 @@ proc hv_plot {job} { lindex [sim plots $job] 0 }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+# hv_levels <run set>: each point's level text, the fourth column of the run set's stored points.csv
+proc hv_levels {rs} {
+  set f [open [lindex [glob simulations/*/$rs/points.csv] 0]]
+  set rows [lrange [split [string trim [read $f]] \n] 1 end]
+  close $f
+  lmap row $rows { lindex [split $row ,] 3 }
+}
 proc hv_log {label job} {
   if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
   set work "[pwd]/"
@@ -1354,16 +1412,24 @@ IPAD_REASONS = {"iPadOS only"}
 
 
 def _deferral_entry(case: Case) -> str:
+    """The deviations.toml entry of ``case``, or "" when it replays with nothing deferred (M9 R11)."""
     names = [o[0] for o in case.outputs]
     if case.id in M14_CASES:
         return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {_qlist(names)}\nreason = {_q(M14_REASON)}\n"
     leg = M14_LEGS.get(case.id)
-    reason = case.reason
+    left = LEFT.get(case.id)
+    if left is None and leg is None:
+        return ""
+    outputs, reason = left if left is not None else ([], "")
+    outputs = list(outputs) or ([n for n in names if n != leg] if left is not None else [])
+    if leg and not outputs:
+        reason = f"{leg} is the iPadOS leg of design D19: {M14_REASON}"
+        return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {_qlist([leg])}\nreason = {_q(reason)}\n"
     if leg:
         reason += f"; {leg} is the iPadOS leg of design D19: {M14_REASON}"
         return (f"\n[{case.id}]\ndeferred = \"M9\"\ndeferred_outputs = {{ {_q(leg)} = \"M14\" }}\n"
-                f"outputs = {_qlist(names)}\nreason = {_q(reason)}\n")
-    return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {_qlist(names)}\nreason = {_q(reason)}\n"
+                f"outputs = {_qlist([*outputs, leg])}\nreason = {_q(reason)}\n")
+    return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {_qlist(outputs)}\nreason = {_q(reason)}\n"
 
 
 def deferral_block(cases: list[Case]) -> str:

@@ -287,8 +287,8 @@ for name, levels in (("lin", lin_step(0.9, 1.1, 0.05)), ("dec", logs(1e3, 1e6, 2
     for name, sweep in sweeps:
         body += [f"sim sweep add {sweep}", "set rs [sim runset run -wait]", "set pts [sim runset points $rs]",
                  f"puts $f \"{name}_n,[llength $pts]\"",
-                 f"set k 0; foreach p [sim runset points $rs] {{ puts $f \"{name}_$k,[lindex $p 3]\"; incr k }}",
-                 "sim sweep remove"]
+                 f"set k 0; foreach v [hv_levels $rs] {{ puts $f \"{name}_$k,$v\"; incr k }}",
+                 "sim sweep clear"]
     c.hefesto += tcl_values(body)
     cases.append(c)
 
@@ -378,8 +378,8 @@ emit("random", rnd(5, 2, 1), [(0, 1), (0, 1)])
     for name, doe in (("oat", "oat param:wn:1:3 temp:-40:120"), ("lhs", "lhs -points 10 -seed 7 param:a:0:1 param:b:0:1"),
                       ("random", "random -points 5 -seed 1 param:a:0:1 param:b:0:1")):
         body += [f"sim doe {doe}", "set rs [sim runset run -wait]",
-                 f"set k 0; foreach p [sim runset points $rs] {{ puts $f \"{name}_$k,[lindex $p 3]\"; incr k }}",
-                 "sim doe off"]
+                 f"set k 0; foreach v [hv_levels $rs] {{ puts $f \"{name}_$k,$v\"; incr k }}",
+                 "sim doe clear"]
     c.hefesto = ["sim testbench new doe", "sim dut none input/tb.cir", *tcl_values(body)]
     cases.append(c)
 
@@ -586,7 +586,7 @@ row("dup_ss", f"Duplicate corner {name('ss', 125, 0.9)} in corner set dup2")
     ng_points(c, [inv130("p0", corner="tt", temp=85.0)], "sky130")
     c.decks.append(tb_deck(inv130("tb")))
     c.hefesto = INV_TCL + ["sim pdk sky130A", "sim source Vdd vdd 0 dc 1.8 -supply",
-                           "sim corners define hot -section tt -temp 85", "sim corners set h hot -temp 85 -supply 1",
+                           "sim corners define hot proc=tt -temp 85", "sim corners set h hot -temp 85 -supply 1",
                            "sim corners select h", "set rs [sim corners run -wait]", *tcl_values(tcl_points("tpd"))]
     cases.append(c)
     return cases
@@ -1175,21 +1175,49 @@ DEFERRAL_BEGIN = "# --- SIMADV deferrals (m9-lvs-simulation task 3.6; tools/gold
 DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 
 
+# M9 R11: the SIMADV outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why;
+# every other case replays there (or on the golden legs, REPLAYS) with nothing deferred.
+NO_SCRIPT = ("its Hefesto side writes no rows yet: the synthetic inputs of the computed reference ({what}) are not "
+             "reachable through the sim command, so the library functions are checked by the unit tests of the "
+             "requirement only (a script needs a sim stats entry point for given values)")
+LEFT: dict[str, tuple[list[str], str]] = {
+    "SIMADV-CO-04": (["values.csv", "exit.csv"],
+                     "the sg13g2 descriptor writes only its always-used <mos> library line, and the deck's rppd "
+                     "resistor needs cornerRES.lib (simulation-corners \"Bundled corner tables\": optional variables "
+                     "when the testbench uses those devices, not detected yet)"),
+    "SIMADV-MC-10": (["values.csv"], "sample 233's worker is killed by a test hook that hefesto-cli does not have "
+                     "(the unit tests kill a worker); the replay completes 500 samples"),
+    "SIMADV-MC-11": (["values.csv"], NO_SCRIPT.format(what="a run of 1000 samples whose samples 3, 40, 120, 200 and 260 fail")),
+    "SIMADV-MEAS-04": (["values.csv", "exit.csv"],
+                       "the deck's failing .meas (`Error: measure e1 failed`) fails the job: the job manager fails a "
+                       "job on any error line starting with Error (open item of M9 R11 for the job manager: a failed "
+                       "measurement is not a failed run)"),
+    "SIMADV-MEAS-05": (["values.csv"], "its Hefesto side writes only range_result (as a constant): the margins and "
+                       "the no-value texts of the other specifications are not queried yet"),
+    "SIMADV-MEAS-06": (["values.csv"], NO_SCRIPT.format(what="the values 1..5, 1 000 values and four pairs")),
+    "SIMADV-MEAS-07": (["values.csv"], NO_SCRIPT.format(what="100 counted samples with 95 passes, and none")),
+    "SIMADV-SW-08": (["values.csv"], "with -keep failing only p0 keeps result.raw; p12 and p310 fail the "
+                     "specification but their waveforms are not kept (open item of M9 R11: retention of failing "
+                     "points with a derived measurement)"),
+}
+
+
 def _deferral_entry(case: Case) -> str:
     names = [o[0] for o in case.outputs]
     if case.id in M14_CASES:
         return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {sc._qlist(names)}\nreason = {sc._q(M14_REASON)}\n"
     leg = M14_LEGS.get(case.id)
     if leg:
-        reason = case.reason + f"; {leg} is the iPadOS leg of design D19: {M14_REASON}"
-        return (f"\n[{case.id}]\ndeferred = \"M9\"\ndeferred_outputs = {{ {sc._q(leg)} = \"M14\" }}\n"
-                f"outputs = {sc._qlist(names)}\nreason = {sc._q(reason)}\n")
-    return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {sc._qlist(names)}\nreason = {sc._q(case.reason)}\n"
+        reason = f"{leg} is the iPadOS leg of design D19: {M14_REASON}"
+        return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {sc._qlist([leg])}\nreason = {sc._q(reason)}\n"
+    outputs, reason = LEFT[case.id]
+    return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {sc._qlist(outputs)}\nreason = {sc._q(reason)}\n"
 
 
 def deferral_block(cases: list[Case]) -> str:
-    return DEFERRAL_BEGIN + "".join(_deferral_entry(c) for c in cases
-                                     if c.id not in REPLAYS + ENGINE_REPLAYS) + "\n" + DEFERRAL_END
+    """M9 R11: entries only for the cases deferred to M14 and those LEFT names."""
+    deferred = set(M14_CASES) | set(M14_LEGS) | set(LEFT)
+    return DEFERRAL_BEGIN + "".join(_deferral_entry(c) for c in cases if c.id in deferred) + "\n" + DEFERRAL_END
 
 
 def write_deferrals(cases: list[Case], check: bool = False, path: Path = DEVIATIONS) -> bool:

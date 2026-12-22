@@ -15,6 +15,13 @@ proc hv_plot {job} { lindex [sim plots $job] 0 }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+# hv_levels <run set>: each point's level text, the fourth column of the run set's stored points.csv
+proc hv_levels {rs} {
+  set f [open [lindex [glob simulations/*/$rs/points.csv] 0]]
+  set rows [lrange [split [string trim [read $f]] \n] 1 end]
+  close $f
+  lmap row $rows { lindex [split $row ,] 3 }
+}
 proc hv_log {label job} {
   if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
   set work "[pwd]/"
@@ -42,18 +49,13 @@ proc hv_close {} {
   }
 }
 sim testbench new net11
-catch {sim dut none input/noan.cir; sim run -wait} err
-puts $err
-sim dut none input/rc1.cir
-set job [lindex [sim run -wait] 0]
-sim export $job out/rc1.raw -format raw
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
-sim testbench new ref1
 sim dut none input/noan.cir
-set job [hv_run noan]
+hv_run noan
 sim dut none input/rc1.cir
 set job [hv_run rc1]
 catch {sim export $job out/rc1.raw -format raw}
 hv_put v_out_end [hv_last $job v(out)]
 hv_put t_end [hv_last $job time]
+set c [open sim/$job/job.json]; regexp {"deckSha256": "([0-9a-f]+)"} [read $c] -> sha; close $c
+hv_put deck_sha256 $sha
 hv_close

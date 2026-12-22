@@ -15,6 +15,13 @@ proc hv_plot {job} { lindex [sim plots $job] 0 }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+# hv_levels <run set>: each point's level text, the fourth column of the run set's stored points.csv
+proc hv_levels {rs} {
+  set f [open [lindex [glob simulations/*/$rs/points.csv] 0]]
+  set rows [lrange [split [string trim [read $f]] \n] 1 end]
+  close $f
+  lmap row $rows { lindex [split $row ,] 3 }
+}
 proc hv_log {label job} {
   if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
   set work "[pwd]/"
@@ -46,15 +53,15 @@ sim dut none input/tb.cir
 set f [hv_channel values]
 sim doe oat param:wn:1:3 temp:-40:120
 set rs [sim runset run -wait]
-set k 0; foreach p [sim runset points $rs] { puts $f "oat_$k,[lindex $p 3]"; incr k }
-sim doe off
+set k 0; foreach v [hv_levels $rs] { puts $f "oat_$k,$v"; incr k }
+sim doe clear
 sim doe lhs -points 10 -seed 7 param:a:0:1 param:b:0:1
 set rs [sim runset run -wait]
-set k 0; foreach p [sim runset points $rs] { puts $f "lhs_$k,[lindex $p 3]"; incr k }
-sim doe off
+set k 0; foreach v [hv_levels $rs] { puts $f "lhs_$k,$v"; incr k }
+sim doe clear
 sim doe random -points 5 -seed 1 param:a:0:1 param:b:0:1
 set rs [sim runset run -wait]
-set k 0; foreach p [sim runset points $rs] { puts $f "random_$k,[lindex $p 3]"; incr k }
-sim doe off
+set k 0; foreach v [hv_levels $rs] { puts $f "random_$k,$v"; incr k }
+sim doe clear
 hv_exit ref 0
 hv_close

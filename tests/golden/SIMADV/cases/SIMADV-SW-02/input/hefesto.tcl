@@ -15,6 +15,13 @@ proc hv_plot {job} { lindex [sim plots $job] 0 }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+# hv_levels <run set>: each point's level text, the fourth column of the run set's stored points.csv
+proc hv_levels {rs} {
+  set f [open [lindex [glob simulations/*/$rs/points.csv] 0]]
+  set rows [lrange [split [string trim [read $f]] \n] 1 end]
+  close $f
+  lmap row $rows { lindex [split $row ,] 3 }
+}
 proc hv_log {label job} {
   if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
   set work "[pwd]/"
@@ -48,31 +55,31 @@ sim sweep add temp lin 0.9 1.1 -step 0.05
 set rs [sim runset run -wait]
 set pts [sim runset points $rs]
 puts $f "lin_n,[llength $pts]"
-set k 0; foreach p [sim runset points $rs] { puts $f "lin_$k,[lindex $p 3]"; incr k }
-sim sweep remove
+set k 0; foreach v [hv_levels $rs] { puts $f "lin_$k,$v"; incr k }
+sim sweep clear
 sim sweep add param:a dec 1k 1meg 2
 set rs [sim runset run -wait]
 set pts [sim runset points $rs]
 puts $f "dec_n,[llength $pts]"
-set k 0; foreach p [sim runset points $rs] { puts $f "dec_$k,[lindex $p 3]"; incr k }
-sim sweep remove
+set k 0; foreach v [hv_levels $rs] { puts $f "dec_$k,$v"; incr k }
+sim sweep clear
 sim sweep add param:a oct 1 8 1
 set rs [sim runset run -wait]
 set pts [sim runset points $rs]
 puts $f "oct_n,[llength $pts]"
-set k 0; foreach p [sim runset points $rs] { puts $f "oct_$k,[lindex $p 3]"; incr k }
-sim sweep remove
+set k 0; foreach v [hv_levels $rs] { puts $f "oct_$k,$v"; incr k }
+sim sweep clear
 sim sweep add param:a dec 1meg 1k 1
 set rs [sim runset run -wait]
 set pts [sim runset points $rs]
 puts $f "decdown_n,[llength $pts]"
-set k 0; foreach p [sim runset points $rs] { puts $f "decdown_$k,[lindex $p 3]"; incr k }
-sim sweep remove
+set k 0; foreach v [hv_levels $rs] { puts $f "decdown_$k,$v"; incr k }
+sim sweep clear
 sim sweep add param:a list 3 1 3
 set rs [sim runset run -wait]
 set pts [sim runset points $rs]
 puts $f "list_n,[llength $pts]"
-set k 0; foreach p [sim runset points $rs] { puts $f "list_$k,[lindex $p 3]"; incr k }
-sim sweep remove
+set k 0; foreach v [hv_levels $rs] { puts $f "list_$k,$v"; incr k }
+sim sweep clear
 hv_exit ref 0
 hv_close

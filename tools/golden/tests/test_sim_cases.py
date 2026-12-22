@@ -21,9 +21,9 @@ from goldenlib.deviations import load as load_deviations  # noqa: E402
 
 CASES_MD = REPO / "tests" / "golden" / "SIM" / "CASES.md"
 SPECS = REPO / "openspec" / "specs"
-# Design D19 "iPadOS cases": the SIM cases and legs deferred to M14.
-D19_M14 = ["SIM-ENG-01:ipados-values.csv", "SIM-ENG-07", "SIM-ENG-09", "SIM-ENG-10", "SIM-ENG-12",
-           "SIM-ENG-13:ipados-inv.raw", "SIM-RES-07"]
+# Design D19 "iPadOS cases": the SIM cases and legs deferred to M14. SIM-ENG-09, SIM-ENG-10 and SIM-RES-07 replay
+# on the desktop engine leg since M9 R11 (their compared files are reference vectors the desktop engine matches).
+D19_M14 = ["SIM-ENG-01:ipados-values.csv", "SIM-ENG-07", "SIM-ENG-12", "SIM-ENG-13:ipados-inv.raw"]
 
 
 class SimCasesTest(unittest.TestCase):
@@ -70,23 +70,31 @@ class SimCasesTest(unittest.TestCase):
         deviations = load_deviations(REPO / "tests" / "golden")
         listed = []
         for case in self.cases:
-            entry = deviations[case.id]
+            entry = deviations.get(case.id)
+            if entry is None:
+                continue
             if entry.deferred == "M14":
-                listed.append(case.id)
+                listed.append(f"{case.id}:{entry.outputs[0]}" if case.id in sim_cases.M14_LEGS else case.id)
+                continue
             listed += [f"{case.id}:{name}" for name, milestone in entry.deferred_outputs if milestone == "M14"]
         self.assertEqual(sorted(listed), sorted(D19_M14))
         for item in D19_M14:
             case_id = item.split(":")[0]
             self.assertIn("needs the iPadOS in-process engine (M14)", deviations[case_id].reason)
 
-    def test_every_other_case_is_deferred_to_m9_with_a_reason(self):
+    def test_only_the_cases_left_are_deferred_to_m9_with_a_reason(self):
+        """M9 R11: a case replays on the engine leg with nothing deferred unless sim_cases.LEFT names it."""
         deviations = load_deviations(REPO / "tests" / "golden")
         for case in self.cases:
             if case.id in sim_cases.M14_CASES:
                 continue
             with self.subTest(case=case.id):
+                if case.id not in sim_cases.LEFT:
+                    entry = deviations.get(case.id)
+                    self.assertTrue(entry is None or entry.deferred == "M14", case.id)
+                    continue
                 self.assertEqual(deviations[case.id].deferred, "M9")
-                self.assertEqual(sorted(deviations[case.id].outputs), sorted(o[0] for o in case.outputs))
+                self.assertTrue(set(deviations[case.id].outputs) <= {o[0] for o in case.outputs})
                 self.assertTrue(deviations[case.id].reason)
 
     def test_re_authored_cases_of_d19(self):
