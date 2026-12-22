@@ -1243,8 +1243,6 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
 # --netgen console's top level since M9 R11 (lvs/cmd console, lvs/setup run_setup_console_command).
 COMPARE_COMMANDS = ("the interactive comparison commands (compare, iterate, run, verify, restart and equate nodes or "
                     "elements on a compared pair) are not imported into the --netgen console yet (lvs/cmd console)")
-HASH_ORDER = ("netgen prints the 'Cell:' lines of cells in its hash order, which Hefesto does not copy (R8-2); the "
-              "lvs-setup-file spec compares them as a set, but lvs-canonical keeps them in place (GOLDEN open item)")
 NO_SUMMARY = ("netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds "
               "'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the "
               "lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)")
@@ -1267,7 +1265,8 @@ STDOUT_DEFERRED: dict[str, str] = {
     "NG-NAME-04": "netgen's console writes the net name of UTF-8 bytes through Tcl's Latin-1 channel encoding "
                   "(\\351\\351x), Hefesto writes the bytes as read",
     **{cid: NO_SUMMARY for cid in ("NG-READ-03", "NG-READ-04", "NG-READ-08")},
-    **{cid: HASH_ORDER for cid in ("NG-READ-05", "NG-READ-07")},
+    # M9 R11 integration: NG-READ-05 and NG-READ-07's 'Cell:' lines (netgen's hash order) compare as a set in
+    # lvs-canonical, as lvs-setup-file states, so their stdout replays.
     "NG-READ-06": "'cells list -all' returns the cells in netgen's hash order inside one Tcl result line, and "
                   "netgen's contents dump names the voltage, current and controlled sources after the transmission "
                   "line t:1 (R8-2)",

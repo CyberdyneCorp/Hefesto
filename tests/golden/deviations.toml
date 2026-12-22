@@ -1004,11 +1004,6 @@ deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7); stderr.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)"
 
-[NG-READ-05]
-deferred = "M9"
-outputs = ["stdout.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen prints the 'Cell:' lines of cells in its hash order, which Hefesto does not copy (R8-2); the lvs-setup-file spec compares them as a set, but lvs-canonical keeps them in place (GOLDEN open item)"
-
 [NG-READ-06]
 deferred = "M9"
 outputs = ["stdout.txt"]
@@ -1016,8 +1011,8 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed 
 
 [NG-READ-07]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen prints the 'Cell:' lines of cells in its hash order, which Hefesto does not copy (R8-2); the lvs-setup-file spec compares them as a set, but lvs-canonical keeps them in place (GOLDEN open item); stderr.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)"
+outputs = ["stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stderr.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)"
 
 [NG-READ-08]
 deferred = "M9"
