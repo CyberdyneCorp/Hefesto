@@ -59,9 +59,6 @@ namespace {
 
 using sky130_detail::FillSession;
 
-/// The most worker sessions a run starts: each holds the whole layout.
-constexpr unsigned kMaxWorkers = 8;
-
 /// What every session of one run reads.
 struct FlowInputs {
   platform::Path layout;       // the file the sessions read
@@ -331,10 +328,7 @@ class TiledFlow {
   [[nodiscard]] GdsLayers effective_layers() const { return request_.recipe->options.gds_layers; }
 
   [[nodiscard]] unsigned worker_count() const {
-    const unsigned asked = request_.controls.threads != 0 ? request_.controls.threads
-                                                          : std::max(1U, std::thread::hardware_concurrency());
-    const auto tiles = static_cast<unsigned>(std::min<std::size_t>(grid_.tiles.size(), kMaxWorkers));
-    return std::clamp(asked, 1U, std::max(1U, std::min(tiles, kMaxWorkers)));
+    return fill_worker_count(request_.controls.threads, grid_.tiles.size(), std::thread::hardware_concurrency());
   }
 
   [[nodiscard]] bool cancelled() {

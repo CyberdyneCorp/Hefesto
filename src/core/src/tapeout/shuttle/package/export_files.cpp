@@ -9,7 +9,6 @@
 #include "tapeout/shuttle/package/export_files.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <system_error>
 #include <utility>
 
@@ -91,19 +90,6 @@ yaml::Path split_key(std::string_view key) {
   return path;
 }
 
-/// A typed scalar for a value typed as text: integers and booleans plain.
-yaml::Scalar typed_scalar(std::string_view value) {
-  std::int64_t number = 0;
-  const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), number);
-  if (!value.empty() && ec == std::errc{} && end == value.data() + value.size()) {
-    return yaml::Scalar::of(number);
-  }
-  if (value == "true" || value == "false") {
-    return yaml::Scalar::of(value == "true");
-  }
-  return yaml::Scalar::string(value);
-}
-
 diag::Status set_if_changed(yaml::Document& doc, const yaml::Path& path, const yaml::Scalar& value) {
   const yaml::Node* node = doc.get(path);
   if (node != nullptr && node->kind == yaml::NodeKind::scalar) {
@@ -128,7 +114,8 @@ diag::Outcome<yaml::Document> tt_document(const ExportRequest& request, const st
     return doc.error();
   }
   for (const auto& [key, value] : request.metadata) {
-    if (auto set = set_if_changed(doc.value(), split_key(key), typed_scalar(value)); !set) {
+    const yaml::Path path = split_key(key);
+    if (auto set = set_if_changed(doc.value(), path, yaml::typed_scalar(doc.value().get(path), value)); !set) {
       return set.error();
     }
   }

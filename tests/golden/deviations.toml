@@ -1509,11 +1509,6 @@ deferred = "M13"
 outputs = ["out__advSeal_6um_gen.gds", "out__advSeal_6um_gen.hier.gds", "out__advSeal_6um_gen.mag", "out__seal_ring_corner_abstract.mag"]
 reason = "the replay loads sky130A, whose recipe list has no sky130B ('unknown seal ring recipe \"sky130B\" for technology \"sky130A\"'); no data set holds sky130B/libs.tech/magic yet (golden tooling, round 2), and the abstract view's `tech` line waits for the proposed sky130B decision row"
 
-[TAPEOUT-SEAL-18]
-decisions = ["Q-TAPEOUT-303"]
-outputs = ["stdout.txt"]
-reason = "Q-TAPEOUT-303 (a), both modes: Magic reads the reference ring with `gds read ring.gds` and prints the read's lines (Calma reading warning, library lines, one `Reading` line per structure); Hefesto generates its ring and reads no GDS. The DRC lines (drc listall why, drc count total) are the same: one Metal1 spacing error, none on the ring (checked against capture run 47626531183's expected output)"
-
 # --- END TAPEOUT-SEAL ---
 
 # --- SIM deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/sim_cases.py) ---

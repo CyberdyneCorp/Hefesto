@@ -239,10 +239,12 @@ cmd::CommandResult export_command(cmd::CommandContext& ctx, const std::vector<st
   std::vector<diag::Diagnostic> notes;
   const CellLoader load = [&ctx](std::string_view cell) { return load_with_command(ctx, cell); };
   parsed->request.subtree = gds::command_subtree_loader(ctx, *editor.value());
-  // The session's adapters (task 11.1); a test's ports win.
-  parsed->request.ports = command_ports() ? *command_ports()
-                                          : session_ports(ctx, *editor.value(),
-                                                          fs::temp_directory_path() / "hefesto-shuttle-sealring");
+  // The session's adapters (task 11.1); a test's ports win. The seal-ring
+  // port writes its rings to a folder of its own under the project's cache,
+  // removed when the export ends (never a fixed folder shared by users).
+  parsed->request.ports =
+      command_ports() ? *command_ports()
+                      : session_ports(ctx, *editor.value(), parsed->project / ".hefesto" / "cache" / "shuttle-sealring");
   auto result = run_export(*parsed, *editor.value(), load, notes);
   if (!result) {
     cmd::CommandResult failed = cmd::CommandResult::failure(result.error());

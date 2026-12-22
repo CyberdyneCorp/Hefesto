@@ -133,3 +133,37 @@ TEST_CASE("Stale across reopen, with the digest fillgen run stored",
   c.script_lines({"flush chip"});
   CHECK(status(c) == "stale");
 }
+
+namespace {
+
+// A paint-flow plan whose one shape paints `type` as chip_fill.
+fill::FillResult paint_plan(const std::string& type) {
+  fill::FillResult result;
+  result.plan.cell_name = "chip_fill";
+  result.plan.recipe_id = "fillt-paint";
+  result.plan.shapes.push_back(fill::FillShape{"met1fill", hefesto::db::Rect{100, 100, 200, 200}, type});
+  return result;
+}
+
+}  // namespace
+
+// Regression: a failed apply() (the recipe names a layer the technology
+// lacks) rolled back the tiles but left the new fill cell behind, so the
+// next run failed with "a cell named chip_fill already exists".
+TEST_CASE("A failed fill apply leaves no fill cell behind", REGEN) {
+  for (const bool magic_compat : {true, false}) {
+    FillConsole c(magic_compat);
+    REQUIRE(c.fs().write_atomic("/work/chip.mag", kChip).ok());
+    c.script_lines({"load /work/chip"});
+    hefesto::db::CellDef* chip = c.editor.cells.find("chip");
+    REQUIRE(chip != nullptr);
+    CHECK_FALSE(fill::apply(c.editor, *chip, paint_plan("nosuchlayer")).ok());
+    CHECK(c.editor.cells.find("chip_fill") == nullptr);
+    CHECK(chip->uses().empty());
+    CHECK(digest(c).empty());
+    // The next run with a layer the technology has succeeds.
+    REQUIRE(fill::apply(c.editor, *chip, paint_plan("fillm1")).ok());
+    REQUIRE(c.editor.cells.find("chip_fill") != nullptr);
+    CHECK(chip->uses().size() == 1);
+  }
+}

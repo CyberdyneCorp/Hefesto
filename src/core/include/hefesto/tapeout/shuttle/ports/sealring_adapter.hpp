@@ -42,17 +42,31 @@ namespace hefesto::tapeout::shuttle {
 class SealRingSessionPort final : public SealRingPort {
  public:
   /// `ctx` and `editor` are the running command's; the port lives no longer
-  /// than that command. `ring_dir` receives the generated ring files.
-  SealRingSessionPort(cmd::CommandContext& ctx, editor::EditorState& editor, std::filesystem::path ring_dir);
+  /// than that command. The generated ring files go to a folder of this
+  /// port's own, `<ring_root>/run-<random>`, made with one mkdir on the
+  /// first place() (never one another export or user made) and removed
+  /// with its files when the port is destroyed.
+  SealRingSessionPort(cmd::CommandContext& ctx, editor::EditorState& editor, std::filesystem::path ring_root);
+  ~SealRingSessionPort() override;
+  SealRingSessionPort(const SealRingSessionPort&) = delete;
+  SealRingSessionPort& operator=(const SealRingSessionPort&) = delete;
+  SealRingSessionPort(SealRingSessionPort&&) = delete;
+  SealRingSessionPort& operator=(SealRingSessionPort&&) = delete;
+
+  /// This port's ring folder; empty before the first place().
+  [[nodiscard]] const std::filesystem::path& run_folder() const noexcept { return run_dir_; }
 
   [[nodiscard]] bool available() const override;
   [[nodiscard]] diag::Outcome<diag::Done> place(db::CellDef& top, const ProgramProfile& profile,
                                                 const Slot& slot) override;
 
  private:
+  [[nodiscard]] diag::Status make_run_folder();
+
   cmd::CommandContext& ctx_;
   editor::EditorState& editor_;
-  std::filesystem::path ring_dir_;
+  std::filesystem::path ring_root_;
+  std::filesystem::path run_dir_;
 };
 
 }  // namespace hefesto::tapeout::shuttle

@@ -86,7 +86,8 @@ Raised by the round-3 workstream (SKYFILL, GFFILL, FILLCELL, COMMANDS) and appro
 | Q-TAPEOUT-313 | Filling the session's layout | (a) the root hierarchy written as `.mag` into the tile store and filled as `generate_fill_mag.py` fills a saved layout; the cache folder is the layout's folder | approved 2026-12-17 | R3 SKYFILL (`sky130/export.cpp`, `sky130/tiled.cpp`) | In-process execution on every platform |
 | Q-TAPEOUT-314 | Fill shapes over a protected region | (a) remove every fill shape that overlaps the region, never clip | approved 2026-12-17 | R3 SKYFILL (`sky130/stream_edit.cpp`); GFFILL (`paint/painted.cpp`) | Fill blockage and protected regions |
 | Q-TAPEOUT-315 | Undo of HEFESTO_FILL_DIGEST with magic-compat ON | (a) recorded as an undo event of `apply()` and `fillgen clear` in both modes | approved 2026-12-17 (standing rule: ON copies the reference; Magic has no fill) | R3 FILLCELL (`cell/apply.cpp`) | Fill staleness |
-| Q-TAPEOUT-316 | Worker sessions of the sky130 fill | (a) at most 8 private sessions, never more than the tiles | approved 2026-12-17 (standing rule for resource limits) | R3 SKYFILL (`sky130/tiled.cpp`) | In-process execution on every platform |
+| Q-TAPEOUT-316 | Worker sessions of the sky130 fill | (a) at most 8 private sessions, never more than the tiles | approved 2026-12-17 (standing rule for resource limits) | R3 SKYFILL (`sky130/tiled.cpp`, `sky130/grid.cpp`) | In-process execution on every platform |
+| Q-TAPEOUT-317 | `fillgen run <layout>` on a cell open with unsaved edits | (a) both modes: the cell is filled from the session (as Q-TAPEOUT-313); the file is read only when the cell is absent or saved | approved 2026-12-21 (standing rule; raised by the PR review) | R3 review fix (`cmd/fillgen_command.cpp`) | Fill and density commands |
 
 ## Personal items (pending; never marked approved here)
 

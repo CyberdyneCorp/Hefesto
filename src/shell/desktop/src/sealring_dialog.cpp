@@ -88,12 +88,7 @@ void SealRingDialog::request_close() {
 
 void SealRingDialog::sync() {
   if (window_ && model_) {
-    std::optional<sr::RingGeometry> finished;
-    {
-      const std::lock_guard lock{preview_->mutex};
-      if (preview_->done == model_->edits() && preview_->geometry) finished = std::move(preview_->geometry);
-      preview_->geometry.reset();
-    }
+    std::optional<sr::RingGeometry> finished = preview_->take(model_->edits());
     if (finished) {
       shown_ = std::move(finished);
       stale_ = false;
@@ -308,9 +303,7 @@ void SealRingDialog::edited() {
     ctx_.core.services().tasks.submit([job = std::move(*job), preview = preview_, edit] {
       auto geometry = job.run();
       if (!geometry) return;
-      const std::lock_guard lock{preview->mutex};
-      preview->geometry = std::move(geometry).value();
-      preview->done = edit;
+      preview->offer(edit, std::move(geometry).value());
     });
   }
   update();

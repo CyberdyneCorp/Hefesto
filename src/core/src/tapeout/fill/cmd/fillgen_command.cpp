@@ -238,10 +238,23 @@ diag::Outcome<db::CellDef*> run_top(cmd::CommandContext& ctx, editor::EditorStat
   return top;
 }
 
+// Whether `fillgen run <layout>` reads the file: not when the session holds
+// the file's cell with unsaved edits, whose fill and digest would then
+// describe different layouts; that cell is filled from the session, as
+// `fillgen run` without a layout fills it (Q-TAPEOUT-317).
+bool fill_from_file(const editor::EditorState& editor, const Words& words) {
+  if (words.positional.empty()) {
+    return false;
+  }
+  const db::CellDef* open = editor.cells.find(layout_stem(words.positional.front()));
+  return open == nullptr || !open->flags().modified;
+}
+
 // `fillgen run [<layout>] [-recipe <id>] [-gds_layers x99|x28] [-keep]
 // [-o <dir>]`: generate, then apply as one undo step. Result: `pass`, or
 // `fail` when a window stays below its minimum (TAPEOUT-FILLGEN-007).
 CommandResult fill_generate(cmd::CommandContext& ctx, editor::EditorState& editor, const Words& words) {
+  const bool from_file = fill_from_file(editor, words);
   diag::Outcome<db::CellDef*> top = run_top(ctx, editor, words);
   if (!top.ok()) {
     return fail(top.error());
@@ -259,7 +272,7 @@ CommandResult fill_generate(cmd::CommandContext& ctx, editor::EditorState& edito
     request.controls.output_dir = std::filesystem::path{*out};
   }
   request.host = FillHost{&ctx.registry(), &ctx.services(), ctx.project().compat.magic_compat};
-  if (!words.positional.empty()) {
+  if (from_file) {
     request.layout = std::filesystem::path{words.positional.front()};
   }
   diag::Outcome<FillResult> result = run_generate(editor, std::move(request));

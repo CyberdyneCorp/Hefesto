@@ -62,6 +62,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 
@@ -246,12 +247,16 @@ def process(case_dir: Path, args: argparse.Namespace, pins: dict) -> bool:
         print(f"{case.id}: skipped, needs the {image_variant(case)} image ({missing_image_hint(image_variant(case))})")
         return True
     runner = make_runner(args, pins, image)
+    started = time.monotonic()
     result, outputs = run_reference(case, runner, getattr(args, "raw", None))
     if args.verify:
         problems = verify_expected(case, outputs)
-        print(f"{case.id}: {'matches expected/' if not problems else 'DIFFERS'} ({runner.name} runner)")
+        # The reference run's time, flushed per case, so a slow case shows in the CI log.
+        took = time.monotonic() - started
+        print(f"{case.id}: {'matches expected/' if not problems else 'DIFFERS'} ({runner.name} runner, {took:.0f} s)")
         for problem in problems:
             print(f"  {problem}")
+        sys.stdout.flush()
         return not problems
     write_expected(case, provenance(case, pins, runner.name, result, outputs), stored_outputs(case, outputs))
     print(f"{case.id}: captured {len(outputs)} output(s) with the {runner.name} runner")

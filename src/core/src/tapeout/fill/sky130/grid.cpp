@@ -20,6 +20,12 @@
 
 namespace hefesto::tapeout::fill {
 
+unsigned fill_worker_count(unsigned threads, std::size_t tiles, unsigned hardware) noexcept {
+  const unsigned asked = threads != 0 ? threads : hardware;
+  const auto most = static_cast<unsigned>(std::min<std::size_t>(tiles, kMaxFillWorkers));
+  return std::clamp(asked, 1U, std::max(1U, most));
+}
+
 std::uint64_t tile_axis_count(db::Coord width, db::Coord tile) noexcept {
   if (width <= 0 || tile < 1) {
     return 0;

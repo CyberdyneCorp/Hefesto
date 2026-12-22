@@ -235,6 +235,10 @@ diag::Outcome<db::CellDef*> build_fill(editor::EditorState& editor, const FillCe
   if (!fill.ok()) {
     return fill.error();
   }
+  // Recorded before it is filled: a failed paint or place rolls the cell
+  // back too (its undo moves out whatever it holds by then), so no orphan
+  // fill cell blocks the next run.
+  events.push_back(std::make_unique<def::detail::CreatedCellEvent>(*fill.value()));
   if (diag::Status ok = paint_shapes(editor, *fill.value(), plan); !ok.ok()) {
     return ok.error();
   }
@@ -244,7 +248,6 @@ diag::Outcome<db::CellDef*> build_fill(editor::EditorState& editor, const FillCe
     }
   }
   db::update_bounding_boxes(*fill.value(), *editor.technology);
-  events.push_back(std::make_unique<def::detail::CreatedCellEvent>(*fill.value()));
   return fill.value();
 }
 

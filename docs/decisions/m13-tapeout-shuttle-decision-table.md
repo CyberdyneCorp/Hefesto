@@ -116,7 +116,7 @@ Added to `openspec/specs/tapeout-shuttle-packages/spec.md` on 2026-12-06; "Packa
 
 ## Rows raised by round 3
 
-All approved 2026-12-17 under the user's standing rule of 2026-12-02 (every proposed decision row is approved with its recommended option); full text in `docs/decisions/open-questions/TAPEOUT.md`.
+All approved under the user's standing rule of 2026-12-02 (every proposed decision row is approved with its recommended option), on the day each was raised: 2026-12-17, and 2026-12-18 for Q-TAPEOUT-339; full text in `docs/decisions/open-questions/TAPEOUT.md`.
 
 | Row | Topic | Approved option | Status | Resolution | Implemented by | Spec requirement |
 |---|---|---|---|---|---|---|
@@ -129,7 +129,7 @@ All approved 2026-12-17 under the user's standing rule of 2026-12-02 (every prop
 | Q-TAPEOUT-336 | Catalog profile source without a `programs` index | (a) a later item; registry keeps the catalog origin and precedence | approved 2026-12-17 (standing rule) | No catalog `programs` index on main; task 11.2 left open. | — | Program profile format |
 | Q-TAPEOUT-337 | Where gf180mcu-precheck runs in the capture image | (a) in the pinned LibreLane image, a later round; `not-run` until then | approved 2026-12-17 (standing rule) | It imports LibreLane; no venv can hold it. | — (task 8.6, later round) | Reproduced program prechecks |
 | Q-TAPEOUT-338 | Peak-memory reference of the ChipFoundry export workload | (a) at most 1.2 × the peak of gds + lef + def write of the same top; `gds write` alone reported | approved 2026-12-17 (standing rule) | D15's figure against `gds write` alone cannot be met by an export that writes the LEF and DEF. | R3 PERF (`bench/shuttle/shuttle_gate.py`, task 12.1) | hefesto-performance: Shuttle export throughput |
-| Q-TAPEOUT-339 | What the shuttle export's instruction gate counts | (a) the stub sign-off port of D15: callgrind leaves out the checklist adapter's run; 1.10 × kept, the manifest hash and validation scan counted; no baseline before the ratios are met | approved 2026-12-17 (standing rule) | The checklist run cost 0.55 × the tile's views; `pdk::Sha256` at about 70 instructions per byte keeps both ratios above 1.10 (1.41 ×, 1.18 ×, run 50285976396) until it is accelerated (open item, `pdk` area). | R3 PERF (`bench/shuttle/shuttle_bench.py`, `shuttle_gate.py`, task 12.1) | hefesto-performance: Shuttle export throughput |
+| Q-TAPEOUT-339 | What the shuttle export's instruction gate counts | (a) the stub sign-off port of D15: callgrind leaves out the checklist adapter's run; 1.10 × kept, the manifest hash and validation scan counted; no baseline before the ratios are met | approved 2026-12-18 (standing rule) | The checklist run cost 0.55 × the tile's views; `pdk::Sha256` at about 70 instructions per byte keeps both ratios above 1.10 (1.41 ×, 1.18 ×, run 50285976396) until it is accelerated (open item, `pdk` area). | R3 PERF (`bench/shuttle/shuttle_bench.py`, `shuttle_gate.py`, task 12.1) | hefesto-performance: Shuttle export throughput |
 
 ## Spec scenarios added in round 3
 

@@ -471,6 +471,11 @@ Compatibility: native
 - **WHEN** `fillgen run chip.gds` runs
 - **THEN** `chip.gds` SHALL be read into the session, `chip_fill_pattern.gds.gz` SHALL be written beside it with the reference's fill, the cell `chip` SHALL instance `chip_fill_pattern`, and the result SHALL be `pass`
 
+#### Scenario: Fill a named layout with unsaved edits
+- **GIVEN** the cell `chip` open in the session from `chip.mag`, with a metal1 wire painted and not saved
+- **WHEN** `fillgen run chip.mag` runs
+- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as `fillgen run` without a layout fills it, and `fillgen status` SHALL then be `current` (Q-TAPEOUT-317)
+
 #### Scenario: x/28 from the command line
 - **GIVEN** a sky130A project whose recipe leaves `gds_layers` at `x99`
 - **WHEN** `fillgen run -gds_layers x28` runs

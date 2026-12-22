@@ -166,8 +166,9 @@ void add_export_image_item(MenuBarView& view);
 // --- M13 tapeout (openspec/changes/m13-tapeout-sealring task 11.2, SHELL) ----------------
 
 /// The Hefesto-native "Tapeout" menu (design D10): created by the first
-/// tapeout item added, after the Magic and PDK menus; the four tapeout
-/// changes add their items through add_tapeout_menu_item.
+/// tapeout item added, as the last of Hefesto's menus before the PDK divider
+/// (after Digital and Agent; Q-TAPEOUT-304); the four tapeout changes add
+/// their items through add_tapeout_menu_item.
 inline constexpr std::string_view kTapeoutMenuTitle = "Tapeout";
 /// Tapeout > "Seal Ring…": its script is not Tcl: the window opens the Seal
 /// Ring dialog for it (sealring_dialog).
@@ -175,7 +176,8 @@ inline constexpr std::string_view kSealRingLabel = "Seal Ring…";
 inline constexpr std::string_view kSealRingScript = "hefesto::sealring_dialog";
 
 /// Appends `label` (running `script`) to the Tapeout menu, creating the menu
-/// at the end of the bar when absent; an item already there is not repeated.
+/// before the PDK divider when absent (and moving the divider past it); an
+/// item already there is not repeated.
 void add_tapeout_menu_item(MenuBarView& view, std::string_view label, std::string_view script);
 
 }  // namespace hefesto::shell

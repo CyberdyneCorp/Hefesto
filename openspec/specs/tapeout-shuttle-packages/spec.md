@@ -189,6 +189,11 @@ Compatibility: behavioral
 - **WHEN** `shuttle metadata <profile> <folder> set` sets `project.uses_vapwr` to `true`, `project.analog_pins` to `0` and `project.title` to `42`, with `magic-compat` ON or OFF
 - **THEN** the file SHALL read `uses_vapwr: true` and `analog_pins: 0` (plain, so PyYAML reads a boolean and an integer) and `title: "42"` (the replaced value was quoted, so it stays a string) (Q-TAPEOUT-334)
 
+#### Scenario: Metadata values keep their field's type
+- **GIVEN** an `info.yaml` with `family: counter` (a plain string), `analog_pins: 0` and `uses_vapwr: false`
+- **WHEN** `shuttle metadata <profile> <folder> set` sets `project.family` to `42`, `project.analog_pins` to `007`, `project.uses_vapwr` to `1` and the absent `project.new_count` to `12`, with `magic-compat` ON or OFF
+- **THEN** the file SHALL read `family: "42"` (a string field stays a string), `analog_pins: "007"` (an integer has no leading zeros, so the zeros are kept as text), `uses_vapwr: "1"` and `new_count: 12` (a new key takes the value's type) (Q-TAPEOUT-334)
+
 ### Requirement: Tiny Tapeout pin template selection
 For Tiny Tapeout, the pin template DEF SHALL be chosen as the program's tools choose it. `def_root` is `tech/<pdk>/def`.
 - **Analog** (`analog_pins > 0`): use `<def_root>/analog/tt_analog_<tiles>`.

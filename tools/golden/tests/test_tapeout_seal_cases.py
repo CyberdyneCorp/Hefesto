@@ -144,6 +144,31 @@ class TapeoutSealCasesTest(unittest.TestCase):
             case = CASES[number - 1]
             self.assertTrue(all(seal.SCRIPT_LINE_MASK in out.masks for out in case.outputs), number)
 
+    def test_seal_18_masks_only_the_gds_read_lines(self):
+        # Q-TAPEOUT-303: the `gds read` lines of Magic's console are absorbed, the DRC lines stay compared
+        # (they were hidden by a whole-stdout deviation before the review fix of 2026-12-21).
+        case = CASES[17]
+        masks = case.outputs[0].masks
+        self.assertIn(seal.GDS_READ_MASK, masks)
+        self.assertEqual(masks[-1], seal.GDS_READ_MASK)  # after the script-line mask it anchors on
+        read = (b'Warning: Calma reading is not undoable!  I hope that\'s OK.\nLibrary written using GDS-II '
+                b'Release 6.0\nLibrary name: LIB\nReading "sealring$1".\nReading "sealring".\n'
+                b'Reading "ring_top".\n')
+        tail = b"Creating new cell\n0 {{Metal1 spacing < 0.23um (M1.2a)} {{25220 24200 25246 26200}}}\n"
+        total = b"Total DRC errors found: 1\n"
+
+        def masked(script: bytes, body: bytes) -> bytes:
+            data = b'Loading "input/' + script + b'.tcl" from command line.\n' + body
+            for name in masks:
+                data = get_mask(name)(data)
+            return data
+
+        magic = masked(b"commands", read + tail + total)
+        self.assertEqual(magic, masked(b"hefesto", tail + total))
+        self.assertNotEqual(magic, masked(b"hefesto", tail + b"Total DRC errors found: 2\n"))
+        self.assertNotEqual(magic, masked(b"hefesto", tail.replace(b"25220", b"25000") + total))
+        self.assertNotIn("TAPEOUT-SEAL-18", (REPO / "tests" / "golden" / "deviations.toml").read_text(encoding="utf-8"))
+
     def test_ihp_cases_run_generate_seal_with_the_planned_arguments(self):
         expected = {10: "generate_seal.py 1000 >", 11: "generate_seal.py 1000 1000.0 >",
                     12: "generate_seal.py 1000 1500 5 >", 17: "generate_seal.py 300 400 >"}

@@ -178,3 +178,17 @@ TEST_CASE("Tile streams spill to the project cache past the threshold",
   // The store removes what it spilled.
   CHECK_FALSE(base.exists(cache / "b.gds"));
 }
+
+// Q-TAPEOUT-316: each worker is a private session holding the whole layout,
+// so a run starts at most 8, never more than the tiles, at least one.
+TEST_CASE("Worker sessions are capped at 8 and at the tiles",
+          "[cap:tapeout-fill-and-density][req:In-process execution on every platform]") {
+  CHECK(fill::kMaxFillWorkers == 8);
+  CHECK(fill::fill_worker_count(64, 30, 4) == 8);
+  CHECK(fill::fill_worker_count(0, 30, 128) == 8);
+  CHECK(fill::fill_worker_count(64, 4, 128) == 4);
+  CHECK(fill::fill_worker_count(3, 30, 128) == 3);
+  CHECK(fill::fill_worker_count(0, 30, 0) == 1);
+  CHECK(fill::fill_worker_count(64, 0, 128) == 1);
+  CHECK(fill::fill_worker_count(1, 1, 1) == 1);
+}

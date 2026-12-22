@@ -232,15 +232,49 @@ std::optional<std::int64_t> decimal_integer(std::string_view text) {
 
 }  // namespace
 
-Scalar typed_scalar(const Node* existing, std::string_view text) {
-  if (existing != nullptr && existing->kind == NodeKind::scalar && existing->style != ScalarStyle::plain) {
-    return Scalar::string(text);
+namespace {
+
+/// What a plain scalar's text reads as, for typed_scalar.
+enum class PlainType : std::uint8_t { none, boolean, integer, text };
+
+bool is_boolean(std::string_view text) {
+  return text == "true" || text == "false";
+}
+
+/// A decimal integer written as its value prints: no leading zero or `+`,
+/// so "007" stays text and keeps its zeros.
+std::optional<std::int64_t> canonical_integer(std::string_view text) {
+  const std::optional<std::int64_t> value = decimal_integer(text);
+  if (!value || std::to_string(*value) != text) {
+    return std::nullopt;
   }
-  if (text == "true" || text == "false") {
+  return value;
+}
+
+PlainType existing_type(const Node* existing) {
+  if (existing == nullptr || existing->kind == NodeKind::null) {
+    return PlainType::none;
+  }
+  if (existing->kind != NodeKind::scalar || existing->style != ScalarStyle::plain) {
+    return PlainType::text;
+  }
+  if (is_boolean(existing->value)) {
+    return PlainType::boolean;
+  }
+  return decimal_integer(existing->value) ? PlainType::integer : PlainType::text;
+}
+
+}  // namespace
+
+Scalar typed_scalar(const Node* existing, std::string_view text) {
+  const PlainType was = existing_type(existing);
+  if ((was == PlainType::none || was == PlainType::boolean) && is_boolean(text)) {
     return Scalar::of(text == "true");
   }
-  if (const auto value = decimal_integer(text)) {
-    return Scalar::of(*value);
+  if (was == PlainType::none || was == PlainType::integer) {
+    if (const auto value = canonical_integer(text)) {
+      return Scalar::of(*value);
+    }
   }
   return Scalar::string(text);
 }

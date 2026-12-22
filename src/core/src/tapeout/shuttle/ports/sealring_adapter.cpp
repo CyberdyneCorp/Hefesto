@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <random>
+#include <string_view>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,6 +25,7 @@
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/db/transform.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "hefesto/tapeout/sealring/place/place.hpp"
 #include "hefesto/tapeout/sealring/recipe/recipe.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
@@ -35,6 +38,29 @@ namespace hefesto::tapeout::shuttle {
 namespace sr = tapeout::sealring;
 
 namespace {
+
+/// `run-<16 hex digits>`: one export's ring folder name.
+std::string run_name(std::random_device& random) {
+  constexpr std::string_view kHex = "0123456789abcdef";
+  std::string name = "run-";
+  for (int i = 0; i < 4; ++i) {
+    const std::uint32_t word = random();
+    for (int shift = 0; shift < 16; shift += 4) {
+      name += kHex[(word >> static_cast<unsigned>(shift)) & 0xFU];
+    }
+  }
+  return name;
+}
+
+/// Removes `dir` and everything below it through `files` (best effort).
+void remove_tree(platform::FileSystem& files, const std::filesystem::path& dir) {
+  if (diag::Outcome<std::vector<platform::Path>> entries = files.list(dir); entries.ok()) {
+    for (const platform::Path& entry : entries.value()) {
+      remove_tree(files, entry);
+    }
+  }
+  (void)files.remove(dir);
+}
 
 /// The session technology's recipe: the one named as the technology, else
 /// the first.
@@ -195,8 +221,36 @@ diag::Status move_into_top(editor::EditorState& editor, db::CellDef& top, const 
 }  // namespace
 
 SealRingSessionPort::SealRingSessionPort(cmd::CommandContext& ctx, editor::EditorState& editor,
-                                         std::filesystem::path ring_dir)
-    : ctx_(ctx), editor_(editor), ring_dir_(std::move(ring_dir)) {}
+                                         std::filesystem::path ring_root)
+    : ctx_(ctx), editor_(editor), ring_root_(std::move(ring_root)) {}
+
+SealRingSessionPort::~SealRingSessionPort() {
+  if (!run_dir_.empty()) {
+    remove_tree(ctx_.services().files, run_dir_);
+  }
+}
+
+diag::Status SealRingSessionPort::make_run_folder() {
+  if (!run_dir_.empty()) {
+    return diag::Done{};
+  }
+  platform::FileSystem& files = ctx_.services().files;
+  std::random_device random;
+  constexpr int kAttempts = 8;
+  for (int attempt = 0; attempt < kAttempts; ++attempt) {
+    const std::filesystem::path candidate = ring_root_ / run_name(random);
+    diag::Outcome<bool> made = files.create_directory_new(candidate);
+    if (!made.ok()) {
+      return made.error();
+    }
+    if (made.value()) {
+      run_dir_ = candidate;
+      return diag::Done{};
+    }
+  }
+  return diag::make(codes::kSealRingUnavailable,
+                    "seal ring: no new ring folder could be made under " + ring_root_.string());
+}
 
 bool SealRingSessionPort::available() const {
   const auto recipe = session_recipe(editor_);
@@ -221,7 +275,10 @@ diag::Outcome<diag::Done> SealRingSessionPort::place(db::CellDef& top, const Pro
   request.width = microns(boundary.x1 - boundary.x0, per_unit);
   request.height = microns(boundary.y1 - boundary.y0, per_unit);
   request.force = true;
-  request.dir = ring_dir_ / top.name();
+  if (diag::Status folder = make_run_folder(); !folder.ok()) {
+    return folder.error();
+  }
+  request.dir = run_dir_ / top.name();
   auto checked = sr::validate(*recipe, request);
   if (!checked) {
     return checked.error();

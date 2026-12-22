@@ -1857,19 +1857,19 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) A documented deviation of `stdout.txt` for those read lines only, with the DRC lines compared through a replay check of the case's other outputs; both modes.
   - (b) Make Hefesto's run read its own ring's GDS too (different structure names, so the lines would still differ).
 - Recommendation: (a). The case is about DRC cleanliness; the read messages belong to the reference's way of getting the ring.
-- Implemented: (a) (`tests/golden/deviations.toml` TAPEOUT-SEAL-18; Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`).
-- Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the deviation names this row.
+- Implemented: (a), as a mask rather than a whole-file deviation (review fix, 2026-12-21): `GDS_READ_MASK` of `tools/golden/authoring/tapeout_seal_cases.py` (in the case's `stdout.txt`/`stderr.txt` masks) matches the read's block, or nothing, right after the masked script line in both consoles, so only the read lines are absorbed and the DRC lines (`drc listall why`, `drc count total`) are compared by the replay; the former `deviations.toml` entry, which excluded all of `stdout.txt`, is removed. Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`.
+- Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the mask names this row.
 
 ### Q-TAPEOUT-304: Where the Tapeout menu sits on the menu bar
 - Kind: ambiguity
-- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-3 integration (2026-12-18, PR #204).
+- Status: approved 2026-12-18, the day it was raised (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by the round-3 integration (2026-12-18, PR #204).
 - Finding: design D10 creates the Hefesto-native "Tapeout" menu "at the end of the bar". The menu bar keeps Hefesto's menus (Magic's wrapper menus, Digital, Agent) before a divider, and the PDK's toolkit menus (Devices 1, Devices 2) after it, so a menu appended at the end lands after the toolkit menus, past the divider. The desktop menu-bar tests caught this on CI run 50347852473 (macos-arm64-latest).
 - Options:
   - (a) Insert "Tapeout" as the last menu before the divider, after Agent, and move the divider, as the Digital and Agent menus do.
   - (b) Append it after the toolkit menus.
 - Recommendation: (a). The divider then separates Hefesto's menus from the PDK's, as it does for every other native menu.
 - Implemented: (a) (`src/shell/desktop/src/menu_bar_model.cpp` `add_tapeout_menu_item`).
-- Resolution: approved 2026-12-17 with (a): "Seal Ring dialog" amended with scenario "Tapeout menu before the toolkit menus". Tests: `tests/unit/shell/sealring_dialog_test.cpp` "Tapeout > Seal Ring… creates the Tapeout menu once", and `m4_menu_bar_test.cpp` "the trusted sky130A startup puts its device menus on the menu bar" and "declined sky130A scripts leave the bar without device menus".
+- Resolution: approved 2026-12-18 with (a): "Seal Ring dialog" amended with scenario "Tapeout menu before the toolkit menus". Tests: `tests/unit/shell/sealring_dialog_test.cpp` "Tapeout > Seal Ring… creates the Tapeout menu once", and `m4_menu_bar_test.cpp` "the trusted sky130A startup puts its device menus on the menu bar" and "declined sky130A scripts leave the bar without device menus".
 
 <!-- Q-TAPEOUT-310..319: m13-tapeout-fill round 3 -->
 
@@ -1948,8 +1948,19 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) At most 8 worker sessions (and never more than the tiles), `threads` still lowering it; the output is the same for any count.
   - (b) One per hardware thread.
 - Recommendation: (a). Past 8 the tile writes no longer scale on the M3 Pro, and memory stays bounded.
-- Implemented: (a) (`sky130/tiled.cpp` `kMaxWorkers`, `worker_count`).
-- Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; test `flow_test.cpp` "Tile results do not depend on the thread count".
+- Implemented: (a) (`sky130/grid.cpp` `fill_worker_count`, `kMaxFillWorkers` in `sky130/tiled.hpp`; `sky130/tiled.cpp` `worker_count`).
+- Resolution: approved 2026-12-17 with (a): "In-process execution on every platform" amended; tests `sky130/tiled_test.cpp` "Worker sessions are capped at 8 and at the tiles" (64 threads asked give 8 sessions, never more than the tiles) and `flow_test.cpp` "Tile results do not depend on the thread count".
+
+### Q-TAPEOUT-317: `fillgen run <layout>` on a cell open with unsaved edits
+- Kind: ambiguity
+- Status: approved 2026-12-21 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option; no row covered it). Raised by the review of the `m13-tapeout-round3` pull request.
+- Finding: with the file's cell already in the session, Q-TAPEOUT-310 applies the fill to that cell but generates it from the file on disk. After `load chip; paint ...; fillgen run chip.mag` with no save, the fill matched the saved file while `HEFESTO_FILL_DIGEST` was taken from the session cell, so `fillgen status` said `current` for a fill that ignored the edit. Magic has no fill command; the reference script only reads files.
+- Options:
+  - (a) Both modes: when the session holds the file's cell with unsaved edits, the cell is filled from the session as `fillgen run` without a layout fills it (Q-TAPEOUT-313); otherwise the file is read as before.
+  - (b) Refuse the run until the cell is saved.
+- Recommendation: (a). The fill then matches the layout the digest describes, and a regeneration after an edit (the "Edit after fill" flow) needs no save.
+- Implemented: (a) (`cmd/fillgen_command.cpp` `fill_from_file`).
+- Resolution: approved 2026-12-21 with (a): "Fill and density commands" gains the scenario "Fill a named layout with unsaved edits"; test `tests/unit/tapeout/fill/sky130/flow_test.cpp` "An unsaved layout is filled from the session, not its file" (equal to the output of the saved layout; the same in both modes, as the flow reads no magic-compat setting).
 
 <!-- Q-TAPEOUT-320..329: m13-tapeout-signoff round 3 -->
 
@@ -2063,7 +2074,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) `SignoffRequest::report_base` (additive): `<project>/signoff` (the checklist's own default folder) when the export has a project, else `<folder>.signoff` beside the package folder; never inside the package. Both modes.
   - (b) A temporary folder, removed after the export.
 - Recommendation: (a). The reports stay with the project, where `signoff status` and the Checks step find them.
-- Implemented: (a) (`package/export.cpp` `signoff_base`, `ports/signoff_port.hpp`).
+- Implemented: (a) (`package/export.cpp` `signoff_base`, `ports/signoff_port.hpp`). Review fix (2026-12-21): the checklist adapter no longer falls back to the fixed, shared `/tmp/hefesto-shuttle-signoff` when no report folder is given; it refuses the run (TAPEOUT-SHUTTLE-003; test `ports/adapters_test.cpp` "the checklist adapter needs a report folder").
 - Resolution: approved 2026-12-17 with (a): scenario "Sign-off reports outside the package" in "Submission readiness summary"; tests `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle export writes the package and returns its summary" and `adapters_test.cpp` "the checklist adapter runs the checklist on the written GDS" (both modes).
 
 ### Q-TAPEOUT-332: Port adapters on main and existing seal-ring and fill cells
@@ -2074,7 +2085,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) The sign-off checklist adapter is the default sign-off port (CLI and command); the seal-ring adapter serves the command's session where the technology's ring generator runs (sky130 and ihp-sg13g2 with the PDK's `libs.tech/magic`), and is unavailable for gf180mcu until its generator lands; FillPort stays the stub, which can never make a package ready. A cell matching the profile's `seal_ring_cell` or `fill_cell` patterns passes its step even when the port is available. Both modes.
   - (b) Keep every stub until all three adapters can land together.
 - Recommendation: (a). Packages get real sign-off results and generated rings now; the existing-cell rule keeps a user's own ring.
-- Implemented: (a) (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp` `plan_steps`).
+- Implemented: (a) (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp` `plan_steps`). Review fix (2026-12-21): the port's ring files go to a folder of its own, `<project>/.hefesto/cache/shuttle-sealring/run-<random>`, made with one mkdir and removed with its files when the export ends, instead of the fixed `/tmp/hefesto-shuttle-sealring/<top>` that another user could create first and that two exports of one top shared (tests `ports/adapters_test.cpp` "Seal ring placed by the session port", "Two seal-ring ports never share a ring folder").
 - Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session's seal-ring port is available" (round-3 integration: the native gf180mcu generator landed, so the gf180mcu port is available as (a) says), `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs".
 
 ### Q-TAPEOUT-333: File > "Export for Shuttle…" before the wizard window is wired
@@ -2097,8 +2108,8 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) `yaml::typed_scalar`: a value replacing a quoted scalar stays a string; otherwise `true`/`false` are written as plain booleans and a decimal integer (optional `-`, at most 18 digits) as a plain integer; anything else a double-quoted string. Both modes.
   - (b) A type argument on `shuttle metadata set`.
 - Recommendation: (a). It writes what a person editing the file would, keeps quoted fields quoted, and needs no new argument.
-- Implemented: (a) (`meta/yaml/document.cpp` `typed_scalar`; `cmd/commands.cpp` `yaml_set`; the wizard's metadata form).
-- Resolution: approved 2026-12-17 with (a): scenario "Typed metadata values" in "Tiny Tapeout metadata"; regression test `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle metadata set keeps booleans and integers plain" (both modes).
+- Implemented: (a) (`meta/yaml/document.cpp` `typed_scalar`; `cmd/commands.cpp` `yaml_set`; the wizard's metadata form; `package/export_files.cpp` for `shuttle export -set`). Review fix (2026-12-21), within (a): the existing value's type is kept, so a value replacing a plain string stays a string, a boolean or integer is typed only when it replaces one of its kind (or a new key, or a null), and an integer is one written without leading zeros ("007" stays text); `shuttle export -set` uses the same rule instead of its own.
+- Resolution: approved 2026-12-17 with (a): scenarios "Typed metadata values" and "Metadata values keep their field's type" in "Tiny Tapeout metadata"; regression tests `tests/unit/tapeout/shuttle/cmd/shuttle_command_test.cpp` "shuttle metadata set keeps booleans and integers plain" and "shuttle metadata set keeps a field's type" (both modes).
 
 ### Q-TAPEOUT-335: What the weekly shuttle-drift job reports
 - Kind: platform
@@ -2146,7 +2157,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 
 ### Q-TAPEOUT-339: What the shuttle export's instruction gate counts
 - Kind: ambiguity
-- Status: approved 2026-12-17 (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PERF, task 12.1), 2026-12-18.
+- Status: approved 2026-12-18, the day it was raised (user's standing rule of 2026-12-02: every proposed decision row is approved with its recommended option). Raised by `m13-tapeout-shuttle` round 3 (PERF, task 12.1), 2026-12-18.
 - Finding: design D15 sets the Tiny Tapeout tile target "with the stub sign-off port"; the `hefesto-performance` text says "with the build's default ports". Since round 3 the default sign-off port is the checklist adapter (Q-TAPEOUT-332), whose run (m13-tapeout-signoff's code) cost 283 M instructions on the runner against 515 M for the tile's views (perf run 50245591219). Without it (runs 50279194556, 50285976396) the tile export is 1.41 × the views and the ChipFoundry wrapper 1.18 ×. Most of the rest is the manifest hash: `pdk::Sha256` takes about 70 instructions per byte (hash workload, run 50285976396), so hashing the 19.6 MB of the wrapper's LEF and DEF alone adds 14 % to its views; the tile adds about 150 M for hashing and 45 M for the validation scan of its GDS.
 - Options:
   - (a) Count the export as D15 states it, with the stub sign-off port: callgrind leaves out the checklist adapter's `run` (`--toggle-collect`). The 1.10 × ratio is kept and still counts the manifest hash and the validation scan. The gate fails until `pdk::Sha256` is accelerated (a full-block fast path and SHA-NI / ARMv8 SHA-2 instructions with the portable code as fallback; outside this change, an open item for the `pdk` area) and the tile's remaining overhead is measured again; no baseline is recorded before the ratios are met.
@@ -2154,4 +2165,4 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (c) Raise the ratios to what the current code measures (1.45 × and 1.20 ×).
 - Recommendation: (a). The gate bounds what the shuttle export adds to the views it must write; the checklist run is the sign-off change's cost and its own requirement covers it. (c) would weaken a target that the measurements show is reachable once the hash is fast, and recording a baseline now would replace the ratio with today's numbers.
 - Implemented: (a) (`bench/shuttle/shuttle_bench.py` `SIGNOFF_TOGGLE`; `shuttle_gate.py` fails a workload with no instruction count; `hefesto-performance` "Shuttle export throughput" says the stub sign-off port). In this round: the layout hashed once (the sign-off request reuses the manifest hash), package files read in one read, the validation scan reads 1 MiB blocks (tile: 746 M to 724 M; hash workload 88 to 72 instructions per byte).
-- Resolution: approved 2026-12-17 with (a): the requirement text and scenario "Tile export against the views" of `hefesto-performance` name the stub sign-off port; tests `bench/shuttle/tests/test_shuttle_bench.py` "test_signoff_toggle_keeps_collection_on" and "test_views_counted_as_nothing_fails". Both modes (the bench measures the default mode; magic-compat does not change the export path).
+- Resolution: approved 2026-12-18 with (a): the requirement text and scenario "Tile export against the views" of `hefesto-performance` name the stub sign-off port; tests `bench/shuttle/tests/test_shuttle_bench.py` "test_signoff_toggle_keeps_collection_on" and "test_views_counted_as_nothing_fails". Both modes (the bench measures the default mode; magic-compat does not change the export path).

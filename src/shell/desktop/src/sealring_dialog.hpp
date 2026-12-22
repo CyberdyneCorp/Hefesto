@@ -21,7 +21,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -54,12 +53,6 @@ class SealRingDialog {
   [[nodiscard]] const ui::Window* window() const noexcept { return window_.get(); }
 
  private:
-  struct Preview {
-    std::mutex mutex;
-    std::optional<tapeout::sealring::RingGeometry> geometry;  // the last finished preview
-    std::uint64_t done = 0;                                    // the edit it belongs to
-  };
-
   void build();
   void add_recipe_row(ui::Box& column);
   void add_size_rows(ui::Box& column);
@@ -80,7 +73,7 @@ class SealRingDialog {
   Run run_;
   std::unique_ptr<ui::Window> window_;
   std::optional<SealRingDialogModel> model_;
-  std::shared_ptr<Preview> preview_ = std::make_shared<Preview>();
+  std::shared_ptr<SealRingPreviewSlot> preview_ = std::make_shared<SealRingPreviewSlot>();
   std::optional<tapeout::sealring::RingGeometry> shown_;  // the geometry the canvas draws
   bool stale_ = false;            // the fields changed since `shown_`
   bool confirm_replace_ = false;  // Generate asked "Replace?"

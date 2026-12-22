@@ -140,11 +140,15 @@ class Document {
 /// error (TAPEOUT-SHUTTLE-201..212), with its 1-based source line.
 [[nodiscard]] diag::Outcome<Document> parse(std::string_view text, const Limits& limits = {});
 
-/// The scalar a text value is stored as (`shuttle metadata set`, the
-/// wizard; Q-TAPEOUT-334): a string when the existing value is quoted;
-/// otherwise `true`/`false` as a boolean and a decimal integer (optional
-/// `-`, at most 18 digits) as an integer, written plain, so that PyYAML
-/// reads them as tt-support-tools expects; anything else a string.
+/// The scalar a text value is stored as (`shuttle metadata set`, `shuttle
+/// export -set`, the wizard; Q-TAPEOUT-334): the existing value's type is
+/// kept. Replacing a plain boolean (or a new key, or a null), `true`/`false`
+/// is a boolean; replacing a plain integer (or a new key, or a null), a
+/// decimal integer written as its value prints (optional `-`, at most 18
+/// digits, no leading zero) is an integer; both are written plain, so that
+/// PyYAML reads them as tt-support-tools expects. Anything else, and every
+/// value replacing a quoted or plain string, is a string ("007" stays
+/// "007").
 [[nodiscard]] Scalar typed_scalar(const Node* existing, std::string_view text);
 
 /// The document's text: the source unchanged when nothing was edited;

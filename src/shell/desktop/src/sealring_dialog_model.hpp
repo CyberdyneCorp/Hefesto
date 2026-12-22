@@ -27,7 +27,9 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -66,6 +68,21 @@ struct SealRingPreviewJob {
 
   /// recipe::preview with this job's token (cancelled() once edited).
   [[nodiscard]] diag::Outcome<sealring::RingGeometry> run() const;
+};
+
+/// The finished preview handed from the worker to the UI thread. offer()
+/// keeps a result only when it is for an edit at least as new as the one it
+/// holds, so a late result of an older edit never replaces a newer one;
+/// take() hands it over once it is for `current`, the newest edit.
+class SealRingPreviewSlot {
+ public:
+  void offer(std::uint64_t edit, sealring::RingGeometry geometry);
+  [[nodiscard]] std::optional<sealring::RingGeometry> take(std::uint64_t current);
+
+ private:
+  std::mutex mutex_;
+  std::optional<sealring::RingGeometry> geometry_;
+  std::uint64_t done_ = 0;  // the edit `geometry_` belongs to
 };
 
 class SealRingDialogModel {

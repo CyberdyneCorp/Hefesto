@@ -22,6 +22,7 @@
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/platform/storage.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/tapeout/shuttle/codes.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
 #include "hefesto/tapeout/signoff/run/order.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
@@ -244,13 +245,6 @@ std::filesystem::path pdk_root_of(const platform::PlatformServices* services, co
   return magic.parent_path().parent_path().parent_path();
 }
 
-std::filesystem::path report_base(const SignoffRequest& request) {
-  if (!request.report_base.empty()) {
-    return request.report_base;
-  }
-  return std::filesystem::temp_directory_path() / "hefesto-shuttle-signoff";
-}
-
 }  // namespace
 
 std::string checklist_item_id(const CheckItem& check) {
@@ -291,6 +285,10 @@ so::ChecklistProfile to_checklist_profile(const ProgramProfile& profile) {
 ChecklistSignoffPort::ChecklistSignoffPort(ChecklistPortOptions options) : options_(std::move(options)) {}
 
 diag::Outcome<SignoffSummary> ChecklistSignoffPort::run(const SignoffRequest& request, const CancelToken& cancel) {
+  if (request.report_base.empty()) {
+    // No shared fallback folder (a fixed /tmp path another user could own).
+    return diag::make(codes::kSignoffUnavailable, "sign-off: no report folder was given for the checklist run");
+  }
   platform::LocalFileSystem files;
   platform::SystemClock clock;
   so::RunRequest run_request;
@@ -298,7 +296,7 @@ diag::Outcome<SignoffSummary> ChecklistSignoffPort::run(const SignoffRequest& re
   run_request.profile = to_checklist_profile(request.profile);
   run_request.pdk = pdk_pin(request);
   run_request.pdk_root = pdk_root_of(options_.services, run_request.pdk.variant, options_.pdk_root);
-  run_request.out_base = report_base(request);
+  run_request.out_base = request.report_base;
   so::RunContext context{files, clock};
   std::optional<platform::PlatformServices> services;
   if (options_.services != nullptr) {

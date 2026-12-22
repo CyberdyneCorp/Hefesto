@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -41,6 +42,15 @@ struct Tile {
 /// script's int(ceil(width / step)); 0 for an empty extent or a tile size
 /// below 1. Pure.
 [[nodiscard]] std::uint64_t tile_axis_count(db::Coord width, db::Coord tile) noexcept;
+
+/// The most private sessions one tiled run starts: each holds the whole
+/// layout (Q-TAPEOUT-316).
+inline constexpr unsigned kMaxFillWorkers = 8;
+
+/// The worker sessions of a run of `tiles` tiles asked for `threads`
+/// (0 = `hardware`, the hardware concurrency): at least 1, at most
+/// kMaxFillWorkers and at most the tile count. Pure.
+[[nodiscard]] unsigned fill_worker_count(unsigned threads, std::size_t tiles, unsigned hardware) noexcept;
 
 /// The tiles of `extent` in the reference order (y outer, x inner). With
 /// Clamp::reference the high edge is clamped to the extent's width and

@@ -52,6 +52,28 @@ diag::Outcome<sr::RingGeometry> SealRingPreviewJob::run() const {
   return sr::preview(recipe, request, sr::CancelToken{cancel.get()});
 }
 
+void SealRingPreviewSlot::offer(std::uint64_t edit, sr::RingGeometry geometry) {
+  const std::lock_guard lock{mutex_};
+  if (edit < done_) {
+    return;  // a newer edit's preview already finished
+  }
+  geometry_ = std::move(geometry);
+  done_ = edit;
+}
+
+std::optional<sr::RingGeometry> SealRingPreviewSlot::take(std::uint64_t current) {
+  const std::lock_guard lock{mutex_};
+  if (done_ != current) {
+    if (done_ < current) {
+      geometry_.reset();  // an older edit's: the current one may still finish
+    }
+    return std::nullopt;
+  }
+  std::optional<sr::RingGeometry> out = std::move(geometry_);
+  geometry_.reset();
+  return out;
+}
+
 SealRingDialogModel::SealRingDialogModel(SealRingDialogInput input)
     : input_{std::move(input)}, folder_{input_.folder}, preview_cancel_{std::make_shared<std::atomic<bool>>(false)} {
   if (boundary_available()) {

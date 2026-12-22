@@ -123,6 +123,12 @@ MAG_MASKS = ("mag-timestamp",)
 # preamble rule no longer strips it: the mask names neither script.
 SCRIPT_LINE_MASK = 'regex:Loading "input/(?:commands|hefesto)\\.tcl" from command line\\.'
 CONSOLE_MASKS = ("magic-stamp-note", "magic-tech-sections", SCRIPT_LINE_MASK)
+# Q-TAPEOUT-303: TAPEOUT-SEAL-18's Magic reads the reference ring with `gds read` and prints the read's lines
+# (the Calma undo warning, the library lines, one `Reading` line per structure) right after the masked script
+# line; Hefesto generates its ring and prints none. The mask matches that block, or nothing, at the same place
+# in both outputs, so only those lines are absorbed and the DRC lines stay compared (no stdout deviation).
+GDS_READ_MASK = (r"regex:(?<=<masked>\n)(?:Warning: Calma reading is not undoable!  I hope that's OK\.\n"
+                 r'(?:Library [^\n]*\n)*(?:Reading "[^"\n]*"\.\n)*)?')
 
 KL_SETS_STAGED = {"gf180mcu-sealring", "ihp-sealring"} <= set(PDK_SETS)
 BLOCKED_SETS = ("goldenlib/external.py PDK_SETS does not list the gf180mcu-sealring and ihp-sealring data sets "
@@ -193,9 +199,9 @@ def sky_ring_outputs(directory: str) -> list[Output]:
             mag_output(f"{directory}/seal_ring_corner_abstract.mag")]
 
 
-def console_outputs() -> list[Output]:
-    return [Output("stdout.txt", "stdout", "drc-console", CONSOLE_MASKS),
-            Output("stderr.txt", "stderr", "drc-console", CONSOLE_MASKS)]
+def console_outputs(masks: tuple[str, ...] = CONSOLE_MASKS) -> list[Output]:
+    return [Output("stdout.txt", "stdout", "drc-console", masks),
+            Output("stderr.txt", "stderr", "drc-console", masks)]
 
 
 def shell(case_id: str, purpose: str, body: list[str]) -> str:
@@ -845,7 +851,7 @@ def seal_09() -> SealCase:
 def drc_case(number: int, *, description: str, reference_head: list[str], rc: str, hefesto_args: list[str],
              ring: str, generate: str, chip: tuple[str, str], offset: str, external: list[dict],
              env: dict, notes: list[str], blocked_by: list[str], inventory: tuple[str, str, str],
-             extra_files: dict | None = None) -> SealCase:
+             extra_files: dict | None = None, masks: tuple[str, ...] = CONSOLE_MASKS) -> SealCase:
     """A sealed test chip, Magic's DRC of it (stdout compared with drc-console): the reference seals with the
     reference ring, Hefesto with its own (`sealring generate`), then both run input/drc.tcl."""
     case_id = f"TAPEOUT-SEAL-{number:02d}"
@@ -856,7 +862,7 @@ def drc_case(number: int, *, description: str, reference_head: list[str], rc: st
              "commands.tcl": tcl(case_id, "the reference ring, then drc.tcl", reference),
              "hefesto.tcl": tcl(case_id, "Hefesto's ring, then drc.tcl", hef),
              "chip.tcl": chip_tcl(case_id, *chip), "drc.tcl": drc_tcl(case_id, offset), **(extra_files or {})}
-    return SealCase(number, [R_DRC], description, SH, hefesto_args, console_outputs(), files=files,
+    return SealCase(number, [R_DRC], description, SH, hefesto_args, console_outputs(masks), files=files,
                     external=external, env=env, notes=notes, capture_blocked=blocked_by, inventory=inventory)
 
 
@@ -893,9 +899,10 @@ def seal_18() -> SealCase:
         reference_head=[gf_ring_command("ring.gds", "252x252", "input/ring_top.gds")], rc=GF_RC,
         hefesto_args=GF_HEFESTO, ring="sealring", generate="sealring generate gf180mcuD 252 252 -outer -dir .",
         chip=("200", "200"), offset="26", external=[GF_EXTERNAL, *kl_externals(GF_KL_EXTERNAL)], env=dict(GF_ENV),
-        blocked_by=blocked(BLOCKED_SETS),
+        blocked_by=blocked(BLOCKED_SETS), masks=(*CONSOLE_MASKS, GDS_READ_MASK),
         notes=["The reference ring (cell `sealring` in ring_top, written by the pinned script) is read into Magic "
-               "with `gds read ring.gds` (commands.tcl); the chip sits at the wafer.space offset, 26 um."],
+               "with `gds read ring.gds` (commands.tcl); the chip sits at the wafer.space offset, 26 um. "
+               "GDS_READ_MASK absorbs only the read's lines (Q-TAPEOUT-303)."],
         inventory=("G: Magic DRC of a 200 x 200 um chip sealed by the reference ring (252 x 252 um die)",
                    "`drc-console`", f"{R_DRC} (Q-TAPEOUT-43)"),
         extra_files={"gf180_sealring.py": GF_SEALRING_PY, "ring_top.gds": empty_top_gds("ring_top"),

@@ -203,3 +203,26 @@ TEST_CASE("Tapeout > Seal Ring… creates the Tapeout menu once", "[cap:tapeout-
   CHECK(view.menus.size() == 3);
   CHECK(view.menus[1].items.size() == 2);
 }
+
+// Regression (review of round 3): a preview of an older edit that finished
+// after the current edit's overwrote it, and sync() then dropped it, so the
+// current preview never showed until the next edit.
+TEST_CASE("a late preview of an older edit never replaces the current one",
+          "[cap:tapeout-seal-ring][req:Seal Ring dialog]") {
+  shell::SealRingPreviewSlot slot;
+  sr::RingGeometry current;
+  current.outer = hefesto::db::Rect{0, 0, 200, 200};
+  sr::RingGeometry older;
+  older.outer = hefesto::db::Rect{0, 0, 100, 100};
+  slot.offer(2, current);
+  slot.offer(1, older);  // finished late
+  const auto taken = slot.take(2);
+  REQUIRE(taken.has_value());
+  CHECK(taken->outer == current.outer);
+  CHECK_FALSE(slot.take(2).has_value());  // handed over once
+  // A result for an older edit is not shown, and dropped.
+  slot.offer(3, older);
+  CHECK_FALSE(slot.take(4).has_value());
+  slot.offer(4, current);
+  CHECK(slot.take(4).has_value());
+}

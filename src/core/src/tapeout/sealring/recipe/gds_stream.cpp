@@ -20,6 +20,7 @@ namespace hefesto::tapeout::sealring {
 namespace {
 
 constexpr std::size_t kChunk = std::size_t{1} << 20;
+constexpr std::size_t kMaxRecord = 65534;  // the 16-bit length field, even
 
 // GDSII record types and data types.
 constexpr std::uint8_t kHeader = 0x00, kBgnlib = 0x01, kLibname = 0x02, kUnits = 0x03, kEndlib = 0x04;
@@ -36,7 +37,17 @@ class StreamWriter {
   StreamWriter(const ByteSink& sink, const CancelToken& cancel) : sink_(sink), cancel_(cancel) {}
 
   void record(std::uint8_t type, std::uint8_t data_type, std::string_view payload) {
+    if (!status_) {
+      return;  // a failed write, a cancel or a record too long: nothing more
+    }
     const std::size_t length = 4 + payload.size();
+    if (length > kMaxRecord) {
+      // The length field is 16 bits: a longer record (a polygon past 8,190
+      // points, a name past 65,530 bytes) would corrupt the stream.
+      status_ = diag::make(codes::kWriteFailed, "a GDS record of " + std::to_string(length) +
+                                                    " bytes exceeds the format's 65534-byte limit");
+      return;
+    }
     append_be(buffer_, static_cast<std::uint16_t>(length));
     buffer_.push_back(static_cast<char>(type));
     buffer_.push_back(static_cast<char>(data_type));

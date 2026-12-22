@@ -191,6 +191,32 @@ TEST_CASE("The session's layout is filled as a saved one", FLOW) {
   CHECK(fill::test::without_dates(output(session)) == fill::test::without_dates(output(file)));
 }
 
+// Regression: `fillgen run <layout>` on a cell open with unsaved edits
+// filled the file on disk but stored the session's digest, so `fillgen
+// status` said current for a fill that ignored the edit (Q-TAPEOUT-317).
+TEST_CASE("An unsaved layout is filled from the session, not its file", FLOW) {
+  const std::vector<std::string> wire{"box values 2200 400 2600 800", "paint metal1"};
+  FillConsole saved;
+  write_chip(saved);
+  saved.script_lines({"load /work/chip"});
+  saved.script_lines(wire);
+  saved.script_lines({"save"});
+  REQUIRE(saved.run("fillgen run /work/chip.mag").ok());
+  FillConsole unsaved;
+  write_chip(unsaved);
+  unsaved.script_lines({"load /work/chip"});
+  unsaved.script_lines(wire);
+  const auto run = unsaved.run("fillgen run /work/chip.mag");
+  INFO(FillConsole::first_error(run));
+  REQUIRE(run.ok());
+  const std::string gds = output(unsaved);
+  CHECK(fill::test::without_dates(gds) == fill::test::without_dates(output(saved)));
+  for (const auto& s : fill::test::gds_shapes(gds)) {
+    CHECK_FALSE(overlaps(s, 22000, 4000, 26000, 8000));  // the unsaved wire (nm)
+  }
+  CHECK(unsaved.run("fillgen status").value.to_string() == "current");
+}
+
 TEST_CASE("Cancelling before apply leaves the layout unchanged",
           "[cap:tapeout-fill-and-density][req:In-process execution on every platform]") {
   FillConsole c;

@@ -186,6 +186,25 @@ TEST_CASE("the checklist adapter reports a failing structural check", PRECHECK_T
   }
 }
 
+// Regression: with no report folder the adapter wrote its run under the
+// fixed, shared /tmp/hefesto-shuttle-signoff; it now refuses the run.
+TEST_CASE("the checklist adapter needs a report folder", PRECHECK_TAGS) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const Scratch s;
+    signoff_test::GdsBuilder b;
+    b.begin("top").rect(68, 20, 0, 0, 1000, 1000).end();
+    write_bytes(s.root / "pkg/top.gds", b.finish());
+    shuttle::ChecklistPortOptions options;
+    options.magic_compat = compat;
+    shuttle::ChecklistSignoffPort port{options};
+    const auto ran = port.run(shuttle::SignoffRequest{s.root / "pkg/top.gds", "", "sky130A", small_profile(), {}},
+                              shuttle::CancelToken{});
+    REQUIRE_FALSE(ran.ok());
+    CHECK(ran.error().code == "TAPEOUT-SHUTTLE-003");
+  }
+}
+
 TEST_CASE("a cancelled export cancels the checklist run", READINESS_TAGS) {
   const Scratch s;
   signoff_test::GdsBuilder b;
@@ -270,7 +289,45 @@ TEST_CASE("Seal ring placed by the session port", ASSEMBLY_TAGS) {
     CHECK(c.editor.cells.find("chip")->uses().empty());  // the user's cell is unchanged
     shuttle::discard_assembly(assembled.value(), c.editor);
     CHECK(c.editor.cells.find("chip_top") == nullptr);
+    // The rings went to the port's own run folder, removed with the port.
+    const std::filesystem::path run = port->run_folder();
+    CHECK(run.parent_path() == std::filesystem::path{"/rings"});
+    CHECK(run.filename().string().rfind("run-", 0) == 0);
+    CHECK(c.fs().exists(run / "chip_top"));
+    request.ports = shuttle::ShuttlePorts{};
+    port.reset();
+    const auto left = c.fs().list("/rings");
+    CHECK((!left.ok() || std::none_of(left.value().begin(), left.value().end(), [&c](const auto& p) {
+             const auto below = c.fs().list(p);
+             return !below.ok() || !below.value().empty();
+           })));
   }
+}
+
+// Regression: every export of a top wrote its rings to the same fixed
+// folder (a shared /tmp path); two ports now never share one.
+TEST_CASE("Two seal-ring ports never share a ring folder", ASSEMBLY_TAGS) {
+  std::vector<std::filesystem::path> folders;
+  for (int run = 0; run < 2; ++run) {
+    sr_test::Console c;
+    make_chip(c, 1000, 1000);
+    hefesto::diag::CollectingSink sink;
+    hefesto::cmd::CommandContext ctx(c.services.view(), c.project, c.script, sink, c.registry, &c.editor);
+    auto port = std::make_shared<shuttle::SealRingSessionPort>(ctx, c.editor, "/rings");
+    shuttle::AssemblyRequest request;
+    request.profile = seal_profile();
+    request.top = "chip_top";
+    request.design_cell = "chip";
+    request.ports = shuttle::ShuttlePorts{nullptr, port, nullptr};
+    auto assembled = shuttle::assemble_top(request, c.editor);
+    INFO((assembled.ok() ? std::string{} : assembled.error().code + ": " + assembled.error().text));
+    REQUIRE(assembled.ok());
+    folders.push_back(port->run_folder());
+    shuttle::discard_assembly(assembled.value(), c.editor);
+  }
+  REQUIRE(folders.size() == 2);
+  CHECK_FALSE(folders[0].empty());
+  CHECK(folders[0] != folders[1]);
 }
 
 TEST_CASE("an existing seal ring passes the step with an available port", ASSEMBLY_TAGS) {

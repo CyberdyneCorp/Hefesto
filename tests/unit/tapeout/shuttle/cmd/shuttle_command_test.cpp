@@ -317,6 +317,31 @@ TEST_CASE("shuttle metadata set keeps booleans and integers plain", COMMAND_TAGS
   }
 }
 
+TEST_CASE("shuttle metadata set keeps a field's type", COMMAND_TAGS) {
+  // Regression (review of round 3): digits replacing a plain string, or
+  // with leading zeros, were written as an integer: "007" became 7 and a
+  // numeric title an int. The existing value's type is kept.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    const Scratch s;
+    std::string yaml = info_yaml("tt_um_x");
+    yaml.insert(yaml.find("  title:"), "  family: counter\n  analog_pins: 0\n  uses_vapwr: false\n");
+    write_file(s.root / "proj/info.yaml", yaml);
+    Session session{compat};
+    const std::string proj = (s.root / "proj").string();
+    const std::string set = "shuttle metadata tinytapeout-sky130A " + proj + " set ";
+    REQUIRE(session.run(set + "project.analog_pins 007").ok());  // a plain integer: no leading zeros
+    REQUIRE(session.run(set + "project.family 42").ok());        // a plain string stays a string
+    REQUIRE(session.run(set + "project.uses_vapwr 1").ok());     // a plain boolean takes no integer
+    REQUIRE(session.run(set + "project.new_count 12").ok());     // a new key: an integer
+    const std::string text = read_file(s.root / "proj/info.yaml");
+    CHECK(text.find("analog_pins: \"007\"") != std::string::npos);
+    CHECK(text.find("family: \"42\"") != std::string::npos);
+    CHECK(text.find("uses_vapwr: \"1\"") != std::string::npos);
+    CHECK(text.find("new_count: 12\n") != std::string::npos);
+  }
+}
+
 TEST_CASE("shuttle argument errors", COMMAND_TAGS) {
   Session session{true};
   for (const std::string line :

@@ -50,7 +50,8 @@ struct SignoffRequest {
   ProgramProfile profile;      // the profile whose `checks` are run, in order
   /// Where the checklist writes its run folder (round 3, additive;
   /// Q-TAPEOUT-331): `<project>/signoff`, or `<folder>.signoff` beside the
-  /// package folder; never inside the package. Empty: the adapter's default.
+  /// package folder; never inside the package. Required by the checklist
+  /// adapter, which has no shared default folder.
   std::filesystem::path report_base;
 };
 

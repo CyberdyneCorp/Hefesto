@@ -180,7 +180,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.regular != '0'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # 180: the captured KLayout seal ring cases (TAPEOUT-SEAL-07, -08, -16, m13 round 3) took the verify
+    # step from about 11 to 74 minutes (run 50922258111); capture.py prints each case's time.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
