@@ -1,0 +1,55 @@
+{
+  "comment": "sim-bench baseline on the GitHub-hosted Linux runner (ubuntu-24.04), Performance workflow run 50971058179, job 157358702331 (sim-bench artifact report.json), bench/sim/sim_bench.py --workers 3 on main at abd98aa4d; committed 2026-12-22 by the M9 round-11 HOUSEKEEPING workstream (task 19.2). Overheads are the median of 3 runs for inv and rc1000 and the min of 2 for the long sweep (its analysis time is skipped for long workloads); the sweep and mc decks save v(n500) only (R10-PERF-3). Storage compares `sim runset run -keep measured` with `-keep all`.",
+  "revision": "abd98aa4d",
+  "host": "linux-runner",
+  "workers": 3,
+  "overhead": {
+    "inv": {
+      "job_s": 0.0561,
+      "ngspice_wall_s": 0.053,
+      "analysis_s": 0.0503,
+      "overhead": 0.0588,
+      "runs": 3,
+      "statistic": "median"
+    },
+    "rc1000": {
+      "job_s": 0.7975,
+      "ngspice_wall_s": 0.7313,
+      "analysis_s": 0.7669,
+      "overhead": 0.0905,
+      "runs": 3,
+      "statistic": "median"
+    },
+    "sweep": {
+      "job_s": 731.678,
+      "ngspice_wall_s": 670.1933,
+      "analysis_s": "skipped (long workload)",
+      "overhead": 0.0917,
+      "runs": 2,
+      "statistic": "min"
+    }
+  },
+  "scaling": {
+    "1": {
+      "s": 727.5963,
+      "speedup": 1.0,
+      "required": 0.6
+    },
+    "2": {
+      "s": 354.1224,
+      "speedup": 2.0546,
+      "required": 1.2
+    },
+    "3": {
+      "s": 258.6891,
+      "speedup": 2.8126,
+      "required": 1.8
+    }
+  },
+  "storage": {
+    "all_bytes": 206560092,
+    "measured_bytes": 126319314,
+    "ratio": 0.6115
+  },
+  "elapsed_s": 5603.8
+}
