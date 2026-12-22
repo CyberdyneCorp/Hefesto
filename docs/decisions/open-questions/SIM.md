@@ -402,3 +402,11 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 ### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks (Q-SIM-28)
 - Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and measurements in `docs/decisions/m9-decision-table.md` "Round 10".
 - Resolution: (A): the 1 000-point sweep and the Monte Carlo deck of `sim-bench` save only `v(n500)` in Hefesto and in ngspice; `rc1000` keeps every node. The host's in-memory retention of every point (`-keep none` included) is an open item for SIMADV.
+
+### R11-DEC-1: the iPadOS-only `simulation-engine-embedding` requirements deferred to M14
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and tests in `docs/decisions/m9-decision-table.md` "Round 11".
+- Resolution: (A): "In-process execution on iPadOS" and "No runtime loading of executable code on iPadOS" are deferred to M14 in `scripts/check_requirement_coverage.py`; the four other native requirements are covered by `tests/unit/platform/worker_host_ngspice_native_test.cpp`. No behaviour change; both compat modes.
+
+### R11-DEC-2: `sim opt` answers `SIM-CMD-016` until M11; `CORE-NOTIMPL-009` retired
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation). Question and options in `docs/decisions/m9-decision-table.md` "Round 11".
+- Resolution: (B): every `sim opt` call fails with `SIM-CMD-016` `sim opt: not available before M11 (simulation-optimization-hooks)` in both compat modes; `CORE-NOTIMPL-009` is retired ("Retired in M9, never reused"), and `lvs::not_implemented`, `sim::not_implemented` and `kM9NotImplemented` are removed. Spec: `simulation-command` "Subcommand table", scenario "Optimisation options before M11".

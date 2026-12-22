@@ -756,3 +756,9 @@ Behaviours no Q-row covered, raised by the waveforms workstream of M9 round 10 a
 ### R10-SCHEM-1, R10-SCHEM-2: `xschem simulate` and `xschem raw` with xschem-compat ON
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 10 recorded at integration".
 - Resolution: (A) for both. R10-SCHEM-1: with ON, `xschem simulate` without a callback loads nothing and returns empty, as with one, and prints `Simulation started: execution ID: <n>` on stdout (n from 0 per interpreter). R10-SCHEM-2: with ON every `xschem raw` query but `loaded` raises `No raw file loaded` when nothing is loaded, and `raw_read` of an unparsable file (or one without the asked plot type) returns 0 silently. OFF unchanged for both. Tests per mode in `tests/unit/schem/sim/simulate_test.cpp`.
+
+## Round 11 rows (M9 exit housekeeping, 2026-12-22)
+
+### R11-DEC-3: `schematic export pdf|png` keeps `CORE-NOTIMPL-007`
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation). Question and options in `docs/decisions/m9-decision-table.md` "Round 11".
+- Resolution: (A): `schematic export pdf|png` keeps answering `CORE-NOTIMPL-007` with `not implemented yet: schematic export <pdf|png> (after M8)` in both modes, as implemented and tested since M8; the `schematic-command` row `export` no longer says the code moves to the retired `CORE-NOTIMPL-009`. SR9-9 and Q-SCHEM-77 keep their resolutions as records of their time.
