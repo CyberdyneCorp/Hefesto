@@ -572,6 +572,8 @@ jobs:
         shell: bash
         run: |
           export PATH="${LLVM_BIN}:$PATH"
+          # OpenVAF's build scripts compile with clang flags: not the job's CC (gcc-14 on Linux).
+          export CC="${LLVM_BIN}/clang" CXX="${LLVM_BIN}/clang++"
           git init -q "$RUNNER_TEMP/openvaf"
           cd "$RUNNER_TEMP/openvaf"
           git fetch -q --depth 1 "$OPENVAF_REPO" "$OPENVAF_COMMIT"
@@ -584,6 +586,7 @@ jobs:
         if: steps.osdi-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
+          export CC="${LLVM_BIN}/clang" CXX="${LLVM_BIN}/clang++"
           .cache/openvaf/bin/openvaf-r --version | head -n 1
           git init -q "$RUNNER_TEMP/ihp"
           (cd "$RUNNER_TEMP/ihp" && git remote add origin "$IHP_REPO" && git config core.sparseCheckout true \
