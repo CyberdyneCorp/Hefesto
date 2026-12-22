@@ -78,6 +78,12 @@ class FileSystem {
   /// create_directories(), exclusive only without concurrent writers;
   /// LocalFileSystem creates the last component with one mkdir.
   [[nodiscard]] virtual diag::Outcome<bool> create_directory_new(const Path& directory);
+  /// Creates a new folder `<parent>/<prefix><random>` (making `parent` as
+  /// needed) that no other caller or user made before, and returns its path.
+  /// LocalFileSystem uses mkdtemp(3): one exclusive mkdir with mode 0700, so
+  /// only the current user can open it. The default draws random names and
+  /// claims one with create_directory_new().
+  [[nodiscard]] virtual diag::Outcome<Path> create_private_directory(const Path& parent, std::string_view prefix);
   /// Renames, replacing `to` if it exists.
   [[nodiscard]] virtual diag::Status rename(const Path& from, const Path& to) = 0;
   /// Removes a file; removing a missing file succeeds.
@@ -112,6 +118,7 @@ class LocalFileSystem final : public FileSystem {
   diag::Outcome<std::vector<Path>> list(const Path& directory) override;
   diag::Status create_directories(const Path& directory) override;
   diag::Outcome<bool> create_directory_new(const Path& directory) override;
+  diag::Outcome<Path> create_private_directory(const Path& parent, std::string_view prefix) override;
   diag::Status rename(const Path& from, const Path& to) override;
   diag::Status remove(const Path& path) override;
   std::optional<std::filesystem::file_time_type> modified_time(const Path& path) override;

@@ -29,6 +29,7 @@
 #include "../../signoff/structure/structure_fixture.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/db/cell.hpp"
+#include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/sealring/place/place.hpp"
 #include "hefesto/tapeout/shuttle/package/views/assemble.hpp"
 #include "hefesto/tapeout/shuttle/ports/sealring_adapter.hpp"
@@ -202,6 +203,37 @@ TEST_CASE("the checklist adapter needs a report folder", PRECHECK_TAGS) {
                               shuttle::CancelToken{});
     REQUIRE_FALSE(ran.ok());
     CHECK(ran.error().code == "TAPEOUT-SHUTTLE-003");
+  }
+}
+
+// Regression: the adapter ran the checklist on a fresh local file system,
+// so a session whose files are sandboxed, redirected or in memory had its
+// package read, and its report written, outside that file system.
+TEST_CASE("the checklist adapter runs on the session's file system", PRECHECK_TAGS) {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, true, true}};
+    const hefesto::platform::PlatformServices view = services.view();
+    signoff_test::GdsBuilder b;
+    b.begin("top").rect(68, 20, 0, 0, 1000, 1000).end();
+    const signoff_test::Bytes bytes = b.finish();
+    const std::string gds(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(*-reinterpret-cast)
+                          bytes.size());
+    const fs::path base = "/hefesto-memory-only/proj";
+    REQUIRE(view.files.write_atomic(base / "pkg/gds/top.gds", gds).ok());
+    shuttle::ChecklistPortOptions options;
+    options.services = &view;
+    options.magic_compat = compat;
+    shuttle::ChecklistSignoffPort port{options};
+    const auto ran = port.run(
+        shuttle::SignoffRequest{base / "pkg/gds/top.gds", "", "sky130A", small_profile(), base / "signoff"},
+        shuttle::CancelToken{});
+    INFO((ran.ok() ? std::string{} : ran.error().code + ": " + ran.error().text));
+    REQUIRE(ran.ok());
+    CHECK(item(ran.value(), "topcell-check").result == shuttle::CheckResult::pass);
+    CHECK(ran.value().report_folder.parent_path() == base / "signoff");
+    CHECK(view.files.exists(ran.value().report_folder));
+    CHECK_FALSE(fs::exists(base));  // nothing on the local disk
   }
 }
 

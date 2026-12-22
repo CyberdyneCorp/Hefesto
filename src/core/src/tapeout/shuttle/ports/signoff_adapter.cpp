@@ -289,7 +289,11 @@ diag::Outcome<SignoffSummary> ChecklistSignoffPort::run(const SignoffRequest& re
     // No shared fallback folder (a fixed /tmp path another user could own).
     return diag::make(codes::kSignoffUnavailable, "sign-off: no report folder was given for the checklist run");
   }
-  platform::LocalFileSystem files;
+  // The session's file system (a sandboxed or redirected one stays in
+  // force for the run's reads and its report folder); the local disk only
+  // without a session (the CLI's default_ports()).
+  platform::LocalFileSystem local;
+  platform::FileSystem& files = options_.services != nullptr ? options_.services->files : local;
   platform::SystemClock clock;
   so::RunRequest run_request;
   run_request.input = request.gds;
@@ -298,13 +302,7 @@ diag::Outcome<SignoffSummary> ChecklistSignoffPort::run(const SignoffRequest& re
   run_request.pdk_root = pdk_root_of(options_.services, run_request.pdk.variant, options_.pdk_root);
   run_request.out_base = request.report_base;
   so::RunContext context{files, clock};
-  std::optional<platform::PlatformServices> services;
-  if (options_.services != nullptr) {
-    const platform::PlatformServices& s = *options_.services;
-    services.emplace(platform::PlatformServices{files, s.pdks, s.autosave, s.clock, s.logger, s.tasks, s.processes,
-                                                s.workers});
-    context.services = &*services;
-  }
+  context.services = options_.services;
   context.magic_compat = options_.magic_compat;
   context.hefesto_version = std::string{version()};
   context.tool_runner = so::signoff_host().tool_runner;

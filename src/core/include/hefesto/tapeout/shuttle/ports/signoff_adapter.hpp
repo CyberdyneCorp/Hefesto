@@ -54,8 +54,9 @@ namespace hefesto::tapeout::shuttle {
 
 struct ChecklistPortOptions {
   /// The session's services, for the items that open a sign-off session
-  /// (Magic DRC, antenna, LVS); nullptr: those items are `not-run`. Their
-  /// file system is replaced by the local one for the run.
+  /// (Magic DRC, antenna, LVS); nullptr: those items are `not-run`. The run
+  /// reads the package and writes its report folder through their file
+  /// system; without services, through the local one.
   const platform::PlatformServices* services = nullptr;
   /// The root of the pinned PDK (`<root>/<variant>/libs.tech/...`); empty:
   /// the items that need PDK files are `not-run`.

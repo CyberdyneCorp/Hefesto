@@ -43,9 +43,10 @@ class SealRingSessionPort final : public SealRingPort {
  public:
   /// `ctx` and `editor` are the running command's; the port lives no longer
   /// than that command. The generated ring files go to a folder of this
-  /// port's own, `<ring_root>/run-<random>`, made with one mkdir on the
-  /// first place() (never one another export or user made) and removed
-  /// with its files when the port is destroyed.
+  /// port's own, `<ring_root>/run-<random>`, made on the first place() by
+  /// FileSystem::create_private_directory (mkdtemp, mode 0700, on the local
+  /// disk: never one another export or user made) and removed with its
+  /// files when the port is destroyed.
   SealRingSessionPort(cmd::CommandContext& ctx, editor::EditorState& editor, std::filesystem::path ring_root);
   ~SealRingSessionPort() override;
   SealRingSessionPort(const SealRingSessionPort&) = delete;

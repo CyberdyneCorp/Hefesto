@@ -174,3 +174,32 @@ TEST_CASE("a ranged read copies the bytes from an offset, fewer at the end and n
   REQUIRE_FALSE(folder.ok());
   CHECK(folder.error().code == codes::kPlatformRead);
 }
+
+// Shuttle export review (m13 round 3): the seal-ring files went to a fixed
+// /tmp folder that every export and user shared. A private folder is a new
+// one per call, mode 0700 on the local disk.
+TEST_CASE("a private folder is new per call and only its owner opens it", FS_TAGS) {
+  ScratchDir dir;
+  platform::LocalFileSystem local;
+  const auto first = local.create_private_directory(dir.path() / "cache", "run-");
+  const auto second = local.create_private_directory(dir.path() / "cache", "run-");
+  REQUIRE(first.ok());
+  REQUIRE(second.ok());
+  CHECK(first.value() != second.value());
+  CHECK(first.value().parent_path() == dir.path() / "cache");
+  CHECK(first.value().filename().string().rfind("run-", 0) == 0);
+  CHECK(fs::is_directory(first.value()));
+  const fs::perms perms = fs::status(first.value()).permissions();
+  CHECK((perms & fs::perms::all) == fs::perms::owner_all);
+}
+
+TEST_CASE("the default private folder claims a new name through create_directory_new", FS_TAGS) {
+  platform::MemoryFileSystem memory;
+  const auto first = memory.create_private_directory("/cache", "run-");
+  const auto second = memory.create_private_directory("/cache", "run-");
+  REQUIRE(first.ok());
+  REQUIRE(second.ok());
+  CHECK(first.value() != second.value());
+  CHECK(memory.exists(first.value()));
+  CHECK(first.value().filename().string().rfind("run-", 0) == 0);
+}

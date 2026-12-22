@@ -13,8 +13,6 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
-#include <random>
-#include <string_view>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,19 +36,6 @@ namespace hefesto::tapeout::shuttle {
 namespace sr = tapeout::sealring;
 
 namespace {
-
-/// `run-<16 hex digits>`: one export's ring folder name.
-std::string run_name(std::random_device& random) {
-  constexpr std::string_view kHex = "0123456789abcdef";
-  std::string name = "run-";
-  for (int i = 0; i < 4; ++i) {
-    const std::uint32_t word = random();
-    for (int shift = 0; shift < 16; shift += 4) {
-      name += kHex[(word >> static_cast<unsigned>(shift)) & 0xFU];
-    }
-  }
-  return name;
-}
 
 /// Removes `dir` and everything below it through `files` (best effort).
 void remove_tree(platform::FileSystem& files, const std::filesystem::path& dir) {
@@ -234,22 +219,15 @@ diag::Status SealRingSessionPort::make_run_folder() {
   if (!run_dir_.empty()) {
     return diag::Done{};
   }
-  platform::FileSystem& files = ctx_.services().files;
-  std::random_device random;
-  constexpr int kAttempts = 8;
-  for (int attempt = 0; attempt < kAttempts; ++attempt) {
-    const std::filesystem::path candidate = ring_root_ / run_name(random);
-    diag::Outcome<bool> made = files.create_directory_new(candidate);
-    if (!made.ok()) {
-      return made.error();
-    }
-    if (made.value()) {
-      run_dir_ = candidate;
-      return diag::Done{};
-    }
+  // mkdtemp on the local disk: a new folder only this user can open.
+  diag::Outcome<platform::Path> made = ctx_.services().files.create_private_directory(ring_root_, "run-");
+  if (!made.ok()) {
+    return diag::make(codes::kSealRingUnavailable,
+                      "seal ring: no private ring folder could be made under " + ring_root_.string() + ": " +
+                          made.error().text);
   }
-  return diag::make(codes::kSealRingUnavailable,
-                    "seal ring: no new ring folder could be made under " + ring_root_.string());
+  run_dir_ = made.value();
+  return diag::Done{};
 }
 
 bool SealRingSessionPort::available() const {

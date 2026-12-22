@@ -6,6 +6,10 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#if !defined(_WIN32)
+#include <stdlib.h>  // mkdtemp (glibc)
+#include <unistd.h>  // mkdtemp (macOS)
+#endif
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -180,6 +184,25 @@ diag::Outcome<bool> FileSystem::create_directory_new(const Path& directory) {
   return true;
 }
 
+diag::Outcome<Path> FileSystem::create_private_directory(const Path& parent, std::string_view prefix) {
+  std::random_device random;
+  constexpr int kAttempts = 16;
+  for (int attempt = 0; attempt < kAttempts; ++attempt) {
+    const auto bits = (static_cast<unsigned long long>(random()) << 32U) ^ random();
+    char suffix[17];
+    std::snprintf(suffix, sizeof suffix, "%016llx", bits);
+    Path candidate = parent / (std::string{prefix} + suffix);
+    auto made = create_directory_new(candidate);
+    if (!made.ok()) {
+      return made.error();
+    }
+    if (made.value()) {
+      return candidate;
+    }
+  }
+  return io_error(codes::kPlatformDirectory, "cannot create a new folder in", parent);
+}
+
 diag::Outcome<std::size_t> LocalFileSystem::read_range(const Path& path, std::uint64_t offset,
                                                        std::span<std::byte> out) {
   std::ifstream in;
@@ -328,6 +351,24 @@ diag::Outcome<bool> LocalFileSystem::create_directory_new(const Path& directory)
     return io_error(codes::kPlatformDirectory, "cannot create directory", directory, ec);
   }
   return made;
+}
+
+diag::Outcome<Path> LocalFileSystem::create_private_directory(const Path& parent, std::string_view prefix) {
+#if defined(_WIN32)
+  return FileSystem::create_private_directory(parent, prefix);
+#else
+  std::error_code ec;
+  fs::create_directories(parent, ec);
+  if (ec) {
+    return io_error(codes::kPlatformDirectory, "cannot create directory", parent, ec);
+  }
+  std::string name = (parent / (std::string{prefix} + "XXXXXX")).string();
+  if (::mkdtemp(name.data()) == nullptr) {  // one mkdir, mode 0700
+    return io_error(codes::kPlatformDirectory, "cannot create a private folder in", parent,
+                    std::error_code{errno, std::generic_category()});
+  }
+  return Path{name};
+#endif
 }
 
 diag::Status LocalFileSystem::rename(const Path& from, const Path& to) {
