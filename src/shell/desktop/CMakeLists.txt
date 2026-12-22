@@ -246,6 +246,15 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/waveform_probe.cpp
   src/waveform_window.cpp)
 
+# M9 R11 (openspec/changes/m9-lvs-simulation task 17.2, VIEWS): the viewer commands
+# (`sim view`, `sim cursor`, `sim probe -selection`), views.json, and the run-set,
+# corner, Monte Carlo and yield views with their card.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/runset_panel.cpp
+  src/runset_view.cpp
+  src/waveform_commands.cpp
+  src/waveform_views.cpp)
+
 # M10 R2 (openspec/changes/m10-digital-flow tasks 4.8, 7.2, 7.3, SHELL): the core
 # adapter of the block service, the block screens and their main-window wiring.
 target_sources(hefesto_shell_desktop PRIVATE
