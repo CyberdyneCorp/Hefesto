@@ -111,13 +111,13 @@ TEST_CASE("Use index: a cell spanning more than INT_MAX bins and rebuilds withou
     Row row;
     const db::Rect everything{-2147483000, -1, 2147483000, 11};
     for (int i = 0; i < 10; ++i) {
-      row.add(-2100000000 + i * 466000000);
+      row.add(static_cast<int>(-2100000000LL + i * 466000000LL));  // int64: 5 * 466000000 > INT_MAX
     }
     (void)row.count(db::Rect{0, 0, 1, 1});  // a partial search bins the uses
     CHECK(row.index.state_for_test().binned);
     CHECK(row.count(everything) == 10);
     for (int i = 0; i < 10; ++i) {
-      row.add(-2000000000 + i * 444000000);
+      row.add(static_cast<int>(-2000000000LL + i * 444000000LL));
     }
     (void)row.count(db::Rect{0, 0, 1, 1});  // the second rebuild doubles the box
     CHECK(row.count(everything) == 20);
