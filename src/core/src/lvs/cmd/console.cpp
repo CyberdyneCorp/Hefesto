@@ -78,6 +78,14 @@ cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::str
   context.session_next_file = &session.next_file;
   context.console_command = true;
   context.reader_sink = &environment.sink;
+  if (session.console_circuits.size() == 2) {
+    const auto first = session.loaded.find(session.console_circuits[0]);
+    const auto second = session.loaded.find(session.console_circuits[1]);
+    if (first != session.loaded.end() && second != session.loaded.end()) {
+      context.first = &first->second;
+      context.second = &second->second;
+    }
+  }
   context.cancel.flag = session.cancel.get();
   SetupState& state = *session.console_setup;
   auto result = run_setup_console_command(context, state, name, args);

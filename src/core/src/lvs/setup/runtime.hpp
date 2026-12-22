@@ -106,6 +106,7 @@ class Runtime {
   [[nodiscard]] bool timed_out() const noexcept { return timed_out_; }
 
  private:
+  [[nodiscard]] diag::Outcome<Resolved> resolve_words(std::string_view reference) const;
   [[nodiscard]] diag::Outcome<Resolved> resolve_one(std::string_view word) const;
   [[nodiscard]] diag::Outcome<Resolved> resolve_pair(std::string_view a, std::string_view b) const;
   [[nodiscard]] diag::Outcome<Target> circuit_top(std::string_view keyword) const;

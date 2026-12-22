@@ -17,10 +17,13 @@
 // Owner: LVSSETUP.
 
 #include <algorithm>
+#include <array>
+#include <optional>
 #include <limits>
 #include <utility>
 
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/lvs/read/codes.hpp"
 #include "hefesto/lvs/read/reader.hpp"
 #include "hefesto/lvs/setup/codes.hpp"
 #include "hefesto/script/tcl/sandbox.hpp"
@@ -84,6 +87,33 @@ std::vector<IgnoredClass> ignored_for(const SetupState& state, int side) {
     }
   }
   return out;
+}
+
+bool spice_suffix(std::string_view file) {
+  constexpr std::array<std::string_view, 7> kSpice{".spice", ".spc", ".sp", ".spi", ".fspc", ".cir", ".ckt"};
+  return std::any_of(kSpice.begin(), kSpice.end(), [file](std::string_view suffix) { return file.ends_with(suffix); });
+}
+
+/// M9 R11: a read at the console's top level that fails to detect or find
+/// its file prints the message and returns -1 as its Tcl error (lvs-netlist-
+/// input "Format selection": the read returns -1; NG-READ-01). The detection
+/// failure prints on stdout, a missing file on stderr; netgen-compat ON
+/// names a missing SPICE file as netgen's SPICE reader does (proposed row
+/// R11-LVS-4).
+std::optional<cmd::CommandResult> console_read_failure(Runtime& runtime, const diag::Diagnostic& error,
+                                                       const std::string& file) {
+  if (!runtime.context().console_command) {
+    return std::nullopt;
+  }
+  if (error.code == read_codes::kUnknownType) {
+    runtime.print(error.text);
+  } else if (error.code == read_codes::kFileNotFound) {
+    const bool netgen_text = runtime.context().netgen_compat && spice_suffix(file);
+    runtime.print_error(netgen_text ? "Error in SPICE file read: No file " + file : error.text);
+  } else {
+    return std::nullopt;
+  }
+  return command_error("-1");
 }
 
 }  // namespace
@@ -205,6 +235,9 @@ cmd::CommandResult read_command(Runtime& runtime, bool library, const Words& wor
   }
   auto number = runtime.read(request.value());
   if (!number) {
+    if (auto failure = console_read_failure(runtime, number.error(), request.value().file)) {
+      return std::move(*failure);
+    }
     return command_error(number.error().text);
   }
   return cmd::CommandResult::success(static_cast<std::int64_t>(number.value()));

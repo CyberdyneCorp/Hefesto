@@ -120,6 +120,13 @@ std::vector<Circuit*> Runtime::circuits() const {
       out.push_back(c);
     }
   }
+  // M9 R11: and the console session's other files, which netgen's global
+  // commands (`property default`, `permute default`, ...) also reach.
+  for (const auto& netlist : netlists_) {
+    if (netlist.session && std::find(out.begin(), out.end(), netlist.circuit) == out.end()) {
+      out.push_back(netlist.circuit);
+    }
+  }
   return out;
 }
 
@@ -168,6 +175,18 @@ const Netlist* Runtime::netlist_by_top_cell(std::string_view name) const {
 }
 
 diag::Outcome<Resolved> Runtime::resolve(std::string_view reference) const {
+  auto resolved = resolve_words(reference);
+  if (!resolved && context_.console_command && context_.netgen_compat) {
+    // netgen's console result of a failed lookup ends with a line end
+    // (NG-SET-03, NG-READ-13; proposed row R11-LVS-5).
+    auto error = resolved.error();
+    error.text += "\n";
+    return error;
+  }
+  return resolved;
+}
+
+diag::Outcome<Resolved> Runtime::resolve_words(std::string_view reference) const {
   auto words = split_list(reference);
   if (!words) {
     return words.error();
@@ -240,7 +259,7 @@ Resolved Runtime::everywhere(std::string_view cell) const {
   // M9 R11: while two circuits are compared, a wildcard names their files
   // only, not the other files of the console's session (NG-PROP-07's second
   // run: `property {* cdev} add` leaves the first run's cdev alone).
-  const bool compared_only = context_.first != nullptr || context_.second != nullptr;
+  const bool compared_only = !context_.console_command && (context_.first != nullptr || context_.second != nullptr);
   for (const auto& netlist : netlists_) {
     if (compared_only && netlist.session) {
       continue;

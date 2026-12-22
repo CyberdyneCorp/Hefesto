@@ -150,7 +150,15 @@ TEST_CASE("Missing setup files: nosetup continues, others end the command", "[ca
   const auto missing = lvs::evaluate_setup(lvs::Source{"/nonexistent/dir/foo.tcl", std::nullopt}, ctx);
   REQUIRE_FALSE(missing.ok());
   CHECK(missing.error().code == codes::kMissingFile);
-  CHECK(missing.error().text == "Error:  Setup file /nonexistent/dir/foo.tcl does not exist.");
+  // M9 R11 (proposed row R11-LVS-3): netgen-compat ON prints the line
+  // between empty lines, as netgen's stderr shows it (NG-SET-02); OFF alone.
+  CHECK(missing.error().text == (ctx.netgen_compat ? "\nError:  Setup file /nonexistent/dir/foo.tcl does not exist.\n"
+                                                   : "Error:  Setup file /nonexistent/dir/foo.tcl does not exist."));
+  ctx.netgen_compat = !ctx.netgen_compat;
+  const auto other = lvs::evaluate_setup(lvs::Source{"/nonexistent/dir/foo.tcl", std::nullopt}, ctx);
+  REQUIRE_FALSE(other.ok());
+  CHECK(other.error().text == (ctx.netgen_compat ? "\nError:  Setup file /nonexistent/dir/foo.tcl does not exist.\n"
+                                                 : "Error:  Setup file /nonexistent/dir/foo.tcl does not exist."));
 }
 
 TEST_CASE("A readable setup file is read and announced", "[cap:lvs-setup-file][req:Setup file evaluation]") {

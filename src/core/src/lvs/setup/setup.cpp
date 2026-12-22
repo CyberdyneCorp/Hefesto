@@ -297,7 +297,10 @@ diag::Outcome<std::optional<std::string>> load(const Source& setup, SetupContext
       runtime.print_error("");
       return std::optional<std::string>{};
     }
-    return diag::make(setup_codes::kMissingFile, "Error:  Setup file " + setup.name + " does not exist.");
+    // netgen-compat ON: netgen prints the line between empty lines on
+    // stderr (NG-SET-02; proposed row R11-LVS-3); OFF the line alone.
+    const std::string text = "Error:  Setup file " + setup.name + " does not exist.";
+    return diag::make(setup_codes::kMissingFile, context.netgen_compat ? "\n" + text + "\n" : text);
   }
   auto bytes = context.files->read_at_most(path, kMaxSetupFileBytes + 1);
   if (!bytes) {

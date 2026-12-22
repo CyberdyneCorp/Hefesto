@@ -330,6 +330,9 @@ void keep_loaded(Session& session, LvsJob& job) {
   if (!session.console || !job.options.netgen_compat) {
     return;
   }
+  // M9 R11: the files of the last compared pair stay `-circuit1` and
+  // `-circuit2` for the console's later commands (NG-SET-14).
+  session.console_circuits = {job.first.source.name, job.second.source.name};
   for (Circuit* side : {&job.first, &job.second}) {
     if (!side->names && !side->source.name.empty()) {
       session.loaded.insert_or_assign(side->source.name, std::move(*side));

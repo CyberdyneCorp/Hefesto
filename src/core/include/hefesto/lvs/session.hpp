@@ -119,6 +119,10 @@ struct Session {
     bool echo = true;
   };
   ConsoleLog console_log;
+  /// M9 R11: with netgen-compat ON, the files (Session::loaded keys) of
+  /// circuit 1 and circuit 2 of the console's last `lvs`, which the later
+  /// top-level commands name as `-circuit1` and `-circuit2`.
+  std::vector<std::string> console_circuits;
 };
 
 }  // namespace hefesto::lvs
