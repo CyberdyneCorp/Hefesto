@@ -11,11 +11,14 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "hefesto/diag/outcome.hpp"
 #include "hefesto/sim/deck/deck.hpp"
 #include "hefesto/sim/engine/job.hpp"
 #include "hefesto/sim/engine/job_manager.hpp"
@@ -23,6 +26,14 @@
 #include "hefesto/sim/runset/runset.hpp"
 
 namespace hefesto::sim {
+
+/// Added in M9 R11 (VIEWS, task 17.2): the waveform viewer a desktop
+/// window attaches (Session::viewer). It answers `sim view <args>`, `sim
+/// cursor <args>` and `sim probe -selection` (`option` is `view`, `cursor`
+/// or `probe`; `args` are the words after the option) with the command's
+/// result words, or an error the command reports as given.
+using ViewerHook =
+    std::function<diag::Outcome<std::vector<std::string>>(std::string_view option, const std::vector<std::string>& args)>;
 
 /// Whether a worker can start (the Simulate button's state, design D23).
 enum class EngineStatus : std::uint8_t { unknown, available, unavailable };
@@ -57,6 +68,11 @@ struct Session {
   /// The subscription changed while a job was active: the engines are
   /// replaced at the next job_manager() call that finds none active.
   bool live_reset_pending = false;
+
+  // SHELL (M9 R11, additive): the desktop's waveform viewer; empty in a
+  // session without one (headless), where the viewer options fail with
+  // `sim <option>: requires a layout or waveform window`.
+  ViewerHook viewer;
 };
 
 }  // namespace hefesto::sim

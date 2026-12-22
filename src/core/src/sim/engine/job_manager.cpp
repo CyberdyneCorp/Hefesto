@@ -94,6 +94,82 @@ diag::Diagnostic first_line(diag::Diagnostic d) {
   return d;
 }
 
+// M9 R11 (VIEWS): the points a running job streams, appended on the
+// engine's thread and moved into JobRecord::live by poll(). `pending` has
+// one entry per vector streamed since the last reset, in first-streamed
+// order, holding the values not yet moved; `kept` counts every value kept
+// per vector since that reset (R10-SHELL-2's cap).
+class LiveBuffer {
+ public:
+  void add(std::string_view vector, double value) {
+    std::lock_guard lock{mutex_};
+    auto it = index_.find(vector);
+    if (it == index_.end()) {
+      it = index_.emplace(std::string{vector}, pending_.size()).first;
+      pending_.push_back(Vector{std::string{vector}, scale_type(vector, pending_.empty()), false, {}, {}});
+      kept_.push_back(0);
+    }
+    if (kept_[it->second] >= kMaxLivePoints) {
+      ++dropped_;
+      return;
+    }
+    ++kept_[it->second];
+    pending_[it->second].real.push_back(value);
+    fresh_ = true;
+  }
+
+  void reset() {
+    std::lock_guard lock{mutex_};
+    index_.clear();
+    pending_.clear();
+    kept_.clear();
+    reset_ = true;
+    fresh_ = true;
+  }
+
+  /// Moves what arrived since the last call into `live`; false when nothing did.
+  bool drain(LivePoints& live) {
+    std::lock_guard lock{mutex_};
+    if (!fresh_) {
+      return false;
+    }
+    if (reset_) {
+      live.vectors.clear();
+      ++live.resets;
+      reset_ = false;
+    }
+    for (std::size_t i = 0; i < pending_.size(); ++i) {
+      if (i == live.vectors.size()) {
+        live.vectors.push_back(Vector{pending_[i].name, pending_[i].type, false, {}, {}});
+      }
+      std::vector<double>& values = live.vectors[i].real;
+      values.insert(values.end(), pending_[i].real.begin(), pending_[i].real.end());
+      pending_[i].real.clear();
+    }
+    live.dropped += dropped_;
+    dropped_ = 0;
+    ++live.serial;
+    fresh_ = false;
+    return true;
+  }
+
+ private:
+  static std::string scale_type(std::string_view name, bool first) {
+    if (first && (name == "time" || name == "frequency")) {
+      return std::string{name};
+    }
+    return {};
+  }
+
+  std::mutex mutex_;
+  std::map<std::string, std::size_t, std::less<>> index_;
+  std::vector<Vector> pending_;
+  std::vector<std::size_t> kept_;
+  std::uint64_t dropped_ = 0;
+  bool reset_ = false;
+  bool fresh_ = false;
+};
+
 }  // namespace
 
 struct JobManager::Impl {
@@ -123,6 +199,8 @@ struct JobManager::Impl {
     /// M9 R3: values streamed through on_data by the job's run (the
     /// callback counts them on the engine's thread).
     std::shared_ptr<std::atomic<std::uint64_t>> streamed;
+    /// M9 R11 (VIEWS): the job's streamed points not yet in JobRecord::live.
+    std::shared_ptr<LiveBuffer> live;
     std::uint64_t over_budget = 0;       // the estimate that passed the budget; 0 = within it
     bool unused = false;                 // M9 R10: a pre-started engine that has run no job yet
   };
@@ -242,6 +320,11 @@ struct JobManager::Impl {
       rec.started = now();
     } else if (state == JobState::completed || state == JobState::failed || state == JobState::cancelled) {
       rec.finished = now();
+      // M9 R11: the final vectors replace the streamed points.
+      if (!rec.live.vectors.empty()) {
+        rec.live.vectors = {};
+        ++rec.live.serial;
+      }
     }
   }
 
@@ -359,6 +442,7 @@ struct JobManager::Impl {
   EngineCallbacks callbacks_for(std::size_t s, std::uint64_t generation) {
     EventQueue* queue_ptr = &events;
     std::shared_ptr<std::atomic<std::uint64_t>> streamed = slots[s].streamed;
+    std::shared_ptr<LiveBuffer> live = slots[s].live;
     EngineCallbacks callbacks;
     callbacks.on_output = [queue_ptr, s, generation](std::string_view line) {
       queue_ptr->post(EngineEvent{s, generation, EngineEvent::Kind::output, std::string{line}, EngineState::idle});
@@ -374,8 +458,10 @@ struct JobManager::Impl {
       event.point = point;
       queue_ptr->post(std::move(event));
     };
-    callbacks.on_data = [queue_ptr, s, generation, streamed](std::string_view vector, double value) {
+    callbacks.on_vectors_reset = [live] { live->reset(); };
+    callbacks.on_data = [queue_ptr, s, generation, streamed, live](std::string_view vector, double value) {
       streamed->fetch_add(1, std::memory_order_relaxed);
+      live->add(vector, value);
       if (vector == "time") {  // the transient scale ("Progress reporting")
         EngineEvent event{s, generation, EngineEvent::Kind::scale, {}, EngineState::idle};
         event.point = value;
@@ -438,6 +524,7 @@ struct JobManager::Impl {
     slot.deferred.clear();
     slot.failed_while_loading = false;
     slot.streamed = std::make_shared<std::atomic<std::uint64_t>>(0);
+    slot.live = std::make_shared<LiveBuffer>();
     slot.over_budget = 0;
     slot.generation = ++generations;  // per job: late events of the last job are dropped
     rec.engine = slot.engine_number;
@@ -803,6 +890,18 @@ struct JobManager::Impl {
     }
   }
 
+  /// M9 R11 (VIEWS): moves each running job's streamed points into its
+  /// record, before the events that may end it. Returns the jobs updated.
+  std::size_t drain_live() {
+    std::size_t updated = 0;
+    for (Slot& slot : slots) {
+      if (slot.job && slot.live && slot.live->drain(records[*slot.job].live)) {
+        ++updated;
+      }
+    }
+    return updated;
+  }
+
   std::size_t apply_events() {
     std::vector<EngineEvent> batch = events.take();
     if (options.on_events_taken) {
@@ -931,7 +1030,8 @@ std::size_t JobManager::poll_for(std::chrono::milliseconds timeout) {
 std::size_t JobManager::poll() {
   std::size_t total = 0;
   for (std::size_t pass = 0; pass < kMaxPollPasses; ++pass) {
-    const std::size_t n = impl_->apply_events() + impl_->check_budgets() + impl_->start_jobs();
+    const std::size_t n =
+        impl_->drain_live() + impl_->apply_events() + impl_->check_budgets() + impl_->start_jobs();
     if (n == 0) {
       break;
     }

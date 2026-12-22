@@ -734,3 +734,18 @@ TEST_CASE("Result vectors while a transient runs: a vector counts against the bu
   CHECK(host.channel_->terminated_);
   CHECK(engine->vectors().error().code == "SIM-ENGINE-013");
 }
+
+// M9 R11 (VIEWS, task 17.2): the worker's vectors_reset reaches the job
+// manager, which voids the job's live points (JobRecord::live).
+TEST_CASE("vectors_reset reaches on_vectors_reset",
+          "[cap:simulation-ui-and-crossprobe][req:Live waveforms during a run]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  std::atomic<int> resets{0};
+  sim::EngineCallbacks callbacks;
+  callbacks.on_vectors_reset = [&resets] { ++resets; };
+  engine->set_callbacks(std::move(callbacks));
+  host.channel_->emit(frames::VectorsReset{});
+  CHECK(resets == 1);
+  CHECK_FALSE(host.channel_->terminated_);
+}
