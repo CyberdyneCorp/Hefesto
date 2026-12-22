@@ -28,7 +28,7 @@ It is **data-compatible with [Magic VLSI](https://github.com/RTimothyEdwards/mag
 What each release still needs (details and task lists in [`docs/roadmap.md`](docs/roadmap.md) and `openspec/changes/`):
 
 - **Desktop Alpha (M4):** signed off 2026-12-05. Left: the App Review inquiry, and the frame-rate runs on the reference M1 Mac and on Linux with a discrete GPU.
-- **Desktop Beta (M9):** live Linux X11/Wayland input and Orca (moved from the Desktop Alpha), the legal review of the ngspice linking, the rest of the SIM/SIMADV golden replay with the engine (46 cases still carry a deviation, 12 of them waiting on a re-capture) and the SCHEM-SIM replay, the rest of netgen's console output (pin tables of unequal pairs, the interactive comparison commands), the flat LVS performance gate, a green scheduled nightly fuzz run, and the outside reviewer and clean-room roster attestation.
+- **Desktop Beta (M9):** live Linux X11/Wayland input and Orca (moved from the Desktop Alpha), the legal review of the ngspice linking, the rest of the SIM/SIMADV golden replay with the engine (38 cases still carry a deviation) and the SCHEM-SIM replay, the rest of netgen's console output (pin tables of unequal pairs, the interactive comparison commands), the flat LVS performance gate, a green scheduled nightly fuzz run, and the outside reviewer and clean-room roster attestation.
 - **M10:**
   - 3D: the IR-drop and EM overlays, which wait for the reliability analyses (not started); the "Detach view" sign-off (the detached window still misses the front on an occasional first press).
   - Plotting and routing: the design sign-off and the Linux manual desktop run, then the archive.
