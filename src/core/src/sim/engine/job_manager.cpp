@@ -94,6 +94,15 @@ diag::Diagnostic first_line(diag::Diagnostic d) {
   return d;
 }
 
+// "Convergence failure": an error-stream line that fails the job. ngspice
+// starts most with `Error`, but a transient that stops on a too-small step
+// prints `doAnalyses: TRAN:  Timestep too small; ...` and then
+// `run simulation(s) aborted`, with no `Error` line (M9 R11, SIM-RES-03).
+bool is_failure_line(std::string_view line) noexcept {
+  return line.starts_with("Error") || line.find("Timestep too small") != std::string_view::npos ||
+         line == "run simulation(s) aborted";
+}
+
 // A module name the engine may be given: letters, digits and `_` (a
 // descriptor from the PDK store could hold anything).
 bool is_module_name(std::string_view name) noexcept {
@@ -105,7 +114,7 @@ bool is_module_name(std::string_view name) noexcept {
 }  // namespace
 
 // M9 R11 (task 20.2; simulation-engine-embedding "OSDI compact models"; row
-// R11-SIM-V1 proposed): the PDK initialisation commands, then, when the
+// R11-SIM-8): the PDK initialisation commands, then, when the
 // descriptor names OSDI modules (sg13g2: the six its `.spiceinit` loads),
 // `set hefesto_osdi_static_only` and `osdi <module>.osdi` for each, which the
 // engine resolves to its built-in module by basename and never to a file. A
@@ -717,7 +726,7 @@ struct JobManager::Impl {
 
   static void append_error_lines(JobRecord& rec, bool only_errors) {
     for (const std::string& line : rec.errors) {
-      if (!only_errors || line.starts_with("Error")) {
+      if (!only_errors || is_failure_line(line)) {
         rec.diagnostics.push_back(diag::make("SIM-ENGINE-032", line));
       }
     }
@@ -829,7 +838,7 @@ struct JobManager::Impl {
   void on_output(Slot& slot, std::string line, bool error) {
     JobRecord& rec = records[*slot.job];
     if (error) {
-      if (!rec.first_error && line.starts_with("Error")) {
+      if (!rec.first_error && is_failure_line(line)) {
         rec.first_error = line;
       }
       rec.errors.push_back(line);

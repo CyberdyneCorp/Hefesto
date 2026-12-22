@@ -137,6 +137,12 @@ class FakeEngine final : public sim::Engine {
     } else if (script_ == "* timestep") {
       callbacks_.on_error("Error: Timestep too small");
       callbacks_.on_state(sim::EngineState::loaded);
+    } else if (script_ == "* timestep-aborted") {
+      // ngspice's own lines for a transient that stops on a too-small step:
+      // no line starts with `Error` (M9 R11, SIM-RES-03).
+      callbacks_.on_error("doAnalyses: TRAN:  Timestep too small; time = 1.2e-09: trouble with node out");
+      callbacks_.on_error("run simulation(s) aborted");
+      callbacks_.on_state(sim::EngineState::loaded);
     } else if (script_ == "* error-then-warnings") {
       callbacks_.on_error("Error: Timestep too small");
       for (int i = 0; i < 60; ++i) {
@@ -403,6 +409,21 @@ TEST_CASE("Convergence failure: an Error line fails the job and keeps the partia
   // Not a fault: the engine is healthy and reused.
   CHECK(jobs.state(next) == sim::JobState::completed);
   CHECK(host.started == 1);
+}
+
+TEST_CASE("Convergence failure: ngspice's Timestep too small and aborted lines fail the job",
+          "[cap:simulation-analyses-and-results][req:Job lifecycle]") {
+  // Regression (M9 R11, SIM-RES-03): only lines starting with `Error` failed
+  // a job, so this run, which has a plot, ended `completed`.
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* timestep-aborted");
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  CHECK(rec->job.state == sim::JobState::failed);
+  CHECK(has_code(*rec, "SIM-ENGINE-032", "doAnalyses: TRAN:  Timestep too small; time = 1.2e-09: trouble with node out"));
+  CHECK(has_code(*rec, "SIM-ENGINE-032", "run simulation(s) aborted"));
+  CHECK(sim::result_vectors(*rec).size() == 1);
 }
 
 TEST_CASE("A Warning line is logged and does not fail the job",
