@@ -27,6 +27,11 @@ proc hv_log {label job} {
   set work "[pwd]/"
   foreach line [split [read $f] \n] {
     if {![regexp {^[OE] (?:stdout |stderr )?(.*)$} $line -> text]} { continue }
+    # the engine's answer to Hefesto's own preload of a descriptor OSDI module it was built without (R11-SIM-8)
+    if {[regexp {^Error: (OSDI model '[^']*' is not built into this app|Library \S+\.osdi couldn't be loaded!)$} $text]
+        || $text eq "Warning: OSDI libs have not been loaded successfully."} {
+      continue
+    }
     if {[regexp {^ *(Error|ERROR|error|Warning|warning)|[Tt]imestep too small|[Cc]ould not find|[Uu]nknown} $text]} {
       puts [hv_channel messages] "$label: [string map [list $work <work>/] $text]"
     }
@@ -50,8 +55,9 @@ proc hv_close {} {
 }
 sim testbench new res03
 sim dut none input/stiff.cir
-set job [lindex [sim run -wait] 0]
-sim export $job out/stiff.raw -format raw
+catch {sim run -wait}
+set job [lindex [sim jobs] 0]
+catch {sim export $job out/stiff.raw -format raw}
 # the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
 sim testbench new ref1
 sim dut none input/stiff.cir

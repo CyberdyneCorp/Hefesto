@@ -1237,9 +1237,9 @@ outputs = ["messages.txt"]
 reason = "ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-RES-03]
-deferred = "M9"
-outputs = ["messages.txt", "exit.csv"]
-reason = "the engine marks a run that ends with `doAnalyses: TRAN:  Timestep too small` and `run simulation(s) aborted` completed, not failed (open item of M9 R11 for the job manager: only an error line starting with `Error` fails a job); and ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
+decisions = ["Q-SIM-36"]
+outputs = ["messages.txt"]
+reason = "ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7 (the job's failed state matches since the M9 R11 integration)"
 
 [SIM-RES-06]
 deferred = "M9"

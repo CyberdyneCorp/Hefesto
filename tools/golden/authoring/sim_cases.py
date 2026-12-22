@@ -884,7 +884,11 @@ def res_cases() -> list[Case]:
                       "A deck failing with 'Timestep too small': the final state, the diagnostic and the partial data "
                       "(the reference's messages and the plot it keeps).",
                       [Deck("stiff", stiff, ["tran1"], echoes=[("t_last", f"time[{END}]")])],
-                      hef_raw("res03", "stiff"), WHOLE, outputs=[VALUES, MESSAGES, EXITS]))
+                      # M9 R11 integration: the job now ends failed ("Convergence failure"), so `sim run -wait`
+                      # returns an error the script catches.
+                      ["sim testbench new res03", "sim dut none input/stiff.cir", "catch {sim run -wait}",
+                       "set job [lindex [sim jobs] 0]", "catch {sim export $job out/stiff.raw -format raw}"],
+                      WHOLE, outputs=[VALUES, MESSAGES, EXITS]))
     out.append(single("SIM-RUN-03", RES, ["Progress reporting"],
                       "An .op + .tran job, then the same job run 3 more times in one engine: the status strings and "
                       "derived progress (Q-SIM-14) are Hefesto's; the reference gives both plots.",
@@ -1218,10 +1222,7 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-RES-01": (["noise.raw", "tf.raw"], ONE_PLOT + "; tf: a one-point plot is named op1 and the tf vectors keep "
                    "ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"),
     "SIM-RES-02": (["messages.txt"], BATCH),
-    "SIM-RES-03": (["messages.txt", "exit.csv"],
-                   "the engine marks a run that ends with `doAnalyses: TRAN:  Timestep too small` and `run "
-                   "simulation(s) aborted` completed, not failed (open item of M9 R11 for the job manager: only an "
-                   "error line starting with `Error` fails a job); and " + BATCH),
+    "SIM-RES-03": (["messages.txt"], BATCH + " (the job's failed state matches since the M9 R11 integration)"),
     "SIM-RES-09": (["exit.csv"], "the reference's `load` run: " + BATCH),
     "SIM-RES-11": (["acnopad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"],
                    "sim export writes padded files (no `unpadded` flag) and " + ONE_PLOT + "; trunc.raw and the "
@@ -1239,6 +1240,7 @@ DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "SIM-NET-08": (("Q-SIM-35",), ("messages.txt",)),
     "SIM-NET-11": (("Q-SIM-35",), ("exit.csv",)),
     "SIM-RES-02": (("Q-SIM-36",), ("messages.txt",)),
+    "SIM-RES-03": (("Q-SIM-36",), ("messages.txt",)),
     "SIM-RES-09": (("Q-SIM-36",), ("exit.csv",)),
 }
 for _id in ("SIM-NET-01", "SIM-NET-02", "SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
@@ -1356,6 +1358,11 @@ proc hv_log {label job} {
   set work "[pwd]/"
   foreach line [split [read $f] \n] {
     if {![regexp {^[OE] (?:stdout |stderr )?(.*)$} $line -> text]} { continue }
+    # the engine's answer to Hefesto's own preload of a descriptor OSDI module it was built without (R11-SIM-8)
+    if {[regexp {^Error: (OSDI model '[^']*' is not built into this app|Library \S+\.osdi couldn't be loaded!)$} $text]
+        || $text eq "Warning: OSDI libs have not been loaded successfully."} {
+      continue
+    }
     if {[regexp {^ *(Error|ERROR|error|Warning|warning)|[Tt]imestep too small|[Cc]ould not find|[Uu]nknown} $text]} {
       puts [hv_channel messages] "$label: [string map [list $work <work>/] $text]"
     }

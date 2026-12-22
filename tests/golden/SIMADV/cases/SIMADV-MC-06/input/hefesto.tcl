@@ -27,6 +27,11 @@ proc hv_log {label job} {
   set work "[pwd]/"
   foreach line [split [read $f] \n] {
     if {![regexp {^[OE] (?:stdout |stderr )?(.*)$} $line -> text]} { continue }
+    # the engine's answer to Hefesto's own preload of a descriptor OSDI module it was built without (R11-SIM-8)
+    if {[regexp {^Error: (OSDI model '[^']*' is not built into this app|Library \S+\.osdi couldn't be loaded!)$} $text]
+        || $text eq "Warning: OSDI libs have not been loaded successfully."} {
+      continue
+    }
     if {[regexp {^ *(Error|ERROR|error|Warning|warning)|[Tt]imestep too small|[Cc]ould not find|[Uu]nknown} $text]} {
       puts [hv_channel messages] "$label: [string map [list $work <work>/] $text]"
     }
