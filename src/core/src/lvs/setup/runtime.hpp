@@ -209,6 +209,8 @@ void apply_property_default(Runtime& runtime);
 [[nodiscard]] PropertyDef* find_definition(Cell& cell, std::string_view key) noexcept;
 /// Removes the properties of interest `keys`; a missing one is reported.
 void delete_keys(Runtime& runtime, Cell& cell, std::span<const std::string> keys);
+/// M9 R11: whether `key` is one of the class's call keys (Cell::call_keys).
+[[nodiscard]] bool holds_call_key(const Cell& cell, std::string_view key);
 /// `No property <k> found for device <c>`.
 void report_missing_property(Runtime& runtime, const Cell& cell, std::string_view key);
 /// `property <c> series|serial|parallel ...`.
