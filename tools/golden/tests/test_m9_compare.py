@@ -131,6 +131,14 @@ class LvsCanonical(unittest.TestCase):
                                                                                                 b"  Class: nmos")))
         self.assertFalse(lvs_equal(console, console.replace(b"done", b"Done")))
 
+    def test_console_cell_lines_are_a_set(self):
+        # M9 R11: lvs-setup-file compares the `Cell: <name> (instanced <k> times)` lines as a set.
+        cells = b"Cell: inv (instanced 2 times)\nCell: top (instanced 0 times)\n0\n"
+        swapped = b"Cell: top (instanced 0 times)\nCell: inv (instanced 2 times)\n0\n"
+        self.assertTrue(lvs_equal(cells, swapped))
+        self.assertFalse(lvs_equal(cells, swapped.replace(b"2 times", b"3 times")))
+        self.assertFalse(lvs_equal(cells, b"Cell: inv (instanced 2 times)\n0\nCell: top (instanced 0 times)\n"))
+
 
 def comp_json(devices1, devices2, nets=(4, 4), pins=(["A", "Y"], ["A", "Y"])) -> bytes:
     pair = {"name": ["inv2", "inv2"], "devices": [devices1, devices2], "nets": list(nets),
