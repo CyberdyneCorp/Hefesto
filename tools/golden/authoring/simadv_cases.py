@@ -1180,7 +1180,11 @@ DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 NO_SCRIPT = ("its Hefesto side writes no rows yet: the synthetic inputs of the computed reference ({what}) are not "
              "reachable through the sim command, so the library functions are checked by the unit tests of the "
              "requirement only (a script needs a sim stats entry point for given values)")
+PENDING = ("re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus "
+           "only): its capture by golden-capture.yml is pending")
 LEFT: dict[str, tuple[list[str], str]] = {
+    **{f"SIMADV-{k}": (["values.csv", "exit.csv"], PENDING) for k in
+       ("MC-05", "MC-06", "MC-07", "MC-08", "MC-12", "MEAS-08", "MEAS-09", "SW-03", "SW-06", "SW-10")},
     "SIMADV-CO-04": (["values.csv", "exit.csv"],
                      "the sg13g2 descriptor writes only its always-used <mos> library line, and the deck's rppd "
                      "resistor needs cornerRES.lib (simulation-corners \"Bundled corner tables\": optional variables "

@@ -1351,8 +1351,8 @@ reason = "$MYLIB: Hefesto refuses the deck before the engine runs (its own coded
 
 [SIM-NET-11]
 deferred = "M9"
-outputs = ["exit.csv"]
-reason = "the deck without an analysis (noan, exit 0 in ngspice): Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), so the reference's ngspice messages for that deck have no Hefesto counterpart: proposed row R11-SIM-5 (SIM-DECK-008, \"Raw decks\")"
+outputs = ["values.csv", "exit.csv"]
+reason = "the deck without an analysis (noan, exit 0 in ngspice): Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), so the reference's ngspice messages for that deck have no Hefesto counterpart: proposed row R11-SIM-5 (SIM-DECK-008, \"Raw decks\"); values.csv: the capture of the M9 R11 deck (deck_sha256) is pending"
 
 [SIM-NET-12]
 deferred = "M9"
@@ -1464,6 +1464,26 @@ deferred = "M14"
 outputs = ["ipados-values.csv"]
 reason = "ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
 
+[SIMADV-MC-05]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
+[SIMADV-MC-06]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
+[SIMADV-MC-07]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
+[SIMADV-MC-08]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
 [SIMADV-MC-10]
 deferred = "M9"
 outputs = ["values.csv"]
@@ -1473,6 +1493,11 @@ reason = "sample 233's worker is killed by a test hook that hefesto-cli does not
 deferred = "M9"
 outputs = ["values.csv"]
 reason = "its Hefesto side writes no rows yet: the synthetic inputs of the computed reference (a run of 1000 samples whose samples 3, 40, 120, 200 and 260 fail) are not reachable through the sim command, so the library functions are checked by the unit tests of the requirement only (a script needs a sim stats entry point for given values)"
+
+[SIMADV-MC-12]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
 
 [SIMADV-MC-13]
 deferred = "M14"
@@ -1499,9 +1524,34 @@ deferred = "M9"
 outputs = ["values.csv"]
 reason = "its Hefesto side writes no rows yet: the synthetic inputs of the computed reference (100 counted samples with 95 passes, and none) are not reachable through the sim command, so the library functions are checked by the unit tests of the requirement only (a script needs a sim stats entry point for given values)"
 
+[SIMADV-MEAS-08]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
+[SIMADV-MEAS-09]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
+[SIMADV-SW-03]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
+[SIMADV-SW-06]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
+
 [SIMADV-SW-07]
 deferred = "M14"
 outputs = ["values.csv", "exit.csv"]
 reason = "needs the iPadOS in-process engine (M14)"
+
+[SIMADV-SW-10]
+deferred = "M9"
+outputs = ["values.csv", "exit.csv"]
+reason = "re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only): its capture by golden-capture.yml is pending"
 
 # --- END SIMADV deferrals ---
