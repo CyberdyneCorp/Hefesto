@@ -75,6 +75,7 @@ Result testbench_new(Call& call, const std::string& name) {
   if (auto r = call.replace_all(std::move(next), {name}); !r.ok()) {
     return r;
   }
+  call.jobs().prestart();  // Q-SIM-31: the worker starts while the testbench is set up
   return Result::success(cmd::Value{name});
 }
 
@@ -94,7 +95,11 @@ Result testbench_select(Call& call, const std::string& name) {
     e.current = k == i;
     next[k].extras = std::make_shared<const TestbenchExtras>(std::move(e));
   }
-  return call.replace_all(std::move(next), {});
+  Result selected = call.replace_all(std::move(next), {});
+  if (selected.ok()) {
+    call.jobs().prestart();  // Q-SIM-31
+  }
+  return selected;
 }
 
 Result testbench_delete(Call& call, const std::string& name) {

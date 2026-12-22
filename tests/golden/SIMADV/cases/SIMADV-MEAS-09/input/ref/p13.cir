@@ -1,0 +1,15 @@
+* SIMADV-MEAS-09 reference deck p13: input/p13.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param r2=2300
+V1 in 0 1.8
+R1 in out 1k
+R2 out 0 {r2}
+.op
+.control
+set numdgt=12
+run
+let hv_vout_p13 = v(out)
+echo "CSV vout_p13,$&hv_vout_p13"
+.endc
+.end

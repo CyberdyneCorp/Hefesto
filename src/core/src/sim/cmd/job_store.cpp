@@ -20,6 +20,7 @@
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/engine/pool.hpp"
 #include "hefesto/sim/result/job_json.hpp"
+#include "hefesto/sim/result/raw.hpp"
 #include "hefesto/sim/session.hpp"
 #include "hefesto/version.hpp"
 #include "sim/cmd/sim_command.hpp"
@@ -59,11 +60,12 @@ std::string deck_title(const PreparedDeck& deck) {
 
 /// The job's plot as job.json lists it: names and types, no data.
 std::vector<Plot> plot_headers(const JobRecord& rec) {
-  if (rec.vectors.empty()) {
+  const std::vector<Vector>& vectors = result_vectors(rec);
+  if (vectors.empty()) {
     return {};
   }
-  Plot plot{cmdimpl::plot_name(rec.vectors), {}};
-  for (const Vector& v : rec.vectors) {
+  Plot plot{cmdimpl::plot_name(vectors), {}};
+  for (const Vector& v : vectors) {
     plot.vectors.push_back(Vector{v.name, v.type, v.complex, {}, {}});
   }
   return {std::move(plot)};
@@ -108,7 +110,39 @@ std::string log_of(const JobRecord& rec) {
 
 }  // namespace
 
+namespace {
+
+// Replaces the engines so the next job's worker starts in the current live
+// mode; deferred (live_reset_pending) while a job loads, runs or is paused.
+void apply_live_mode(Session& session) {
+  session.live_reset_pending = session.engine == EngineStatus::available && !session.jobs.reset_engines().ok();
+}
+
+}  // namespace
+
+void subscribe_live_data(Session& session) {
+  if (session.live_subscribers->fetch_add(1) == 0) {
+    apply_live_mode(session);
+  }
+}
+
+void unsubscribe_live_data(Session& session) {
+  std::uint32_t held = session.live_subscribers->load();
+  while (held > 0 && !session.live_subscribers->compare_exchange_weak(held, held - 1)) {
+  }
+  if (held == 1) {
+    apply_live_mode(session);
+  }
+}
+
+bool live_data_wanted(const Session& session) {
+  return session.live_subscribers->load() > 0;
+}
+
 JobManager& job_manager(cmd::CommandContext& ctx, Session& session) {
+  if (session.live_reset_pending) {
+    apply_live_mode(session);
+  }
   if (session.engine != EngineStatus::unknown) {
     return session.jobs;
   }
@@ -120,9 +154,10 @@ JobManager& job_manager(cmd::CommandContext& ctx, Session& session) {
     for (const auto& root : ctx.services().pdks.roots()) {
       roots.push_back(root.string());
     }
-    options.make_engine = [&host, roots]() {
+    options.make_engine = [&host, roots, live = session.live_subscribers]() {
       WorkerEngineOptions worker;
       worker.readonly_roots = roots;
+      worker.live_data = live->load() > 0;  // M9 R10: no per-point callback without a viewer
       return make_worker_engine(&host, worker);
     };
     session.engine = EngineStatus::available;
@@ -158,8 +193,9 @@ bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDec
   (void)store.files->create_directories(folder);
   bool ok = store.files->write_atomic(folder / "log.txt", log_of(rec)).ok();
   ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
-  const bool has_vectors = !rec.vectors.empty();
-  const bool raw_ok = has_vectors && store.write_raw(id, Plot{cmdimpl::plot_name(rec.vectors), rec.vectors}).ok();
+  const std::vector<Vector>& vectors = result_vectors(rec);
+  const bool has_vectors = !vectors.empty();
+  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(vectors), vectors).ok();
   ok = (!has_vectors || raw_ok) && ok;
   ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
   raw = raw_ok ? folder / "result.raw" : platform::Path{};
@@ -221,5 +257,27 @@ void store_finished_jobs(Session& session) {
     }
   }
 }
+
+namespace cmdimpl {
+
+bool store_point_files(platform::FileSystem& files, const platform::Path& folder, const JobRecord& rec,
+                       const PreparedDeck& deck, const std::vector<Vector>* raw_vectors) {
+  (void)files.create_directories(folder);
+  bool ok = files.write_atomic(folder / "log.txt", log_of(rec)).ok();
+  ok = files.write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
+  if (raw_vectors != nullptr && !raw_vectors->empty()) {
+    RawWriteOptions options;
+    options.title = rec.job.id;
+    const std::string name = plot_name(*raw_vectors);
+    const bool valid = check_raw_plot(name, *raw_vectors).ok();
+    const auto produce = [&](const platform::ChunkSink& sink) {
+      return stream_raw(name, *raw_vectors, options, sink).ok();
+    };
+    ok = valid && files.write_atomic_stream(folder / "result.raw", produce).ok() && ok;
+  }
+  return files.write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
+}
+
+}  // namespace cmdimpl
 
 }  // namespace hefesto::sim

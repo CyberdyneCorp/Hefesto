@@ -17,6 +17,8 @@ file(COPY "${DATA}/layout.spice" "${DATA}/mismatch.spice" DESTINATION "${WORK}")
 file(WRITE "${WORK}/run.tcl"
   "set code [catch {lvs layout.spice mismatch.spice nosetup comp.out} result]\n"
   "puts \"(1) code $code\"\n"
+  "set code [catch {reset} result]\n"
+  "puts \"(2) code $code: $result\"\n"
   "set value result_echo_marker\n"
   "exit 0\n"
   "puts \"after exit\"\n")
@@ -56,6 +58,17 @@ foreach(text "after exit" "result_echo_marker")
     message(FATAL_ERROR "'${text}' was printed\nstdout:\n${out}\nstderr:\n${err}")
   endif()
 endforeach()
+# M9 R10 (proposed row R10-LVS-5): netgen's shell has no `reset`; with
+# netgen-compat ON the console leaves Magic's out (NG-HIER-04), OFF keeps it.
+if(COMPAT STREQUAL "ON")
+  set(reset_line "(2) code 1: invalid command name \"reset\"")
+else()
+  set(reset_line "(2) code 0:")
+endif()
+string(FIND "${out}" "${reset_line}" found)
+if(found EQUAL -1)
+  message(FATAL_ERROR "'${reset_line}' is missing (netgen-compat ${COMPAT})\nstdout:\n${out}\nstderr:\n${err}")
+endif()
 if(NOT EXISTS "${WORK}/comp.out")
   message(FATAL_ERROR "comp.out was not written")
 endif()

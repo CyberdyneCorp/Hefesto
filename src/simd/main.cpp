@@ -8,13 +8,16 @@
 // hefesto/sim/engine/frames.hpp on standard input and output.
 //
 //   hefesto-simd [--job-dir=<dir>] [--readonly-root=<dir>]... [--adapter=<plugin>]
-//                [--heartbeat-ms=<n>]
+//                [--heartbeat-ms=<n>] [--no-live-data]
 //
 // The core starts it through platform::WorkerHost, which adds --job-dir and
 // --readonly-root from the WorkerSpec. --adapter replaces the plugin found
 // next to the executable (tests load a stand-in adapter this way); it is
 // loaded after confinement like the default one. --heartbeat-ms lowers the
-// 2 s heartbeat interval (it cannot raise it).
+// 2 s heartbeat interval (it cannot raise it). --no-live-data starts the
+// engine without its per-point data callback: no `data` events, and ngspice
+// skips gathering every point for them (M9 R10, sim-bench; the session
+// passes it while no live waveform viewer is subscribed).
 //
 // Owner: SIMD.
 
@@ -42,6 +45,7 @@ struct Options {
   Confinement confinement;
   std::string adapter;
   std::chrono::milliseconds heartbeat = kHeartbeat;
+  bool live_data = true;
   std::string error;
 };
 
@@ -61,7 +65,9 @@ Options parse(int argc, char** argv) {
     if (take(arg, "--job-dir=", options.confinement.job_dir) || take(arg, "--adapter=", options.adapter)) {
       continue;
     }
-    if (take(arg, "--readonly-root=", value)) {
+    if (arg == "--no-live-data") {
+      options.live_data = false;
+    } else if (take(arg, "--readonly-root=", value)) {
       options.confinement.readonly_roots.push_back(value);
     } else if (take(arg, "--heartbeat-ms=", value)) {
       const long ms = std::strtol(value.c_str(), nullptr, 10);
@@ -97,6 +103,6 @@ int main(int argc, char** argv) {
   if (plugin.api == nullptr) {
     return startup_error(out, plugin.error);
   }
-  hefesto::simd::Server server{*plugin.api, out, options.heartbeat};
+  hefesto::simd::Server server{*plugin.api, out, options.heartbeat, options.live_data};
   return server.run(STDIN_FILENO, confined.notes);
 }

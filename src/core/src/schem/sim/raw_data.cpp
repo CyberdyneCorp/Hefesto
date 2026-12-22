@@ -12,6 +12,7 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <utility>
 
 #include "hefesto/diag/diagnostic.hpp"
@@ -258,14 +259,94 @@ diag::Status write_raw_results(platform::FileSystem& files, const platform::Path
   return diag::Done{};
 }
 
-RawFormats raw_formats(bool /*xschem_compat*/) {
-  // R5-4 (c), interim: xschem-compat ON = OFF until the task 3.9 captures
-  // pin xschem's formats; a difference for ON goes here.
-  return RawFormats{};
+// ---- xschem-compat ON: the SCHEM-SIM-01/-08 formats (M9 R10, R7-GOLDEN-3) --------------------
+
+namespace {
+
+// `%.16g` (`raw values`) or `%.8g` (`raw value`).
+std::string printed(double value, bool full) {
+  std::array<char, 64> buffer{};
+  const int n = full ? std::snprintf(buffer.data(), buffer.size(), "%.16g", value)
+                     : std::snprintf(buffer.data(), buffer.size(), "%.8g", value);
+  return n > 0 ? std::string{buffer.data(), static_cast<std::size_t>(std::min<int>(n, 63))} : std::string{};
+}
+
+// One dataset per plot: dataset 0 is every point; -1 too where `all` allows it.
+bool whole_plot(std::optional<std::string_view> dataset, bool all) {
+  if (!dataset || *dataset == "0") return true;
+  return all && *dataset == "-1";
+}
+
+const sim::Vector* xschem_vector(const RawResults& raw, std::string_view name) {
+  const auto index = vector_index(raw.plot, name);
+  return index ? &raw.plot.vectors[*index] : nullptr;
+}
+
+Result xschem_points(const RawResults& raw, Args args) {
+  if (args.size() > 2) return wrong_args("points");
+  if (!whole_plot(arg(args, 1), false)) return cmd::Value{std::string{}};
+  return cmd::Value{static_cast<std::int64_t>(point_count(raw.plot))};
+}
+
+Result xschem_values(const RawResults& raw, Args args) {
+  if (args.size() < 2 || args.size() > 3) return wrong_args("values");
+  const sim::Vector* vector = xschem_vector(raw, args[1]);
+  if (vector == nullptr || !whole_plot(arg(args, 2), true)) return cmd::Value{std::string{}};
+  std::string text;
+  for (const double v : vector->real) text += printed(v, true) + ' ';
+  return cmd::Value{std::move(text)};
+}
+
+Result xschem_value(const RawResults& raw, Args args) {
+  if (args.size() < 3 || args.size() > 4) return wrong_args("value");
+  const sim::Vector* vector = xschem_vector(raw, args[1]);
+  if (vector == nullptr) return cmd::Value{std::string{}};
+  const auto point = parse_index(args[2]);
+  if (!whole_plot(arg(args, 3), false) || !point || *point >= vector->real.size()) return cmd::Value{std::string{"0"}};
+  return cmd::Value{printed(vector->real[*point], false)};
+}
+
+Result xschem_query(const std::optional<RawResults>& loaded, Args args, const RawFormats& formats) {
+  static constexpr std::array<std::string_view, 10> kQueries{"loaded", "rawfile", "sim_type", "vars",  "datasets",
+                                                             "list",   "points",  "values",   "value", "index"};
+  const std::string_view what = args.front();
+  if (std::find(kQueries.begin(), kQueries.end(), what) == kQueries.end()) return raw_error("Wrong command");
+  if (what == "loaded") {
+    if (args.size() != 1) return wrong_args(what);
+    return cmd::Value{loaded ? formats.loaded : formats.not_loaded};
+  }
+  if (!loaded) return raw_error("No raw file loaded");
+  if (what == "datasets") return args.size() == 1 ? Result{cmd::Value{1}} : Result{wrong_args(what)};
+  if (auto value = simple_query(*loaded, what, formats)) {
+    if (args.size() != 1) return wrong_args(what);
+    return *value;
+  }
+  if (what == "points") return xschem_points(*loaded, args);
+  if (what == "values") return xschem_values(*loaded, args);
+  if (what == "value") return xschem_value(*loaded, args);
+  return query_index(loaded, args);
+}
+
+}  // namespace
+
+std::string raw_load_lines(const RawResults& loaded, const RawFormats& formats) {
+  if (!formats.xschem_texts) return {};
+  const std::size_t datasets = point_count(loaded.plot) == 0 ? 0 : 1;
+  return "Raw file data read: " + loaded.rawfile + "\npoints=" + std::to_string(point_count(loaded.plot)) +
+         ", vars=" + std::to_string(loaded.plot.vectors.size()) + ", datasets=" + std::to_string(datasets) +
+         " sim_type=" + raw_sim_type(loaded.plot) + "\n";
+}
+
+RawFormats raw_formats(bool xschem_compat) {
+  // R7-GOLDEN-3 (approved 2026-12-02, M9 R10): ON copies the captures' formats.
+  RawFormats formats;
+  formats.xschem_texts = xschem_compat;
+  return formats;
 }
 
 diag::Outcome<cmd::Value> raw_query(const std::optional<RawResults>& loaded, Args args, const RawFormats& formats) {
   if (args.empty()) return diag::make(kUsageCode, "xschem raw: a query is required");
+  if (formats.xschem_texts) return xschem_query(loaded, args, formats);
   const std::string_view what = args.front();
   if (auto value = loaded ? simple_query(*loaded, what, formats) : empty_query(what, formats)) {
     if (args.size() != 1) return wrong_args(what);

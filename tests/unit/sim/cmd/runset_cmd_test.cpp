@@ -112,6 +112,16 @@ TEST_CASE("Corner sets, run all, re-run failed and the matrix", "[cap:simulation
   CHECK(list_size(c.sim({"run", "-all", "-wait"})) == 2);
 }
 
+// M9 R10 fix: the duplicate check of `corners set` named the corner with a
+// 1 V supply (`tt_27_1`) instead of the supply stimulus' volts.
+TEST_CASE("A duplicate tuple is named with the supply stimulus' volts",
+          "[cap:simulation-corners][req:User-defined corners and corner sets]") {
+  Console c;
+  c.inverter_testbench();
+  CHECK(c.error({"corners", "set", "dup", "-tuples", "tt:27:1.0", "tt:27:1"}) ==
+        "Duplicate corner tt_27_1v8 in corner set dup");
+}
+
 // --- simulation-monte-carlo ---
 
 TEST_CASE("Script query of a seed", "[cap:simulation-monte-carlo][req:Monte Carlo command options]") {

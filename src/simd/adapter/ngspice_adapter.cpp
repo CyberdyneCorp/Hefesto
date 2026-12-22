@@ -10,8 +10,10 @@
 //
 // This is the only Hefesto file that includes sharedspice.h
 // (scripts/check_engine_boundary.py, rule 3). Every string and array that
-// ngspice hands over is copied before the callback or call returns; nothing
-// allocated by ngspice is freed here and ngspice frees nothing of ours.
+// ngspice hands over is copied before the callback or call returns (the
+// final vectors by the sink, which encodes them while ngspice's
+// reallocation lock is held); nothing allocated by ngspice is freed here and
+// ngspice frees nothing of ours.
 //
 // Owner: SIMD.
 
@@ -43,6 +45,11 @@ struct hefesto_engine {
   bool faulted = false;         // ControlledExit was called
   std::deque<std::string> error_lines;  // the last 50 error-stream lines
   std::string last_error;
+  // Q-SIM-33: the running plot's vectors and the points each had stored at
+  // the analysis' last progress report (stored_vectors); empty when none.
+  std::mutex stored_mutex;
+  std::string stored_plot;
+  std::vector<std::pair<std::string, int>> stored_points;
 };
 
 namespace {
@@ -95,7 +102,18 @@ int ng_char(char* text, int /*id*/, void* user) {
   return 0;
 }
 
+void note_stored_points(hefesto_engine* engine);
+
+void forget_stored_points(hefesto_engine* engine) {
+  std::lock_guard lock{engine->stored_mutex};
+  engine->stored_plot.clear();
+  engine->stored_points.clear();
+}
+
 // "tran: 34.5%" -> ("tran", 34.5); text without a percentage -> (text, -1).
+// A transient's progress is reported on ngspice's background thread after
+// the current point was written to every vector (dctran.c: CKTdump, then
+// SetAnalyse), so the points stored so far are noted first (Q-SIM-33).
 int ng_stat(char* text, int /*id*/, void* user) {
   hefesto_engine* engine = self(user);
   const std::string copy = text != nullptr ? std::string{text} : std::string{};
@@ -105,6 +123,9 @@ int ng_stat(char* text, int /*id*/, void* user) {
   if (colon != std::string::npos && copy.find('%', colon) != std::string::npos) {
     status = copy.substr(0, colon);
     point = std::strtod(copy.c_str() + colon + 1, nullptr);
+  }
+  if (status == "tran") {
+    note_stored_points(engine);
   }
   if (engine->callbacks.on_progress != nullptr) {
     engine->callbacks.on_progress(engine->callbacks.user, status.c_str(), status.size(), point);
@@ -131,11 +152,23 @@ int ng_exit(int /*status*/, NG_BOOL /*immediate*/, NG_BOOL /*quit*/, int /*id*/,
 // review: the names were copied for every point, at the full simulation
 // rate, although hefesto-simd keeps one point per 10 ms; the buffer is now
 // reused per thread and nothing is copied here.
+// M9 R10 (sim-bench overhead): hefesto-simd forwards one point per 10 ms
+// (server.hpp kDataInterval), so points closer than kDataPointInterval are
+// not even gathered here; a 1 000-node `tran` called this 20 000 times with
+// 501 values each.
+constexpr auto kDataPointInterval = std::chrono::milliseconds{2};
+
 int ng_data(pvecvaluesall values, int /*count*/, int /*id*/, void* user) {
   hefesto_engine* engine = self(user);
   if (engine->callbacks.on_data == nullptr || values == nullptr || values->vecsa == nullptr || values->veccount <= 0) {
     return 0;
   }
+  thread_local std::chrono::steady_clock::time_point last_point{};
+  const auto now = std::chrono::steady_clock::now();
+  if (now - last_point < kDataPointInterval) {
+    return 0;
+  }
+  last_point = now;
   thread_local std::vector<hefesto_engine_value> point;
   point.clear();
   const auto count = static_cast<std::size_t>(values->veccount);
@@ -249,7 +282,14 @@ hefesto_engine* api_create(const hefesto_engine_callbacks* callbacks) {
   }
   ngSpice_nospinit();
   ngSpice_nospiceinit();
-  if (ngSpice_Init(ng_char, ng_stat, ng_exit, ng_data, ng_init_data, ng_background, engine) != 0) {
+  // M9 R10 (sim-bench): ngspice gathers every vector's last value and calls
+  // the data callback at every point only when one is registered
+  // (sh_ExecutePerLoop); without an on_data (no live viewer) neither the
+  // data nor the init-data callback is registered, so that work is skipped.
+  // The final vectors, `.meas` and the stored results do not depend on it.
+  const bool live = engine->callbacks.on_data != nullptr;
+  if (ngSpice_Init(ng_char, ng_stat, ng_exit, live ? ng_data : nullptr, live ? ng_init_data : nullptr, ng_background,
+                   engine) != 0) {
     delete engine;  // NOLINT(cppcoreguidelines-owning-memory)
     return nullptr;
   }
@@ -304,6 +344,7 @@ int api_load(hefesto_engine* engine, const char* const* lines, std::size_t count
 
 int api_run(hefesto_engine* engine) {
   clear_errors(engine);
+  forget_stored_points(engine);
   {
     std::lock_guard lock{engine->mutex};
     engine->halt_requested = false;
@@ -318,6 +359,7 @@ int api_pause(hefesto_engine* engine) {
 
 int api_resume(hefesto_engine* engine) {
   clear_errors(engine);
+  forget_stored_points(engine);
   {
     std::lock_guard lock{engine->mutex};
     engine->halt_requested = false;
@@ -346,51 +388,64 @@ int api_clear(hefesto_engine* engine) {
   return HEFESTO_ENGINE_OK;
 }
 
-// One vector, copied out of ngspice.
-struct VectorCopy {
-  std::string name;
-  std::string type;
-  bool complex = false;
+// The complex parts of one vector, split into real and imaginary arrays;
+// reused across the vectors of one api_vectors call.
+struct ComplexSplit {
   std::vector<double> real;
   std::vector<double> imag;
 };
 
-// Copies the data of `info` (called while reallocation is locked).
-void copy_data(const vector_info& info, VectorCopy& out) {
-  const auto length = static_cast<std::size_t>(info.v_length);
-  out.name = info.v_name != nullptr ? info.v_name : "";
-  out.type = type_name(info.v_type);
-  out.complex = (info.v_flags & kComplexFlag) != 0 && info.v_compdata != nullptr;
-  if (out.complex) {
-    out.real.resize(length);
-    out.imag.resize(length);
+// Hands the first `length` points of `info` to the sink (called while
+// reallocation is locked). A real vector is passed straight from ngspice's
+// array, which the sink encodes into its frames before it returns (M9 R10
+// sim-bench: a 1 000-node `tran` result is ~40 MB, and the copy into a fresh
+// buffer per vector came before the frame's own copy); a complex one is split
+// into `split` first.
+void send_data(const vector_info& info, std::size_t length, const std::string& plot, ComplexSplit& split, void* user,
+               hefesto_engine_vector_sink sink) {
+  hefesto_engine_vector out{info.v_name != nullptr ? info.v_name : "", type_name(info.v_type), 0, length, nullptr,
+                            nullptr, plot.c_str()};
+  if ((info.v_flags & kComplexFlag) != 0 && info.v_compdata != nullptr) {
+    split.real.resize(length);
+    split.imag.resize(length);
     for (std::size_t i = 0; i < length; ++i) {
-      out.real[i] = info.v_compdata[i].cx_real;
-      out.imag[i] = info.v_compdata[i].cx_imag;
+      split.real[i] = info.v_compdata[i].cx_real;
+      split.imag[i] = info.v_compdata[i].cx_imag;
     }
+    out.complex = 1;
+    out.real = split.real.data();
+    out.imag = split.imag.data();
   } else if (info.v_realdata != nullptr) {
-    out.real.assign(info.v_realdata, info.v_realdata + length);
+    out.real = info.v_realdata;
   } else {
-    out.real.assign(length, 0.0);
+    split.real.assign(length, 0.0);
+    out.real = split.real.data();
   }
+  sink(user, &out);
 }
 
-// Copies one vector while reallocation is locked (simulation-engine-embedding
-// "Reading vectors during a run"): ngGet_Vec_Info's pointers are read only
-// inside the lock.
-bool copy_vector(const std::string& full_name, VectorCopy& out) {
-  std::string query = full_name;
+// Sends one vector of `plot`, at most its first `limit` points (all of them
+// when `limit` is negative), while reallocation is locked
+// (simulation-engine-embedding "Reading vectors during a run"):
+// ngGet_Vec_Info's pointers are read, and the sink runs, only inside the lock.
+void send_vector(const std::string& plot, const std::string& name, int limit, ComplexSplit& split, void* user,
+                 hefesto_engine_vector_sink sink) {
+  std::string query = plot + "." + name;
   ngSpice_LockRealloc();
   const pvector_info info = ngGet_Vec_Info(query.data());
-  const bool found = info != nullptr && info->v_length >= 0;
-  if (found) {
-    copy_data(*info, out);
+  if (info != nullptr && info->v_length >= 0) {
+    const int length = limit < 0 ? info->v_length : std::min(limit, info->v_length);
+    send_data(*info, static_cast<std::size_t>(length), plot, split, user, sink);
   }
   ngSpice_UnlockRealloc();
-  return found;
 }
 
-// The current plot's vector names, copied ("const" has none of the job's).
+// The current plot's vector names, copied ("const" has none of the job's),
+// in the order the analysis created them: the scale first, as ngspice's raw
+// files list it ("Final vector retrieval"). ngSpice_AllVecs walks the plot's
+// list, to which ngspice prepends every new vector (vec_new), so its order is
+// the reverse and its scale comes last; a 1 000-node `tran` was stored as
+// plot "dc1" with `vin#branch` as its scale (PR #190).
 std::vector<std::string> vector_names(std::string& plot) {
   const char* current = ngSpice_CurPlot();
   plot = current != nullptr ? current : "";
@@ -402,23 +457,59 @@ std::vector<std::string> vector_names(std::string& plot) {
   for (std::size_t i = 0; all != nullptr && all[i] != nullptr; ++i) {
     names.emplace_back(all[i]);
   }
+  std::reverse(names.begin(), names.end());
   return names;
+}
+
+// On ngspice's background thread, at a transient's progress report (Q-SIM-33):
+// the running plot's vectors and how many points each holds. Every point
+// counted was written before this call on this thread, and stored_vectors
+// reads no further, so the engine thread never reads a value being written.
+void note_stored_points(hefesto_engine* engine) {
+  std::string plot;
+  std::vector<std::pair<std::string, int>> points;
+  ngSpice_LockRealloc();
+  for (std::string& name : vector_names(plot)) {
+    std::string query = plot + "." + name;
+    const pvector_info info = ngGet_Vec_Info(query.data());
+    points.emplace_back(std::move(name), info != nullptr ? info->v_length : 0);
+  }
+  ngSpice_UnlockRealloc();
+  std::lock_guard lock{engine->stored_mutex};
+  engine->stored_plot = std::move(plot);
+  engine->stored_points = std::move(points);
 }
 
 int api_vectors(hefesto_engine* engine, void* user, hefesto_engine_vector_sink sink) {
   clear_errors(engine);
+  forget_stored_points(engine);
   if (faulted(engine)) {
     return fail(engine, "the engine is faulted");
   }
   std::string plot;
+  ComplexSplit split;
   for (const std::string& vector : vector_names(plot)) {
-    VectorCopy copy;
-    if (!copy_vector(plot + "." + vector, copy)) {
-      continue;
-    }
-    const hefesto_engine_vector out{copy.name.c_str(), copy.type.c_str(), copy.complex ? 1 : 0, copy.real.size(),
-                                    copy.real.data(),   copy.complex ? copy.imag.data() : nullptr};
-    sink(user, &out);
+    send_vector(plot, vector, -1, split, user, sink);
+  }
+  return HEFESTO_ENGINE_OK;
+}
+
+// Q-SIM-33: the points noted at the last progress report, while the
+// analysis runs; nothing once it has ended (the final vectors follow).
+int api_stored_vectors(hefesto_engine* engine, void* user, hefesto_engine_vector_sink sink) {
+  std::string plot;
+  std::vector<std::pair<std::string, int>> points;
+  {
+    std::lock_guard lock{engine->stored_mutex};
+    plot = engine->stored_plot;
+    points = engine->stored_points;
+  }
+  if (faulted(engine) || !ngSpice_running()) {
+    return HEFESTO_ENGINE_OK;
+  }
+  ComplexSplit split;
+  for (const auto& [name, length] : points) {
+    send_vector(plot, name, length, split, user, sink);
   }
   return HEFESTO_ENGINE_OK;
 }
@@ -441,6 +532,7 @@ const hefesto_engine_api kApi = {
     api_clear,
     api_vectors,
     api_last_error,
+    api_stored_vectors,
 };
 
 }  // namespace

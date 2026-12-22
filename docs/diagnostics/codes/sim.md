@@ -374,8 +374,31 @@ M9 R3).
 
 ## SIMMEAS
 
-Codes of measurements, specifications and statistics (`sim/meas/`;
-capability simulation-measurements-and-statistics). None yet.
+Codes of measurements, specifications and statistics (`sim/meas/`,
+`sim/cmd/meas_cmds.cpp`; capability simulation-measurements-and-statistics;
+M9 R10, task 15.4).
+
+- `SIM-MEAS-001` a measurement definition is malformed: its name (not
+  `[A-Za-z_][A-Za-z0-9_]*`, a function name, or used twice), plot, kind or
+  the kind's arguments (`Measure <m>: ...`).
+- `SIM-MEAS-002` an expression names neither a measurement nor a dimension
+  value (`Measure <m>: unknown name <n>`); also `sim meas delete` of a
+  measurement an expression still names.
+- `SIM-MEAS-003` expression measurements refer to each other in a cycle
+  (`Measure <m>: circular reference`).
+- `SIM-MEAS-004` expression syntax error, with the offset.
+- `SIM-MEAS-005` warning: a `.meas` form Hefesto does not map
+  (`Measure <m>: form not supported; computed by ngspice only`).
+- `SIM-MEAS-006` a specification or statistics argument is invalid (limit
+  syntax, `range` with lo >= hi, `target` with tol <= 0, `-scale`, histogram
+  bins above 1 000, export format).
+- `SIM-MEAS-007` unknown measurement, specification, run set or column.
+- `SIM-MEAS-008` warning (debug builds): Hefesto's and ngspice's value of a
+  measurement differ by more than its tolerance; Hefesto's is used.
+- `SIM-MEAS-009` `sim stats export` cannot write its file.
+- `SIM-MEAS-010` a crafted-input limit: an expression longer than 4 096
+  bytes or nested deeper than 64 levels, more than 10 000 measurements, or
+  more than 10 000 `.meas` statements in a deck (decision row R10-SIM-1).
 
 ## Table
 
@@ -456,6 +479,16 @@ fails when the two disagree.
 | `SIM-ENGINE-038` | error | Job id is not a single safe path component. |
 | `SIM-ENGINE-039` | error | Job limit setting of zero or above twice its default refused; the default is used. |
 | `SIM-ENGINE-040` | error | Engine settings cannot change while a job loads, runs or is paused. |
+| `SIM-MEAS-001` | error | Invalid measurement definition. |
+| `SIM-MEAS-002` | error | Measurement expression names an unknown measurement or dimension. |
+| `SIM-MEAS-003` | error | Circular reference between expression measurements. |
+| `SIM-MEAS-004` | error | Measurement expression syntax error. |
+| `SIM-MEAS-005` | warning | ngspice measure form not supported; computed by ngspice only. |
+| `SIM-MEAS-006` | error | Invalid specification or statistics argument. |
+| `SIM-MEAS-007` | error | Unknown measurement, specification, run set or column. |
+| `SIM-MEAS-008` | warning | Hefesto and ngspice measure values differ by more than the tolerance. |
+| `SIM-MEAS-009` | error | Result export cannot be written. |
+| `SIM-MEAS-010` | error | Measurement input above a crafted-input limit. |
 | `SIM-PROBE-001` | error | Net is not in the netlist of this run. |
 | `SIM-PROBE-002` | error | Node naming needs a root cell, a technology and an extraction style. |
 | `SIM-PROBE-003` | error | Instance of the probe's use path not found. |

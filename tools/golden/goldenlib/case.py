@@ -49,6 +49,7 @@ A case lives in ``tests/golden/<AREA>/cases/<case-id>/``::
     [hefesto]                        # how replay.py runs hefesto-cli
     args = ["{input}/commands.hef"]  # {input} = work copy of input/, {work} = work dir
     requires_commands = []           # optional: commands the case needs (skip if unknown)
+    requires_engine = false          # optional: needs the embedded simulation engine (replay.py --engine)
     stdin = "input/commands.tcl"     # optional: hefesto-cli's standard input (default: none)
     m0_only = false                  # optional: uses a temporary M0-only command
     timeout_s = 3600                 # optional: seconds before replay.py abandons the run (default 300)

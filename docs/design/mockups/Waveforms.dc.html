@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hefesto M9 Waveforms</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.hf{--s0:#121418;--s1:#181B20;--s2:#20242B;--bd:#2F343D;--tp:#E8EAED;--ts:#A4ABB6;--ac:#FF8A3D;--cv:#0B0C0E;
+--bar:#15181C;--in:#0F1114;--sel:#2A2F37;--cb:#3D434E;--tt:#8A919D;--ic:#C9CED6;--onac:#1A0F06;--acs:#FFB27A;
+--okt:#5FD3A0;--wat:#F0C661;--ert:#FF8784;--ift:#82BEF5;--ach:#FFA866;
+--act:rgba(255,138,61,.14);--acl:rgba(255,138,61,.6);--sh:0 8px 24px rgba(0,0,0,.5);--scrim:rgba(4,5,7,.6);
+font-family:Inter,system-ui,sans-serif;color:var(--tp);background:var(--s0);box-sizing:border-box;position:relative;overflow:hidden}
+.hf[data-theme=light]{--s0:#F6F7F9;--s1:#FFFFFF;--s2:#EEF0F3;--bd:#D9DDE3;--tp:#16191D;--ts:#4E5663;--ac:#C24E0C;
+--bar:#F0F2F5;--in:#FFFFFF;--sel:#E2E5EA;--cb:#C9CED6;--tt:#5E6673;--ic:#3A414C;--onac:#FFFFFF;--acs:#C24E0C;
+--okt:#12693F;--wat:#7A5400;--ert:#B2302D;--ift:#1A5E9E;--ach:#D65A12;
+--act:rgba(194,78,12,.10);--acl:rgba(194,78,12,.55);--sh:0 8px 24px rgba(0,0,0,.45);--scrim:rgba(22,25,29,.45)}
+/* the layout canvas and everything drawn on it keep the dark tokens in both themes */
+.hf .cv{--s1:#181B20;--s2:#20242B;--bd:#2F343D;--tp:#E8EAED;--ts:#A4ABB6;--bar:#15181C;--cb:#3D434E;--tt:#8A919D;
+--ic:#C9CED6;--in:#0F1114;--sh:0 8px 24px rgba(0,0,0,.5);--ac:#FF8A3D;--acs:#FFB27A;--act:rgba(255,138,61,.14);--acl:rgba(255,138,61,.6);background:#0B0C0E;color:var(--tp);position:relative;overflow:hidden}
+.hf *{box-sizing:border-box}
+.hf h1{margin:0;font-size:20px;font-weight:600}
+.hf h2{margin:0;font-size:15px;font-weight:600}
+.hf p{margin:0}
+.cap{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tt);margin:0}
+.mono{font-family:'JetBrains Mono',monospace}
+.sec{color:var(--ts)}.ter{color:var(--tt)}.acc{color:var(--ac)}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--cb);background:var(--s2);color:var(--tp);
+font:500 13px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.sm{height:28px;font-size:12px;padding:0 10px}
+.btn.pri{background:var(--ac);border-color:transparent;color:var(--onac);font-weight:600}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ic)}
+.btn.dng{border-color:rgba(240,96,93,.5);background:rgba(240,96,93,.12);color:var(--ert)}
+.focus{outline:2px solid var(--ac);outline-offset:2px}
+.dis{opacity:.4}
+.ib{width:32px;height:32px;border-radius:6px;border:1px solid var(--cb);background:var(--s2);display:inline-flex;
+align-items:center;justify-content:center;color:var(--tp);flex:none;padding:0}
+.ib.sm{width:24px;height:24px;border-radius:4px}
+.ib.ghost{border-color:transparent;background:transparent;color:var(--ic)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s14{width:14px;height:14px}svg.i.s18{width:18px;height:18px}svg.i.s12{width:12px;height:12px}
+.inp{height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--cb);background:var(--in);color:var(--tp);
+font:400 12px 'JetBrains Mono',monospace;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.inp.sm{height:28px}
+.inp.ui{font-family:Inter,sans-serif}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:500 12px Inter,sans-serif;white-space:nowrap}
+.chip.ok{background:rgba(63,178,127,.14);color:var(--okt)}.chip.wa{background:rgba(229,177,58,.14);color:var(--wat)}
+.chip.er{background:rgba(240,96,93,.14);color:var(--ert)}.chip.if{background:rgba(90,169,240,.14);color:var(--ift)}
+.chip.n{background:var(--s2);color:var(--ts);border:1px solid var(--bd)}
+.chip.a{background:var(--act);color:var(--acs);border:1px solid var(--acl)}
+.kbd{font:500 11px 'JetBrains Mono',monospace;padding:1px 6px;border-radius:4px;border:1px solid var(--cb);background:var(--in);color:var(--ic);white-space:nowrap}
+.pop{background:var(--s2);border:1px solid var(--cb);border-radius:8px;box-shadow:var(--sh)}
+.panel{background:var(--s1);border:1px solid var(--bd);border-radius:8px}
+.row{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;font-size:13px;white-space:nowrap}
+.row.sel{background:var(--sel)}.row.hov{background:var(--s2)}
+.row.act{background:var(--sel);outline:1px solid var(--acl)}
+.sw{width:18px;height:14px;border-radius:3px;flex:none;display:inline-block}
+.grow{flex-grow:1;min-width:0}
+.dl{display:grid;grid-template-columns:96px 1fr;gap:9px 10px;font-size:12px;margin:0;align-items:center}
+.dl dt{color:var(--tt)}.dl dd{margin:0;font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:inline-flex;padding:3px;border-radius:8px;background:var(--in);border:1px solid var(--bd)}
+.seg span{height:24px;padding:0 10px;border-radius:6px;display:inline-flex;align-items:center;font:500 12px Inter;color:var(--ts)}
+.seg span.on{background:var(--sel);color:var(--tp);font-weight:600}
+.ann{width:20px;height:20px;border-radius:50%;background:#B48CFF;color:#160B2B;font:700 11px Inter,sans-serif;display:inline-flex;
+align-items:center;justify-content:center;flex:none;box-shadow:0 0 0 2px rgba(11,12,14,.6)}
+.annp{position:absolute;z-index:20}
+.notes{display:flex;flex-direction:column;gap:10px;font-size:12px;line-height:1.45;color:var(--ts)}
+.notes li{display:flex;gap:10px;list-style:none}
+.notes ul{margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.notes code,.c{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--tp)}
+.bh{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+.bh .t{display:flex;flex-direction:column;gap:4px}
+.tip{position:absolute;z-index:30;padding:6px 10px;border-radius:6px;background:var(--s2);border:1px solid var(--cb);box-shadow:var(--sh);
+font:400 12px Inter,sans-serif;color:var(--tp);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.tabs{display:flex;gap:2px;align-items:center}
+.tabs span{height:28px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:6px 6px 0 0;font:500 12px Inter;color:var(--ts)}
+.tabs span.on{color:var(--tp);font-weight:600;box-shadow:inset 0 -2px 0 var(--ac)}
+.cnt{font:600 10px Inter;padding:1px 6px;border-radius:999px;background:var(--sel);color:var(--ts)}
+.th span.d,.hf[data-theme=light] .th span.l{background:var(--sel);color:var(--tp);font-weight:600}
+.hf[data-theme=light] .th span.d{background:none;color:var(--ts);font-weight:500}
+.sep{width:1px;align-self:stretch;background:var(--bd)}
+.hf .cv{position:relative}
+/* the viewer card over the canvas keeps the dark selected-row token in both themes */
+.hf .cv{--sel:#2A2F37;--s0:#121418}
+</style>
+</helmet>
+<!-- Theme: set data-theme="light" on the root element (the canvas and the plots keep their dark tokens in both themes). -->
+<div class="hf" data-theme="dark" style="width:1440px;height:1600px">
+<div style="padding:28px 40px;display:flex;flex-direction:column;gap:22px;height:100%">
+<header class="bh"><div class="t"><p class="cap" style="color:var(--acs)">M9 · Simulation</p><h1>Waveforms viewer, Simulate button and testbench panel</h1><p style="font-size:13px;color:var(--ts);max-width:1080px;line-height:1.5">The Simulate button opens the testbench panel; its actions are the commands a script types (<code class="c">sim run -wait</code>, <code class="c">sim run -all -wait</code>, <code class="c">schematic simulate -wait</code>). The Waveforms tab shows the viewer card over the layout canvas with the newest job's traces: two cursors and their readouts, ΔX, ΔY and 1/ΔX, the complex display modes, live traces while a job runs, decimated drawing (minimum and maximum per pixel column, so a one-sample glitch stays visible), and cross-probing: selecting a trace outlines its layout net on the M2 highlight layer (client <code class="c">sim-probe</code>) and its schematic net in the Schematic tab; Probe adds the trace of the paint under the box or of the schematic selection. Run-set, corner, Monte Carlo and yield views read the SIMMEAS statistics.</p></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="chip ok">● Board · signed off 2026-12-05</span></div></header>
+
+<div style="display:flex;gap:28px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:8px;position:relative;width:940px;flex:none"><p class="cap">Desktop · Waveforms tab · transient job <span class="mono">tb_inv-3</span> · trace <span class="mono">v(out)</span> selected</p>
+<div style="border:1px solid var(--bd);border-radius:8px;overflow:hidden">
+<header style="height:48px;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--bd)">
+<div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:13px;font-weight:600">inv</span><span style="font-size:11px;color:var(--tt)">sky130A · magic-compat on</span></div>
+<button type="button" class="btn sm" style="margin-left:8px">Open</button><button type="button" class="btn sm">Extract</button><button type="button" class="btn sm focus" aria-label="Simulate: the testbench panel">Simulate</button>
+<div role="tablist" aria-label="Editor view" class="seg" style="margin-left:8px"><span>Layout</span><span>Schematic</span><span>3D</span><span class="on">Waveforms</span></div>
+<div style="flex-grow:1"></div><span class="chip ok">● DRC clean</span><span class="chip ok">● LVS match</span>
+</header>
+<div class="cv" style="height:600px">
+<svg width="940" height="600" viewBox="0 0 940 600" role="img" aria-label="Layout of inv; net Y outlined by the waveform cross-probe">
+<rect x="40" y="80" width="220" height="440" fill="none" stroke="#3D434E" stroke-dasharray="4 4"/>
+<rect x="80" y="120" width="40" height="360" fill="rgba(79,141,232,0.40)" stroke="#4F8DE8"/>
+<rect x="160" y="120" width="40" height="360" fill="rgba(79,141,232,0.40)" stroke="#4F8DE8"/>
+<rect x="60" y="280" width="180" height="18" fill="rgba(214,77,77,0.45)" stroke="#D64D4D"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="2"><rect x="160" y="120" width="40" height="360"/></g>
+<text x="206" y="134" fill="#FFFFFF" font-family="JetBrains Mono" font-size="11">Y</text>
+</svg>
+<span class="ann annp" style="left:212px;top:150px">6</span>
+<!-- Viewer card -->
+<div class="panel" style="position:absolute;right:16px;top:20px;width:640px;box-shadow:var(--sh)" role="region" aria-label="Waveforms">
+<div style="display:flex;align-items:center;gap:6px;padding:4px 14px;height:44px"><h2 style="flex-grow:1;font-size:13px">Waveforms · tb_inv-3</h2><button type="button" class="btn sm">Probe</button><button type="button" class="btn sm">Mode</button><button type="button" class="btn sm">Fit</button><button type="button" class="btn sm">Clear</button><button type="button" class="btn sm" aria-label="Close the waveforms">✕</button></div>
+<p style="font-size:12px;color:var(--ts);padding:0 14px 6px">Net Y (v(xdut.out))</p>
+<svg width="640" height="250" viewBox="0 0 640 250" role="img" aria-label="Plot of v(in) and v(out) from 0 to 20 ns with cursors A at 2 ns and B at 12 ns">
+<rect x="8" y="0" width="624" height="226" rx="4" fill="#0B0C0E"/>
+<text x="12" y="12" fill="#8A919D" font-family="Inter" font-size="11">s</text>
+<path d="M8 196 L160 196 L164 36 L320 36 L324 196 L476 196 L480 36 L632 36" fill="none" stroke="#82BEF5" stroke-width="1.5"/>
+<path d="M8 36 L162 36 Q170 196 180 196 L322 196 Q330 36 340 36 L478 36 Q486 196 496 196 L632 196" fill="none" stroke="#FF8A3D" stroke-width="2.5"/>
+<path d="M402 196 L402 120" stroke="#FF8A3D" stroke-width="2.5"/>
+<line x1="70" y1="0" x2="70" y2="226" stroke="#FF8A3D"/><text x="73" y="12" fill="#FF8A3D" font-family="Inter" font-size="11">A</text>
+<line x1="382" y1="0" x2="382" y2="226" stroke="#82BEF5"/><text x="385" y="12" fill="#82BEF5" font-family="Inter" font-size="11">B</text>
+<g fill="#8A919D" font-family="Inter" font-size="11"><text x="8" y="242">0</text><text x="128" y="242">4n</text><text x="252" y="242">8n</text><text x="376" y="242">12n</text><text x="500" y="242">16n</text><text x="610" y="242">20n</text></g>
+</svg>
+<p style="font-size:12px;padding:4px 14px" class="mono">A 2n s   B 12n s   ΔX = 10n s   1/ΔX = 100M Hz</p>
+<div style="padding:4px 14px 12px"><div class="row" style="color:var(--tt);font-size:11px"><span class="grow">Trace</span><span style="width:90px">A</span><span style="width:90px">B</span><span style="width:90px">ΔY</span></div>
+<div class="row sel"><span class="sw" style="background:#FF8A3D"></span><span class="grow mono">v(out)</span><span class="mono" style="width:90px">1.8 V</span><span class="mono" style="width:90px">0 V</span><span class="mono" style="width:90px">-1.8 V</span></div>
+<div class="row"><span class="sw" style="background:#82BEF5"></span><span class="grow mono">v(in)</span><span class="mono" style="width:90px">0 V</span><span class="mono" style="width:90px">1.8 V</span><span class="mono" style="width:90px">1.8 V</span></div>
+<div class="row"><span class="sw" style="background:none;border:1px dashed #5FD3A0"></span><span class="grow mono">i(vdd)  (live)</span><span class="mono" style="width:90px">–</span><span class="mono" style="width:90px">–</span><span class="mono" style="width:90px">–</span></div></div>
+</div>
+<span class="ann annp" style="left:282px;top:30px">1</span><span class="ann annp" style="left:282px;top:120px">2</span><span class="ann annp" style="left:282px;top:330px">3</span><span class="ann annp" style="left:282px;top:400px">4</span><span class="ann annp" style="left:678px;top:290px">5</span>
+</div></div>
+<div class="tip" style="position:relative;align-self:flex-start;margin-top:8px"><span class="ter">Simulate (disabled):</span> simulation engine unavailable: hefesto-simd not found</div>
+<span class="ann annp" style="left:-28px;top:640px">7</span>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:22px;flex-grow:1;min-width:0">
+<div style="display:flex;flex-direction:column;gap:8px;position:relative"><span class="ann annp" style="left:-28px;top:-4px">8</span><p class="cap">Testbench panel (Simulate)</p>
+<div class="panel" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
+<h2 style="font-size:13px">Simulate</h2>
+<div class="row" style="color:var(--tt);font-size:11px"><span style="width:80px">Testbench</span><span class="grow">DUT</span><span style="width:60px">Corner</span><span style="width:110px">Analyses</span></div>
+<div class="row sel"><span class="mono" style="width:80px">tb_inv</span><span class="grow mono" style="overflow:hidden;text-overflow:ellipsis">layout inv (rc)</span><span class="mono" style="width:60px">tt</span><span class="mono" style="width:110px;overflow:hidden;text-overflow:ellipsis">.tran 10p 20n</span></div>
+<div style="display:flex;gap:6px"><button type="button" class="btn sm pri">Run</button><button type="button" class="btn sm">Run corners</button><button type="button" class="btn sm">Simulate schematic</button></div>
+<p style="font-size:11px;color:var(--wat)">No testbench: sim testbench new &lt;name&gt;, or open a schematic testbench</p>
+</div></div>
+
+<div style="display:flex;flex-direction:column;gap:8px;position:relative"><span class="ann annp" style="left:-28px;top:-4px">9</span><p class="cap">Complex display · ac job · v(out)</p>
+<div class="seg"><span class="on">db</span><span>mag</span><span>phase</span><span>re</span><span>im</span></div>
+<svg width="380" height="110" viewBox="0 0 420 120" role="img" aria-label="Bode magnitude in dB on a log frequency axis">
+<rect width="420" height="120" rx="4" fill="#0B0C0E"/><path d="M0 30 L200 30 Q260 32 300 70 L420 110" fill="none" stroke="#FF8A3D" stroke-width="2"/>
+<g fill="#8A919D" font-family="Inter" font-size="11"><text x="4" y="114">1k</text><text x="140" y="114">100k</text><text x="280" y="114">10M</text><text x="388" y="114">1G Hz</text></g></svg>
+<p style="font-size:11px;color:var(--ts)">db = 20·log10|x| (default), mag, phase in degrees in (−180, 180] (unwrap optional), re, im. A frequency scale with positive samples fits on a log axis.</p></div>
+
+<div style="display:flex;flex-direction:column;gap:8px;position:relative"><span class="ann annp" style="left:-28px;top:-4px">10</span><p class="cap">Decimated drawing · 1 000 000 points in 800 columns</p>
+<svg width="380" height="72" viewBox="0 0 420 80" role="img" aria-label="Flat trace with one glitch drawn as a vertical span"><rect width="420" height="80" rx="4" fill="#0B0C0E"/><path d="M0 70 H290 M290 70 V12 M291 70 H420" stroke="#FF8A3D" stroke-width="1.5" fill="none"/><text x="296" y="20" fill="#E8EAED" font-family="JetBrains Mono" font-size="11">1.8 V glitch</text></svg>
+<p style="font-size:11px;color:var(--ts)">More samples than pixel columns: each column draws the minimum-to-maximum span of its samples, joined to its neighbours; fewer: the samples as a polyline.</p></div>
+
+<div style="display:flex;flex-direction:column;gap:8px;position:relative"><span class="ann annp" style="left:-28px;top:-4px">11</span><p class="cap">Run set · corner matrix · Monte Carlo · spec and yield</p>
+<div class="panel" style="padding:10px 14px;display:flex;flex-direction:column;gap:6px;font-size:12px">
+<div class="row" style="color:var(--tt);font-size:11px"><span style="width:110px">Point</span><span style="width:70px">State</span><span class="grow">tpd</span><span style="width:70px">Spec</span></div>
+<div class="row"><span class="mono" style="width:110px">tt_27_1v8</span><span style="width:70px" class="chip ok">● done</span><span class="grow mono">41.2p s</span><span style="width:70px;color:var(--okt)">● pass</span></div>
+<div class="row"><span class="mono" style="width:110px">ss_m40_1v62</span><span style="width:70px" class="chip ok">● done</span><span class="grow mono">63.9p s</span><span style="width:70px;color:var(--ert)">■ fail</span></div>
+<div class="row"><span class="mono" style="width:110px">ff_125_1v98</span><span style="width:70px" class="chip wa">▲ running</span><span class="grow mono">–</span><span style="width:70px">–</span></div>
+<svg width="350" height="64" viewBox="0 0 380 70" role="img" aria-label="Monte Carlo histogram of tpd with the spec limit"><rect width="380" height="70" rx="4" fill="#0B0C0E"/><g fill="#82BEF5"><rect x="40" y="50" width="20" height="16"/><rect x="62" y="34" width="20" height="32"/><rect x="84" y="14" width="20" height="52"/><rect x="106" y="22" width="20" height="44"/><rect x="128" y="40" width="20" height="26"/><rect x="150" y="56" width="20" height="10"/></g><line x1="160" y1="4" x2="160" y2="66" stroke="#FF8784" stroke-dasharray="3 3"/><text x="180" y="20" fill="#E8EAED" font-family="Inter" font-size="11">yield 97.0 % (970 / 1000) · tpd &lt; 60p</text></svg>
+<p style="font-size:11px;color:var(--ts)">The statistics (mean, sigma, yield) come from <code class="c">sim stats</code> and <code class="c">sim spec</code> (SIMMEAS); the views are later in the round when those land.</p></div></div>
+</div>
+</div>
+
+<div class="notes"><p class="cap">Notes for SHELL</p><ul>
+<li><span class="ann">1</span><span>Viewer card over the layout canvas, top right, opened by the Waveforms tab (or <code>tab waveforms</code>). Title <code>Waveforms · &lt;job&gt;</code>; Probe, Mode, Fit (<code>f</code>), Clear, ✕. The newest job with vectors is loaded after each command; its vectors become traces (at most 8; others are probed).</span></li>
+<li><span class="ann">2</span><span>One panel, one x axis; x ticks with SI prefixes f…T, up to 4 significant digits, the unit at the top left. A trace whose plot scale differs in type is refused: <code>Cannot mix time and frequency scales in one viewer</code>. The legend shows <code>v(out)</code> with one job and <code>v(out) [tt_27_1v8]</code> with several.</span></li>
+<li><span class="ann">3</span><span>Cursors: click places A, secondary click places B; the readout line shows A, B, <code>ΔX = 10n s</code> and <code>1/ΔX = 100M Hz</code> (time axis only).</span></li>
+<li><span class="ann">4</span><span>Trace table: Trace | A | B | ΔY by linear interpolation in the displayed mode; a dashed swatch and "(live)" mark a running job's traces, replaced by the stored vectors when it ends; updates at most 10 times per second.</span></li>
+<li><span class="ann">5</span><span>Selecting a trace selects it in the plot (thicker line) and cross-probes it.</span></li>
+<li><span class="ann">6</span><span>Cross-probe: the trace's layout net outlined in white on the M2 highlight layer (client <code>sim-probe</code>) in the window rooted at the job's DUT; a current or a raw-deck vector gives <code>No layout net for &lt;vector&gt;</code>; its schematic net is highlighted in the Schematic tab (<code>schematic hilight net out</code>). Probe: the paint under the box, named on the selected paint's type, or <code>schematic probe -selection</code>.</span></li>
+<li><span class="ann">7</span><span>Simulate disabled when no worker can start; tooltip <code>simulation engine unavailable: &lt;reason&gt;</code>. Everything else keeps working.</span></li>
+<li><span class="ann">8</span><span>Testbench panel: the session's testbenches; Run, Run corners, Simulate schematic are command lines typed with <code>-wait</code>; the Waveforms tab opens when the run ends.</span></li>
+<li><span class="ann">9</span><span>Mode cycles db → mag → phase → re → im on the selected complex trace.</span></li>
+<li><span class="ann">10</span><span>Decimation per pixel column keeps peaks at every zoom ("Glitch remains visible").</span></li>
+<li><span class="ann">11</span><span>Run-set table with per-point state, the corner matrix, the Monte Carlo histogram with the spec limit and the yield line: drawn from the SIMMEAS statistics.</span></li>
+</ul></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

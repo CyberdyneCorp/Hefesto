@@ -14,8 +14,10 @@
 
 #include "hefesto/lvs/cmd/commands.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <system_error>
@@ -30,6 +32,7 @@
 #include "hefesto/lvs/cmd/probe.hpp"
 #include "hefesto/lvs/cmd/lvs_command.hpp"
 #include "hefesto/lvs/cmd/run_host.hpp"
+#include "hefesto/lvs/hier/codes.hpp"
 #include "hefesto/cell/timestamps.hpp"
 #include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/lvs/read/reader.hpp"
@@ -60,7 +63,8 @@ void add_read_root(std::vector<platform::Path>& roots, const platform::Path& fil
 
 // ---- `lvs probe` (M9 R9; lvs-command "Cross-probing") ----------------------
 
-constexpr std::string_view kProbeUsage = "lvs probe net|device|pin <circuit> <name> [<cell>] | lvs probe clear";
+constexpr std::string_view kProbeUsage =
+    "lvs probe net|device|pin <circuit> <name> [<cell>] [-document <document>] | lvs probe clear";
 
 std::string_view schematic_kind_name(schem::ObjectKind kind) {
   switch (kind) {
@@ -118,9 +122,31 @@ diag::Outcome<ProbeRequest> parse_probe(const std::vector<std::string>& args) {
   return request;
 }
 
-/// `lvs probe ...` on the session's last completed run. A new probe
-/// replaces the highlights; `lvs probe clear` removes them.
-cmd::CommandResult run_probe(Session& session, const std::vector<std::string>& args, cmd::CommandContext& ctx) {
+/// Removes `-document <document>` from `args` (M9 R10): the run of that
+/// document is probed instead of the session's last one, so the browser
+/// probes the document its chip shows. nullopt when the option has no
+/// value (a usage error).
+std::optional<std::optional<std::string>> take_document(std::vector<std::string>& args) {
+  const auto at = std::find(args.begin(), args.end(), "-document");
+  if (at == args.end()) {
+    return std::optional<std::string>{};
+  }
+  if (std::next(at) == args.end()) {
+    return std::nullopt;
+  }
+  std::string document = *std::next(at);
+  args.erase(at, std::next(at, 2));
+  return std::optional<std::string>{std::move(document)};
+}
+
+/// `lvs probe ...` on the session's last completed run, or on the run of
+/// `-document <document>`. A new probe replaces the highlights; `lvs probe
+/// clear` removes them.
+cmd::CommandResult run_probe(Session& session, std::vector<std::string> args, cmd::CommandContext& ctx) {
+  const auto chosen = take_document(args);
+  if (!chosen) {
+    return cmd::CommandResult::raised(diag::make(cmd_codes::kUsage, "Usage: " + std::string{kProbeUsage}));
+  }
   if (args.size() == 2 && args[1] == "clear") {
     session.probe.reset();
     ++session.probe_generation;
@@ -130,7 +156,7 @@ cmd::CommandResult run_probe(Session& session, const std::vector<std::string>& a
   if (!request) {
     return cmd::CommandResult::raised(request.error());
   }
-  const auto document = session.last_document;
+  const auto document = *chosen ? *chosen : session.last_document;
   const auto found = document ? session.last_results.find(*document) : session.last_results.end();
   if (found == session.last_results.end()) {
     return cmd::CommandResult::failure(diag::make(cmd_codes::kNoCounterpart, "no layout counterpart: LVS not run"));
@@ -167,11 +193,13 @@ class LvsCommand {
 
   diag::Outcome<Circuit> read_circuit(const NetlistName& name, const ReadOptions& options);
   diag::Outcome<Circuit> read_source(Circuit circuit, const NetlistName& name, const ReadOptions& options);
+  std::optional<diag::Outcome<Circuit>> reuse_loaded(const NetlistName& name);
   diag::Outcome<Circuit> read_schematic(const NetlistName& name, const ReadOptions& options);
   diag::Outcome<Circuit> read_layout(const std::string& cell, const ReadOptions& options);
   diag::Status read_circuits(const LvsArguments& args, LvsJob& job);
   void announce_options(const std::vector<std::string>& words, const RunOptions& options);
   diag::Status evaluate(const LvsArguments& args, LvsJob& job);
+  diag::Status check_noflatten(const LvsJob& job);
   diag::Status write_outputs(const LvsArguments& args, const LvsResult& result);
   cmd::CommandResult finish(const LvsArguments& args, const LvsResult& result);
 
@@ -179,6 +207,11 @@ class LvsCommand {
   platform::FileSystem& files_;
   Session local_session_;
   std::vector<Session::InputStamp> stamps_;
+  /// A case-sensitive format (Verilog, `.sim`, `.ext`) was read for an
+  /// earlier side of this run: the next SPICE side keeps case-sensitive
+  /// matching and says so (lvs-netlist-input "Name matching and case
+  /// sensitivity"; NG-NAME-02, NG-PIN-04; M9 R10).
+  bool case_sensitive_ = false;
 };
 
 /// The name argument as the user wrote it (`<file>` or `<file> <cell>`),
@@ -224,6 +257,9 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
   if (name.file.ends_with(".sch")) {
     return read_schematic(name, options);
   }
+  if (auto loaded = reuse_loaded(name)) {
+    return std::move(*loaded);
+  }
   auto detected = resolve_source(Source{name.file, std::nullopt}, files_);
   if (!detected) {
     return detected.error();
@@ -232,22 +268,57 @@ diag::Outcome<Circuit> LvsCommand::read_circuit(const NetlistName& name, const R
   Circuit circuit;
   circuit.source = detected.value().source;
   circuit.format = detected.value().format;
-  auto read = read_source(std::move(circuit), name, options);
+  // R10-LVS-5: the console's session database numbers its files across the
+  // session with netgen-compat ON (the first run's files stay 0 and 1).
+  Session& state = session();
+  const bool numbered = state.console && options.netgen_compat;
+  ReadOptions numbered_options = options;
+  const FileNumber number = std::max(state.next_file, options.file_number.value_or(0));
+  if (numbered) {
+    numbered_options.file_number = number;
+  }
+  auto read = read_source(std::move(circuit), name, numbered_options);
   if (read) {
     stamps_.push_back(stamp_input(files_, name.file));
+    state.next_file = numbered ? number + 1 : state.next_file;
   }
   return read;
+}
+
+// The console's loaded copy of `name.file` (Session::loaded), read by an
+// earlier `lvs` of this session: netgen-compat ON reuses it as netgen's
+// session database does, without reading the file or saying so (NG-HIER-04).
+std::optional<diag::Outcome<Circuit>> LvsCommand::reuse_loaded(const NetlistName& name) {
+  Session& state = session();
+  const auto found = state.loaded.find(name.file);
+  if (!state.console || !ctx_.project().compat.netgen_compat || found == state.loaded.end()) {
+    return std::nullopt;
+  }
+  Circuit circuit = found->second;
+  circuit.cell = name.cell;
+  if (!name.cell.empty()) {
+    const auto file = circuit.top ? circuit.db.cells[*circuit.top].file : FileNumber{0};
+    circuit.top = circuit.db.find_cell(name.cell, file);
+    if (!circuit.top) {
+      return diag::Outcome<Circuit>{diag::make(cmd_codes::kNoCell, "Cannot find cell " + name.cell + " in file " +
+                                                                       name.file)};
+    }
+  }
+  case_sensitive_ = case_sensitive_ || circuit.db.case_sensitive_read;
+  return diag::Outcome<Circuit>{std::move(circuit)};
 }
 
 // The netlist database of a circuit whose source is set; `name.cell` picks
 // the cell to compare.
 diag::Outcome<Circuit> LvsCommand::read_source(Circuit circuit, const NetlistName& name, const ReadOptions& options) {
   circuit.cell = name.cell;
+  circuit.db.case_sensitive_read = circuit.db.case_sensitive_read || case_sensitive_;
   const auto top = read_netlist(circuit.db, circuit.source, circuit.format, options);
   if (!top) {
     return top.error();
   }
   circuit.top = top.value();
+  case_sensitive_ = case_sensitive_ || circuit.db.case_sensitive_read;
   if (!name.cell.empty()) {
     circuit.top = circuit.db.find_cell(name.cell, circuit.db.cells[top.value()].file);
     if (!circuit.top) {
@@ -268,6 +339,9 @@ diag::Outcome<Circuit> LvsCommand::read_schematic(const NetlistName& name, const
                                    schem::session_environment(ctx_, editor->schem));
   if (!circuit) {
     return circuit.error();
+  }
+  for (const auto& warning : circuit.value().warnings) {
+    ctx_.emit(warning);
   }
   auto read = read_source(std::move(circuit).value(), name, options);
   if (read) {
@@ -384,6 +458,25 @@ diag::Status LvsCommand::evaluate(const LvsArguments& args, LvsJob& job) {
   return diag::Done{};
 }
 
+// `-noflatten` right after the reads (NG-HIER-10, NG-PIN-07; M9 R10): with
+// netgen-compat ON an entry that matches a cell only as a pattern ends the
+// command (LVS-HIER-007); otherwise each prohibited cell is announced as
+// `Will not flatten instances of <cell> in file <file>`, in both modes
+// (proposed row R10-LVS-3: OFF prints the cells its every-match rule
+// prohibits).
+diag::Status LvsCommand::check_noflatten(const LvsJob& job) {
+  if (job.options.noflatten.empty()) {
+    return diag::Done{};
+  }
+  if (auto error = noflatten_lookup_error(job.first.db, job.second.db, job.options)) {
+    return std::move(*error);
+  }
+  for (const auto& hit : noflatten_hits(job.first.db, job.second.db, job.options)) {
+    say("Will not flatten instances of " + hit.cell + " in file " + hit.file);
+  }
+  return diag::Done{};
+}
+
 // The options' messages, in argument order, when the options are processed
 // before the netlists are read ("lvs command syntax"; M9 R9: `-json` and
 // `-list` printed theirs after the run). With netgen-compat ON a
@@ -491,8 +584,17 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
   announce_options(invocation.args, job.options);
   const auto input = [&] {
     auto status = read_circuits(args, job);
+    status = status ? check_noflatten(job) : status;
     return status ? evaluate(args, job) : status;
   }();
+  if (!input && input.error().code == hier_codes::kNoSuchCell) {
+    // netgen's `lvs` ends with the lookup error as its Tcl result, which
+    // ends in a line end, and prints nothing (NG-HIER-10).
+    session().headless_status = 2;
+    auto error = input.error();
+    error.text += "\n";
+    return cmd::CommandResult::raised(std::move(error));
+  }
   if (!input) {
     // A cancelled setup evaluation is a cancelled run, not an input error.
     session().headless_status = input.error().code == setup_codes::kCancelled ? 1 : 2;
@@ -502,7 +604,6 @@ cmd::CommandResult LvsCommand::start(const cmd::Invocation& invocation) {
     say("Comparison output logged to file " + args.log);
     if (job.options.netgen_compat) {  // netgen's log-open text (decision row R9-CMD-4)
       say("Logging to file \"" + args.log + "\" enabled");
-      say("");
     }
   }
   const std::string document = job.document;

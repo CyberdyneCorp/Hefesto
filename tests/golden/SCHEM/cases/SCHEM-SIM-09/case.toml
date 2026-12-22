@@ -25,7 +25,7 @@ requires_commands = ["schematic"]
 name = "ngspice.txt"
 source = "out/ngspice.txt"
 comparator = "bytes"
-masks = ["regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$", "regex:(?:\\n[ \\t\\r]*(?:Reference value :[^\\n]*)?)+(?=\\n)"]
+masks = ["regex:(?m)^.*([Ee]lapsed|CPU time|[Tt]otal analysis time|[Dd]ate:).*$", "ngspice-progress"]
 
 [[outputs]]
 name = "stdout.txt"

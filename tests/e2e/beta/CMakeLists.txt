@@ -13,7 +13,9 @@
 # - lvs-sch (M9 R9): `lvs -layout beta_inv beta_inv.sch <PDK>` (extraction and the schematic netlisted in
 #   memory) must match;
 # - lvs-broken (M9 R9): beta_inv_broken (drain strip cut) against beta_inv.sch must report the mismatch
-#   on Y, with its layout cross-probe points on Y's drawn geometry.
+#   on Y, with its layout cross-probe points on Y's drawn geometry;
+# - postlayout (M9 R10): the drawn beta_inv as layout DUT with rc parasitics in beta_tb (FO4 load), tpd
+#   within 30 % of the schematic run (needs the engine, HEFESTO_BUILD_NGSPICE).
 # Each is skipped (exit 77) when its PDK data set (or the engine) is not installed (scripts/fetch_pdk.py).
 # Included from tests/unit/CMakeLists.txt.
 
@@ -31,7 +33,7 @@ foreach(_beta_pdk IN ITEMS sky130 gf180mcu ihp)
   set_tests_properties(e2e.beta.${_beta_pdk}.layout PROPERTIES
     LABELS "e2e;beta;BETA-E2E-${_beta_id}"
     SKIP_RETURN_CODE 77 TIMEOUT 600)
-  foreach(_beta_step IN ITEMS schematic simulate extract lvs lvs-sch lvs-broken)
+  foreach(_beta_step IN ITEMS schematic simulate extract lvs lvs-sch lvs-broken postlayout)
     add_test(NAME e2e.beta.${_beta_pdk}.${_beta_step}
       COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/run_beta.py
               --cli $<TARGET_FILE:hefesto-cli> --source-dir ${PROJECT_SOURCE_DIR} --pdk ${_beta_pdk}

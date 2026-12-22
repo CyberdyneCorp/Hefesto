@@ -28,6 +28,9 @@ hefesto-cli rejects one of them as unknown (diagnostic CMD-DISPATCH-001), or
 when one of its [[external]] inputs (goldenlib/external.py) is not present,
 unless the case's ID is listed with --require-inputs: a missing input of such a
 case FAILS (the standard-cell MASK-RT cases of ci.yml, m5-mask-gds-cif D19).
+A case with ``[hefesto] requires_engine = true`` runs a simulation, so it is
+SKIPPED unless --engine says hefesto-cli was built with the embedded engine
+(ci.yml engine-boundary-release; the golden legs of the build job have none).
 Every ID given to --require-inputs must name a case directory under --root.
 A case with ``gds_rt = true`` (label golden-gds-rt: the library round trips of
 m5-mask-gds-cif D19) is left out of the default selection and SKIPPED when named,
@@ -253,6 +256,7 @@ class Options:
     require_inputs: frozenset[str] = frozenset()       # case ids whose external inputs must exist
     raw: RawKeep | None = None                          # --keep-raw
     extcheck: Path | None = None                        # --hefesto-extcheck (external-command cases)
+    engine: bool = False                                # --engine (hefesto-cli runs simulations)
 
 
 def compare_outputs(case: Case, execution: Execution) -> list[OutputReport]:
@@ -381,6 +385,8 @@ def run_one(cli: Path, case_dir: Path, options: Options | None = None) -> CaseRe
         case = load_case(case_dir, COMPARATORS)
         if case.gds_rt and not options.include_gds_rt:
             return CaseReport(case.id, case.area, "skip", detail="golden-gds-rt case (pass --include-gds-rt)")
+        if case.hefesto.get("requires_engine", False) and not options.engine:
+            return CaseReport(case.id, case.area, "skip", detail="needs the simulation engine (pass --engine)")
         deviation = options.known.get(case.id)
         if deviation is not None:
             deviations.check(deviation, [o.name for o in case.outputs], bool(case.collect))
@@ -425,6 +431,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--skip-code", type=int, default=0, help="exit status when cases were only skipped")
     parser.add_argument("--include-gds-rt", action="store_true",
                         help="also replay the golden-gds-rt cases (gds_rt = true)")
+    parser.add_argument("--engine", action="store_true",
+                        help="hefesto-cli runs the embedded engine: also replay the cases with requires_engine")
     parser.add_argument("--require-inputs", action="append", default=[], metavar="ID[,ID...]",
                         help="fail, not skip, when these cases miss an external input (repeatable)")
     parser.add_argument("--hefesto-extcheck", type=Path, default=os.environ.get("HEFESTO_EXTCHECK"),
@@ -454,7 +462,7 @@ def main(argv: list[str]) -> int:
         print(f"replay.py: {error}", file=sys.stderr)
         return 2
     options = Options(args.output_dir, known, args.include_gds_rt, args.require_inputs, args.raw,
-                      args.hefesto_extcheck.resolve() if args.hefesto_extcheck else None)
+                      args.hefesto_extcheck.resolve() if args.hefesto_extcheck else None, args.engine)
     reports = [run_one(args.hefesto_cli, case_dir, options) for case_dir in select_cases(args)]
     human = sys.stderr if str(args.json) == "-" else sys.stdout
     for report in reports:

@@ -1,0 +1,17 @@
+* SIMADV-MC-05 reference deck tb: input/tb.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+Vdd vdd 0 1.8
+Vcm g 0 0.9
+It t 0 20u
+R1 vdd outp 20k
+R2 vdd outn 20k
+X1 outp g t 0 sky130_fd_pr__nfet_01v8 w=4 l=0.5
+X2 outn g t 0 sky130_fd_pr__nfet_01v8 w=4 l=0.5
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

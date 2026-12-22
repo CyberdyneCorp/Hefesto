@@ -700,9 +700,10 @@ OverlayKey overlay_key(OverlayKind shown, const std::string& cell, const Overlay
 }
 
 double field_time_point(const sim::JobRecord& record) noexcept {
-  if (record.vectors.empty() || record.vectors.front().real.empty()) return 0.0;
-  if (record.vectors.front().type != "time") return 0.0;  // `op`, `ac`, `dc`: no time point
-  const double t = record.vectors.front().real.back();
+  const std::vector<sim::Vector>& vectors = sim::result_vectors(record);
+  if (vectors.empty() || vectors.front().real.empty()) return 0.0;
+  if (vectors.front().type != "time") return 0.0;  // `op`, `ac`, `dc`: no time point
+  const double t = vectors.front().real.back();
   return std::isfinite(t) ? t : 0.0;
 }
 

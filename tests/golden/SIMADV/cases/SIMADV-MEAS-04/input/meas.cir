@@ -1,0 +1,13 @@
+* SIMADV-MEAS-04 deck meas (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 in 0 pulse(0 1 1n 100p 100p 2n 5n)
+R1 in out 1k
+C1 out 0 1p
+.tran 1p 6n
+.meas tran tpd TRIG v(in) VAL=0.5 RISE=1 TARG v(out) VAL=0.5 RISE=1
+.meas tran vat FIND v(out) AT=2n
+.meas tran tw WHEN v(out)=0.5 FALL=1
+.meas tran vavg AVG v(out) FROM=1n TO=3n
+.meas tran e1 ERR v(in) v(out)
+.end

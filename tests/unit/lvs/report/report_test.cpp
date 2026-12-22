@@ -68,7 +68,10 @@ TEST_CASE("Contents block not in log", "[cap:lvs-reports][req:Log and console ro
   const auto console = lvs::console_text(result, true);
   CHECK(contains(console, "Contents of circuit 1:"));
   CHECK_FALSE(contains(console, "Subcircuit summary:"));  // echo off until the final result
-  CHECK(contains(console, "Final result: Circuits match uniquely.\n"));
+  // M9 R10: `Final result: ` is written with `log put`, which adds a
+  // console-only line end (NG-* captures).
+  CHECK(contains(console, "\nFinal result: \nCircuits match uniquely.\n"));
+  CHECK(contains(log, "\nFinal result: Circuits match uniquely.\n"));
   CHECK(contains(lvs::console_text(result, false), "Subcircuit summary:"));
 }
 

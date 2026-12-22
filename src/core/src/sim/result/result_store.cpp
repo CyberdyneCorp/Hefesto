@@ -22,23 +22,31 @@ diag::Diagnostic no_files() { return diag::make("SIM-RESULT-009", "the result st
 }  // namespace
 
 diag::Status ResultStore::write_raw(const JobId& job, const Plot& plot) const {
+  return write_raw(job, plot.name, plot.vectors);
+}
+
+diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name,
+                                    const std::vector<Vector>& vectors) const {
   if (files == nullptr) {
     return no_files();
   }
   if (!is_safe_job_id(job)) {  // M9 R2 review: `root / job` must stay below root
     return diag::make("SIM-RESULT-009", "job id '" + job + "' is not a single path component");
   }
-  RawWriteOptions options;
-  options.title = job;
-  auto text = render_raw({plot}, options);
-  if (!text.ok()) {
-    return text.error();
+  if (diag::Status checked = check_raw_plot(plot_name, vectors); !checked.ok()) {
+    return checked;
   }
   const platform::Path dir = root / job;
   if (diag::Status made = files->create_directories(dir); !made.ok()) {
     return diag::make("SIM-RESULT-009", "cannot create " + dir.generic_string() + ": " + made.error().text);
   }
-  if (diag::Status written = files->write_atomic(dir / "result.raw", text.value()); !written.ok()) {
+  // M9 R10 (sim-bench): streamed into the file, never rendered whole.
+  RawWriteOptions options;
+  options.title = job;
+  const auto produce = [&](const platform::ChunkSink& sink) {
+    return stream_raw(plot_name, vectors, options, sink).ok();
+  };
+  if (diag::Status written = files->write_atomic_stream(dir / "result.raw", produce); !written.ok()) {
     return diag::make("SIM-RESULT-009", "cannot write " + (dir / "result.raw").generic_string() + ": " +
                                             written.error().text);
   }

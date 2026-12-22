@@ -93,6 +93,47 @@ nlohmann::json sweep_json(const TestbenchExtras& extras) {
   return out;
 }
 
+constexpr std::array<const char*, 4> kLimitKinds{"min", "max", "range", "target"};
+
+nlohmann::json limit_json(const Limit& l) {
+  nlohmann::json j{{"kind", kLimitKinds[static_cast<std::size_t>(l.kind)]}, {"a", l.a}};
+  if (l.kind == Limit::Kind::range || l.kind == Limit::Kind::target) {
+    j["b"] = l.b;
+  }
+  if (l.scale) {
+    j["scale"] = *l.scale;
+  }
+  return j;
+}
+
+// M9 R10 (SIMMEAS): `sim meas` and `sim spec` definitions, each with its
+// `meas add` text (measurement_text) so the file reads back the same way.
+nlohmann::json measurements_json(const TestbenchExtras& extras) {
+  nlohmann::json out = nlohmann::json::array();
+  for (const Measurement& m : extras.measurements) {
+    out.push_back({{"name", m.name},
+                   {"kind", std::string{meas_kind_name(m.kind)}},
+                   {"definition", measurement_text(m)},
+                   {"imported", m.imported}});
+  }
+  return out;
+}
+
+nlohmann::json specs_json(const TestbenchExtras& extras) {
+  nlohmann::json out = nlohmann::json::array();
+  for (const CornerSpec& s : extras.specs) {
+    nlohmann::json overrides = nlohmann::json::array();
+    for (const auto& [glob, limit] : s.overrides) {
+      overrides.push_back({{"corners", glob}, {"limit", limit_json(limit)}});
+    }
+    out.push_back({{"measurement", s.measurement},
+                   {"limit", limit_json(s.limit)},
+                   {"corners", s.corners},
+                   {"overrides", std::move(overrides)}});
+  }
+  return out;
+}
+
 class TestbenchUndo final : public undo::Event {
  public:
   TestbenchUndo(platform::FileSystem& files, std::vector<Testbench> before, std::vector<Testbench> after)
@@ -159,6 +200,8 @@ std::string testbench_json(const Testbench& tb) {
       {"runset", sweep_json(extras)},
       {"analyses", std::move(analyses)},
       {"save", {{"mode", kSaveModes[static_cast<std::size_t>(extras.save)]}, {"vectors", tb.saves}}},
+      {"measurements", measurements_json(extras)},
+      {"specs", specs_json(extras)},
   };
   if (extras.layout.cthresh) {
     j["dut"]["cthresh"] = *extras.layout.cthresh;

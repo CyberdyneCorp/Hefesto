@@ -263,7 +263,7 @@ TEST_CASE("IHP OP annotate launcher", LAUNCHERS ANNOTATION) {
 TEST_CASE("xschem annotate_op annotates the loaded op results", XSCHEM ANNOTATION) {
   Bench b;
   b.s.folder().write("w/tb.raw", kXschemOpRaw);
-  CHECK(b.tcl("xschem raw_read tb.raw").empty());
+  CHECK(b.tcl("xschem raw_read tb.raw") == "1");  // xschem-compat ON (R7-GOLDEN-1)
   CHECK(b.tcl("xschem annotate_op").empty());
   REQUIRE(b.s.schem().annotation != nullptr);
   CHECK(b.annotated(1, "spice_get_voltage") == "1");
@@ -403,7 +403,7 @@ TEST_CASE("Import xschem raw file", INTERCHANGE) {
     CAPTURE(compat);
     Bench b("V1 in 0 1\n.op", compat);
     b.s.folder().write("w/tb.raw", kXschemOpRaw);
-    CHECK(b.tcl("xschem raw_read tb.raw op").empty());
+    CHECK(b.tcl("xschem raw_read tb.raw op") == (compat ? "1" : ""));  // R7-GOLDEN-1
     CHECK(b.tcl("xschem annotate_op").empty());
     CHECK(b.annotated(2, "spice_get_voltage") == "0.4");
     hefesto::platform::LocalFileSystem files;

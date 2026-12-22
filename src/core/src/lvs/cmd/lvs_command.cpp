@@ -258,7 +258,7 @@ LvsResult failed_run(const std::string& why) {
 void run_task(LvsJob& job, std::promise<LvsResult>& done) {
   try {
     CallbackProgress progress{job.on_progress};
-    done.set_value(run_lvs(std::move(job.first), std::move(job.second), job.setup, job.options, progress));
+    done.set_value(run_lvs_in_place(job.first, job.second, job.setup, job.options, progress));
   } catch (const std::exception& e) {
     done.set_value(failed_run(e.what()));
   } catch (...) {
@@ -324,6 +324,19 @@ void route_progress(LvsJob& job, RunHost* host) {
   };
 }
 
+/// The console's session database (Session::loaded): with netgen-compat ON
+/// each netlist file side stays as the run left it.
+void keep_loaded(Session& session, LvsJob& job) {
+  if (!session.console || !job.options.netgen_compat) {
+    return;
+  }
+  for (Circuit* side : {&job.first, &job.second}) {
+    if (!side->names && !side->source.name.empty()) {
+      session.loaded.insert_or_assign(side->source.name, std::move(*side));
+    }
+  }
+}
+
 /// Runs the job with the document marked running; records its outcome.
 LvsResult run_marked(platform::TaskExecutor& tasks, Session& session, LvsJob& job,
                      std::vector<Session::InputStamp> stamps) {
@@ -343,6 +356,7 @@ LvsResult run_marked(platform::TaskExecutor& tasks, Session& session, LvsJob& jo
   session.changed.erase(job.document);
   session.last_document = job.document;
   session.headless_status = headless_status(result);
+  keep_loaded(session, job);
   return result;
 }
 

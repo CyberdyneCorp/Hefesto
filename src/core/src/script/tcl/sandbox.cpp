@@ -200,6 +200,14 @@ diag::Status SandboxedFileSystem::write_atomic(const platform::Path& path, std::
   return base_.write_atomic(path, data);
 }
 
+diag::Status SandboxedFileSystem::write_atomic_stream(const platform::Path& path,
+                                                      const platform::ChunkProducer& produce) {
+  if (auto denied = refuse("write", path, true)) {
+    return *denied;
+  }
+  return base_.write_atomic_stream(path, produce);
+}
+
 diag::Status SandboxedFileSystem::append(const platform::Path& path, std::string_view data) {
   if (auto denied = refuse("append", path, true)) {
     return *denied;

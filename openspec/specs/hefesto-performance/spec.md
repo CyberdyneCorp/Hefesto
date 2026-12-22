@@ -95,14 +95,14 @@ LVS and simulation SHALL meet these gates, tracked in CI.
 - a hierarchical block of 1 000 000 devices.
 
 **Simulation.** Two gates:
-- Hefesto's overhead is the job's wall time minus ngspice's own analysis time, as ngspice's `rusage` command reports it after each analysis (not the worker process's resource usage, which includes Hefesto's adapter and transfer time). It SHALL be at most 10 % of ngspice's time on the sky130 inverter transient deck, a 1 000-device post-layout `rc` deck and a 1 000-point sweep. The sweep's time SHALL include the worker reuse steps between points.
+- Hefesto's overhead is the job's wall time minus the wall time of the standalone ngspice executable of the same build running the same deck in batch mode, with its result written as a binary raw file as Hefesto writes `result.raw` (`ngspice -b -r <file> <deck>`; the sweep as a `.control` loop that stores no point, as the run set's `-keep none`), each the median of the same number of runs (Q-SIM-32, approved 2026-12-07 by the user; it replaced ngspice's `rusage` analysis time of Q-SIM-28). It SHALL be at most 10 % of ngspice's wall time on the sky130 inverter transient deck, a 1 000-device post-layout `rc` deck and a 1 000-point sweep. The sweep's time SHALL include the worker reuse steps between points. ngspice's `rusage` analysis time SHALL still be reported, for information.
 - A 1 000-sample Monte Carlo run SHALL complete at least 0.6 × `w` times faster with `w` workers than with one, for every `w` from 2 up to `min(4, physical_cores − 1)` of the runner that measures it.
 
 Wall times SHALL be reported for information.
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/product.md#P-5, docs/decisions/product.md#P-7, docs/decisions/product.md#P-19) (See Q-LVS-35, Q-SIM-28.)
+(Hefesto decisions: docs/decisions/product.md#P-5, docs/decisions/product.md#P-7, docs/decisions/product.md#P-19) (See Q-LVS-35, Q-SIM-28, Q-SIM-32.)
 
 #### Scenario: LVS benchmark before a baseline
 - **GIVEN** the 50 000-device flat block with no recorded Hefesto baseline
@@ -111,7 +111,24 @@ Compatibility: native
 
 #### Scenario: Simulation overhead
 - **WHEN** the 1 000-device `rc` deck is run in `sim-bench`
-- **THEN** the job's wall time minus ngspice's analysis time SHALL be at most 10 % of ngspice's analysis time
+- **THEN** the job's wall time minus the standalone ngspice executable's wall time on the same deck SHALL be at most 10 % of that wall time
+
+#### Scenario: Overhead reference is standalone ngspice's wall time
+- **GIVEN** `sim-bench` with `--repeat 3` and the inverter deck
+- **WHEN** it measures the reference
+- **THEN** it SHALL run `ngspice -b -r <deck>.raw <deck>` three times, count a run only when it exits with status 0 and leaves the raw file, take the median wall time of those runs as the reference, and report ngspice's `rusage` `Total analysis time` beside it without gating on it
+
+#### Scenario: LVS benchmark isolates the comparison
+- **GIVEN** a workload of `bench/lvs/lvs_bench.py` and its base script, which only starts the tool and quits, and its op script, which runs `lvs` on the workload's two netlists
+- **WHEN** both scripts run under callgrind in Hefesto and in netgen
+- **THEN** each tool's count SHALL be its op count minus its base count, with no per-function filter
+
+#### Scenario: Monte Carlo scaling
+- **GIVEN** a runner with `p` physical cores
+- **WHEN** `sim-bench` runs the 1 000-sample Monte Carlo deck with 1 worker and with `w` workers for each `w` from 2 to `min(4, p − 1)`
+- **THEN** each run with `w` workers SHALL take at most 1 / (0.6 × `w`) of the one-worker time
+
+As implemented (M9 R10; rows R10-PERF-1 and R10-PERF-2, approved 2026-12-05): `perf.yml` jobs `lvs-bench` and `sim-bench`. Hefesto has no command that only reads netlists, so the LVS base script starts and quits the tool and both tools' op counts include reading the netlists and evaluating the (empty) setup. Until a pinned data set holds the SPICE netlist of `sky130_fd_sc_hd`, the library workload is a generated library of 400 standard-cell-like subcircuits compared cell by cell. The 1M-device workload runs on the weekly schedule and on dispatch. Since Q-SIM-32 (2026-12-07) the reference is the pinned ngspice executable's wall time running the deck in batch mode (`bench/sim/sim_bench.py` `ngspice_wall_time`); its `rusage all` `Total analysis time` is reported for information. Hefesto's job time is the wall time of the script that runs the job minus that of the same script without it; the inverter deck uses built-in level-1 models.
 
 ### Requirement: Plot and maze-route throughput
 Plotting and maze routing SHALL meet these gates, tracked in CI (`perf.yml` jobs `plot-bench` and `route-bench`):

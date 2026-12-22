@@ -14,8 +14,9 @@
 //     line runs once that run has ended (take_ready). Declined: nothing
 //     changes and the line is dropped. Scripts and the headless tool get
 //     LVS-CMD-008 from the command instead;
-//   - LvsEditWatch: after each post-command update, a moved undo log (a new
-//     step, an undo or a redo) is an edit of the edit cell, which marks the
+//   - LvsEditWatch: after each post-command update, a step made since the
+//     last update (a new step, an undo or a redo) whose events name the edit
+//     cell (UndoLog::changes_cell_since, SO-1, M9 R10) marks the
 //     documents whose last run read that cell (lvs::note_layout_edit), so
 //     the chip turns `LVS stale`; a new run clears it;
 //   - LvsShellLink: what the main window owns. It installs the job host in
@@ -118,10 +119,14 @@ class LvsEditWatch {
  public:
   explicit LvsEditWatch(lvs::Session& session) : session_(session) {}
 
-  /// After a post-command update: `now` is the undo log's mark, `edit_cell`
-  /// the edit cell's name (empty: none). The first call only takes the
-  /// mark. Returns the number of documents that turned stale.
-  std::size_t note_update(const undo::StepMark& now, std::string_view edit_cell);
+  /// After a post-command update: `log` is the undo log, `edit_cell` the
+  /// edit cell (nullptr: none). The first call only takes the mark. A step
+  /// made since the last call that changed the edit cell
+  /// (UndoLog::changes_cell_since, decision SO-1, M9 R10) marks the
+  /// documents whose last run read it; a step that changes no cell (a box
+  /// change, a testbench edit, an `lvs probe`) does not. Returns the number
+  /// of documents that turned stale.
+  std::size_t note_update(const undo::UndoLog& log, const db::CellDef* edit_cell);
 
  private:
   lvs::Session& session_;

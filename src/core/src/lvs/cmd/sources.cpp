@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cctype>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -169,6 +170,41 @@ schem::NetlistResult lvs_netlist(editor::EditorState& editor, platform::FileSyst
 
 }  // namespace
 
+namespace {
+
+constexpr std::string_view kSymbolNotFound = "Symbol not found: ";
+constexpr std::size_t kListedSymbols = 8;
+
+/// LVS-CMD-012 for the symbols the netlister could not find (SCHEM-LIB-003
+/// `Symbol not found: <ref>`), at most kListedSymbols named; nullopt when
+/// every symbol was found (M9 R10: a Magic-mode run without `schematic pdk`
+/// netlisted the PDK devices away without a word).
+std::optional<diag::Diagnostic> missing_symbols(const std::vector<diag::Diagnostic>& diagnostics,
+                                                const platform::Path& path) {
+  std::vector<std::string> names;
+  for (const auto& d : diagnostics) {
+    if (d.text.starts_with(kSymbolNotFound)) {
+      std::string name = d.text.substr(kSymbolNotFound.size());
+      if (std::find(names.begin(), names.end(), name) == names.end()) {
+        names.push_back(std::move(name));
+      }
+    }
+  }
+  if (names.empty()) {
+    return std::nullopt;
+  }
+  std::string text = "Schematic " + path.generic_string() + ": " + std::to_string(names.size()) +
+                     (names.size() == 1 ? " symbol was" : " symbols were") + " not found (";
+  for (std::size_t i = 0; i < names.size() && i < kListedSymbols; ++i) {
+    text += (i == 0 ? "" : ", ") + names[i];
+  }
+  text += names.size() > kListedSymbols ? ", ...)" : ")";
+  text += "; the LVS netlist leaves those instances out. Run `schematic pdk <variant>` to load the PDK's symbols.";
+  return diag::make(cmd_codes::kMissingSymbols, std::move(text));
+}
+
+}  // namespace
+
 diag::Outcome<Circuit> schematic_circuit(editor::EditorState& editor, platform::FileSystem& files,
                                          const platform::Path& path, const compat::CompatSettings& compat,
                                          const schem::EnvironmentScope& environment) {
@@ -188,6 +224,9 @@ diag::Outcome<Circuit> schematic_circuit(editor::EditorState& editor, platform::
   circuit.source = Source{path.generic_string(), std::move(result.text)};
   circuit.format = Format::spice;
   circuit.names = std::make_shared<const netlist::NameMap>(std::move(result.names));
+  if (auto warning = missing_symbols(result.diagnostics, path)) {
+    circuit.warnings.push_back(std::move(*warning));
+  }
   return circuit;
 }
 

@@ -1,0 +1,14 @@
+* SIMADV-MC-02 reference deck draw: input/draw.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.param p='agauss(0,1,1)'
+V1 a 0 {p}
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+let hv_p_1 = v(a)
+echo "CSV p_1,$&hv_p_1"
+.endc
+.end

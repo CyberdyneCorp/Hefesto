@@ -76,6 +76,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_block_manifest   # block.json read, written and re-read byte-identical (digital-flow-block-import; m10-digital-flow D17)
   fuzz_macros_entry     # LibreLane MACROS entries, JSON and the minimal YAML reader, preprocessor prefixes (m10-digital-flow D17)
   fuzz_block_import     # crafted LEF + GDS pairs through plan_import in memory (digital-flow-block-import; m10-digital-flow D17)
+  fuzz_sim_meas         # measurement expressions, .meas import and measurement kinds (simulation-measurements-and-statistics; m9 design D15, D20)
   fuzz_flow_config      # span-keeping JSON and YAML configurations, random edits, untouched bytes kept (digital-flow-run; m10-digital-flow D17)
   fuzz_magic_drc_rpt    # LibreLane drc.magic.rpt and its mapping to internal units (digital-flow-results; m10-digital-flow D17)
   fuzz_openroad_drc     # OpenROAD routing .drc and KLayout .lyrdb report readers (digital-flow-results; m10-digital-flow D17)

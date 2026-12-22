@@ -1,0 +1,13 @@
+* SIMADV-CO-02 reference deck gf_typical: input/gf_typical.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include "/work/input/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice"
+.lib "/work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
+V1 a 0 1
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

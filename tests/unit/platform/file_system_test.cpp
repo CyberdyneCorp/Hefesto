@@ -111,3 +111,32 @@ TEST_CASE("a stream read of a FIFO does not wait for a writer", FS_TAGS) {
   CHECK_FALSE(read.error);
   CHECK(read.text.empty());
 }
+
+// M9 R10 (sim-bench): result.raw is streamed into the file piece by piece;
+// a producer that gives up leaves the old file and no temporary behind.
+TEST_CASE("a streamed atomic write writes the pieces or keeps the old file", FS_TAGS) {
+  ScratchDir dir;
+  const fs::path file = dir.path() / "result.raw";
+  for (const bool local : {true, false}) {
+    platform::LocalFileSystem local_fs;
+    platform::MemoryFileSystem memory_fs;
+    platform::FileSystem& files = local ? static_cast<platform::FileSystem&>(local_fs) : memory_fs;
+    if (!local) {
+      REQUIRE(files.create_directories(dir.path()).ok());
+    }
+    REQUIRE(files.write_atomic(file, "old").ok());
+    const auto pieces = [](const platform::ChunkSink& sink) { return sink("Binary:\n") && sink("abc") && sink(""); };
+    REQUIRE(files.write_atomic_stream(file, pieces).ok());
+    CHECK(files.read(file).value() == "Binary:\nabc");
+    const auto refused = files.write_atomic_stream(file, [](const platform::ChunkSink& sink) {
+      return sink("partial") && false;
+    });
+    CHECK_FALSE(refused.ok());
+    CHECK(files.read(file).value() == "Binary:\nabc");
+  }
+  std::size_t entries = 0;
+  for ([[maybe_unused]] const auto& entry : fs::directory_iterator(dir.path())) {
+    ++entries;
+  }
+  CHECK(entries == 1);  // no temporary sibling left
+}

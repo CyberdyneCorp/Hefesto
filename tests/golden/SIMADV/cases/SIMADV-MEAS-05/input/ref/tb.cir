@@ -1,0 +1,11 @@
+* SIMADV-MEAS-05 reference deck tb: input/tb.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V1 a 0 1.25
+R1 a 0 1k
+.op
+.control
+set numdgt=12
+run
+.endc
+.end

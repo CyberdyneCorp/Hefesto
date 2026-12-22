@@ -748,3 +748,11 @@ Behaviours no Q-row covered, raised by the SCHEMLVS workstream of M9 round 9 (`d
 - Recommendation: (a): the consoles are the three tools' own, not schematic-LVS results.
 - Spec effect: none (`schematic-simulation-integration` "Schematic-driven LVS command" names the result files, not console text).
 - Resolution: other: (a): SCHEM-LVS-01 `stdout.txt` and `stderr.txt` are an approved deviation; `lvs.out` stays deferred to M9 (the order of the top pair's final "Subcircuit pins" table, an LVS-engine item).
+
+## Round 10 rows (M9 schematic simulation, 2026-12-05)
+
+Behaviours no Q-row covered, raised by the waveforms workstream of M9 round 10 and recorded at the round-10 integration under the user's standing rules (`xschem-compat` ON copies xschem, OFF unchanged).
+
+### R10-SCHEM-1, R10-SCHEM-2: `xschem simulate` and `xschem raw` with xschem-compat ON
+- Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-10 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 10 recorded at integration".
+- Resolution: (A) for both. R10-SCHEM-1: with ON, `xschem simulate` without a callback loads nothing and returns empty, as with one, and prints `Simulation started: execution ID: <n>` on stdout (n from 0 per interpreter). R10-SCHEM-2: with ON every `xschem raw` query but `loaded` raises `No raw file loaded` when nothing is loaded, and `raw_read` of an unparsable file (or one without the asked plot type) returns 0 silently. OFF unchanged for both. Tests per mode in `tests/unit/schem/sim/simulate_test.cpp`.

@@ -364,7 +364,7 @@ TEST_CASE("Large post-layout deck limits the pool", "[cap:simulation-corners][re
       const sim::JobRecord* rec = jobs.record(rs.records[i].job);
       REQUIRE(rec != nullptr);
       points.push_back(sim::CornerPoint{i, rec->job.state == sim::JobState::completed, true,
-                                        {{"v0", rec->vectors.at(1).real.at(0)}}});
+                                        {{"v0", sim::result_vectors(*rec).at(1).real.at(0)}}});
     }
     matrices.push_back(sim::corner_matrix(names, points, {}, {"v0"}));
   }
