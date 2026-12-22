@@ -40,6 +40,9 @@ struct Netlist {
   FileNumber number = 0;      // the number setup commands use
   std::string name;           // the file's name (its file cell)
   CellId top = 0;             // LoadedFile::top
+  /// M9 R11: a file of the console's session database that neither circuit
+  /// compares (SetupContext::session_files).
+  bool session = false;
 };
 
 /// A resolved cell: one cell of one circuit.
@@ -103,6 +106,7 @@ class Runtime {
   [[nodiscard]] bool timed_out() const noexcept { return timed_out_; }
 
  private:
+  [[nodiscard]] diag::Outcome<Resolved> resolve_words(std::string_view reference) const;
   [[nodiscard]] diag::Outcome<Resolved> resolve_one(std::string_view word) const;
   [[nodiscard]] diag::Outcome<Resolved> resolve_pair(std::string_view a, std::string_view b) const;
   [[nodiscard]] diag::Outcome<Target> circuit_top(std::string_view keyword) const;
@@ -115,6 +119,17 @@ class Runtime {
   [[nodiscard]] const Netlist* netlist_by_file_name(std::string_view name) const;
   [[nodiscard]] const Netlist* netlist_by_top_cell(std::string_view name) const;
   void number_netlists();
+  /// M9 R11: appends the console session's files (SetupContext::session_files).
+  void number_session_files();
+  /// Whether `file` is a file of circuit 1 or 2.
+  [[nodiscard]] bool compared(const std::string& file) const;
+  /// M9 R11: the session database's new circuit for a read of `name`.
+  [[nodiscard]] Circuit* session_circuit(const std::string& name);
+  /// M9 R11: forgets the session's file `name` after a failed read.
+  void drop_session_read(const std::string& name);
+  /// M9 R11: completes the session's file of a read (its format, top cell
+  /// and the session's next file number).
+  void keep_session_read(const Netlist& destination, Format format, CellId top);
   [[nodiscard]] diag::Outcome<Netlist> read_destination(const ReadRequest& request, const Source& source,
                                                         bool from_content);
   void add_read(const Netlist& destination, const LoadedFile& file);
@@ -190,6 +205,8 @@ void apply_property_default(Runtime& runtime);
 [[nodiscard]] cmd::CommandResult diagnostic_command(Runtime& runtime, std::string_view name, const Words& words);
 /// `readnet [<format>] <file> [<filenum>]` and `readlib ...` (R4-2).
 [[nodiscard]] cmd::CommandResult read_command(Runtime& runtime, bool library, const Words& words);
+/// M9 R11: the lines of `contents <c>` (contents.cpp).
+[[nodiscard]] std::vector<std::string> contents_lines(const NetlistDb& db, const Cell& cell);
 /// The names diagnostic_command answers.
 [[nodiscard]] std::span<const std::string_view> diagnostic_command_names() noexcept;
 
@@ -199,6 +216,8 @@ void apply_property_default(Runtime& runtime);
 [[nodiscard]] PropertyDef* find_definition(Cell& cell, std::string_view key) noexcept;
 /// Removes the properties of interest `keys`; a missing one is reported.
 void delete_keys(Runtime& runtime, Cell& cell, std::span<const std::string> keys);
+/// M9 R11: whether `key` is one of the class's call keys (Cell::call_keys).
+[[nodiscard]] bool holds_call_key(const Cell& cell, std::string_view key);
 /// `No property <k> found for device <c>`.
 void report_missing_property(Runtime& runtime, const Cell& cell, std::string_view key);
 /// `property <c> series|serial|parallel ...`.

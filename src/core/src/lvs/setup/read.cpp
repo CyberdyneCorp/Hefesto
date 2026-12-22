@@ -17,10 +17,13 @@
 // Owner: LVSSETUP.
 
 #include <algorithm>
+#include <array>
+#include <optional>
 #include <limits>
 #include <utility>
 
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/lvs/read/codes.hpp"
 #include "hefesto/lvs/read/reader.hpp"
 #include "hefesto/lvs/setup/codes.hpp"
 #include "hefesto/script/tcl/sandbox.hpp"
@@ -86,6 +89,33 @@ std::vector<IgnoredClass> ignored_for(const SetupState& state, int side) {
   return out;
 }
 
+bool spice_suffix(std::string_view file) {
+  constexpr std::array<std::string_view, 7> kSpice{".spice", ".spc", ".sp", ".spi", ".fspc", ".cir", ".ckt"};
+  return std::any_of(kSpice.begin(), kSpice.end(), [file](std::string_view suffix) { return file.ends_with(suffix); });
+}
+
+/// M9 R11: a read at the console's top level that fails to detect or find
+/// its file prints the message and returns -1 as its Tcl error (lvs-netlist-
+/// input "Format selection": the read returns -1; NG-READ-01). The detection
+/// failure prints on stdout, a missing file on stderr; netgen-compat ON
+/// names a missing SPICE file as netgen's SPICE reader does (proposed row
+/// R11-LVS-4).
+std::optional<cmd::CommandResult> console_read_failure(Runtime& runtime, const diag::Diagnostic& error,
+                                                       const std::string& file) {
+  if (!runtime.context().console_command) {
+    return std::nullopt;
+  }
+  if (error.code == read_codes::kUnknownType) {
+    runtime.print(error.text);
+  } else if (error.code == read_codes::kFileNotFound) {
+    const bool netgen_text = runtime.context().netgen_compat && spice_suffix(file);
+    runtime.print_error(netgen_text ? "Error in SPICE file read: No file " + file : error.text);
+  } else {
+    return std::nullopt;
+  }
+  return command_error("-1");
+}
+
 }  // namespace
 
 diag::Outcome<Netlist> Runtime::read_destination(const ReadRequest& request, const Source& source,
@@ -99,13 +129,50 @@ diag::Outcome<Netlist> Runtime::read_destination(const ReadRequest& request, con
   for (const auto& netlist : netlists_) {
     next = std::max(next, netlist.number + 1);
   }
+  if (context_.session_next_file != nullptr) {
+    next = std::max(next, *context_.session_next_file);
+  }
   const FileNumber number =
       request.number.value_or(automatic_file_number(next, DetectedSource{source, Format::spice, from_content},
                                                     context_.netgen_compat));
+  if (context_.session_files != nullptr) {
+    // M9 R11: the console's session database keeps the file; its numbers
+    // continue the session's (Session::next_file).
+    return Netlist{session_circuit(source.name), 0, number, number, source.name, 0};
+  }
   if (!loaded_) {
     loaded_ = std::make_unique<Circuit>();
   }
   return Netlist{loaded_.get(), 0, number, number, source.name, 0};
+}
+
+void Runtime::drop_session_read(const std::string& name) {
+  if (context_.session_files != nullptr) {
+    context_.session_files->erase(name);
+  }
+}
+
+void Runtime::keep_session_read(const Netlist& destination, Format format, CellId top) {
+  if (context_.session_files == nullptr) {
+    return;
+  }
+  destination.circuit->format = format;
+  destination.circuit->top = top;
+  if (context_.session_next_file != nullptr) {
+    *context_.session_next_file = std::max(*context_.session_next_file, destination.number + 1);
+  }
+}
+
+Circuit* Runtime::session_circuit(const std::string& name) {
+  // The new file's database follows the case sensitivity of the files the
+  // session read before it (netgen keeps one database; NG-READ-01).
+  Circuit fresh;
+  for (const auto& [loaded_name, circuit] : *context_.session_files) {
+    fresh.db.case_sensitive_read = fresh.db.case_sensitive_read || circuit.db.case_sensitive_read;
+    fresh.db.case_insensitive_read = fresh.db.case_insensitive_read || circuit.db.case_insensitive_read;
+  }
+  fresh.source = Source{name, std::nullopt};
+  return &context_.session_files->insert_or_assign(name, std::move(fresh)).first->second;
 }
 
 void Runtime::add_read(const Netlist& destination, const LoadedFile& file) {
@@ -132,7 +199,8 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
                                                       " netlist reads per setup evaluation is reached");
   }
   ++reads_;
-  script::SandboxedFileSystem files(*context_.files, context_.sandbox);
+  script::SandboxedFileSystem sandboxed(*context_.files, context_.sandbox);
+  platform::FileSystem& files = context_.console_command ? *context_.files : sandboxed;
   DetectedSource detected{Source{request.file, std::nullopt}, request.format.value_or(Format::spice), false};
   if (!request.format) {
     auto resolved = resolve_source(detected.source, files);
@@ -149,7 +217,7 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
   ReadOptions options;
   options.netgen_compat = context_.netgen_compat;
   options.files = &files;
-  options.sink = &sink;
+  options.sink = context_.reader_sink != nullptr ? context_.reader_sink : &sink;
   options.file_number = destination.value().local;
   options.library = request.library;
   options.auto_blackbox = state_.auto_blackbox;
@@ -157,9 +225,11 @@ diag::Outcome<FileNumber> Runtime::read(const ReadRequest& request) {
   NetlistDb& db = destination.value().circuit->db;
   auto top = read_netlist(db, detected.source, detected.format, options);
   if (!top) {
+    drop_session_read(detected.source.name);
     return top.error();
   }
   add_read(destination.value(), LoadedFile{detected.source.name, destination.value().local, top.value()});
+  keep_session_read(destination.value(), detected.format, top.value());
   return destination.value().number;
 }
 
@@ -173,6 +243,9 @@ cmd::CommandResult read_command(Runtime& runtime, bool library, const Words& wor
   }
   auto number = runtime.read(request.value());
   if (!number) {
+    if (auto failure = console_read_failure(runtime, number.error(), request.value().file)) {
+      return std::move(*failure);
+    }
     return command_error(number.error().text);
   }
   return cmd::CommandResult::success(static_cast<std::int64_t>(number.value()));

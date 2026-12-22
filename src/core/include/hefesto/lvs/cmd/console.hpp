@@ -24,9 +24,17 @@
 #include <string_view>
 #include <vector>
 
+#include "hefesto/cmd/command.hpp"
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/diag/sink.hpp"
+
+namespace hefesto::platform {
+class FileSystem;
+}
 
 namespace hefesto::lvs {
+
+struct Session;
 
 /// The netgen release whose console the mode copies.
 inline constexpr std::string_view kNetgenConsoleVersion = "1.5.327";
@@ -57,5 +65,32 @@ enum class ConsoleStream : std::uint8_t { out, err };
 /// The text the console prints for `diagnostic`: the message alone, without
 /// a code or a severity prefix.
 [[nodiscard]] std::string console_line(const diag::Diagnostic& diagnostic);
+
+// ---- M9 R11: the netgen commands at the console's top level (D-34) --------
+
+/// What a top-level netgen command of the console works on: the session's
+/// netlist database (Session::loaded, Session::next_file and the console's
+/// setup state), the file service, the project's netgen-compat setting,
+/// and the sink that prints the command's lines (LVS-CMD-001 on stdout,
+/// netgen's stderr lines as warnings).
+struct ConsoleEnvironment {
+  Session& session;
+  platform::FileSystem& files;
+  bool netgen_compat = true;
+  diag::DiagnosticSink& sink;
+};
+
+/// The netgen commands the console imports at its top level besides `lvs`
+/// (lvs-command "netgen command namespace": `readnet`, `readlib`, `cells`,
+/// `ports`, `property`, `permute`, `equate`, `ignore`, `model`, `global`,
+/// `convert`, `flatten`, `format`, `log` and the diagnostic commands). The
+/// front end defines each as `::netgen::<name>` and, except the names of
+/// qualified_only_commands(), unqualified.
+[[nodiscard]] std::vector<std::string> console_command_names();
+
+/// Runs the top-level netgen command `name` with `args` in `environment`
+/// and prints its lines; the result is the command's Tcl result.
+[[nodiscard]] cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::string_view name,
+                                                     const std::vector<std::string>& args);
 
 }  // namespace hefesto::lvs

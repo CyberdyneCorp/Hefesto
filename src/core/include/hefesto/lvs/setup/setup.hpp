@@ -36,12 +36,17 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "hefesto/cmd/command.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/diag/outcome.hpp"
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/lvs/cancel.hpp"
 #include "hefesto/lvs/net/circuit.hpp"
 #include "hefesto/lvs/read/reader.hpp"
@@ -180,7 +185,37 @@ struct SetupContext {
   /// 2 × kSetupReadLimit). They read through `files` behind the X-3
   /// sandbox of `sandbox` (script::SandboxedFileSystem).
   std::size_t read_limit = kSetupReadLimit;
+  // --- M9 R11 (LVS), additive: the `--netgen` console's session database --
+  /// The netlist files the console's session has loaded, keyed by file name
+  /// (lvs::Session::loaded; nullptr outside the console). With it set, the
+  /// netlists a command can name are these files besides the two circuits
+  /// (a file of either circuit is that circuit's), numbered as the session
+  /// numbered them, and a `readnet` or `readlib` adds a file to it.
+  std::map<std::string, Circuit, std::less<>>* session_files = nullptr;
+  /// The session's next file number (lvs::Session::next_file; with
+  /// `session_files`).
+  FileNumber* session_next_file = nullptr;
+  /// A command typed at the console's top level, not a setup file: reads go
+  /// through `files` directly, as the `lvs` command's do (the X-3 sandbox
+  /// bounds setup files only).
+  bool console_command = false;
+  /// With `console_command`: where a read's reader messages go (the
+  /// console's own sink, which routes them as the `lvs` command's reads);
+  /// nullptr: into the setup log.
+  diag::DiagnosticSink* reader_sink = nullptr;
 };
+
+/// Runs one netgen command of the `--netgen` console's top level (M9 R11;
+/// lvs-command "netgen command namespace"): `name` is a setup command or a
+/// query command (`readnet`, `cells`, `ports`, `property`, `contents`, ...)
+/// and `words` its arguments. The context names no circuit; its
+/// `session_files` are the netlists. What the command prints is appended to
+/// `state.log`; the result is its Tcl result.
+[[nodiscard]] cmd::CommandResult run_setup_console_command(SetupContext& context, SetupState& state, std::string_view name,
+                                                     const std::vector<std::string>& words);
+
+/// The command names run_setup_console_command accepts.
+[[nodiscard]] std::vector<std::string_view> setup_console_command_names();
 
 /// Evaluates `setup` against the two circuits ("Setup file evaluation").
 /// An empty name with no bytes is the trivial default setup; a name that

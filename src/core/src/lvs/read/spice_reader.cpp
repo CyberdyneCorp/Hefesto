@@ -184,7 +184,12 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
 // and the read succeeds, with no `Missing .ENDS` or summary line. OFF the
 // read fails and nothing of it is kept.
 bool SpiceReader::keeps_read(const diag::Diagnostic& stop) const {
-  if (!options_.netgen_compat || stop.code != codes::kSelfInstance) {
+  // M9 R11 (bug fix): binary input ends the read, which keeps what it read
+  // before the card and gives the file its number, in both modes
+  // (lvs-netlist-input "Unknown card of mostly non-ASCII bytes", R6-1;
+  // NG-NAME-04).
+  const bool kept = stop.code == codes::kBinary || (options_.netgen_compat && stop.code == codes::kSelfInstance);
+  if (!kept) {
     return false;
   }
   if (options_.sink != nullptr) {
@@ -345,8 +350,15 @@ std::uint64_t SpiceReader::calls_of(CellId klass) const {
 void SpiceReader::rename_duplicate(FileState& file, CellId existing) {
   const std::string base = cell(existing).name;
   const std::string renamed = read::duplicate_name(db_, base, file_);
-  warn(file, codes::kDuplicateCell, "Duplicate cell " + base + " in file");
-  warn(file, codes::kDuplicateCell, "Renaming original cell to " + renamed);
+  // netgen-compat ON (M9 R11, NG-READ-05; proposed row R11-LVS-1): netgen
+  // prints the two lines on stdout and does not count them, so they add no
+  // `File <f> read with <n> warnings.` summary. OFF warns and counts them.
+  const auto report = [&](std::string text) {
+    options_.netgen_compat ? note(file, codes::kDuplicateCell, std::move(text))
+                           : warn(file, codes::kDuplicateCell, std::move(text));
+  };
+  report("Duplicate cell " + base + " in file");
+  report("Renaming original cell to " + renamed);
   db_.rename_cell(existing, renamed);
   cell(existing).flags.duplicate = true;
 }
