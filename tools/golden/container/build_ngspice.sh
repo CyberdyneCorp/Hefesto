@@ -22,7 +22,7 @@ wrapper=$1 prefix=$2 version=$3 openvaf_repo=$4 openvaf_commit=$5 openvaf_tag=$6
 build=/opt/src/hefesto-ngspice-build
 
 apt-get -o Acquire::Check-Valid-Until=false update
-apt-get install -y --no-install-recommends cmake ninja-build patch rustc cargo llvm-18-dev libzstd-dev
+apt-get install -y --no-install-recommends cmake ninja-build patch rustc cargo llvm-18-dev clang-18 libzstd-dev
 rm -rf /var/lib/apt/lists/*
 
 cmake -S "${wrapper}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -43,12 +43,14 @@ echo "hefesto-golden: ngspice ${version}"
 
 # OpenVAF-reloaded at the pinned commit. The tag is fetched too, so that `git describe` (openvaf-driver's
 # build.rs) gives the release's version string; core.abbrev=8 matches the upstream binary's spelling.
+# LLVM 18's bin directory is first on PATH: the `target` crate's build script runs `clang` (as the
+# ngspice.yml job does with LLVM_BIN).
 src=/opt/src/openvaf
 fetch_commit "${src}" "${openvaf_repo}" "${openvaf_commit}"
 git -C "${src}" fetch -q --depth 1 origin "refs/tags/${openvaf_tag}:refs/tags/${openvaf_tag}"
 test "$(git -C "${src}" rev-parse "${openvaf_tag}^{commit}")" = "${openvaf_commit}"
 git -C "${src}" config core.abbrev 8
-(cd "${src}" && CARGO_HOME=/tmp/cargo-home LLVM_SYS_181_PREFIX=/usr/lib/llvm-18 \
+(cd "${src}" && PATH="/usr/lib/llvm-18/bin:${PATH}" CARGO_HOME=/tmp/cargo-home LLVM_SYS_181_PREFIX=/usr/lib/llvm-18 \
     cargo build --release --locked --features llvm18 -j"$(nproc)")
 install -s -m 0755 "${src}/target/release/openvaf-r" "${prefix}/bin/openvaf-r"
 rm -rf "${src}" /tmp/cargo-home
