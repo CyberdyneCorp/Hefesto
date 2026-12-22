@@ -152,8 +152,8 @@ jobs:
       - name: Check the simulation engine boundary (release rules, library present)
         run: python3 scripts/check_engine_boundary.py --build-dir build/ci-linux
 
-  # Task 5.2: OpenVAF-reloaded built from source where no upstream binary exists (macOS arm64,
-  # Linux arm64; the release offers linux_x64 and win_x64 only), at the pin of
+  # Task 5.2: OpenVAF-reloaded built from source (macOS arm64, Linux arm64; the capture image builds
+  # it for linux_x64 the same way, the upstream binary release having been withdrawn), at the pin of
   # tools/golden/pins.toml [tools.openvaf], cached by commit and runner. tools/osdi_static.py
   # compiles the six IHP sg13g2 modules of simulation-engine-embedding "OSDI compact models"
   # (psp103, psp103_nqs, r3_cmc, mosvar, cap_cmomi, cap_cmomf) from IHP-Open-PDK at the ihp-ngspice
@@ -174,7 +174,7 @@ jobs:
           - { name: macos-arm64, os: macos-15, lib: libngspice-hefesto.dylib }
           - { name: linux-arm64, os: ubuntu-24.04-arm, lib: libngspice-hefesto.so }
     env:
-      OPENVAF_REPO: https://github.com/arpadbuermen/OpenVAF
+      OPENVAF_REPO: https://github.com/OpenVAF-Reloaded/OpenVAF
       OPENVAF_COMMIT: 44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7
       IHP_REPO: https://github.com/IHP-GmbH/IHP-Open-PDK
       IHP_COMMIT: 5e6d592e4002946a4616f798c357f0f3c06cf3b6
@@ -187,7 +187,7 @@ jobs:
         run: python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
       - name: Pins agree with tools/golden/pins.toml and scripts/fetch_pdk.py
         run: |
-          grep -q "upstream_commit = \"${OPENVAF_COMMIT}\"" tools/golden/pins.toml
+          grep -q "^commit = \"${OPENVAF_COMMIT}\"" tools/golden/pins.toml
           grep -q "IHP_PIN = \"${IHP_COMMIT}\"" scripts/fetch_pdk.py
       - uses: actions/cache@v4
         id: openvaf-cache
