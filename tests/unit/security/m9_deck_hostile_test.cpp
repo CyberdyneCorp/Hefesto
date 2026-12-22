@@ -69,12 +69,13 @@ std::vector<std::string> deck(std::vector<std::string> body) {
 TEST_CASE("Hostile deck: shell and system escapes in a control section are refused in every spelling",
           "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
   const Fixture f;
-  // The commands of Q-SIM-9's list. ngspice's other process-starting commands (`edit`, `aspice`,
-  // `rspice`, `gnuplot`, `hardcopy`) and `set unixcom` are not on it: the worker's confinement denies
-  // what they would do (row R10-SEC-5 proposes adding them; open item for SIMDECK).
+  // The commands of Q-SIM-9's list, plus ngspice's other process-starting commands, `set unixcom`
+  // and an output redirection outside the job folder (row R10-SEC-5, landed in M9 R11).
   for (const std::string escape : {"shell rm -rf /", "SHELL ls", "  shell ls", "source /etc/passwd", "cd /",
                                    "load /tmp/evil.raw", "write /tmp/escaped.raw v(a)", "wrdata /tmp/x v(a)",
-                                   "codemodel /tmp/evil.cm", "osdi /tmp/evil.osdi", "pre_osdi /tmp/e.osdi"}) {
+                                   "codemodel /tmp/evil.cm", "osdi /tmp/evil.osdi", "pre_osdi /tmp/e.osdi", "edit",
+                                   "aspice deck.cir", "rspice deck.cir", "gnuplot g v(a)", "hardcopy h v(a)",
+                                   "set unixcom", "print v(a) > /tmp/x"}) {
     for (const std::string control : {".control", ".CONTROL", "  .Control"}) {
       INFO(control << " / " << escape);
       CHECK(f.code(deck({control, escape, ".endc"}), true) == "SIM-DECK-004");

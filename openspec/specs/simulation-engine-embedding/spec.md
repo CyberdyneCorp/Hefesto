@@ -391,6 +391,8 @@ Hefesto SHALL NOT compile Verilog-A at run time on any platform.
 
 **Static registration.** Each built-in module SHALL be linked into the engine library and registered in the engine's static OSDI table, on every platform. Because every OpenVAF module exports the same OSDI symbol names (`OSDI_DESCRIPTORS`, `OSDI_NUM_DESCRIPTORS`, `OSDI_VERSION_MAJOR`, `OSDI_VERSION_MINOR`, `OSDI_DESCRIPTOR_SIZE`), the build SHALL rename each module's symbols with a prefix generated from the module name, and the table SHALL map the module's basename to its prefixed symbols. A built-in module SHALL NOT be loaded from a `.osdi` file at run time (Q-SIM-2, amendment of 2026-11-27).
 
+As implemented (M9 R11, row R11-SIM-8): before a job's deck, after the PDK initialisation commands, the job manager sends `set hefesto_osdi_static_only` and then `osdi <module>.osdi` for each OSDI module the PDK descriptor names (names of letters, digits and `_` only); the engine resolves each by basename to its built-in module and opens no file (`sim::job_load_options`, test `tests/unit/sim/engine/osdi_load_test.cpp`).
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/osdi/osdiregistry.c:339-451, src/frontend/commands.c:288-293) (See Q-SIM-2, Q-SIM-8, Q-SIMADV-5.)
