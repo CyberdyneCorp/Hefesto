@@ -1217,8 +1217,8 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-ENG-13": (["inv.raw", "values.csv", "exit.csv"], OSDI),
     "SIM-NET-07": (["values.csv", "exit.csv"], "the sg13g2 run: " + OSDI),
     "SIM-NET-08": (["messages.txt"], "$MYLIB: " + VALIDATION + " (SIM-DECK-023)"),
-    "SIM-NET-11": (["values.csv", "exit.csv"], "the deck without an analysis (noan, exit 0 in ngspice): " + VALIDATION +
-                   " (SIM-DECK-008, \"Raw decks\"); values.csv: the capture of the M9 R11 deck (deck_sha256) is pending"),
+    "SIM-NET-11": (["exit.csv"], "the deck without an analysis (noan, exit 0 in ngspice): " + VALIDATION +
+                   " (SIM-DECK-008, \"Raw decks\")"),
     "SIM-RES-01": (["noise.raw", "tf.raw"], ONE_PLOT + "; tf: a one-point plot is named op1 and the tf vectors keep "
                    "ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"),
     "SIM-RES-02": (["messages.txt"], BATCH),

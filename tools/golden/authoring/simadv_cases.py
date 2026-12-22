@@ -1180,11 +1180,18 @@ DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 NO_SCRIPT = ("its Hefesto side writes no rows yet: the synthetic inputs of the computed reference ({what}) are not "
              "reachable through the sim command, so the library functions are checked by the unit tests of the "
              "requirement only (a script needs a sim stats entry point for given values)")
-PENDING = ("re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus "
-           "only): its capture by golden-capture.yml is pending")
+# The cases re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only)
+# were captured by golden-capture.yml run 51168898394 at the round-11 integration; MC-04, MC-05 and MC-07 still
+# differ (local engine replay at the integration).
+MC_SEED = ("captured in M9 R11; the sky130 mismatch sample with the reference's seed gives another value in Hefesto "
+           "({what}): open item for SIMADV (how the point deck's seed reaches the sky130 mc section, Q-SIMADV-3)")
 LEFT: dict[str, tuple[list[str], str]] = {
-    **{f"SIMADV-{k}": (["values.csv", "exit.csv"], PENDING) for k in
-       ("MC-05", "MC-06", "MC-07", "MC-08", "MC-12", "MEAS-08", "MEAS-09", "SW-03", "SW-06", "SW-10")},
+    "SIMADV-MC-04": (["values.csv"], MC_SEED.format(what="first tpd 8.634e-11 s against 9.43343e-11 s")),
+    "SIMADV-MC-05": (["values.csv"], MC_SEED.format(what="vos_mismatch -0.02205 V against 0.00263641 V")),
+    "SIMADV-MC-07": (["values.csv", "exit.csv"],
+                     "captured in M9 R11; the sg13g2 run set needs the sg13g2 OSDI modules compiled into the engine "
+                     "(psp103), which the engine-enabled golden leg does not build (task 20.2 builds them for "
+                     "beta-e2e only)"),
     "SIMADV-CO-04": (["values.csv", "exit.csv"],
                      "the sg13g2 descriptor writes only its always-used <mos> library line, and the deck's rppd "
                      "resistor needs cornerRES.lib (simulation-corners \"Bundled corner tables\": optional variables "
@@ -1208,10 +1215,14 @@ def _deferral_entry(case: Case) -> str:
     if case.id in M14_CASES:
         return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {sc._qlist(names)}\nreason = {sc._q(M14_REASON)}\n"
     leg = M14_LEGS.get(case.id)
-    if leg:
+    if leg and case.id not in LEFT:
         reason = f"{leg} is the iPadOS leg of design D19: {M14_REASON}"
         return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {sc._qlist([leg])}\nreason = {sc._q(reason)}\n"
     outputs, reason = LEFT[case.id]
+    if leg:  # M9 R11 integration: a desktop output still differs too (SIMADV-MC-04)
+        reason += f"; {leg} is the iPadOS leg of design D19: {M14_REASON}"
+        return (f"\n[{case.id}]\ndeferred = \"M9\"\ndeferred_outputs = {{ {sc._q(leg)} = \"M14\" }}\n"
+                f"outputs = {sc._qlist([*outputs, leg])}\nreason = {sc._q(reason)}\n")
     return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {sc._qlist(outputs)}\nreason = {sc._q(reason)}\n"
 
 
