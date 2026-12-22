@@ -370,6 +370,42 @@ void PairRun::decide_flattening() {
   report_.black_boxed = true;
 }
 
+/// netgen-compat ON (M9 R11, NG-REP-01; proposed row R11-LVS-8): the pin
+/// pairs of the `-list` result in netgen's order, by the order in which
+/// circuit 1's instances first reach each pin's net (ports whose net no
+/// instance reaches keep their order after them); each pair stays paired.
+void netgen_pin_order(const Cell& cell, std::vector<std::string>& pins1, std::vector<std::string>& pins2) {
+  if (pins1.size() != cell.ports.size() || pins2.size() != pins1.size()) {
+    return;
+  }
+  std::vector<std::size_t> first_use(cell.nets.size() + 1, SIZE_MAX);
+  std::size_t next = 0;
+  for (const auto& instance : cell.instances) {
+    for (const NetId net : instance.connections) {
+      if (net != kNoNet && net < first_use.size() && first_use[net] == SIZE_MAX) {
+        first_use[net] = next++;
+      }
+    }
+  }
+  std::vector<std::size_t> order(pins1.size());
+  for (std::size_t i = 0; i < order.size(); ++i) {
+    order[i] = i;
+  }
+  const auto rank = [&](std::size_t i) {
+    const NetId net = cell.ports[i].net;
+    return net != kNoNet && net < first_use.size() ? first_use[net] : SIZE_MAX;
+  };
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rank(a) < rank(b); });
+  std::vector<std::string> sorted1;
+  std::vector<std::string> sorted2;
+  for (const std::size_t i : order) {
+    sorted1.push_back(pins1[i]);
+    sorted2.push_back(pins2[i]);
+  }
+  pins1 = std::move(sorted1);
+  pins2 = std::move(sorted2);
+}
+
 void PairRun::pins(const Comparison& comparison) {
   const bool black_box = equivalent_ && unique_ == -1;
   if (!(top_ || (equivalent_ && unique_ != 0) || report_.black_boxed)) {
@@ -395,6 +431,9 @@ void PairRun::pins(const Comparison& comparison) {
     state_.result.output.push_back(std::move(text));
   }
   if (result.result != 2) {
+    if (state_.options.netgen_compat) {
+      netgen_pin_order(first(), result.pins1, result.pins2);
+    }
     report_.pins = std::make_pair(result.pins1, result.pins2);
   }
   if (result.result >= 0) {

@@ -32,26 +32,35 @@ bool has_pair(const Cell& cell, std::string_view a, std::string_view b) {
   });
 }
 
-/// Declares (a, b) on `cell` when both pins exist and the pair is new.
-void declare_if_present(Cell& cell, std::string_view a, std::string_view b) {
-  if (port_position(cell, a) && port_position(cell, b) && !has_pair(cell, a, b)) {
+/// Declares (a, b) on `cell` when both pins exist and the pair is new. A
+/// class that lacks one of them prints `No such pin <p> in model <c>` and
+/// gets no pair (lvs-setup-file "permute command"; M9 R11, NG-SET-19: a
+/// cell that `model` made a resistor without an `end_b` pin).
+void declare_if_present(Runtime& runtime, Cell& cell, std::string_view a, std::string_view b) {
+  for (const std::string_view pin : {a, b}) {
+    if (!port_position(cell, pin)) {
+      runtime.print("No such pin " + std::string{pin} + " in model " + cell.name);
+      return;
+    }
+  }
+  if (!has_pair(cell, a, b)) {
     cell.permutes.push_back(PinPair{std::string{a}, std::string{b}});
   }
 }
 
-void declare_groups(Cell& cell, PermuteGroups groups) {
+void declare_groups(Runtime& runtime, Cell& cell, PermuteGroups groups) {
   const DeviceClass c = cell.device_class;
   if (groups.transistors && is_transistor(c)) {
-    declare_if_present(cell, "drain", "source");
+    declare_if_present(runtime, cell, "drain", "source");
   }
   if (groups.resistors && is_resistor(c)) {
-    declare_if_present(cell, "end_a", "end_b");
+    declare_if_present(runtime, cell, "end_a", "end_b");
   }
   if (groups.inductors && c == DeviceClass::inductor) {
-    declare_if_present(cell, "end_a", "end_b");
+    declare_if_present(runtime, cell, "end_a", "end_b");
   }
   if (groups.capacitors && is_capacitor(c)) {
-    declare_if_present(cell, "top", "bottom");
+    declare_if_present(runtime, cell, "top", "bottom");
   }
 }
 
@@ -149,7 +158,7 @@ bool is_capacitor(DeviceClass c) noexcept {
 void apply_permute_groups(Runtime& runtime, PermuteGroups groups) {
   for (Circuit* circuit : runtime.circuits()) {
     for (auto& cell : circuit->db.cells) {
-      declare_groups(cell, groups);
+      declare_groups(runtime, cell, groups);
     }
   }
 }
