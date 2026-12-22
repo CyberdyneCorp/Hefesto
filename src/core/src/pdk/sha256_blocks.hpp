@@ -28,7 +28,12 @@ void sha256_blocks_portable(Sha256State& state, const std::uint8_t* data, std::s
 /// (or this build's target) has none.
 [[nodiscard]] Sha256BlockFunction sha256_blocks_hardware() noexcept;
 
-/// The hardware form when there is one, else the portable form (chosen once).
+/// The x86 form with the schedule in 128-bit registers and BMI2 rotations
+/// (AVX and BMI2 CPUs without the SHA extensions), or nullptr.
+[[nodiscard]] Sha256BlockFunction sha256_blocks_vector() noexcept;
+
+/// The hardware form when there is one, else the vector form when there is
+/// one, else the portable form (chosen once).
 void sha256_blocks(Sha256State& state, const std::uint8_t* data, std::size_t blocks) noexcept;
 
 }  // namespace hefesto::pdk::detail

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// SHA-256 with the CPU's instructions agrees with the portable form, and
+// SHA-256 with the CPU's instructions and the x86 vector-schedule form
+// agree with the portable form, the portable form gives the FIPS digest, and
 // Sha256 gives the FIPS 180-4 digests however the input is split.
 //
 // Owner: PDK (openspec/changes/m1-core-viewer/design.md, D2).
@@ -22,11 +23,10 @@ namespace detail = hefesto::pdk::detail;
 
 #define SHA_TAGS "[cap:hefesto-pdk-manager][req:Download integrity verification]"
 
-TEST_CASE("the SHA-256 instruction form gives the portable form's state on random blocks", SHA_TAGS) {
-  const detail::Sha256BlockFunction hardware = detail::sha256_blocks_hardware();
-  if (hardware == nullptr) {
-    SKIP("no SHA-256 instructions on this CPU or target");
-  }
+namespace {
+
+/// `form` leaves the state the portable form leaves, from random states over random blocks.
+void check_against_portable(detail::Sha256BlockFunction form) {
   std::mt19937 random{20261218};
   for (const std::size_t blocks : {std::size_t{0}, std::size_t{1}, std::size_t{2}, std::size_t{7}, std::size_t{64}}) {
     INFO(blocks);
@@ -40,9 +40,43 @@ TEST_CASE("the SHA-256 instruction form gives the portable form's state on rando
     }
     detail::Sha256State fast = portable;
     detail::sha256_blocks_portable(portable, data.data(), blocks);
-    hardware(fast, data.data(), blocks);
+    form(fast, data.data(), blocks);
     CHECK(fast == portable);
   }
+}
+
+}  // namespace
+
+TEST_CASE("the SHA-256 instruction form gives the portable form's state on random blocks", SHA_TAGS) {
+  const detail::Sha256BlockFunction hardware = detail::sha256_blocks_hardware();
+  if (hardware == nullptr) {
+    SKIP("no SHA-256 instructions on this CPU or target");
+  }
+  check_against_portable(hardware);
+}
+
+TEST_CASE("the x86 vector-schedule form gives the portable form's state on random blocks", SHA_TAGS) {
+  const detail::Sha256BlockFunction vector = detail::sha256_blocks_vector();
+  if (vector == nullptr) {
+    SKIP("no AVX and BMI2 on this CPU, or not x86");
+  }
+  check_against_portable(vector);
+}
+
+TEST_CASE("the portable form gives the FIPS 180-4 digest of one padded block", SHA_TAGS) {
+  // "abc" padded to one block: 0x80 after the message, the bit length 24 last.
+  std::vector<std::uint8_t> block(64, 0);
+  block[0] = 'a';
+  block[1] = 'b';
+  block[2] = 'c';
+  block[3] = 0x80;
+  block[63] = 24;
+  detail::Sha256State state{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+  detail::sha256_blocks_portable(state, block.data(), 1);
+  const detail::Sha256State expected{0xba7816bf, 0x8f01cfea, 0x414140de, 0x5dae2223,
+                                     0xb00361a3, 0x96177a9c, 0xb410ff61, 0xf20015ad};
+  CHECK(state == expected);
 }
 
 TEST_CASE("Sha256 gives the FIPS 180-4 digests whatever the update sizes", SHA_TAGS) {

@@ -39,7 +39,6 @@ constexpr std::uint8_t kSname = 0x12;
 constexpr std::uint8_t kTextType = 0x16;
 constexpr std::uint8_t kBoxType = 0x2E;
 constexpr std::uint8_t kEndEl = 0x11;
-constexpr std::size_t kRecordMax = 0xFFFF;
 // What one table entry costs beyond its name (node and bookkeeping).
 constexpr std::uint64_t kEntryCost = 64;
 
@@ -155,75 +154,99 @@ diag::Status apply(ScanState& s, std::uint8_t type, std::string_view data, std::
   return diag::Done{};
 }
 
-/// Reads until `out` is full or the stream ends; the count read.
-diag::Outcome<std::size_t> read_exact(gds::ByteSource& source, std::span<std::byte> out) {
-  std::size_t done = 0;
-  while (done < out.size()) {
-    auto n = source.read(out.subspan(done));
-    if (!n) {
-      return diag::make(codes::kLayoutUnreadable, "the package GDS cannot be inflated: " + n.error().text);
-    }
-    if (n.value() == 0) {
-      break;
-    }
-    done += n.value();
-  }
-  return done;
-}
-
-/// A plain GDS file read from disk in 1 MiB blocks as it is scanned: the scan asks for every record's
-/// header and body separately, and two stream reads per record cost more
-/// than the scan itself (D15, perf run 50279194556).
-class StreamSource final : public gds::ByteSource {
+/// Whole records out of a byte source read in large blocks: one virtual read
+/// per block instead of two per record, and each record parsed where it lies
+/// in the block (D15: the per-record reads cost more than the scan itself).
+class RecordReader {
  public:
-  explicit StreamSource(std::ifstream& in) : in_(&in), buffer_(kBlock) {}
+  explicit RecordReader(gds::ByteSource& source) : source_(&source), buffer_(kBlock) {}
+
+  /// The next record, header included; empty at the end of the stream (a
+  /// partial header is no record).
+  diag::Outcome<std::string_view> next(std::uint64_t at) {
+    if (available() < 4) {
+      if (auto filled = fill(4); !filled) {
+        return filled.error();
+      }
+      if (available() < 4) {
+        return std::string_view{};
+      }
+    }
+    const std::size_t length = (byte_at(view(), 0) << 8U) | byte_at(view(), 1);
+    if (length < 4) {
+      return malformed(at, "bad record length");
+    }
+    if (available() < length) {
+      if (auto filled = fill(length); !filled) {
+        return filled.error();
+      }
+      if (available() < length) {
+        return malformed(at, "bad record length");
+      }
+    }
+    const std::string_view record = view().substr(0, length);
+    next_ += length;
+    return record;
+  }
+
+ private:
+  static constexpr std::size_t kBlock = std::size_t{1} << 20U;
+
+  [[nodiscard]] std::size_t available() const { return filled_ - next_; }
+
+  [[nodiscard]] std::string_view view() const {
+    return {buffer_.data() + next_, available()};  // NOLINT(*-pointer-arithmetic)
+  }
+
+  /// Reads until `bytes` bytes (one record at most, never more than the
+  /// block) are available from next_ or the stream ends.
+  diag::Status fill(std::size_t bytes) {
+    std::memmove(buffer_.data(), buffer_.data() + next_, available());  // NOLINT(*-pointer-arithmetic)
+    filled_ -= next_;
+    next_ = 0;
+    while (filled_ < bytes) {
+      auto n = source_->read(std::as_writable_bytes(std::span{buffer_}.subspan(filled_)));
+      if (!n) {
+        return diag::make(codes::kLayoutUnreadable, "the package GDS cannot be inflated: " + n.error().text);
+      }
+      if (n.value() == 0) {
+        break;
+      }
+      filled_ += n.value();
+    }
+    return diag::Done{};
+  }
+
+  gds::ByteSource* source_;
+  std::vector<char> buffer_;
+  std::size_t next_ = 0;
+  std::size_t filled_ = 0;
+};
+
+/// A plain GDS file read from disk in the blocks the record reader asks for.
+class FileSource final : public gds::ByteSource {
+ public:
+  explicit FileSource(std::ifstream& in) : in_(&in) {}
 
   diag::Outcome<std::size_t> read(std::span<std::byte> out) override {
-    std::size_t done = 0;
-    while (done < out.size()) {
-      if (next_ == filled_) {
-        auto refilled = refill();
-        if (!refilled) {
-          return refilled.error();
-        }
-        if (filled_ == 0) {
-          break;
-        }
-      }
-      const std::size_t take = std::min(out.size() - done, filled_ - next_);
-      std::memcpy(out.data() + done, buffer_.data() + next_, take);
-      next_ += take;
-      done += take;
+    in_->read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));  // NOLINT(*-reinterpret-cast)
+    const auto got = static_cast<std::size_t>(in_->gcount());
+    if (got < out.size() && in_->bad()) {
+      return diag::make(codes::kLayoutUnreadable, "the package GDS cannot be read");
     }
-    position_ += done;
-    return done;
+    position_ += got;
+    return got;
   }
   [[nodiscard]] std::uint64_t position() const noexcept override { return position_; }
   diag::Status seek(std::uint64_t offset) override {
     in_->clear();
     in_->seekg(static_cast<std::streamoff>(offset));
     position_ = offset;
-    next_ = filled_ = 0;
     return diag::Done{};
   }
 
  private:
-  static constexpr std::size_t kBlock = std::size_t{1} << 20U;
-
-  diag::Status refill() {
-    in_->read(reinterpret_cast<char*>(buffer_.data()), static_cast<std::streamsize>(buffer_.size()));  // NOLINT(*-reinterpret-cast)
-    filled_ = static_cast<std::size_t>(in_->gcount());
-    next_ = 0;
-    if (filled_ < buffer_.size() && in_->bad()) {
-      return diag::make(codes::kLayoutUnreadable, "the package GDS cannot be read");
-    }
-    return diag::Done{};
-  }
-
   std::ifstream* in_;
-  std::vector<std::byte> buffer_;
-  std::size_t next_ = 0;
-  std::size_t filled_ = 0;
   std::uint64_t position_ = 0;
 };
 
@@ -277,33 +300,21 @@ std::set<std::pair<std::int32_t, std::int32_t>> GdsScan::all_layers() const {
 diag::Outcome<GdsScan> scan_gds(gds::ByteSource& source, std::uint64_t max_table_bytes) {
   ScanState state;
   state.max_table_bytes = max_table_bytes;
-  std::array<std::byte, kRecordMax> record{};
+  RecordReader reader{source};
   std::uint64_t at = 0;
   while (!state.ended) {
-    auto head = read_exact(source, std::span{record}.first(4));
-    if (!head) {
-      return head.error();
+    auto record = reader.next(at);
+    if (!record) {
+      return record.error();
     }
-    if (head.value() < 4) {
-      break;  // end of stream (a partial header is no record)
+    if (record.value().empty()) {
+      break;  // end of stream
     }
-    const std::size_t length = (static_cast<std::size_t>(record[0]) << 8U) | static_cast<std::size_t>(record[1]);
-    const auto type = static_cast<std::uint8_t>(record[2]);
-    if (length < 4) {
-      return malformed(at, "bad record length");
-    }
-    auto body = read_exact(source, std::span{record}.subspan(4, length - 4));
-    if (!body) {
-      return body.error();
-    }
-    if (body.value() < length - 4) {
-      return malformed(at, "bad record length");
-    }
-    const std::string_view data{reinterpret_cast<const char*>(record.data()) + 4, length - 4};  // NOLINT(*-reinterpret-cast)
-    if (auto applied = apply(state, type, data, at); !applied) {
+    const std::string_view r = record.value();
+    if (auto applied = apply(state, static_cast<std::uint8_t>(r[2]), r.substr(4), at); !applied) {
       return applied.error();
     }
-    at += length;
+    at += r.size();
   }
   if (!state.ended) {
     return malformed(at, "no ENDLIB record");
@@ -337,7 +348,7 @@ diag::Outcome<GdsScan> scan_gds_file(const std::filesystem::path& path) {
   in.clear();
   in.seekg(0);
   if (!gzip) {
-    StreamSource source{in};
+    FileSource source{in};
     return scan_gds(source);
   }
   std::vector<std::byte> data(static_cast<std::size_t>(size));
