@@ -94,13 +94,26 @@ diag::Diagnostic first_line(diag::Diagnostic d) {
   return d;
 }
 
+// The engine's two lines answering one of the `osdi <module>.osdi` commands
+// that job_load_options sends for the PDK descriptor's modules when the
+// engine was built without that module (the default engine build has none):
+// `Error: OSDI model '<m>' is not built into this app` and `Error: Library
+// <m>.osdi couldn't be loaded!`. A deck cannot send `osdi` itself (Q-SIM-9),
+// so these lines only answer that preload: they are logged and do not fail
+// the job; a deck that uses the module's model still fails on its unknown
+// model type (M9 R11 integration, row R11-SIM-8).
+bool is_missing_builtin_osdi(std::string_view line) noexcept {
+  return (line.starts_with("Error: OSDI model '") && line.ends_with("' is not built into this app")) ||
+         (line.starts_with("Error: Library ") && line.ends_with(".osdi couldn't be loaded!"));
+}
+
 // "Convergence failure": an error-stream line that fails the job. ngspice
 // starts most with `Error`, but a transient that stops on a too-small step
 // prints `doAnalyses: TRAN:  Timestep too small; ...` and then
 // `run simulation(s) aborted`, with no `Error` line (M9 R11, SIM-RES-03).
 bool is_failure_line(std::string_view line) noexcept {
-  return line.starts_with("Error") || line.find("Timestep too small") != std::string_view::npos ||
-         line == "run simulation(s) aborted";
+  return (line.starts_with("Error") && !is_missing_builtin_osdi(line)) ||
+         line.find("Timestep too small") != std::string_view::npos || line == "run simulation(s) aborted";
 }
 
 // A module name the engine may be given: letters, digits and `_` (a

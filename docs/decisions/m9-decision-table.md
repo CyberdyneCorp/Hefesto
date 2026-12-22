@@ -1695,13 +1695,13 @@ Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-rou
 
 #### R11-SIM-7: lines that only ngspice's batch mode prints
 - Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
-- Resolution: (A): a decided deviation for lines that only `ngspice -b` prints, such as `Error: incomplete or empty netlist` after a failed run and the exit status of a run without a circuit. The embedded library prints `Error: circuit not parsed.` instead. Cases: SIM-RES-02, SIM-RES-09, and SIM-RES-03 for its batch-mode lines (its `Timestep too small` status stays an open engine item).
+- Resolution: (A): a decided deviation for lines that only `ngspice -b` prints, such as `Error: incomplete or empty netlist` after a failed run and the exit status of a run without a circuit. The embedded library prints `Error: circuit not parsed.` instead. Cases: SIM-RES-02, SIM-RES-03 and SIM-RES-09 (SIM-RES-03's failed state matches since the integration fixed the job manager).
 - Options: (A) decided deviation; (B) emulate the batch-mode lines.
 - Recommendation: (A).
 
 #### R11-SIM-8: the built-in OSDI modules reach the engine (raised as R11-SIM-V1)
 - Status: approved 2026-12-22 (standing rule of 2026-12-02: behaviour no row covers; no compat mode involved; recorded at the round-11 integration).
-- Resolution: (A): before a job's deck, after the PDK initialisation commands, the job manager sends `set hefesto_osdi_static_only` and then `osdi <module>.osdi` for each OSDI module the PDK descriptor names (names of letters, digits and `_` only). The engine therefore uses its built-in modules (sg13g2: psp103, psp103_nqs, r3_cmc, mosvar, cap_cmomi, cap_cmomf) and never loads a `.osdi` file. Regression test: `tests/unit/sim/engine/osdi_load_test.cpp`.
+- Resolution: (A): before a job's deck, after the PDK initialisation commands, the job manager sends `set hefesto_osdi_static_only` and then `osdi <module>.osdi` for each OSDI module the PDK descriptor names (names of letters, digits and `_` only). The engine therefore uses its built-in modules (sg13g2: psp103, psp103_nqs, r3_cmc, mosvar, cap_cmomi, cap_cmomf) and never loads a `.osdi` file. An engine built without a module answers its preload with `Error: OSDI model '<m>' is not built into this app` and `Error: Library <m>.osdi couldn't be loaded!`; those two lines are logged and do not fail the job (decks cannot send `osdi`, Q-SIM-9), and a deck that uses the model still fails on its unknown model type (integration fix: every sg13g2 job, resistor decks included, failed on the default engine build). Regression tests: `tests/unit/sim/engine/osdi_load_test.cpp`, "OSDI compact models: a descriptor module the engine lacks is logged and does not fail the job".
 - Options: (A) as above; (B) leave the models unloaded (the IHP steps of `beta-e2e` fail with `Unknown model type psp103va`).
 - Recommendation: (A).
 

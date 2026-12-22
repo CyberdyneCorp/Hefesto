@@ -15,6 +15,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -136,6 +137,12 @@ class FakeEngine final : public sim::Engine {
       callbacks_.on_state(sim::EngineState::loaded);
     } else if (script_ == "* timestep") {
       callbacks_.on_error("Error: Timestep too small");
+      callbacks_.on_state(sim::EngineState::loaded);
+    } else if (script_ == "* osdi-preload-missing") {
+      // An engine built without sg13g2's modules answers the descriptor's
+      // `osdi psp103.osdi` preload with these lines (M9 R11 integration).
+      callbacks_.on_error("Error: OSDI model 'psp103' is not built into this app");
+      callbacks_.on_error("Error: Library psp103.osdi couldn't be loaded!");
       callbacks_.on_state(sim::EngineState::loaded);
     } else if (script_ == "* timestep-aborted") {
       // ngspice's own lines for a transient that stops on a too-small step:
@@ -424,6 +431,21 @@ TEST_CASE("Convergence failure: ngspice's Timestep too small and aborted lines f
   CHECK(has_code(*rec, "SIM-ENGINE-032", "doAnalyses: TRAN:  Timestep too small; time = 1.2e-09: trouble with node out"));
   CHECK(has_code(*rec, "SIM-ENGINE-032", "run simulation(s) aborted"));
   CHECK(sim::result_vectors(*rec).size() == 1);
+}
+
+TEST_CASE("OSDI compact models: a descriptor module the engine lacks is logged and does not fail the job",
+          "[cap:simulation-engine-embedding][req:OSDI compact models]") {
+  // Regression (M9 R11 integration): with row R11-SIM-8's preload, every
+  // sg13g2 job failed on an engine built without the modules, a resistor
+  // deck included (SIMADV-CO-02).
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* osdi-preload-missing");
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  CHECK(rec->job.state == sim::JobState::completed);
+  CHECK(std::find(rec->errors.begin(), rec->errors.end(),
+                  "Error: OSDI model 'psp103' is not built into this app") != rec->errors.end());
 }
 
 TEST_CASE("A Warning line is logged and does not fail the job",

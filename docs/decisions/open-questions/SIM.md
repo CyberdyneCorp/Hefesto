@@ -440,4 +440,4 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Evidence: SIM-RES-02, SIM-RES-03, SIM-RES-09.
 - Options: (A) a decided deviation; (B) emulate the batch-mode lines.
 - Recommendation: (A).
-- Resolution: (A): the batch-mode lines are a decided deviation (`deviations.toml` entries of SIM-RES-02 and SIM-RES-09). Both modes.
+- Resolution: (A): the batch-mode lines are a decided deviation (`deviations.toml` entries of SIM-RES-02, SIM-RES-03 and SIM-RES-09). Both modes.
