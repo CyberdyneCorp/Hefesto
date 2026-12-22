@@ -97,6 +97,17 @@ void check_parent() {
   }
 }
 
+// The process working directory before the first input. libFuzzer writes
+// new corpus entries through the corpus path it was given, which may be
+// relative (fuzz-nightly.yml passes `fuzz-corpora/<target>`), so every input
+// ends back here (nightly run 51047844726 stopped with "No such file or
+// directory: fuzz-corpora/fuzz_tcl_sandbox" while the root was the working
+// directory).
+const fs::path& starting_directory() {
+  static const fs::path start = fs::current_path();
+  return start;
+}
+
 // Empties the root and makes it the working directory again.
 void reset_root() {
   std::error_code ignored;
@@ -114,6 +125,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     return true;
   }();
   static_cast<void>(installed);
+  static_cast<void>(starting_directory());
   reset_root();
 
   hefesto::script::SandboxPolicy policy;
@@ -126,5 +138,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   static_cast<void>(interp.evaluate(hefesto::fuzz::as_text(data, size)));
   hefesto::script::close_project_interpreter(state);
   check_parent();
+  std::error_code ignored;
+  fs::current_path(starting_directory(), ignored);
   return 0;
 }
