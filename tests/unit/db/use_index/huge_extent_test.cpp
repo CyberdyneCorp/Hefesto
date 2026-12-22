@@ -71,3 +71,56 @@ TEST_CASE("Use index: a bounding box about 2e9 units wide bins without overflow,
     }));
   }
 }
+
+namespace {
+
+/// Free-standing uses 10 x 10 at given x, placed in `index` in order.
+struct Row {
+  std::vector<std::unique_ptr<db::CellUse>> all;
+  db::UseIndex index;
+
+  void add(int x) {
+    auto u = std::make_unique<db::CellUse>();
+    u->id = "u" + std::to_string(all.size());
+    u->bbox = db::Rect{x, 0, x + 10, 10};
+    u->serial = all.size() + 1;
+    index.place(*u);
+    all.push_back(std::move(u));
+  }
+
+  std::size_t count(const db::Rect& area) const {
+    std::size_t n = 0;
+    (void)index.search(area, [&](db::CellUse&) {
+      ++n;
+      return true;
+    });
+    return n;
+  }
+};
+
+}  // namespace
+
+// Re-run 51078255392 of the same input: bin corners past INT_MAX
+// (bpEnum.h bpBinArea, "2000200160 + 200020016") and, for a cell spanning
+// more than INT_MAX, its width, bin offsets and the doubled box of a second
+// rebuild. They are held to the int range; every use is still found.
+TEST_CASE("Use index: a cell spanning more than INT_MAX bins and rebuilds without overflow, in both magic-compat settings",
+          "[cap:gds-write][req:Structure ordering]") {
+  for (const CompatSettings& compat : {CompatSettings{}, CompatSettings{false, true}}) {
+    INFO("magic-compat " << compat.magic_compat);
+    Row row;
+    const db::Rect everything{-2147483000, -1, 2147483000, 11};
+    for (int i = 0; i < 10; ++i) {
+      row.add(-2100000000 + i * 466000000);
+    }
+    (void)row.count(db::Rect{0, 0, 1, 1});  // a partial search bins the uses
+    CHECK(row.index.state_for_test().binned);
+    CHECK(row.count(everything) == 10);
+    for (int i = 0; i < 10; ++i) {
+      row.add(-2000000000 + i * 444000000);
+    }
+    (void)row.count(db::Rect{0, 0, 1, 1});  // the second rebuild doubles the box
+    CHECK(row.count(everything) == 20);
+    CHECK(row.index.order(compat).size() == 20);
+  }
+}

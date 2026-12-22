@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 
 #include "use_index_impl.hpp"
 
@@ -22,8 +23,24 @@ namespace hefesto::db::use_index_detail {
 
 namespace {
 
-int width(const Rect& r) noexcept { return r.x1 - r.x0; }
-int height(const Rect& r) noexcept { return r.y1 - r.y0; }
+// The coordinate arithmetic of bpBins.c is int, which overflows for cells
+// spanning most of the int range (fuzz_def_reader, nightly runs 51047844726
+// and 51078255392). Extents, offsets and bin corners are computed in 64 bits
+// and held to the int range; for every cell whose numbers fit an int (every
+// cell Magic handles without overflow) the results equal Magic's, in both
+// magic-compat settings.
+constexpr std::int64_t kMaxExtent = std::numeric_limits<int>::max() - 1;  // `extent + 1` still fits
+
+int held(std::int64_t v) noexcept {
+  return static_cast<int>(std::clamp<std::int64_t>(v, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
+}
+
+int span(Coord lo, Coord hi) noexcept {
+  return static_cast<int>(std::min<std::int64_t>(static_cast<std::int64_t>(hi) - lo, kMaxExtent));
+}
+
+int width(const Rect& r) noexcept { return span(r.x0, r.x1); }
+int height(const Rect& r) noexcept { return span(r.y0, r.y1); }
 
 // bpBins.c `roundUp(i, res) / res`: the bins of size `res` covering a
 // non-negative extent `i`. Magic computes the rounded-up extent in int,
@@ -59,8 +76,8 @@ std::unique_ptr<BinArray> bin_array_new(int dx, int dy, const Rect& bbox) {
 // array) is held to the nearest bin instead of writing out of bounds.
 int regular_bin(const BinArray& ba, const Rect& r) noexcept {
   const int dim_y = ba.num_bins / ba.dim_x;
-  const int xi = std::clamp((r.x0 - ba.bbox.x0) / ba.dx, 0, ba.dim_x - 1);
-  const int yi = std::clamp((r.y0 - ba.bbox.y0) / ba.dy, 0, dim_y - 1);
+  const int xi = std::clamp(held((static_cast<std::int64_t>(r.x0) - ba.bbox.x0) / ba.dx), 0, ba.dim_x - 1);
+  const int yi = std::clamp(held((static_cast<std::int64_t>(r.y0) - ba.bbox.y0) / ba.dy), 0, dim_y - 1);
   return xi + yi * ba.dim_x;
 }
 
@@ -230,9 +247,9 @@ void unlink(Element& e) noexcept {
 Rect bin_area(const BinArray& ba, int i) noexcept {
   const int xi = i % ba.dim_x;
   const int yi = i / ba.dim_x;
-  const Coord x0 = ba.bbox.x0 + ba.dx * xi;
-  const Coord y0 = ba.bbox.y0 + ba.dy * yi;
-  return Rect{x0, y0, x0 + ba.dx, y0 + ba.dy};
+  const std::int64_t x0 = ba.bbox.x0 + static_cast<std::int64_t>(ba.dx) * xi;
+  const std::int64_t y0 = ba.bbox.y0 + static_cast<std::int64_t>(ba.dy) * yi;
+  return Rect{held(x0), held(y0), held(x0 + ba.dx), held(y0 + ba.dy)};
 }
 
 void bin_add(BinArray& ba, Element& e) noexcept {
@@ -349,7 +366,8 @@ bool bins_update(Plane& plane) {
   if (old_bins) {  // double the box, to avoid too many rebuilds
     const int dx = width(bbox) / 2;
     const int dy = height(bbox) / 2;
-    bbox = Rect{bbox.x0 - dx, bbox.y0 - dy, bbox.x1 + dx, bbox.y1 + dy};
+    bbox = Rect{held(static_cast<std::int64_t>(bbox.x0) - dx), held(static_cast<std::int64_t>(bbox.y0) - dy),
+                held(static_cast<std::int64_t>(bbox.x1) + dx), held(static_cast<std::int64_t>(bbox.y1) + dy)};
   }
   plane.root = bin_array_build(bbox, plane.inbox, true);
   if (plane.root != nullptr) {
