@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <ctime>
 #include <future>
+#include <optional>
 #include <system_error>
 
 #include "hefesto/sim/result/raw.hpp"
@@ -300,6 +301,17 @@ std::uint64_t read_number(std::string_view s, std::size_t& at) {
   return n;
 }
 
+// The order of the characters at `i` and `j` (0 past the end) when they
+// decide it: an end, or two different characters not both digits.
+std::optional<int> character_order(std::string_view s, std::size_t i, std::string_view t, std::size_t j) {
+  const int a = i < s.size() ? static_cast<unsigned char>(s[i]) : 0;
+  const int b = j < t.size() ? static_cast<unsigned char>(t[j]) : 0;
+  if (a == 0 || b == 0 || (a != b && (!is_digit(s[i]) || !is_digit(t[j])))) {
+    return a - b;
+  }
+  return std::nullopt;
+}
+
 // ngspice's namecmp (frontend/vectors.c): < 0, 0 or > 0. ngspice returns 0
 // once `s` ends; here a name that ends first sorts first (a strict order).
 int name_compare(std::string_view s, std::string_view t) {
@@ -310,10 +322,8 @@ int name_compare(std::string_view s, std::string_view t) {
       ++i;
       ++j;
     }
-    const int a = i < s.size() ? static_cast<unsigned char>(s[i]) : 0;
-    const int b = j < t.size() ? static_cast<unsigned char>(t[j]) : 0;
-    if (a == 0 || b == 0 || (a != b && (!is_digit(s[i]) || !is_digit(t[j])))) {
-      return a - b;
+    if (const auto order = character_order(s, i, t, j)) {
+      return *order;
     }
     const std::uint64_t x = read_number(s, i);
     const std::uint64_t y = read_number(t, j);

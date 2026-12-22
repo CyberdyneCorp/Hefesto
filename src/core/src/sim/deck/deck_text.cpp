@@ -326,23 +326,33 @@ bool forbidden_set(std::string_view line, std::string_view command) {
 // The words of a control line outside quotes, with `>`, `>>`, `>&` and
 // `>>&` split off as words of their own (ngspice's command parser takes
 // them as output redirection, also when written against a word).
+// The quote in force after `c`: an opening `"` or `'`, or none after the
+// closing one.
+char quote_after(char quote, char c) {
+  if (quote == 0) {
+    return c == '"' || c == '\'' ? c : char{0};
+  }
+  return c == quote ? char{0} : quote;
+}
+
 std::vector<std::string> control_words(std::string_view line) {
   std::vector<std::string> words{std::string{}};
   char quote = 0;
   for (std::size_t i = 0; i < line.size(); ++i) {
     const char c = line[i];
-    const bool split = quote == 0 && (c == ' ' || c == '\t' || c == '>');
-    if (split && !words.back().empty()) {
+    if (quote != 0 || (c != ' ' && c != '\t' && c != '>')) {
+      quote = quote_after(quote, c);
+      words.back().push_back(c);
+      continue;
+    }
+    if (!words.back().empty()) {
       words.emplace_back();
     }
-    if (split && c == '>') {
-      const std::size_t n = line.find_first_not_of(">&", i);
-      words.back() = std::string{line.substr(i, n == std::string_view::npos ? std::string_view::npos : n - i)};
-      i += words.back().size() - 1;
+    if (c == '>') {
+      const std::size_t end = std::min(line.find_first_not_of(">&", i), line.size());
+      words.back() = std::string{line.substr(i, end - i)};
+      i = end - 1;
       words.emplace_back();
-    } else if (!split) {
-      quote = (c == '"' || c == '\'') && quote == 0 ? c : (c == quote ? 0 : quote);
-      words.back().push_back(c);
     }
   }
   if (words.back().empty()) {
