@@ -1038,6 +1038,24 @@ jobs:
           path: waveforms-captures/
           if-no-files-found: ignore
 
+      # m11-agent-mcp-server tasks 17.2, 17.4 (round 3): the MCP Server and MCP Activity windows (utility
+      # windows, Q-AGENT-76) for docs/design/m11-mcp-ui-conformance.md, read from Xvfb's -fbdir screen
+      # (scripts/capture_mcp_screens.py). Linux only; reported, not gating.
+      - name: Capture the MCP screens
+        if: matrix.desktop && runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          python3 scripts/capture_mcp_screens.py --app "build/${{ matrix.preset }}/src/shell/desktop/hefesto" \
+            --leg "${{ matrix.name }}" --out mcp-captures
+
+      - name: Upload the MCP screen captures
+        if: always() && matrix.desktop && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-captures-${{ matrix.name }}
+          path: mcp-captures/
+          if-no-files-found: ignore
+
       # m8-schematic task 13.2 (M8-D10): the install tree of the desktop build: hefesto and hefesto-cli in
       # <prefix>/bin, the fonts and icons in <prefix>/share/hefesto/assets, the schematic system library in
       # <prefix>/assets/schematic (the install root of <prefix>/bin).

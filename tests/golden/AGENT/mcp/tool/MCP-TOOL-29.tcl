@@ -16,6 +16,7 @@ catch {paint metal1}
 catch {box values 1.1um 4um 2.1um 5um}
 catch {paint metal1}
 if {[catch {select top cell} msg]} {puts stderr "parity: $msg"}
+if {[catch {box grow c 630i} msg]} {puts stderr "parity: $msg"}
 if {[catch {drc check} msg]} {puts stderr "parity: $msg"}
 if {[catch {drc catchup} msg]} {puts stderr "parity: $msg"}
 if {[catch {drc list count total} msg]} {puts stderr "parity: $msg"}

@@ -316,6 +316,12 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/mcp_ports.cpp
   src/mcp_scratch_model.cpp
   src/mcp_sheet_model.cpp)
+# Round 3 (tasks 17.2-17.4): the main window's wiring of the endpoint, the Raven screens
+# (sheet, approval card, highlight, activity panel, scratch review) and the window's part.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/mcp_screens.cpp
+  src/mcp_window.cpp
+  src/mcp_window_wiring.cpp)
 
 # M13 (openspec/changes/m13-plugins design D7, task 6.5, LOADER): the POSIX
 # native-plugin loader shared with hefesto-cli; the crash breadcrumb file

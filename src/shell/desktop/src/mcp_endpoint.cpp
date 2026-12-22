@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <ctime>
+#include <functional>
 #include <future>
 #include <map>
 #include <mutex>
@@ -106,17 +107,19 @@ class SocketTransport final : public mcp::rpc::Transport {
 // closing connection's calls are denied.
 class ConnectionApprover final : public mcp::Approver {
  public:
-  ConnectionApprover(mcp::Approver* card, bool without_asking) : card_(card), without_asking_(without_asking) {}
+  using Card = std::function<mcp::Decision(const mcp::ApprovalRequest&, std::chrono::seconds)>;
+
+  ConnectionApprover(Card card, bool without_asking) : card_(std::move(card)), without_asking_(without_asking) {}
 
   [[nodiscard]] mcp::Decision ask(const mcp::ApprovalRequest& request, std::chrono::seconds timeout) override {
     if (without_asking_ || allowed(request.tool)) {
       return mcp::Decision::allow;
     }
-    if (closing_.load() || card_ == nullptr) {
+    if (closing_.load() || !card_) {
       return mcp::Decision::deny;
     }
     waiting_.store(true);
-    const mcp::Decision decision = card_->ask(request, timeout);
+    const mcp::Decision decision = card_(request, timeout);
     waiting_.store(false);
     return closing_.load() ? mcp::Decision::deny : decision;
   }
@@ -134,12 +137,38 @@ class ConnectionApprover final : public mcp::Approver {
     return allowed_.contains(tool);
   }
 
-  mcp::Approver* card_;
+  Card card_;
   bool without_asking_;
   std::atomic<bool> closing_{false};
   std::atomic<bool> waiting_{false};
   mutable std::mutex mutex_;
   std::set<std::string> allowed_;
+};
+
+// The audit sink of one connection: each record goes through the window's
+// annotate hook (the approval answer, the canvas highlight) first.
+class AnnotatingAuditSink final : public mcp::AuditSink {
+ public:
+  using Annotate = std::function<void(std::uint64_t, mcp::AuditRecord&)>;
+
+  /// `connection` is read at each append (set once the server exists).
+  AnnotatingAuditSink(mcp::AuditSink& inner, Annotate annotate, const std::uint64_t& connection)
+      : inner_(inner), annotate_(std::move(annotate)), connection_(connection) {}
+
+  [[nodiscard]] diag::Status append(const mcp::AuditRecord& record) override {
+    if (!annotate_) {
+      return inner_.append(record);
+    }
+    mcp::AuditRecord annotated = record;
+    annotate_(connection_, annotated);
+    return inner_.append(annotated);
+  }
+  [[nodiscard]] bool writable() const override { return inner_.writable(); }
+
+ private:
+  mcp::AuditSink& inner_;
+  Annotate annotate_;
+  const std::uint64_t& connection_;
 };
 
 // A relative path means one under the project folder, whatever the desktop
@@ -215,6 +244,7 @@ struct Connection {
   std::unique_ptr<mcp::scratch::ScratchSession> scratch;
   std::unique_ptr<mcp::resources::Catalogue> resources;
   std::unique_ptr<ConnectionApprover> approver;
+  std::unique_ptr<AnnotatingAuditSink> audit;  // over the endpoint's audit log
   std::unique_ptr<mcp::Server> server;
   std::thread reader;
   std::atomic<bool> done{false};
@@ -262,6 +292,7 @@ class McpEndpoint::Impl {
   void on_accept(std::unique_ptr<posix::LocalConnection> socket);
   diag::Status build_scratch(Connection& c);
   diag::Status build_connection(Connection& c);
+  [[nodiscard]] ConnectionApprover::Card card_for(const Connection& c) const;
   void close(Connection& c);
   void reap();
   void emit(McpEndpointEvent event) const {
@@ -439,20 +470,38 @@ diag::Status McpEndpoint::Impl::build_connection(Connection& c) {
   editor::EditorState& editor = c.scratch ? c.scratch->editor() : *ports_.editor;
   c.resources = std::make_unique<mcp::resources::Catalogue>(
       editor, mcp::resources::SessionInfo{options_.project.string(), grant_});
-  c.approver = std::make_unique<ConnectionApprover>(options_.approver, start_.optin.approve_without_asking);
+  c.approver = std::make_unique<ConnectionApprover>(card_for(c), start_.optin.approve_without_asking);
+  c.audit = std::make_unique<AnnotatingAuditSink>(*audit_, options_.annotate_audit, c.id);
   mcp::ServerConfig config;
   config.grant = grant_;
   config.scratch = options_.scratch;
   config.level = options_.level;
   config.session_id = session_id_;
   config.server_version = options_.server_version;
-  c.server = std::make_unique<mcp::Server>(std::move(config), registry_, *c.resources, *queue_, *audit_);
+  c.server = std::make_unique<mcp::Server>(std::move(config), registry_, *c.resources, *queue_, *c.audit);
   c.server->set_host(host_for(c));
   if (start_.warning) {
     c.server->log(*start_.warning);
   }
   c.id = c.server->connection();
   return diag::Done{};
+}
+
+// The card a connection's approver asks: the window's connection-aware
+// card, else the plain approver; none denies. `c.id` is read at ask time
+// (it is set once the connection's server exists, before any call).
+ConnectionApprover::Card McpEndpoint::Impl::card_for(const Connection& c) const {
+  if (options_.ask) {
+    return [ask = options_.ask, &c](const mcp::ApprovalRequest& request, std::chrono::seconds timeout) {
+      return ask(c.id, request, timeout);
+    };
+  }
+  if (options_.approver != nullptr) {
+    return [approver = options_.approver](const mcp::ApprovalRequest& request, std::chrono::seconds timeout) {
+      return approver->ask(request, timeout);
+    };
+  }
+  return {};
 }
 
 void McpEndpoint::Impl::on_accept(std::unique_ptr<posix::LocalConnection> socket) {

@@ -185,7 +185,7 @@ The registry SHALL provide at least the following tools when their commands are 
 | `place_instance` | edit | `getcell` with position and orientation, `identify` |
 | `undo`, `redo` | edit | `undo`, `redo` |
 | `save_cell` | edit | `save` |
-| `drc_check` | run | `drc check`, `drc catchup`, `drc count`, `drc listall why` |
+| `drc_check` | run | `drc check`, `drc catchup`, `drc count`, `drc listall why`; without `region`, over the cell's bounding box grown by the DRC style's halo (Q-AGENT-47) |
 | `extract` | run | `extract all`, `ext2spice` |
 | `lvs` | run | `lvs` (capability `lvs-command`) |
 | `simulate` | run | `sim` (capability `simulation-command`) |
@@ -199,7 +199,7 @@ The registry SHALL provide at least the following tools when their commands are 
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-10; docs/decisions/open-questions/AGENT.md#Q-AGENT-13)
+(Hefesto decision: docs/decisions/product.md#P-10; docs/decisions/open-questions/AGENT.md#Q-AGENT-13; docs/decisions/open-questions/AGENT.md#Q-AGENT-47)
 
 #### Scenario: Tool list of a read grant
 - **GIVEN** a grant of `read`
@@ -215,6 +215,11 @@ Compatibility: native
 - **GIVEN** sky130A is the project's technology
 - **WHEN** the client calls `tech_rules` with `{"layers":["metal1"]}` and reads `hefesto://tech/rules`
 - **THEN** the result SHALL hold a metal1 row with minimum width `"0.14"` and minimum spacing `"0.14"` as exact decimal strings in microns, each with the why-text of the loaded DRC style, and the resource SHALL give the same table
+
+#### Scenario: Default region lists edge markers
+- **WHEN** `drc_check` runs without `region` on a cell whose metal1 strip at the right edge is narrower than the width rule
+- **THEN** the listed errors SHALL include the marker outside the cell's bounding box
+- **AND** their number SHALL equal the reported count
 
 ### Requirement: Tool results equal script results
 For every tool, the result of a call SHALL equal the result of its equivalent script, the commands of its catalogue row with the same arguments, run as a Tcl script through `hefesto-cli` on the same session state:
@@ -478,12 +483,17 @@ Tool calls and resource reads of one session SHALL run one at a time, in the ord
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-10)
+(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-10; docs/decisions/open-questions/AGENT.md#Q-AGENT-75)
 
 #### Scenario: Ping during a long call
 - **GIVEN** a `drc_check` call running for 10 s
 - **WHEN** the client sends `ping`
 - **THEN** the `ping` SHALL be answered before the `drc_check` response
+
+#### Scenario: A burst of calls keeps the frame
+- **GIVEN** a desktop session with several agent calls queued
+- **WHEN** the window draws a frame between user commands
+- **THEN** that frame SHALL run queued calls for at most 4 ms (at least one call), and the rest SHALL run in later frames in arrival order
 
 ### Requirement: Desktop endpoint
 On Linux and macOS desktop sessions the user MAY enable an MCP endpoint for the open project (requirement "Disabled by default, per-project opt-in" applies). It SHALL be a Unix domain socket `<pid>.sock` in a per-user directory (`$XDG_RUNTIME_DIR/hefesto/mcp/`, else `~/.cache/hefesto/mcp/`, on Linux; `~/Library/Caches/hefesto/mcp/` on macOS) created with mode 0700, the socket with mode 0600, and a descriptor `<pid>.json` (mode 0600) naming the socket, the project and a 256-bit random token generated when the endpoint starts. A connection SHALL be accepted only when the peer has the same user id and its first line is `{"hefesto_token":"<token>"}`; otherwise it is closed (`MCP-ENDPOINT-002`, `MCP-ENDPOINT-003`) and the attempt is logged. After that line the connection carries the stdio framing of requirement "Headless stdio server". No TCP or HTTP listener SHALL be opened. `hefesto-cli mcp --attach [--project <dir>]` SHALL find the descriptor of a running session (of that project, or the only one), connect, send the token and then copy standard input and output both ways, so any stdio MCP client can attach; with no running session it exits 2 with `MCP-ENDPOINT-005`. Up to 4 connections may be attached at once (a fifth is refused with `MCP-ENDPOINT-004`). The socket and descriptor SHALL be removed when the user disables the endpoint or the session ends; stale descriptors whose process no longer runs are removed at the next start. The endpoint SHALL NOT exist on iPadOS (`MCP-ENDPOINT-006`). See Q-AGENT-9 and Q-AGENT-10.
@@ -516,7 +526,7 @@ On the desktop, every `edit` or `run` call SHALL be shown to the user before it 
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-19; docs/decisions/product.md#P-23; docs/decisions/open-questions/AGENT.md#Q-AGENT-65; docs/decisions/open-questions/AGENT.md#Q-AGENT-66; docs/decisions/open-questions/AGENT.md#Q-AGENT-67)
+(Hefesto decision: docs/decisions/open-questions/AGENT.md#Q-AGENT-19; docs/decisions/product.md#P-23; docs/decisions/open-questions/AGENT.md#Q-AGENT-65; docs/decisions/open-questions/AGENT.md#Q-AGENT-66; docs/decisions/open-questions/AGENT.md#Q-AGENT-67; docs/decisions/open-questions/AGENT.md#Q-AGENT-74)
 
 #### Scenario: User denies a paint
 - **GIVEN** an attached client with `edit` granted and "approve without asking" off
@@ -550,6 +560,11 @@ Compatibility: native
 #### Scenario: Highlight of a large edit
 - **WHEN** an attached client's `paint` touches 10,000 rectangles
 - **THEN** the canvas SHALL highlight their one bounding box for 2 s
+
+#### Scenario: User input while a card waits
+- **GIVEN** an approval card waiting for the user's answer
+- **WHEN** the user clicks the layout or enters a command
+- **THEN** no command SHALL start inside the agent's call (a command entered answers `SCRIPT-TCL-004`), the card's buttons SHALL still work, and frames SHALL still be drawn
 
 ### Requirement: Scratch-session isolation
 With the scratch option (headless `--scratch`; desktop "scratch mode" in the MCP Server sheet), agent work SHALL NOT change the user's files or, on the desktop, the user's cells or undo history:

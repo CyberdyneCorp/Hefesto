@@ -7,9 +7,10 @@ renderings are described in [../codes.md](../codes.md).
 
 The table is declared once in `src/core/src/mcp/codes.inc` (owner: SCAFFOLD)
 with every code of design D18, so that no workstream of the change edits it;
-the code constants are in `src/core/include/hefesto/mcp/codes.hpp`. Until a
-workstream lands its part, the functions it owns report `CORE-NOTIMPL-013`
-([../codes.md](../codes.md)), retired at the change's exit.
+the code constants are in `src/core/include/hefesto/mcp/codes.hpp`. While the
+change's workstreams were landing, the functions they had not landed yet
+reported `CORE-NOTIMPL-013` ([../codes.md](../codes.md)); every such path is
+implemented and the code is retired (M11, never reused).
 
 ## How the codes reach a client
 

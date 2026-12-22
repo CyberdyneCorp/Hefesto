@@ -43,6 +43,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -75,6 +76,7 @@
 #include "pcell_dialog.hpp"
 #include "plot_export_dialog.hpp"
 #include "maze_helper_panel.hpp"
+#include "mcp_screens.hpp"
 #include "digital_screens.hpp"
 #include "console_panel.hpp"
 #include "hefesto/shell/console_session.hpp"
@@ -663,6 +665,17 @@ class MainWindow {
   bool reveal_diagnostics_ = false;  // an error outside the command bar: open the Diagnostics tab
   const tech::Technology* styled_tech_ = nullptr;  // technology whose display styles are loaded
   bool dirty_ = true;
+
+  // M11 MCP server (openspec/changes/m11-agent-mcp-server tasks 17.2-17.4, SHELL;
+  // mcp_window.cpp): the desktop endpoint, its screens over the canvas and in
+  // their windows, the command loop's drain of agent calls and the status chip.
+  void build_mcp();
+  void teardown_mcp();
+  void drain_mcp();
+  [[nodiscard]] std::optional<StatusChip> mcp_chip() const;
+  std::shared_ptr<std::atomic<bool>> mcp_alive_;  // read by the waker's posted tasks
+  std::unique_ptr<mcp::McpWindowWiring> mcp_wiring_;
+  std::unique_ptr<mcp::McpScreens> mcp_screens_;
 
   // M10 plot/route (openspec/changes/m10-plot-route tasks 13.2, 13.3, SHELL):
   // File > Export Image… (plot_export_window.cpp) and Options > Maze Router
