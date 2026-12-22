@@ -212,6 +212,13 @@ struct LivePoints {
   std::uint64_t serial = 0;
 };
 
+/// Added in M9 R11 (task 20.2): what a job's load sends before its deck:
+/// engine_init_commands(descriptor), then, when the descriptor names OSDI
+/// modules, `set hefesto_osdi_static_only` and `osdi <module>.osdi` per
+/// module (the engine's built-in modules, resolved by basename; a name other
+/// than letters, digits and `_` is left out), and `seed`.
+[[nodiscard]] LoadOptions job_load_options(const ModelDescriptor& descriptor, std::uint32_t seed);
+
 /// Added in M9 R1: what the manager keeps of one job.
 struct JobRecord {
   Job job;

@@ -94,6 +94,39 @@ diag::Diagnostic first_line(diag::Diagnostic d) {
   return d;
 }
 
+// A module name the engine may be given: letters, digits and `_` (a
+// descriptor from the PDK store could hold anything).
+bool is_module_name(std::string_view name) noexcept {
+  return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+  });
+}
+
+}  // namespace
+
+// M9 R11 (task 20.2; simulation-engine-embedding "OSDI compact models"; row
+// R11-SIM-V1 proposed): the PDK initialisation commands, then, when the
+// descriptor names OSDI modules (sg13g2: the six its `.spiceinit` loads),
+// `set hefesto_osdi_static_only` and `osdi <module>.osdi` for each, which the
+// engine resolves to its built-in module by basename and never to a file. A
+// name other than letters, digits and `_` is left out (the deck then fails
+// on its unknown model).
+LoadOptions job_load_options(const ModelDescriptor& descriptor, std::uint32_t seed) {
+  LoadOptions out{engine_init_commands(descriptor), seed};
+  if (descriptor.osdi.empty()) {
+    return out;
+  }
+  out.init_commands.emplace_back("set hefesto_osdi_static_only");
+  for (const std::string& module : descriptor.osdi) {
+    if (is_module_name(module)) {
+      out.init_commands.push_back("osdi " + module + ".osdi");
+    }
+  }
+  return out;
+}
+
+namespace {
+
 // M9 R11 (VIEWS): the points a running job streams, appended on the
 // engine's thread and moved into JobRecord::live by poll(). `pending` has
 // one entry per vector streamed since the last reset, in first-streamed
@@ -531,8 +564,9 @@ struct JobManager::Impl {
     set_state(rec, JobState::preparing);
     trackers[job] = ProgressTracker{analyses_of(decks[job].lines)};
     set_state(rec, JobState::loading);
-    // M9 R7: "PDK initialisation commands", `set ngbehavior=<v>` exactly once.
-    LoadOptions load_options{engine_init_commands(decks[job].descriptor), rec.options.seed};
+    // M9 R7: "PDK initialisation commands", `set ngbehavior=<v>` exactly once;
+    // M9 R11: then the descriptor's built-in OSDI modules (job_load_options).
+    LoadOptions load_options = job_load_options(decks[job].descriptor, rec.options.seed);
     std::vector<std::string> lines = std::move(decks[job].lines);
     decks[job] = PreparedDeck{};
     slot.loader = std::make_unique<Loader>();
