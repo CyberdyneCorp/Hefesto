@@ -65,6 +65,13 @@ Compatibility: native
 
 As implemented (M9 R10, task 17.2): the desktop viewer is one panel (a card over the layout canvas, the Waveforms tab or `tab waveforms`); after each command it loads the newest job that is running or ended with vectors, whose first 8 vectors (the scale excepted) become traces; others are added by probing. A trace already shown (same job and vector) is replaced. The legend adds ` (<mode>)` to a complex trace. Click places cursor A, secondary click cursor B. The view-model is `shell::WaveformViewer` (toolkit-free); the `sim view`, `sim cursor` and `sim probe -selection` commands attach to it in a later round (SIMCMD), so these viewer actions are not yet recorded as commands.
 
+As implemented (M9 R11, task 17.2): the desktop window attaches its viewer to the session (`sim::Session::viewer`), so `sim view`, `sim cursor` and `sim probe -selection` act on it; a session without a window keeps `sim <option>: requires a layout or waveform window` (capability `simulation-command`, "Headless and batch use"). `sim view panel add <k>` inserts an empty panel at k (1 to the panel count plus one) and `sim view panel remove <k>` removes panel k with its traces (the last panel cannot be removed); both return the panel count. `sim view trace add <job> <plot> <vector> [-panel <k>] [-mode <m>]` returns the trace's legend; the plot name is `sim`'s (`tran1`, `ac1`, `noise1`, `dc1`, `op1`), `-mode` takes `db`, `mag`, `phase`, `phase-unwrap`, `re` or `im` and applies to complex vectors only. `sim view trace remove` returns the trace count, `sim view axis x|y lin|log` the mode, `sim view fit` the x range. `sim cursor a|b [<x>]` sets the cursor (a SPICE number, `2n`) or returns its position (`%.17g`; an empty list when not placed). Errors: SIM-CMD-001 (usage), SIM-CMD-004 (a bad number or panel), SIM-CMD-006 (no such job, plot, vector or trace, or a refused scale mix). The card draws one band per panel, sharing the x axis; values ≤ 0 are left out on a log y axis.
+
+#### Scenario: Viewer commands from a script
+- **GIVEN** the desktop app with the Waveforms viewer and a completed transient job `j1`
+- **WHEN** a script runs `sim view panel add 2`, `sim view trace add j1 tran1 v(out) -panel 2` and `sim cursor a 2n`
+- **THEN** the viewer SHALL show two panels with `v(out)` in the second, cursor A SHALL be at 2 ns, and `sim cursor a` SHALL return `2.0000000000000001e-09`
+
 ### Requirement: Waveform rendering performance
 The viewer SHALL draw through the shared rendering interface (Metal on Apple platforms, Vulkan on Linux). When a trace has more samples than the panel has device pixels in its visible x range, it SHALL be drawn decimated: for each pixel column, the minimum and maximum of all samples in that column are drawn as a vertical span, and these spans are joined to the neighbouring columns. Peaks SHALL therefore never disappear at any zoom level. With 10 traces of 1 000 000 points each, pan and zoom SHALL keep the interactive frame rate of capability `hefesto-performance`.
 
@@ -88,6 +95,13 @@ Compatibility: native
 - **GIVEN** a running transient job with `v(out)` shown
 - **WHEN** the job completes
 - **THEN** the trace SHALL be redrawn from the stored vector and the live marking SHALL be removed
+
+As implemented (M9 R11, task 17.2): the job manager keeps a running job's streamed points per vector (`JobRecord::live`), at most 4 000 000 points per vector; later points are dropped and counted (decision R10-SHELL-2, both modes). The worker's `vectors_reset` voids the points kept, and the points are freed when the job reaches a final state. The desktop polls the job manager each frame while a job is active and redraws the shown job's traces from its points at most 10 times per second; the engine streams per-point data while the Waveforms viewer is shown (`subscribe_live_data`).
+
+#### Scenario: Streamed points beyond the limit
+- **GIVEN** a running job that streams 4 000 005 points of `time`
+- **WHEN** the viewer draws it
+- **THEN** the trace SHALL hold the first 4 000 000 points and 5 points SHALL be counted as dropped
 
 ### Requirement: Viewer input on every platform
 The viewer SHALL support:
@@ -317,6 +331,13 @@ Compatibility: native
 - **GIVEN** a saved view with a trace from job `j1`, which has since been deleted
 - **WHEN** the testbench is reopened
 - **THEN** the panel SHALL show the placeholder `missing: v(out) [j1]`
+
+As implemented (M9 R11, task 17.2): `views.json` holds `version` (1), `panels`, `axes` (`x`, `y`: `lin` or `log`; `range`: the x range or null), `cursors` (`a`, `b`: a number or null) and `traces` (`job`, `plot`, `vector`, `panel` from 0, `mode`). The desktop restores it when a testbench becomes the current one (`sim testbench select`, or the first testbench of a session) and writes it whenever the viewer's state differs from the file; a placeholder is written back as it was. A trace whose job, plot or vector is gone is restored as the placeholder, which is listed in the trace table and not drawn. Crafted-input limits (both modes; proposed row R11-SHELL-1 under the standing rule): the file is read up to 1 MiB; more than 64 panels or 1 024 traces, a malformed document, or a field of the wrong type refuses the whole file with SIM-CMD-014 and the viewer keeps its traces.
+
+#### Scenario: Oversized views file
+- **GIVEN** a `views.json` of 1 048 577 bytes
+- **WHEN** its testbench is reopened
+- **THEN** the file SHALL be refused with SIM-CMD-014 and the viewer SHALL keep its traces
 
 ### Requirement: Probe names without length limits
 The hierarchical node names that probes use (Requirement "Probing a layout net") SHALL be computed without any fixed-size buffer, on every platform and in both `magic-compat` modes, whatever the hierarchy depth or label length. The naming function SHALL be available on every platform; it does not depend on any simulator interface.
