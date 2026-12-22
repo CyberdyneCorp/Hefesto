@@ -339,6 +339,32 @@ TEST_CASE("Mismatch parameters go into the DUT subcircuit and need a netlist DUT
   CHECK(sim::point_deck({"* tb", ".end"}, c, warnings).error().text == "Mismatch parameter dvt needs a layout or netlist DUT");
 }
 
+// M9 R11 (proposed row R11-SIM-3; SIMADV-MC-12): a process parameter the deck
+// itself assigns at top level is replaced in place. Before, its line was
+// inserted after the model lines and the deck's later `.param rload=10k`
+// won, so every sample ran the nominal value.
+TEST_CASE("A statistical parameter replaces the deck's own assignment",
+          "[cap:simulation-monte-carlo][req:User statistical parameters]") {
+  sim::PointChanges c;
+  c.job_id = "p1";
+  c.monte_carlo = sim::McApplication{};
+  c.mode = sim::McMode::process;
+  c.stat_parameters = {{"rload", sim::StatParameter::Distribution::gauss, {10e3, 0.05, 3}, false}};
+  std::vector<diag::Diagnostic> warnings;
+  const std::vector<std::string> base{"* tb", ".param rload=10k", "R1 in out 10k", "R2 out 0 {rload}", ".op", ".end"};
+  auto deck = sim::point_deck(base, c, warnings);
+  REQUIRE(deck.ok());
+  CHECK(deck.value() == std::vector<std::string>{"* tb [p1]", ".param rload='gauss(10000,0.05,3)'", "R1 in out 10k",
+                                                  "R2 out 0 {rload}", ".op", ".end"});
+  c.nominal = true;
+  auto nominal = sim::point_deck(base, c, warnings);
+  REQUIRE(nominal.ok());
+  CHECK(nominal.value()[1] == ".param rload=10000");
+  // Two top-level assignments are refused, as for a swept parameter.
+  auto twice = sim::point_deck({"* tb", ".param rload=1", ".param rload=2", ".end"}, c, warnings);
+  CHECK(twice.error().code == "SIM-RUNSET-005");
+}
+
 // --- Monte Carlo command options (library API) ---
 
 TEST_CASE("Script query of a seed", "[cap:simulation-monte-carlo][req:Monte Carlo command options]") {

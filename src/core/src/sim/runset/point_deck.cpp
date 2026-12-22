@@ -119,10 +119,14 @@ std::vector<Assignment> assignments(const std::string& line) {
   }
 }
 
-diag::Status set_parameter(std::vector<std::string>& lines, const std::string& name, double value) {
+using FoundAssignment = std::optional<std::pair<std::size_t, Assignment>>;
+
+/// The one top-level `.param` assignment of `name` (nullopt when none);
+/// SIM-RUNSET-005 when there are several.
+diag::Outcome<FoundAssignment> top_assignment(const std::vector<std::string>& lines, const std::string& name) {
   const std::vector<bool> top = top_level(lines);
   const std::string key = ascii_lower(name);
-  std::optional<std::pair<std::size_t, Assignment>> found;
+  FoundAssignment found;
   for (std::size_t i = 0; i < lines.size(); ++i) {
     if (!top[i] || first_word(lines[i]) != ".param") {
       continue;
@@ -137,14 +141,40 @@ diag::Status set_parameter(std::vector<std::string>& lines, const std::string& n
       found = std::pair{i, a};
     }
   }
+  return found;
+}
+
+diag::Status set_parameter(std::vector<std::string>& lines, const std::string& name, double value) {
+  auto found = top_assignment(lines, name);
+  if (!found.ok()) {
+    return found.error();
+  }
   const std::string text = format_g12(value);
-  if (!found) {
+  if (!found.value()) {
     lines.insert(lines.begin() + 1, ".param " + name + "=" + text);
     return diag::Done{};
   }
-  const auto& [i, a] = *found;
+  const auto& [i, a] = *found.value();
   lines[i].replace(a.begin, a.end - a.begin, text);
   return diag::Done{};
+}
+
+/// M9 R11 (proposed row R11-SIM-3): a process statistical parameter line
+/// `.param <name>=<expression>` replaces the expression of the deck's own
+/// top-level assignment of `<name>` in place (a later assignment would win
+/// over one inserted after the model lines); false when the deck has none.
+diag::Outcome<bool> replace_parameter(std::vector<std::string>& lines, const StatParameter& p,
+                                      const std::string& line) {
+  auto found = top_assignment(lines, p.name);
+  if (!found.ok()) {
+    return found.error();
+  }
+  if (!found.value()) {
+    return false;
+  }
+  const auto& [i, a] = *found.value();
+  lines[i].replace(a.begin, a.end - a.begin, line.substr(line.find('=') + 1));
+  return true;
 }
 
 std::string join(const std::vector<std::string>& tokens) {
@@ -330,7 +360,13 @@ diag::Status apply_monte_carlo(std::vector<std::string>& lines, const PointChang
     if (!line.ok()) {
       return line.error();
     }
-    (p.mismatch ? mismatch : top).push_back(std::move(line.value()));
+    auto replaced = p.mismatch ? diag::Outcome<bool>{false} : replace_parameter(lines, p, line.value());
+    if (!replaced.ok()) {
+      return replaced.error();
+    }
+    if (!replaced.value()) {
+      (p.mismatch ? mismatch : top).push_back(std::move(line.value()));
+    }
   }
   insert_after_models(lines, top);
   return insert_mismatch_parameters(lines, c, mismatch);

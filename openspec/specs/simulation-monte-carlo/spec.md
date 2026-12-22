@@ -227,7 +227,7 @@ A testbench SHALL be able to declare statistical parameters of its own, each wit
 | `unif` | `nom rel` | `.param <name>='unif(<nom>,<rel>)'` |
 | `limit` | `nom abs` | `.param <name>='limit(<nom>,<abs>)'` |
 
-Each parameter is marked `process` (one value per sample, emitted at top level) or `mismatch`. A `mismatch` parameter SHALL be emitted inside the subcircuit that uses it, so that each instance draws its own value; it SHALL be rejected for raw and schematic decks with `Mismatch parameter <name> needs a layout or netlist DUT`. The lines SHALL be placed after the mode's `.param` assignments, in declaration order, and SHALL be emitted only in samples, not in the nominal sample, where `.param <name>=<nom>` is emitted instead. Numbers SHALL be written in C `%.12g` format. Parameters of the active mode only SHALL vary: in mode `process`, `mismatch` parameters are emitted at their nominal value, and vice versa.
+Each parameter is marked `process` (one value per sample, emitted at top level) or `mismatch`. A `mismatch` parameter SHALL be emitted inside the subcircuit that uses it, so that each instance draws its own value; it SHALL be rejected for raw and schematic decks with `Mismatch parameter <name> needs a layout or netlist DUT`. The lines SHALL be placed after the mode's `.param` assignments, in declaration order, and SHALL be emitted only in samples, not in the nominal sample, where `.param <name>=<nom>` is emitted instead. Numbers SHALL be written in C `%.12g` format. Parameters of the active mode only SHALL vary: in mode `process`, `mismatch` parameters are emitted at their nominal value, and vice versa. A `process` parameter whose name the deck itself assigns at top level SHALL replace that assignment's expression in place instead (a later `.param` of the deck would otherwise win in ngspice and every sample would run the deck's value); two top-level assignments of the name are refused with `Parameter <name> is defined more than once at top level` (proposed row R11-SIM-3, M9 R11).
 
 Compatibility: native
 
@@ -237,6 +237,11 @@ Compatibility: native
 - **GIVEN** a testbench parameter `rload`, distribution `gauss`, arguments 10k, 0.05, 3, marked `process`
 - **WHEN** sample 4 and the nominal sample are composed
 - **THEN** sample 4 SHALL contain `.param rload='gauss(10000,0.05,3)'` and the nominal deck SHALL contain `.param rload=10000`
+
+#### Scenario: Parameter the deck assigns itself
+- **GIVEN** the parameter `rload` above and a raw deck holding `.param rload=10k` at top level
+- **WHEN** a sample is composed
+- **THEN** that line SHALL become `.param rload='gauss(10000,0.05,3)'` and no other `rload` line SHALL be added
 
 ### Requirement: Monte Carlo command options
 The `sim` command (capability `simulation-command`) SHALL accept the option `mc` with these forms:
