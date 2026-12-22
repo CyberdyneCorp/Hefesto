@@ -506,7 +506,7 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ""
       CMAKE_CXX_COMPILER_LAUNCHER: ""
-      OPENVAF_REPO: https://github.com/arpadbuermen/OpenVAF
+      OPENVAF_REPO: https://github.com/OpenVAF-Reloaded/OpenVAF
       OPENVAF_COMMIT: 44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7
       IHP_REPO: https://github.com/IHP-GmbH/IHP-Open-PDK
       IHP_COMMIT: 5e6d592e4002946a4616f798c357f0f3c06cf3b6
@@ -537,7 +537,8 @@ jobs:
           restore-keys: pdks-beta-e2e-${{ matrix.name }}-
       - name: OpenVAF and IHP pins agree with tools/golden/pins.toml and scripts/fetch_pdk.py
         run: |
-          grep -q "upstream_commit = \"${OPENVAF_COMMIT}\"" tools/golden/pins.toml
+          grep -A8 '^\[tools.openvaf\]' tools/golden/pins.toml | grep -q "^commit = \"${OPENVAF_COMMIT}\""
+          grep -A8 '^\[tools.openvaf\]' tools/golden/pins.toml | grep -q "^repo = \"${OPENVAF_REPO}\""
           grep -q "IHP_PIN = \"${IHP_COMMIT}\"" scripts/fetch_pdk.py
       - uses: actions/cache@v4
         id: osdi-cache
