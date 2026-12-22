@@ -131,7 +131,11 @@ sources.
 - `SIM-DECK-004` `Control command '<cmd>' is not allowed in simulation decks`
   (Q-SIM-9): `shell`, `cd`, `codemodel`, `osdi`, `pre_osdi`, `load`,
   `source`, `write`, `wrdata` or `quit` in a `.control` section, also in an
-  included file and also with `allowControl` on.
+  included file and also with `allowControl` on; since M9 R11 (R10-SEC-5)
+  also `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` and `set unixcom`
+  in any case, and `Output redirection '<redirection> <target>' outside the
+  job folder is not allowed in simulation decks` for a `>`, `>>`, `>&` or
+  `>>&` whose target is absolute, `~`, a `$` variable or has a `..` part.
 - `SIM-DECK-005` (warning) `Removed .control section (lines <a>-<b>)`.
 - `SIM-DECK-006`: a `.subckt` without its `.ends`, or an `.ends` without its
   `.subckt`.

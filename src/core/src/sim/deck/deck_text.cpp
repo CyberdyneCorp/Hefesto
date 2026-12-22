@@ -19,8 +19,12 @@ namespace hefesto::sim::deck {
 
 namespace {
 
-constexpr std::array<std::string_view, 10> kForbidden = {"shell", "cd",     "codemodel", "osdi",   "pre_osdi",
-                                                         "load",  "source", "write",     "wrdata", "quit"};
+// Q-SIM-9's list, then R10-SEC-5's (approved 2026-12-05): ngspice's other
+// commands that start a process or write a file. `set unixcom` is checked
+// by forbidden_set, output redirections by outside_redirection.
+constexpr std::array<std::string_view, 15> kForbidden = {
+    "shell",  "cd",   "codemodel", "osdi",   "pre_osdi", "load",    "source",  "write",
+    "wrdata", "quit", "edit",      "aspice", "rspice",   "gnuplot", "hardcopy"};
 constexpr std::array<std::string_view, 10> kAnalysisCards = {".op", ".dc", ".ac",  ".tran", ".noise",
                                                              ".tf", ".pz", ".sp", ".pss",  ".disto"};
 
@@ -304,12 +308,99 @@ std::size_t control_end(const std::vector<std::string>& lines, std::size_t from)
   return lines.size() - 1;
 }
 
-std::optional<std::string> forbidden_command(const std::vector<std::string>& lines, std::size_t from,
-                                             std::size_t to) {
+// `set unixcom` (R10-SEC-5): ngspice then runs every unknown command
+// through the shell. Matches `set unixcom`, `set unixcom=1` and
+// `set unixcom = 1` in any case.
+bool forbidden_set(std::string_view line, std::string_view command) {
+  if (command != "set") {
+    return false;
+  }
+  const std::size_t at = line.find_first_not_of(" \t", line.find_first_not_of(" \t") + command.size());
+  if (at == std::string_view::npos) {
+    return false;
+  }
+  const std::size_t end = line.find_first_of(" \t=", at);
+  return ascii_lower(line.substr(at, end == std::string_view::npos ? std::string_view::npos : end - at)) == "unixcom";
+}
+
+// The words of a control line outside quotes, with `>`, `>>`, `>&` and
+// `>>&` split off as words of their own (ngspice's command parser takes
+// them as output redirection, also when written against a word).
+std::vector<std::string> control_words(std::string_view line) {
+  std::vector<std::string> words{std::string{}};
+  char quote = 0;
+  for (std::size_t i = 0; i < line.size(); ++i) {
+    const char c = line[i];
+    const bool split = quote == 0 && (c == ' ' || c == '\t' || c == '>');
+    if (split && !words.back().empty()) {
+      words.emplace_back();
+    }
+    if (split && c == '>') {
+      const std::size_t n = line.find_first_not_of(">&", i);
+      words.back() = std::string{line.substr(i, n == std::string_view::npos ? std::string_view::npos : n - i)};
+      i += words.back().size() - 1;
+      words.emplace_back();
+    } else if (!split) {
+      quote = (c == '"' || c == '\'') && quote == 0 ? c : (c == quote ? 0 : quote);
+      words.back().push_back(c);
+    }
+  }
+  if (words.back().empty()) {
+    words.pop_back();
+  }
+  return words;
+}
+
+// A redirection target outside the job folder (the engine's working
+// folder): empty, absolute, from the home folder, from a variable, or with
+// a `..` part.
+bool outside_job_folder(std::string_view target) {
+  if (target.size() >= 2 && (target.front() == '"' || target.front() == '\'') && target.back() == target.front()) {
+    target = target.substr(1, target.size() - 2);
+  }
+  if (target.empty() || target.front() == '/' || target.front() == '\\' || target.front() == '~' ||
+      target.find('$') != std::string_view::npos || (target.size() > 1 && target[1] == ':')) {
+    return true;
+  }
+  std::size_t start = 0;
+  for (std::size_t end = target.find_first_of("/\\"); end != std::string_view::npos;
+       start = end + 1, end = target.find_first_of("/\\", start)) {
+    if (target.substr(start, end - start) == "..") {
+      return true;
+    }
+  }
+  return target.substr(start) == "..";
+}
+
+// The first output redirection of a control line whose target is outside
+// the job folder (R10-SEC-5).
+std::optional<std::string> outside_redirection(std::string_view line) {
+  const std::vector<std::string> words = control_words(line);
+  for (std::size_t i = 0; i < words.size(); ++i) {
+    if (words[i].front() != '>') {
+      continue;
+    }
+    const std::string target = i + 1 < words.size() ? words[i + 1] : std::string{};
+    if (outside_job_folder(target)) {
+      return target.empty() ? words[i] : words[i] + " " + target;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<diag::Diagnostic> forbidden_command(const std::vector<std::string>& lines, std::size_t from,
+                                                  std::size_t to) {
   for (std::size_t i = from + 1; i < to; ++i) {
     const std::string command = card_of(lines[i]);
     if (std::find(kForbidden.begin(), kForbidden.end(), command) != kForbidden.end()) {
-      return command;
+      return diag::make("SIM-DECK-004", "Control command '" + command + "' is not allowed in simulation decks");
+    }
+    if (forbidden_set(lines[i], command)) {
+      return diag::make("SIM-DECK-004", "Control command 'set unixcom' is not allowed in simulation decks");
+    }
+    if (const auto redirection = outside_redirection(lines[i])) {
+      return diag::make("SIM-DECK-004", "Output redirection '" + *redirection +
+                                            "' outside the job folder is not allowed in simulation decks");
     }
   }
   return std::nullopt;
@@ -450,8 +541,8 @@ diag::Status sanitise(std::vector<std::string>& lines, bool allow_control, std::
       continue;
     }
     const std::size_t end = control_end(lines, i);
-    if (const auto command = forbidden_command(lines, i, end)) {
-      return diag::make("SIM-DECK-004", "Control command '" + *command + "' is not allowed in simulation decks");
+    if (auto refused = forbidden_command(lines, i, end)) {
+      return std::move(*refused);
     }
     if (allow_control) {
       for (std::size_t j = i; j <= end; ++j) {

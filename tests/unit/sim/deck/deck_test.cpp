@@ -180,6 +180,63 @@ TEST_CASE("Shell in control section", "[cap:simulation-netlist-preparation][req:
   CHECK(sim::prepare(tb, f.context).error().code == "SIM-DECK-004");
 }
 
+// R10-SEC-5 (approved 2026-12-05): ngspice's other process-starting commands,
+// `set unixcom` and output redirection outside the job folder.
+TEST_CASE("Process-starting control commands are rejected in any case",
+          "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
+  Fixture f;
+  const std::vector<std::pair<std::string, std::string>> refused = {
+      {"edit", "edit"},           {"EDIT deck.cir", "edit"},       {"aspice deck.cir", "aspice"},
+      {"ASpice deck.cir", "aspice"}, {"rspice deck.cir", "rspice"}, {"RSPICE deck.cir", "rspice"},
+      {"gnuplot g v(a)", "gnuplot"}, {"GnuPlot g v(a)", "gnuplot"}, {"hardcopy h v(a)", "hardcopy"},
+      {"HARDCOPY h v(a)", "hardcopy"}, {"set unixcom", "set unixcom"}, {"SET UnixCom", "set unixcom"},
+      {"set unixcom=1", "set unixcom"}, {"set  unixcom = 1", "set unixcom"}};
+  for (const auto& [line, command] : refused) {
+    for (const bool allow : {true, false}) {
+      sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", line, ".endc", ".end"});
+      tb.allow_control = allow;
+      const auto deck = sim::prepare(tb, f.context);
+      INFO(line);
+      REQUIRE_FALSE(deck.ok());
+      CHECK(deck.error().code == "SIM-DECK-004");
+      CHECK(deck.error().text == "Control command '" + command + "' is not allowed in simulation decks");
+    }
+  }
+  // Other `set` lines and words that only start like a forbidden command stay.
+  sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", "set unixcomx", "set numdgt=12",
+                                 "editor", "echo edit", ".endc", ".end"});
+  tb.allow_control = true;
+  CHECK(sim::prepare(tb, f.context).ok());
+}
+
+TEST_CASE("Output redirection outside the job folder is rejected",
+          "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
+  Fixture f;
+  const std::vector<std::pair<std::string, std::string>> refused = {
+      {"print v(a) > /tmp/x.txt", "> /tmp/x.txt"},   {"print v(a) >> /tmp/x.txt", ">> /tmp/x.txt"},
+      {"PRINT v(a) >/tmp/x.txt", "> /tmp/x.txt"},    {"echo hi>>../x.txt", ">> ../x.txt"},
+      {"print v(a) > sub/../../x", "> sub/../../x"}, {"print v(a) > ~/x", "> ~/x"},
+      {"print v(a) >& \"/tmp/x\"", ">& \"/tmp/x\""}, {"print v(a) > $HOME/x", "> $HOME/x"},
+      {"print v(a) >", ">"}};
+  for (const auto& [line, redirection] : refused) {
+    for (const bool allow : {true, false}) {
+      sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", line, ".endc", ".end"});
+      tb.allow_control = allow;
+      const auto deck = sim::prepare(tb, f.context);
+      INFO(line);
+      REQUIRE_FALSE(deck.ok());
+      CHECK(deck.error().code == "SIM-DECK-004");
+      CHECK(deck.error().text ==
+            "Output redirection '" + redirection + "' outside the job folder is not allowed in simulation decks");
+    }
+  }
+  // Inside the job folder, and a quoted `>`, are kept.
+  sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", "print v(a) > out.txt",
+                                 "print v(a) >> sub/out.txt", "echo \"a > /tmp/b\"", ".endc", ".end"});
+  tb.allow_control = true;
+  CHECK(sim::prepare(tb, f.context).ok());
+}
+
 TEST_CASE("Control section stripped", "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
   Fixture f;
   std::vector<std::string> lines = {"* rc"};
