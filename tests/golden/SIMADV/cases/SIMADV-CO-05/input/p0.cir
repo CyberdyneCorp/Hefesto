@@ -1,7 +1,6 @@
-* SIMADV-CO-05 deck p0 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-CO-05 reference deck p0: input/p0.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
 Vdd vdd 0 1.8
 Vin in 0 pulse(0 1.8 0.5n 100p 100p 1.5n 4n)
 X1 out in 0 0 sky130_fd_pr__nfet_01v8 w=0.65 l=0.15

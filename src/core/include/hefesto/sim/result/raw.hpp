@@ -32,8 +32,37 @@ inline constexpr std::uint64_t kMaxRawImportBytes = std::uint64_t{4} << 30;
 /// vector named by its node, `i(<src>)` for `<src>#branch`, else the name.
 [[nodiscard]] std::string display_name(const Vector& vector);
 
+/// Added in M9 R11 (proposed row R11-SIM-1): the `Title:` text of a raw file
+/// for a deck whose first line is `title_line`. With `ngspice_form` (the
+/// session's compatibility mode ON) the line as ngspice writes it: its
+/// leading `*` kept, ASCII letters in lower case, a double quote written as
+/// a space (the text between quotes keeps its case) and any other byte that
+/// is not printable as `_` (ngspice's input case folding). Without it, the
+/// line without its leading `*` and blanks ("Raw file format").
+[[nodiscard]] std::string raw_title(std::string_view title_line, bool ngspice_form);
+
+/// Added in M9 R11 (proposed row R11-SIM-2): the `Plotname:` ngspice writes
+/// for a plot Hefesto names by its type (`op1`, `tran1`, `ac2`, ...):
+/// `Operating Point`, `Transient Analysis`, `AC Analysis`, `DC transfer
+/// characteristic`, `Transfer Function`, `Noise Spectral Density Curves`
+/// (`noise1`), `Integrated Noise` (`noise2`), `Pole-Zero Analysis`,
+/// `Distortion Analysis`, `SP Analysis`, `Periodic Steady State Analysis`;
+/// any other name unchanged.
+[[nodiscard]] std::string ngspice_plot_name(std::string_view name);
+
+/// Added in M9 R11 (R11-SIM-2): sorts the vectors after the scale (the first)
+/// as ngspice's `write` does: by name, embedded runs of digits compared as
+/// numbers (`n2` before `n10`), other characters by their byte value.
+void sort_ngspice_order(std::vector<Vector>& vectors);
+
 struct RawWriteOptions {
   bool binary = true;
+  /// M9 R11: write `Plotname:` as ngspice_plot_name gives it (`sim export`).
+  bool ngspice_plot_names = false;
+  /// M9 R11: ngspice's grid type of the scale, written as ` grid=<n>` after
+  /// its type on the first variable line when not 0 (3: the logarithmic
+  /// frequency scale of an `ac dec` or `ac oct` sweep).
+  int scale_grid = 0;
   std::string title;    // the testbench title line without its leading `* `
   std::string date;     // C asctime layout without the newline; empty: now (local time)
   std::string command;  // `hefesto-<ver> ngspice-<ver>`; empty: no Command: line

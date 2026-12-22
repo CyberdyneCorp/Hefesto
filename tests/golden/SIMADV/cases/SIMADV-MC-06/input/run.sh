@@ -40,5 +40,5 @@ ngs() {
   echo "$label,$rc" >> out/exit.csv
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
-ngs s1 s1 2120735756 'set ngbehavior=hs'
+ngs s1 s1 875784623 'set ngbehavior=hs'
 exit 0

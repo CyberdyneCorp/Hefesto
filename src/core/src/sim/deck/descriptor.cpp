@@ -19,6 +19,8 @@
 #include <utility>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/sim/deck/deck.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
@@ -196,6 +198,63 @@ diag::Status check_descriptor_commands(const ModelDescriptor& descriptor) {
     }
   }
   return diag::Done{};
+}
+
+namespace {
+
+/// The `initCommands` of a descriptor file's text; nullopt (with `reason`)
+/// when the text is not a JSON object whose `initCommands` (optional) is an
+/// array of strings.
+std::optional<std::vector<std::string>> descriptor_commands(const std::string& text, std::string& reason) {
+  const nlohmann::json json = nlohmann::json::parse(text, nullptr, false);
+  if (json.is_discarded() || !json.is_object()) {
+    reason = "not a JSON object";
+    return std::nullopt;
+  }
+  std::vector<std::string> commands;
+  const auto it = json.find("initCommands");
+  if (it == json.end()) {
+    return commands;
+  }
+  if (!it->is_array()) {
+    reason = "initCommands is not an array";
+    return std::nullopt;
+  }
+  for (const nlohmann::json& command : *it) {
+    if (!command.is_string()) {
+      reason = "initCommands holds a value that is not a string";
+      return std::nullopt;
+    }
+    commands.push_back(command.get<std::string>());
+  }
+  return commands;
+}
+
+}  // namespace
+
+diag::Status check_descriptor_file(platform::FileSystem& files, const std::filesystem::path& variant_dir) {
+  const std::filesystem::path path = variant_dir / kDescriptorFile;
+  if (!files.exists(path)) {
+    return diag::Done{};
+  }
+  const auto malformed = [&path](const std::string& reason) {
+    return diag::make("SIM-DECK-027", "PDK descriptor " + path.generic_string() + " is malformed: " + reason);
+  };
+  auto text = files.read_at_most(path, kMaxDescriptorBytes + 1);
+  if (!text.ok()) {
+    return malformed(text.error().text);
+  }
+  if (text.value().size() > kMaxDescriptorBytes) {
+    return malformed("larger than " + std::to_string(kMaxDescriptorBytes) + " bytes");
+  }
+  std::string reason;
+  auto commands = descriptor_commands(text.value(), reason);
+  if (!commands) {
+    return malformed(reason);
+  }
+  ModelDescriptor descriptor;
+  descriptor.init_commands = std::move(*commands);
+  return check_descriptor_commands(descriptor);
 }
 
 }  // namespace hefesto::sim

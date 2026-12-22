@@ -1,7 +1,6 @@
-* SIMADV-CO-02 deck ihp_mos_tt (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-CO-02 reference deck ihp_mos_tt: input/ihp_mos_tt.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_tt
 V1 a 0 1
 R1 a 0 1k
 .op

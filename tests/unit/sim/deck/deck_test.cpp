@@ -11,9 +11,12 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -178,6 +181,63 @@ TEST_CASE("Shell in control section", "[cap:simulation-netlist-preparation][req:
   // Forbidden commands stay rejected when allowControl is off too.
   tb.allow_control = false;
   CHECK(sim::prepare(tb, f.context).error().code == "SIM-DECK-004");
+}
+
+// R10-SEC-5 (approved 2026-12-05): ngspice's other process-starting commands,
+// `set unixcom` and output redirection outside the job folder.
+TEST_CASE("Process-starting control commands are rejected in any case",
+          "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
+  Fixture f;
+  const std::vector<std::pair<std::string, std::string>> refused = {
+      {"edit", "edit"},           {"EDIT deck.cir", "edit"},       {"aspice deck.cir", "aspice"},
+      {"ASpice deck.cir", "aspice"}, {"rspice deck.cir", "rspice"}, {"RSPICE deck.cir", "rspice"},
+      {"gnuplot g v(a)", "gnuplot"}, {"GnuPlot g v(a)", "gnuplot"}, {"hardcopy h v(a)", "hardcopy"},
+      {"HARDCOPY h v(a)", "hardcopy"}, {"set unixcom", "set unixcom"}, {"SET UnixCom", "set unixcom"},
+      {"set unixcom=1", "set unixcom"}, {"set  unixcom = 1", "set unixcom"}};
+  for (const auto& [line, command] : refused) {
+    for (const bool allow : {true, false}) {
+      sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", line, ".endc", ".end"});
+      tb.allow_control = allow;
+      const auto deck = sim::prepare(tb, f.context);
+      INFO(line);
+      REQUIRE_FALSE(deck.ok());
+      CHECK(deck.error().code == "SIM-DECK-004");
+      CHECK(deck.error().text == "Control command '" + command + "' is not allowed in simulation decks");
+    }
+  }
+  // Other `set` lines and words that only start like a forbidden command stay.
+  sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", "set unixcomx", "set numdgt=12",
+                                 "editor", "echo edit", ".endc", ".end"});
+  tb.allow_control = true;
+  CHECK(sim::prepare(tb, f.context).ok());
+}
+
+TEST_CASE("Output redirection outside the job folder is rejected",
+          "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
+  Fixture f;
+  const std::vector<std::pair<std::string, std::string>> refused = {
+      {"print v(a) > /tmp/x.txt", "> /tmp/x.txt"},   {"print v(a) >> /tmp/x.txt", ">> /tmp/x.txt"},
+      {"PRINT v(a) >/tmp/x.txt", "> /tmp/x.txt"},    {"echo hi>>../x.txt", ">> ../x.txt"},
+      {"print v(a) > sub/../../x", "> sub/../../x"}, {"print v(a) > ~/x", "> ~/x"},
+      {"print v(a) >& \"/tmp/x\"", ">& \"/tmp/x\""}, {"print v(a) > $HOME/x", "> $HOME/x"},
+      {"print v(a) >", ">"}};
+  for (const auto& [line, redirection] : refused) {
+    for (const bool allow : {true, false}) {
+      sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", line, ".endc", ".end"});
+      tb.allow_control = allow;
+      const auto deck = sim::prepare(tb, f.context);
+      INFO(line);
+      REQUIRE_FALSE(deck.ok());
+      CHECK(deck.error().code == "SIM-DECK-004");
+      CHECK(deck.error().text ==
+            "Output redirection '" + redirection + "' outside the job folder is not allowed in simulation decks");
+    }
+  }
+  // Inside the job folder, and a quoted `>`, are kept.
+  sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", "print v(a) > out.txt",
+                                 "print v(a) >> sub/out.txt", "echo \"a > /tmp/b\"", ".endc", ".end"});
+  tb.allow_control = true;
+  CHECK(sim::prepare(tb, f.context).ok());
 }
 
 TEST_CASE("Control section stripped", "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
@@ -762,6 +822,44 @@ TEST_CASE("Bundled descriptors match the pinned ngspice data sets",
   }
   if (checked == 0) {
     SKIP("no pinned ngspice data set fetched (scripts/fetch_pdk.py)");
+  }
+}
+
+// M9 R11 (task 13.2): each of the three pinned ngspice sets passes the import
+// check (its descriptor file, if it ships one, and the bundled descriptor's
+// commands: set, unset, option only). A set not fetched is skipped with its
+// name; with HEFESTO_REQUIRE_PINNED_NGSPICE=1 (ci.yml engine-boundary-release,
+// which fetches them) a missing set fails.
+TEST_CASE("The pinned ngspice sets pass the descriptor command check",
+          "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  using hefesto::test::PinnedToolFile;
+  const std::vector<std::tuple<const char*, const char*, const PinnedToolFile*>> sets{
+      {"sky130A", "sky130-ngspice", &hefesto::test::kSky130CombinedLib},
+      {"gf180mcuD", "gf180mcu-ngspice", &hefesto::test::kGf180mcuNgspiceLib},
+      {"sg13g2", "ihp-ngspice", &hefesto::test::kIhpNgspiceMosLib}};
+  const char* required = std::getenv("HEFESTO_REQUIRE_PINNED_NGSPICE");
+  const bool require = required != nullptr && std::string_view{required} == "1";
+  platform::LocalFileSystem files;
+  std::vector<std::string> missing;
+  for (const auto& [pdk, set, file] : sets) {
+    INFO(set);
+    const auto root = pinned_ngspice_root(*file);
+    if (!root) {
+      CHECK_FALSE(require);
+      missing.emplace_back(set);
+      continue;
+    }
+    const auto d = sim::ModelDescriptor::load(pdk);
+    REQUIRE(d.ok());
+    CHECK(sim::check_descriptor_commands(d.value()).ok());
+    CHECK(sim::check_descriptor_file(files, *root / d.value().variant).ok());
+  }
+  if (missing.size() == sets.size()) {
+    std::string names;
+    for (const std::string& name : missing) {
+      names += " " + name;
+    }
+    SKIP("pinned ngspice sets not fetched (scripts/fetch_pdk.py):" + names);
   }
 }
 

@@ -21,6 +21,7 @@ timeout_s = 900
 [hefesto]
 args = ["--no-log", "{input}/hefesto.tcl"]
 requires_commands = ["sim"]
+requires_engine = true
 
 [[outputs]]
 name = "values.csv"

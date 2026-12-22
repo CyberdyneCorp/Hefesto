@@ -132,7 +132,11 @@ sources.
 - `SIM-DECK-004` `Control command '<cmd>' is not allowed in simulation decks`
   (Q-SIM-9): `shell`, `cd`, `codemodel`, `osdi`, `pre_osdi`, `load`,
   `source`, `write`, `wrdata` or `quit` in a `.control` section, also in an
-  included file and also with `allowControl` on.
+  included file and also with `allowControl` on; since M9 R11 (R10-SEC-5)
+  also `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` and `set unixcom`
+  in any case, and `Output redirection '<redirection> <target>' outside the
+  job folder is not allowed in simulation decks` for a `>`, `>>`, `>&` or
+  `>>&` whose target is absolute, `~`, a `$` variable or has a `..` part.
 - `SIM-DECK-005` (warning) `Removed .control section (lines <a>-<b>)`.
 - `SIM-DECK-006`: a `.subckt` without its `.ends`, or an `.ends` without its
   `.subckt`.
@@ -204,7 +208,12 @@ bundled descriptors.
   descriptor (no model lines, `set ngbehavior=hsa`).
 - `SIM-DECK-026` `PDK descriptor command not allowed: <cmd>`: a descriptor
   init command other than `set`, `unset` or `option` ("PDK initialisation
-  commands").
+  commands"); since M9 R11 also `pdk import` of a version whose variant
+  ships `libs.tech/hefesto/simulation.json` with such a command (the
+  imported version is uninstalled again).
+- `SIM-DECK-027` `PDK descriptor <path> is malformed: <reason>` (M9 R11):
+  that file is not a JSON object whose optional `initCommands` is an array
+  of strings, or is larger than 1 MiB (a crafted-input limit, both modes).
 
 ## SIMRES
 
@@ -460,6 +469,7 @@ fails when the two disagree.
 | `SIM-DECK-024` | warning | A file reference of a schematic deck resolves nowhere and is commented out. |
 | `SIM-DECK-025` | error | No bundled model descriptor for the PDK. |
 | `SIM-DECK-026` | error | A PDK descriptor command other than set, unset or option. |
+| `SIM-DECK-027` | error | A PDK simulation descriptor file is malformed or larger than 1 MiB. |
 | `SIM-ENGINE-001` | error | No worker host or engine plugin is available on this platform; simulation is unavailable. |
 | `SIM-ENGINE-002` | error | Simulation engine terminated: the worker did not complete its version handshake in time. |
 | `SIM-ENGINE-003` | error | Simulation engine terminated: the worker speaks another protocol version. |

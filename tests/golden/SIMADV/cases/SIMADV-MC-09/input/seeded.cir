@@ -1,4 +1,4 @@
-* SIMADV-MC-09 deck seeded (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MC-09 reference deck seeded: input/seeded.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .option seed=12

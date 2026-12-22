@@ -40,8 +40,8 @@ ngs() {
   echo "$label,$rc" >> out/exit.csv
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
-ngs p1 p1 2120735756 'set ngbehavior=hsa'
-ngs p2 p2 1645304719 'set ngbehavior=hsa'
-ngs p3 p3 1959618190 'set ngbehavior=hsa'
+ngs p1 p1 875784623 'set ngbehavior=hsa'
+ngs p2 p2 2120735756 'set ngbehavior=hsa'
+ngs p3 p3 1645304719 'set ngbehavior=hsa'
 cp out/values.csv out/ipados-values.csv
 exit 0

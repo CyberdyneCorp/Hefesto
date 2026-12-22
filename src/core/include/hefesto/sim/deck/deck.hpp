@@ -64,6 +64,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -245,6 +246,22 @@ struct ModelDescriptor {
 /// Added in M9 R7: every descriptor command is `set`, `unset` or `option`;
 /// SIM-DECK-026 `PDK descriptor command not allowed: <cmd>` otherwise.
 [[nodiscard]] diag::Status check_descriptor_commands(const ModelDescriptor& descriptor);
+
+/// Added in M9 R11 (proposed row R11-SIM-6): the simulation descriptor a PDK
+/// version may ship, relative to a variant folder (a JSON object whose
+/// optional `initCommands` is an array of strings).
+inline constexpr std::string_view kDescriptorFile = "libs.tech/hefesto/simulation.json";
+/// Added in M9 R11: the largest descriptor file read (a crafted-input limit,
+/// both modes).
+inline constexpr std::size_t kMaxDescriptorBytes = std::size_t{1} << 20;
+
+/// Added in M9 R11 ("PDK initialisation commands": rejected when the PDK is
+/// imported): reads `<variant_dir>/<kDescriptorFile>` when it exists and
+/// checks its commands with check_descriptor_commands (SIM-DECK-026).
+/// SIM-DECK-027 `PDK descriptor <path> is malformed: <reason>` when it is not
+/// a JSON object with an array of strings `initCommands`, or is larger than
+/// kMaxDescriptorBytes. Done when the file does not exist.
+[[nodiscard]] diag::Status check_descriptor_file(platform::FileSystem& files, const std::filesystem::path& variant_dir);
 
 struct DeckContext {
   platform::FileSystem* files = nullptr;   // includes and the PDK store; required

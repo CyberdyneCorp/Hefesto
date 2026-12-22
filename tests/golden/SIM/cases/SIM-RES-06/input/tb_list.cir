@@ -1,4 +1,4 @@
-* SIM-RES-06 deck tb_list (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-RES-06 reference deck tb_list: input/tb_list.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .include /work/out/buf.inc

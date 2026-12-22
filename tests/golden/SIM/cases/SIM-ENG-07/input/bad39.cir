@@ -1,4 +1,4 @@
-* SIM-ENG-07 deck bad39 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-ENG-07 reference deck bad39: input/bad39.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .options reltol=

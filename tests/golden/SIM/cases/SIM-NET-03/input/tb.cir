@@ -1,4 +1,4 @@
-* SIM-NET-03 deck tb (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-NET-03 reference deck tb: input/tb.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .include /work/out/buf.inc
