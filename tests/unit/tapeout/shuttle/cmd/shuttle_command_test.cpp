@@ -87,7 +87,10 @@ std::string info_yaml(const std::string& top) {
 /// A session whose layout holds a Tiny Tapeout top `tt_um_x` (one port per
 /// template pin, each on its own metal island) with a GDS output style.
 struct Session {
-  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, true, true}};
+  // The local disk, as in the desktop and the CLI: the package is written
+  // there, and the sign-off checklist reads it and writes its run folder
+  // through the session's file system.
+  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, false, true}};
   hefesto::settings::ProjectSettings project;
   cmd::ScriptSession script{project};
   cmd::CommandRegistry registry;

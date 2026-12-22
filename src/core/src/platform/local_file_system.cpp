@@ -7,8 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #if !defined(_WIN32)
-#include <stdlib.h>  // mkdtemp (glibc)
-#include <unistd.h>  // mkdtemp (macOS)
+#include <sys/stat.h>  // mkdir with a mode
 #endif
 #include <fstream>
 #include <iterator>
@@ -49,6 +48,17 @@ std::string process_tag() {
     return std::string{buffer};
   }();
   return tag;
+}
+
+constexpr int kPrivateDirectoryAttempts = 16;
+
+/// `<prefix><16 random hex digits>`: a private folder's name.
+std::string random_name(std::string_view prefix) {
+  std::random_device random;
+  const auto bits = (static_cast<unsigned long long>(random()) << 32U) ^ random();
+  char suffix[17];
+  std::snprintf(suffix, sizeof suffix, "%016llx", bits);
+  return std::string{prefix} + suffix;
 }
 
 Path temp_sibling(const Path& path) {
@@ -190,13 +200,8 @@ diag::Outcome<bool> FileSystem::create_directory_new(const Path& directory) {
 }
 
 diag::Outcome<Path> FileSystem::create_private_directory(const Path& parent, std::string_view prefix) {
-  std::random_device random;
-  constexpr int kAttempts = 16;
-  for (int attempt = 0; attempt < kAttempts; ++attempt) {
-    const auto bits = (static_cast<unsigned long long>(random()) << 32U) ^ random();
-    char suffix[17];
-    std::snprintf(suffix, sizeof suffix, "%016llx", bits);
-    Path candidate = parent / (std::string{prefix} + suffix);
+  for (int attempt = 0; attempt < kPrivateDirectoryAttempts; ++attempt) {
+    Path candidate = parent / random_name(prefix);
     auto made = create_directory_new(candidate);
     if (!made.ok()) {
       return made.error();
@@ -383,12 +388,18 @@ diag::Outcome<Path> LocalFileSystem::create_private_directory(const Path& parent
   if (ec) {
     return io_error(codes::kPlatformDirectory, "cannot create directory", parent, ec);
   }
-  std::string name = (parent / (std::string{prefix} + "XXXXXX")).string();
-  if (::mkdtemp(name.data()) == nullptr) {  // one mkdir, mode 0700
-    return io_error(codes::kPlatformDirectory, "cannot create a private folder in", parent,
-                    std::error_code{errno, std::generic_category()});
+  // As mkdtemp(3): one exclusive mkdir with mode 0700 per random name.
+  for (int attempt = 0; attempt < kPrivateDirectoryAttempts; ++attempt) {
+    Path candidate = parent / random_name(prefix);
+    if (::mkdir(candidate.c_str(), S_IRWXU) == 0) {
+      return candidate;
+    }
+    if (errno != EEXIST) {
+      return io_error(codes::kPlatformDirectory, "cannot create a private folder", candidate,
+                      std::error_code{errno, std::generic_category()});
+    }
   }
-  return Path{name};
+  return io_error(codes::kPlatformDirectory, "cannot create a new folder in", parent);
 #endif
 }
 

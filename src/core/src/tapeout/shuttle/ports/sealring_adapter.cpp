@@ -219,7 +219,8 @@ diag::Status SealRingSessionPort::make_run_folder() {
   if (!run_dir_.empty()) {
     return diag::Done{};
   }
-  // mkdtemp on the local disk: a new folder only this user can open.
+  // An exclusive mkdir with mode 0700 on the local disk: a new folder only
+  // this user can open.
   diag::Outcome<platform::Path> made = ctx_.services().files.create_private_directory(ring_root_, "run-");
   if (!made.ok()) {
     return diag::make(codes::kSealRingUnavailable,

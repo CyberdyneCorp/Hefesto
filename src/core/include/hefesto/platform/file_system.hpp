@@ -95,8 +95,8 @@ class FileSystem {
   [[nodiscard]] virtual diag::Outcome<bool> create_directory_new(const Path& directory);
   /// Creates a new folder `<parent>/<prefix><random>` (making `parent` as
   /// needed) that no other caller or user made before, and returns its path.
-  /// LocalFileSystem uses mkdtemp(3): one exclusive mkdir with mode 0700, so
-  /// only the current user can open it. The default draws random names and
+  /// LocalFileSystem makes it as mkdtemp(3) does: one exclusive mkdir with
+  /// mode 0700, so only the current user can open it. The default draws random names and
   /// claims one with create_directory_new().
   [[nodiscard]] virtual diag::Outcome<Path> create_private_directory(const Path& parent, std::string_view prefix);
   /// Renames, replacing `to` if it exists.
