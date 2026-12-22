@@ -1,4 +1,4 @@
-* SIM-RES-11 deck multi (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-RES-11 reference deck multi: input/multi.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 in 0 PULSE(0 1 0 1p 1p 1 2)

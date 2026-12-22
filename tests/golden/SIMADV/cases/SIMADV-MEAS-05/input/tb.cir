@@ -1,4 +1,4 @@
-* SIMADV-MEAS-05 deck tb (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MEAS-05 reference deck tb: input/tb.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 a 0 1.25

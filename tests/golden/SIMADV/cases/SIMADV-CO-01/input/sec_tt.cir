@@ -1,7 +1,6 @@
-* SIMADV-CO-01 deck sec_tt (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-CO-01 reference deck sec_tt: input/sec_tt.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
 V1 a 0 1
 R1 a 0 1k
 .op

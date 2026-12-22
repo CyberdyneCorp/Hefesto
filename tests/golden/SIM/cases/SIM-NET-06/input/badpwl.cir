@@ -1,4 +1,4 @@
-* SIM-NET-06 deck badpwl (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-NET-06 reference deck badpwl: input/badpwl.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 Vw w 0 pwl(0 0 1n)

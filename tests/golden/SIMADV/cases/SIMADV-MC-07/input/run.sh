@@ -47,5 +47,5 @@ ngs() {
   echo "$label,$rc" >> out/exit.csv
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
-ngs s1 s1 2120735756 'set ngbehavior=hsa' 'osdi /work/osdi/psp103.osdi' 'osdi /work/osdi/psp103_nqs.osdi' 'osdi /work/osdi/r3_cmc.osdi' 'osdi /work/osdi/mosvar.osdi' 'osdi /work/osdi/cap_cmomi.osdi' 'osdi /work/osdi/cap_cmomf.osdi'
+ngs s1 s1 875784623 'set ngbehavior=hsa' 'osdi /work/osdi/psp103.osdi' 'osdi /work/osdi/psp103_nqs.osdi' 'osdi /work/osdi/r3_cmc.osdi' 'osdi /work/osdi/mosvar.osdi' 'osdi /work/osdi/cap_cmomi.osdi' 'osdi /work/osdi/cap_cmomf.osdi'
 exit 0

@@ -1,24 +1,57 @@
 # SIMADV-MC-08: the Hefesto side (tools/golden/authoring/simadv_cases.py); writes the compared files under out/.
 file mkdir out
+# Each file is opened on its first row (a script may write one itself); hv_close creates the ones nobody wrote.
+array set hv_files {values out/values.csv exits out/exit.csv messages out/messages.txt}
+proc hv_channel {kind} {
+  if {![info exists ::hv_$kind]} {
+    set ::hv_$kind [open $::hv_files($kind) w]
+    if {$kind eq "values"} { puts $::hv_values name,value }
+  }
+  return [set ::hv_$kind]
+}
+proc hv_put {name value} { puts [hv_channel values] "$name,$value" }
+proc hv_exit {label code} { puts [hv_channel exits] "$label,$code" }
+proc hv_plot {job} { lindex [sim plots $job] 0 }
+proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
+proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
+proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+proc hv_log {label job} {
+  if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
+  set work "[pwd]/"
+  foreach line [split [read $f] \n] {
+    if {![regexp {^[OE] (?:stdout |stderr )?(.*)$} $line -> text]} { continue }
+    if {[regexp {^ *(Error|ERROR|error|Warning|warning)|[Tt]imestep too small|[Cc]ould not find|[Uu]nknown} $text]} {
+      puts [hv_channel messages] "$label: [string map [list $work <work>/] $text]"
+    }
+  }
+  close $f
+}
+# hv_run <label> ?<sim run option>...?: one run of the current testbench (exit.csv, messages.txt); the job id,
+# empty when the deck was refused before a job started.
+proc hv_run {label args} {
+  set before [llength [sim jobs]]
+  set code [catch {sim run -wait {*}$args}]
+  set job [expr {[llength [sim jobs]] > $before ? [lindex [sim jobs] 0] : ""}]
+  hv_exit $label [expr {$code ? 1 : 0}]
+  hv_log $label $job
+  return $job
+}
+proc hv_close {} {
+  foreach kind {values exits messages} {
+    if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
+  }
+}
 sim testbench new ext
 sim dut none input/tb.cir
 sim meas add i op op i(v1)
-set f [open out/values.csv w]
-puts $f name,value
 sim mc set -mode process -runs 3 -seed 5
 set rs [sim mc run -wait]
-set pts [sim runset points $rs]
-foreach k {1 2 3} { puts $f "i_n3_s$k,[dict get [sim meas eval [lindex [lindex $pts $k] 1]] i]" }
+set pts3 [sim runset points $rs]
 sim mc set -mode process -runs 6 -seed 5
 set rs [sim mc run -wait]
-set pts [sim runset points $rs]
-foreach k {1 2 3} { puts $f "i_n6_s$k,[dict get [sim meas eval [lindex [lindex $pts $k] 1]] i]" }
-close $f
-set e [open out/exit.csv w]
-puts $e n3_s1,0
-puts $e n6_s1,0
-puts $e n3_s2,0
-puts $e n6_s2,0
-puts $e n3_s3,0
-puts $e n6_s3,0
-close $e
+set pts6 [sim runset points $rs]
+foreach k {1 2 3} { foreach n {3 6} { set p [lindex [set pts$n] $k]
+  hv_exit n${n}_s$k [expr {[lindex $p 2] eq {completed} ? 0 : 1}] } }
+foreach k {1 2 3} { foreach n {3 6} { set p [lindex [set pts$n] $k]
+  hv_put i_n${n}_s$k [dict get [sim meas eval [lindex $p 1]] i] } }
+hv_close

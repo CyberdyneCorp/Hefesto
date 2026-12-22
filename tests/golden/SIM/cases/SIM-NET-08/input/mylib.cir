@@ -1,4 +1,4 @@
-* SIM-NET-08 deck mylib (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-NET-08 reference deck mylib: input/mylib.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .include "$MYLIB/x.lib"

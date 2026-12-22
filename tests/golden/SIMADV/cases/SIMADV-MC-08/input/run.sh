@@ -40,10 +40,10 @@ ngs() {
   echo "$label,$rc" >> out/exit.csv
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
-ngs n3_s1 n3_s1 641080709
-ngs n6_s1 n6_s1 641080709
-ngs n3_s2 n3_s2 1997826542
-ngs n6_s2 n6_s2 1997826542
-ngs n3_s3 n3_s3 628168994
-ngs n6_s3 n6_s3 628168994
+ngs n3_s1 n3_s1 1032054503
+ngs n6_s1 n6_s1 1032054503
+ngs n3_s2 n3_s2 641080709
+ngs n6_s2 n6_s2 641080709
+ngs n3_s3 n3_s3 1997826542
+ngs n6_s3 n6_s3 1997826542
 exit 0

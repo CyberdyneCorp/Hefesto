@@ -1,4 +1,4 @@
-* SIMADV-MEAS-04 deck meas (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MEAS-04 reference deck meas: input/meas.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 in 0 pulse(0 1 1n 100p 100p 2n 5n)

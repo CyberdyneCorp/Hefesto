@@ -1,4 +1,4 @@
-* SIMADV-SW-07 deck p0 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-SW-07 reference deck p0: input/p0.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 in 0 1.8

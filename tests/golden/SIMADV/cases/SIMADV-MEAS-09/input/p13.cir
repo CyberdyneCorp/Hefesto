@@ -1,4 +1,4 @@
-* SIMADV-MEAS-09 deck p13 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MEAS-09 reference deck p13: input/p13.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param r2=2300

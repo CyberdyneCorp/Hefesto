@@ -42,6 +42,7 @@ named ``ipados-<name>``, a copy of the desktop reference that only the iPadOS en
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -145,12 +146,35 @@ def control(deck: Deck) -> list[str]:
     return lines + deck.extra + [".endc"]
 
 
+# The PDK model lines of a reference deck (SKY130_LIB, GF180_LIB, IHP_LIB): the Hefesto deck leaves them out and its
+# testbench gets them from the PDK descriptor (sim pdk, sim corner; simulation-netlist-preparation "Model library
+# resolution"), so both decks name the same files.
+PDK_LINE = re.compile(r'^\.(lib|include) "/work/input/pdk/')
+PDK_CORNER = re.compile(r'^\.lib "/work/input/pdk/[^"]+" (\S+)$', re.M)
+
+
+def deck_corner(deck: Deck) -> str:
+    """The Hefesto corner of a reference deck's PDK section word (``mos_tt`` -> ``tt``), or ""."""
+    m = PDK_CORNER.search(deck.body)
+    return m[1].removeprefix("mos_") if m else ""
+
+
+def deck_title(case_id: str, deck: Deck) -> str:
+    """The title line of both decks: the raw files' ``Title:`` is the deck's title (R11-SIM-1)."""
+    return f"* {case_id} reference deck {deck.name}: input/{deck.name}.cir plus its control block"
+
+
 def hefesto_deck(case_id: str, deck: Deck) -> str:
-    return f"* {case_id} deck {deck.name} (Hefesto-authored, {DRIVER})\n{DECK_HEADER}{deck.body.rstrip()}\n.end\n"
+    """The Hefesto deck: the reference deck's lines without its control block (so ngspice's messages name the same
+    line numbers) and without its PDK model lines; its input files are named relative to the project folder (the
+    replay runs in a scratch folder, not /work)."""
+    body = "\n".join(line for line in deck.body.rstrip().split("\n") if not PDK_LINE.match(line))
+    body = body.replace("/work/input/", "input/")
+    return f"{deck_title(case_id, deck)}\n{DECK_HEADER}{body}\n.end\n"
 
 
 def reference_deck(case_id: str, deck: Deck) -> str:
-    return (f"* {case_id} reference deck {deck.name}: input/{deck.name}.cir plus its control block\n{DECK_HEADER}"
+    return (f"{deck_title(case_id, deck)}\n{DECK_HEADER}"
             f"{deck.body.rstrip()}\n" + "\n".join(control(deck)) + "\n.end\n")
 
 
@@ -311,6 +335,40 @@ def single(case_id: str, capability: str, requirements: list[str], description: 
                 pdks=[pdk] if pdk else [], reason=reason)
 
 
+def tcl_value(expr: str, job: str = "$job") -> str:
+    """The Tcl of an echoed ngspice expression over the job's vectors (HV_PROLOGUE)."""
+    if m := re.fullmatch(r"(.+)\[length\(time\)-1\]", expr):
+        return f"[hv_last {job} {m[1]}]"
+    if m := re.fullmatch(r"mag\((.+)\[(\d+)\]\)", expr):
+        return f"[hv_at {job} {m[1]} {m[2]} mag]"
+    if m := re.fullmatch(r"(.+)\[(\d+)\]", expr):
+        return f"[hv_at {job} {m[1]} {m[2]} re]"
+    if m := re.fullmatch(r"length\((.+)\)", expr):
+        return f"[llength [hv_vec {job} {m[1]}]]"
+    return f"[hv_at {job} {expr} 0 re]"
+
+
+def hef_echoes(deck: Deck, job: str = "$job") -> list[str]:
+    """The values.csv rows of ``deck``'s echoes ("@" entries select a plot: a job has one)."""
+    return [f"hv_put {name} {tcl_value(expr, job)}" for name, expr in deck.echoes if name != "@"]
+
+
+def hef_run(deck: Deck, label: str = "", run_options: str = "") -> list[str]:
+    """One reference run on the Hefesto side: the deck as a raw DUT, its exit status, the raw file run.sh writes
+    and its echoed values."""
+    lines = [f"sim dut none input/{deck.name}.cir",
+             f"set job [hv_run {label or deck.name}{' ' + run_options if run_options else ''}]"]
+    raw = deck.raw or f"{deck.name}.raw"
+    if deck.plots and raw != "-":
+        lines.append(f"catch {{sim export $job out/{raw} -format {'rawascii' if deck.ascii else 'raw'}}}")
+    return lines + hef_echoes(deck)
+
+
+def hef_decks(tb: str, decks: list[Deck], setup: list[str] = ()) -> list[str]:
+    """A testbench ``tb`` that runs each deck once, in order (single())."""
+    return [f"sim testbench new {tb}", *setup, *(line for d in decks for line in hef_run(d))]
+
+
 def hef_raw(tb: str, deck: str, exports: list[str] | None = None, extra: list[str] = ()) -> list[str]:
     """The Hefesto side of a raw-deck case: one job, its raw file and values exported."""
     lines = [f"sim testbench new {tb}", f"sim dut none input/{deck}.cir", *extra,
@@ -375,7 +433,7 @@ def eng_cases() -> list[Case]:
         "ipados-values.csv (M14).", [div_deck()],
         [ng("div", "div"), "cp out/values.csv out/ipados-values.csv"],
         [raw_out("div.raw"), VALUES, values_out("ipados-values.csv"), EXITS],
-        hef_raw("eng01", "div"), reason=WHOLE))
+        hef_decks("eng01", [div_deck()]), reason=WHOLE))
     ps = "set ngbehavior=ps"
     out.append(Case(
         "SIM-ENG-02", ENG, ["Deterministic engine initialisation"],
@@ -394,8 +452,10 @@ def eng_cases() -> list[Case]:
         [raw_out("inv.raw"), VALUES, MESSAGES, EXITS],
         ["file mkdir home", "set f [open home/.spiceinit w]; puts $f {set ngbehavior=ps}; close $f",
          "set f [open .spiceinit w]; puts $f {set ngbehavior=ps}; close $f", "set env(HOME) [file normalize home]",
-         "sim testbench new eng02", "sim pdk sky130A", "sim dut none input/inv.cir",
-         "set job [lindex [sim run -wait] 0]", "sim export $job out/inv.raw -format raw"],
+         "sim testbench new eng02", "sim pdk sky130A", "sim dut none input/inv.cir", "set job [hv_run inv]",
+         "sim export $job out/inv.raw -format raw", f"hv_put v_out_end {tcl_value(f'v(out)[{END}]')}",
+         "if {[regexp {Compatibility modes selected: ([a-z ]+)} [read [open sim/$job/log.txt]] -> m]} "
+         "{hv_put ngbehavior [string map {{ } {}} $m]}"],
         pdks=["sky130"], reason=PDKSET))
     noise = "V1 n 0 dc 0 trnoise(10m 1n 0 0)\nR1 n 0 1k\n.tran 1n 1u"
     out.append(Case(
@@ -409,8 +469,12 @@ def eng_cases() -> list[Case]:
          "if cmp -s runs/n1 runs/n2; then echo 'bitwise,identical'; else echo 'bitwise,different'; fi "
          ">> out/values.csv", "rm -f out/noise-2.raw"],
         [raw_out("noise-1.raw"), VALUES, EXITS],
-        ["sim testbench new eng03", "sim dut none input/noise.cir", "set a [lindex [sim run -wait] 0]",
-         "sim engine reset", "set b [lindex [sim run -wait] 0]", "sim export $a out/noise-1.raw -format rawascii"],
+        ["sim testbench new eng03", "sim dut none input/noise.cir", "set a [hv_run noise-1]",
+         "sim export $a out/noise-1.raw -format rawascii", "sim engine reset", "set b [hv_run noise-2]",
+         "sim export $b out/noise-2.raw -format rawascii",
+         "proc body {f} {set c [open $f]; set t [read $c]; close $c; regsub -all -line {^Date:.*$} $t {} t; return $t}",
+         "hv_put bitwise [expr {[body out/noise-1.raw] eq [body out/noise-2.raw] ? {identical} : {different}}]",
+         "file delete out/noise-2.raw"],
         reason=WHOLE))
     out.append(Case(
         "SIM-ENG-04", ENG, ["Single engine instance per address space"],
@@ -421,7 +485,10 @@ def eng_cases() -> list[Case]:
         ["sim engine workers 1", "sim testbench new eng04", "sim dut none input/a.cir", "set a [sim run]",
          "sim dut none input/b.cir", "set b [sim run]", "set f [open out/timeline.txt w]",
          "while {[lindex [sim status $a] 0] ni {completed failed cancelled}} {puts $f \"B [sim status $b]\"}",
-         "close $f", "sim engine workers 4"], reason=SPECFIXED))
+         "close $f", "while {[lindex [sim status $b] 0] ni {completed failed cancelled}} {after 10}",
+         "foreach {label job} [list a $a b $b] {hv_exit $label [expr {[lindex [sim status $job] 0] eq {completed} ? 0 : 1}]}",
+         "sim export $b out/b.raw -format raw", *hef_echoes(rc1_deck("a", RC1_LONG), "$a"),
+         *hef_echoes(div_deck("b"), "$b"), "sim engine workers 4"], reason=SPECFIXED))
     out.append(Case(
         "SIM-ENG-05", ENG, ["Cancellation and fault states"],
         "RC1 with tstop 1 ms cancelled at about 30 %: the uninterrupted reference run (rc1.raw, its end time); "
@@ -429,8 +496,10 @@ def eng_cases() -> list[Case]:
         [rc1_deck("rc1", RC1_LONG)], [ng("rc1", "rc1")], [raw_out("rc1.raw"), VALUES, EXITS],
         ["sim testbench new eng05", "sim dut none input/rc1.cir", "set job [sim run]",
          "while {[lindex [sim status $job] 1] < 0.3 && [lindex [sim status $job] 0] ni {completed failed cancelled}} "
-         "{after 1}", "sim cancel $job",
-         "after 2000", "puts [sim status $job]"], reason=SPECFIXED))
+         "{after 1}", "catch {sim cancel $job}",
+         "after 2000", "set f [open out/cancelled.txt w]; puts $f [sim status $job]; close $f",
+         "# the compared files: the same deck run to its end", *hef_run(rc1_deck("rc1", RC1_LONG))],
+        reason=SPECFIXED))
     out.append(Case(
         "SIM-ENG-06", ENG, ["Cancellation and fault states", "Callback contract"],
         "Re-authored for D-25: a deck that makes ngspice take its controlled-exit path (unbalanced .subckt, "
@@ -438,8 +507,7 @@ def eng_cases() -> list[Case]:
         "id). Reference: the fatal deck's messages and exit status, then DIV in a new process.",
         [Deck("fatal", ".subckt s a b\nR1 a b 1k\nX1 1 0 s\nV1 1 0 1\n.op", raw="-"), div_deck()],
         [ng("fatal", "fatal"), ng("div", "div")], [raw_out("div.raw"), VALUES, MESSAGES, EXITS],
-        ["sim testbench new eng06", "sim dut none input/fatal.cir", "catch {sim run -wait} err", "puts $err",
-         "sim dut none input/div.cir", "set job [lindex [sim run -wait] 0]", "sim export $job out/div.raw -format raw"],
+        hef_decks("eng06", [Deck("fatal", ".subckt s a b\nR1 a b 1k\nX1 1 0 s\nV1 1 0 1\n.op", raw="-"), div_deck()]),
         reason=SPECFIXED))
     out.append(eng07())
     out.append(Case(
@@ -447,15 +515,14 @@ def eng_cases() -> list[Case]:
         "macOS worker mode; a test hook sends SIGKILL to the worker during RC1: job state and diagnostic "
         "'simulation engine terminated', the unsaved layout edit kept; the reference is the next DIV run.",
         [div_deck()], [ng("div", "div")], [raw_out("div.raw"), VALUES, EXITS],
-        ["sim testbench new eng08", "sim dut none input/div.cir", "set job [lindex [sim run -wait] 0]",
-         "sim export $job out/div.raw -format raw"], reason=SPECFIXED))
+        hef_decks("eng08", [div_deck()]), reason=SPECFIXED))
     out.append(single("SIM-ENG-09", ENG, ["In-process execution on iPadOS"],
                       "iPad: modify cell inv, start a simulation: the autosave precedes the deck load (event log). "
-                      "Reference: the RC1 vectors.", [rc1_deck()], hef_raw("eng09", "rc1"), "iPadOS only"))
+                      "Reference: the RC1 vectors.", [rc1_deck()], hef_decks("eng09", [rc1_deck()]), "iPadOS only"))
     out.append(single("SIM-ENG-10", ENG, ["In-process execution on iPadOS"],
                       "iPad: background the app during RC1 (tstop 1 ms) and return after 30 s: pause/resume events; "
                       "the final vectors equal the uninterrupted reference run.", [rc1_deck("rc1", RC1_LONG)],
-                      hef_raw("eng10", "rc1"), "iPadOS only"))
+                      hef_decks("eng10", [rc1_deck("rc1", RC1_LONG)]), "iPadOS only"))
     corners = ["tt", "ff", "ss", "sf", "fs"]
     out.append(Case(
         "SIM-ENG-11", ENG, ["Multiple simulations and corner parallelism"],
@@ -468,7 +535,9 @@ def eng_cases() -> list[Case]:
          "sim testbench new eng11", "sim pdk sky130A", "sim dut none input/inv_tt.cir",
          "sim corner sweep tt,ff,ss,sf,fs -temp 27", "sim engine workers 1", "set one [sim run -all -wait]",
          "sim engine workers 4", "set four [sim run -all -wait]",
-         "foreach c {tt ff ss sf fs} j $four {sim export $j out/inv_$c.raw -format raw}"],
+         "set f [open out/n1-n4.txt w]",
+         "foreach a $one b $four {puts $f [expr {[sim vector $a tran1 v(out)] eq [sim vector $b tran1 v(out)]}]}",
+         "close $f"],
         pdks=["sky130"], reason=PDKSET))
     out.append(Case(
         "SIM-ENG-12", ENG, ["No runtime loading of executable code on iPadOS"],
@@ -490,19 +559,21 @@ def eng_cases() -> list[Case]:
         [ng("inv", "inv", "ihp"), "cp out/inv.raw out/ipados-inv.raw",
          "grep -h 'osdi' runs/inv.log | sed 's|/work/|<work>/|g' > out/osdi.txt"],
         [raw_out("inv.raw"), raw_out("ipados-inv.raw"), VALUES, EXITS],
-        ["sim testbench new eng13", "sim pdk sg13g2", "sim dut none input/inv.cir",
-         "set job [lindex [sim run -wait] 0]", "sim export $job out/inv.raw -format raw"],
+        hef_decks("eng13", [Deck("inv", ihp_inv, ["tran1"], echoes=[("v_out_end", f"v(out)[{END}]")])],
+                  ["sim pdk sg13g2"]),
         pdks=["ihp"], reason=PDKSET))
     version = ["ngspice -v > runs/version.log 2>&1; cat runs/version.log",
                "sed -n 's/.*ngspice-\\([0-9A-Za-z.+-]*\\).*/version,\\1/p' runs/version.log | head -1 >> out/values.csv"]
     out.append(Case("SIM-ENG-14", ENG, ["ngspice build configuration and license hygiene"],
                     "Release build licence manifest: the component and licence list. Reference: the version the "
                     "image's ngspice reports (the build the manifest describes).", [], version,
-                    [values_out("values.csv", "bytes")], ["puts [sim engine]"], reason=SPECFIXED))
+                    [values_out("values.csv", "bytes")],
+                    ["puts [sim engine]", "hv_put version [dict get [sim engine] version]"], reason=SPECFIXED))
     out.append(Case("SIM-ENG-15", ENG, ["ngspice embedded as a library"],
                     "sim engine on each platform (simulation-command 'Engine subcommand'): the key-value list. "
                     "Reference: the ngspice version string.", [], version, [values_out("values.csv", "bytes")],
-                    ["set f [open out/engine.txt w]; puts $f [sim engine]; close $f"], reason=SPECFIXED))
+                    ["set f [open out/engine.txt w]; puts $f [sim engine]; close $f",
+                     "hv_put version [dict get [sim engine] version]"], reason=SPECFIXED))
     return out
 
 
@@ -697,7 +768,7 @@ def net_cases() -> list[Case]:
         ["sim testbench new net06", "sim source Vp p 0 pulse 0 1 1n 100p 100p 2n 5n",
          "sim source Vs s 0 sin 0.5 1 100meg 1n 1e7 45", "sim source Vw w 0 pwl 0 0 1n 1 2n 0.5 3n 0",
          "sim source Va a 0 dc 0.9 ac 1 0", "catch {sim source Vx x 0 pwl 0 0 1n} err", "puts $err",
-         "puts [sim deck]"], reason=WHOLE))
+         "catch {sim deck} r; puts $r"], reason=WHOLE))
     out.append(net07())
     out += net_more_cases()
     return out
@@ -719,8 +790,9 @@ def net07() -> Case:
         "successful reference-ngspice run of the same deck (drain current of one nfet).", decks,
         [ng("sky130", "sky130", "sky130"), ng("gf180", "gf180", "gf180"), ng("ihp", "ihp", "ihp")],
         [VALUES, EXITS],
-        [line for pdk in ("sky130A", "gf180mcuD", "sg13g2") for line in
-         (f"sim pdk {pdk}", "sim corner", f"set f [open out/deck-{pdk}.spice w]; puts $f [sim deck]; close $f")],
+        ["sim testbench new net07", *(line for pdk in ("sky130A", "gf180mcuD", "sg13g2") for line in
+         (f"sim pdk {pdk}", "sim corner",
+          f"catch {{set f [open out/deck-{pdk}.spice w]; puts $f [sim deck]; close $f}}"))],
         pdks=["sky130", "gf180", "ihp"], reason=PDKSET)
 
 
@@ -737,7 +809,7 @@ def net_more_cases() -> list[Case]:
         [Deck("resolved", resolved, ["op1"], echoes=[("i_v1", "i(V1)")]),
          Deck("mylib", '.include "$MYLIB/x.lib"\nV1 a 0 1\nR1 a 0 1k\n.op', raw="-")],
         [ng("resolved", "resolved"), ng("mylib", "mylib")], [VALUES, MESSAGES, EXITS],
-        ["sim testbench new net08", "sim dut netlist input/imported.spice top", "puts [sim deck]",
+        ["sim testbench new net08", "sim dut netlist input/imported.spice top", "catch {sim deck} r; puts $r",
          "set f [open input/mylib.spice w]; puts $f {.include \"$MYLIB/x.lib\"}; close $f",
          "catch {sim dut netlist input/mylib.spice top; sim deck} err", "puts $err"],
         files={"imported.spice": imported + "\n", "models/local.lib": ".subckt rload a b\nR1 a b 1k\n.ends\n"},
@@ -827,8 +899,8 @@ def res_cases() -> list[Case]:
                       [rc1_deck("rc1", RC1_CIRCUIT + "\n.tran 100p 100n")],
                       ["sim testbench new res04", "sim dut none input/rc1.cir", "set j [sim run]",
                        "while {[lindex [sim status $j] 1] < 0.4 && [lindex [sim status $j] 0] ni {completed failed cancelled}} "
-                       "{after 1}", "sim pause $j", "after 100",
-                       "sim resume $j", "while {[lindex [sim status $j] 0] ni {completed failed cancelled}} {after 10}",
+                       "{after 1}", "catch {sim pause $j}", "after 100",
+                       "catch {sim resume $j}", "while {[lindex [sim status $j] 0] ni {completed failed cancelled}} {after 10}",
                        "sim export $j out/rc1.raw -format raw"], SPECFIXED))
     out.append(single("SIM-RES-05", RES, ["Final vector retrieval"],
                       "tran with a voltage source Vdd: the stored raw name vdd#branch and the display name i(vdd).",
@@ -886,6 +958,9 @@ def res_more_cases() -> list[Case]:
     return out
 
 
+LOADS = ["v(out)", "v(out)", f"v(out)[{END}]", f"v(out)[{END}]", "mag(v(out)[10])", "mag(v(out)[10])"]
+
+
 def res09() -> Case:
     decks = []
     for name, body, plot in (("op", DIV, "op1"), ("tran", RC1, "tran1"),
@@ -894,14 +969,13 @@ def res09() -> Case:
         decks.append(Deck(f"{name}-ascii", RC1_ASCII if name == "tran" else body, [plot], ascii=True))
     load = ".control\nset numdgt=12\n" + "\n".join(
         f"load /work/out/{d.name}.raw\nlet hv_{d.name.replace('-', '_')} = {e}\necho \"CSV load_{d.name},$&hv_{d.name.replace('-', '_')}\""
-        for d, e in zip(decks, ["v(out)", "v(out)", f"v(out)[{END}]", f"v(out)[{END}]", "mag(v(out)[10])",
-                                "mag(v(out)[10])"])) + "\n.endc"
+        for d, e in zip(decks, LOADS)) + "\n.endc"
     c = single("SIM-RES-09", RES, ["Raw file format"],
                "Hefesto raw files (binary and ASCII) of op, tran and ac plots: compared with reference ngspice 'write' "
                "output excluding Date:/Command: (Q-SIM-17); reference ngspice 'load' + print of each file.", decks,
-               [line for d in decks for line in
-                (f"sim dut none input/{d.name}.cir", "set j [lindex [sim run -wait] 0]",
-                 f"sim export $j out/{d.name}.raw -format {'rawascii' if d.ascii else 'raw'}")], WHOLE)
+               ["sim testbench new res09", *(line for d in decks for line in hef_run(d)),
+                *(f"hv_put load_{d.name} {tcl_value(e, f'[sim import out/{d.name}.raw]')}" for d, e in zip(decks, LOADS))],
+               WHOLE)
     c.files["ref/load.cir"] = f"* load the written raw files\n{DECK_HEADER}{load}\n.end\n"
     c.run.append("ng load load")
     return c
@@ -938,14 +1012,13 @@ def res12() -> Case:
     return single("SIM-RES-12", RES, ["Waveform measurements"],
                   "Measurements on a triangle vector and on RC1 v(out): cross, avg, rms and trig/targ against "
                   "reference ngspice meas.", [deck],
-                  ["sim testbench new res12", "sim dut none input/meas.cir", "set j [lindex [sim run -wait] 0]",
-                   "set f [open out/values.csv w]; puts $f name,value",
-                   "puts $f tri_cross,[sim measure $j tran1 cross v(tri) 0.5 3]",
-                   "puts $f tri_avg,[sim measure $j tran1 avg v(tri) 0 4n]",
-                   "puts $f tri_rms,[sim measure $j tran1 rms v(tri) 0 4n]",
-                   "puts $f out_avg,[sim measure $j tran1 avg v(out) 0 10n]",
-                   "puts $f out_rms,[sim measure $j tran1 rms v(out) 0 10n]",
-                   "puts $f tdelay,[sim measure $j tran1 delay v(in) 0.5 v(out) 0.5]", "close $f"],
+                  ["sim testbench new res12", "sim dut none input/meas.cir", "set j [hv_run meas]",
+                   "hv_put tri_cross [sim measure $j tran1 cross v(tri) 0.5 3 0]",
+                   "hv_put tri_avg [sim measure $j tran1 avg v(tri) 0 4n]",
+                   "hv_put tri_rms [sim measure $j tran1 rms v(tri) 0 4n]",
+                   "hv_put out_avg [sim measure $j tran1 avg v(out) 0 10n]",
+                   "hv_put out_rms [sim measure $j tran1 rms v(out) 0 10n]",
+                   "hv_put tdelay [sim measure $j tran1 delay v(in) 0.5 1 1 v(out) 0.5 1 1]"],
                   WHOLE, outputs=[VALUES, EXITS])
 
 
@@ -962,13 +1035,14 @@ def ui_cases() -> list[Case]:
         [raw_out("inv_tt.raw"), raw_out("inv_ss.raw"), VALUES, EXITS],
         ["sim testbench new ui01", "sim pdk sky130A", "sim dut none input/inv_tt.cir",
          "sim corner sweep tt,ss -temp 27", "set jobs [sim run -all -wait]",
-         "foreach j $jobs {sim view trace add $j tran1 v(out) -panel 0}"], pdks=["sky130"], reason=PDKSET))
+         "foreach j $jobs {catch {sim view trace add $j tran1 v(out) -panel 0}}"], pdks=["sky130"], reason=PDKSET))
     out.append(single("SIM-UI-02", UI, ["Axes, units and complex display"],
                       "A 0-20 ns panel and an ac panel 1 Hz-1 GHz: the tick labels and default axis modes are "
                       "Hefesto's; the reference gives the plotted vectors.",
                       [Deck("tran", RC1_CIRCUIT + "\n.tran 10p 20n", ["tran1"]),
                        Deck("ac", ANALYSIS_CIRCUIT + "\n.ac dec 10 1 1g", ["ac1"])],
-                      [*hef_raw("ui02", "tran"), "sim view trace add $job tran1 v(out)", "sim view fit"], SPECFIXED))
+                      [*hef_raw("ui02", "tran"), "catch {sim view trace add $job tran1 v(out)}", "catch {sim view fit}"],
+                      SPECFIXED))
     big = Deck("big", "V1 a 0 0\nR1 a 0 1\n.op", raw="-",
                control=["let v = vector(1000000) * 0", "let v[400000] = 1.8"], echoes=[("column_max", "vecmax(v)")])
     out.append(single("SIM-UI-03", UI, ["Waveform rendering performance"],
@@ -980,7 +1054,7 @@ def ui_cases() -> list[Case]:
     out.append(single("SIM-UI-07", UI, ["Viewer state persistence"],
                       "A saved view referencing a deleted job: the restored placeholder text is Hefesto's; the "
                       "reference gives the job's vectors.", [div_deck()],
-                      [*hef_raw("ui07", "div"), "sim view trace add $job op1 v(out)"], SPECFIXED))
+                      [*hef_raw("ui07", "div"), "catch {sim view trace add $job op1 v(out)}"], SPECFIXED))
     return out
 
 
@@ -1070,9 +1144,10 @@ def cmd_cases() -> list[Case]:
     out.append(single("SIM-CMD-03", CMD, ["Numeric argument syntax"],
                       "Numbers 10ps 20NS 1meg 1m 1.8V 1x: the values reference ngspice's number parser gives (a 'let' "
                       "of each word) against 'sim' parsing; Hefesto's error for 1x is its own.", [numbers],
-                      ["set f [open out/values.csv w]; puts $f name,value",
-                       *(f"catch {{sim analysis add tran {w} 1n}} r; puts $f n{i},$r" for i, (w, _) in enumerate(NUMBERS)),
-                       "close $f"], WHOLE, outputs=[VALUES, MESSAGES, EXITS]))
+                      ["sim testbench new cmd03", "sim dut none input/numbers.cir", "hv_run numbers",
+                       *(f"sim analysis clear; if {{[catch {{sim analysis add tran {w} 1n}} r]}} {{hv_put n{i} $r}} "
+                         f"else {{hv_put n{i} [lindex [lindex [sim analysis list] 0] 1]}}"
+                         for i, (w, _) in enumerate(NUMBERS))], WHOLE, outputs=[VALUES, MESSAGES, EXITS]))
     corners = ["tt", "ss", "xx"]
     out.append(Case(
         "SIM-CMD-04", CMD, ["Headless and batch use"],
@@ -1081,7 +1156,8 @@ def cmd_cases() -> list[Case]:
         [sky130_tran_deck(f"inv_{c}", c) for c in corners], [ng(f"inv_{c}", f"inv_{c}", "sky130") for c in corners],
         [raw_out("inv_tt.raw"), raw_out("inv_ss.raw"), MESSAGES, EXITS],
         ["sim testbench new cmd04", "sim pdk sky130A", "sim dut none input/inv_tt.cir",
-         "sim corner sweep tt,ss,xx -temp 27", "sim run -all -wait"], pdks=["sky130"], reason=PDKSET))
+         "catch {sim corner sweep tt,ss,xx -temp 27} r; puts $r", "catch {sim run -all -wait} r; puts $r"],
+        pdks=["sky130"], reason=PDKSET))
     out.append(single("SIM-CMD-05", CMD, ["Testbench persistence"],
                       "sim bind A in; sim bind A clk; undo: the 'sim bind A' result and testbench.json are Hefesto's; "
                       "the reference anchors the DIV job of the testbench.", [div_deck()],
@@ -1108,8 +1184,51 @@ M14_CASES = ("SIM-ENG-07", "SIM-ENG-09", "SIM-ENG-10", "SIM-ENG-12", "SIM-RES-07
 M14_LEGS = {"SIM-ENG-01": "ipados-values.csv", "SIM-ENG-13": "ipados-inv.raw"}     # iPadOS legs (design D19)
 
 
+PDK_NAMES = {"sky130": "sky130A", "gf180": "gf180mcuD", "ihp": "sg13g2"}
+RUN_LINE = re.compile(r"^ng (\S+) (\S+)(?: (.*))?$")
+
+
+def pdk_of(init: str) -> str:
+    """The PDK of a run.sh ``ng`` line's init arguments (PDK_INIT), or ""."""
+    for pdk in ("ihp", "gf180", "sky130"):  # ihp's first line is sky130's: its osdi lines tell them apart
+        if init and all(f"'{line}'" in init for line in PDK_INIT[pdk]):
+            return pdk
+    return ""
+
+
+def compared_runs(case: Case) -> list[str]:
+    """The Hefesto side of the files run.sh writes: each ``ng <label> <deck>`` run of a case deck, in order, as a
+    raw-deck job of testbench ``ref`` with the run's PDK (M9 R11). Runs of files that are not case decks (the
+    ``load`` runs of SIM-RES-09/-11) are left to the case."""
+    decks = {d.name: d for d in case.decks}
+    lines = ["# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs"]
+    current = None
+    benches = 0
+    for run in case.run:
+        m = RUN_LINE.match(run)
+        if m is None or m[2] not in decks:
+            continue
+        pdk = pdk_of(m[3] or "")
+        if pdk != current or benches == 0:
+            # A new engine for each PDK: a deck's `.option scale` stays in the engine for the next one (open item
+            # of M9 R11 for the engine adapter: a gf180 deck after a sky130 one fails to find its model bins).
+            lines += [*(["sim engine reset"] if benches else []), f"sim testbench new ref{benches + 1}",
+                      *([f"sim pdk {PDK_NAMES[pdk]}"] if pdk else [])]
+            benches += 1
+            current = pdk
+        corner = deck_corner(decks[m[2]])
+        run = hef_run(decks[m[2]], m[1])
+        if corner:  # a corner the descriptor does not define fails as its reference run does
+            run = [f"if {{[catch {{sim corner {corner}}}]}} {{hv_exit {m[1]} 1}} else {{", *run, "}"]
+        lines += run
+    return lines
+
+
 def all_cases() -> list[Case]:
     cases = eng_cases() + net_cases() + res_cases() + ui_cases() + cmd_cases()
+    for case in cases:
+        if not any("hv_" in line for line in case.hefesto):
+            case.hefesto = [*case.hefesto, *compared_runs(case)]
     return sorted(cases, key=lambda c: c.id)
 
 
@@ -1125,14 +1244,17 @@ def _qlist(items) -> str:
     return "[" + ", ".join(_q(i) for i in items) + "]"
 
 
-def case_toml(case: Case) -> str:
+def case_toml(case: Case, engine: bool = True) -> str:
     lines = [HEADER.rstrip("\n"), "#", f"# {case.id} (SIM/CASES.md). Inputs only: expected/ is written by capture.py in CI",
              f"# (golden-capture.yml). Generated by {DRIVER}.", "", "schema = 1", f"id = {_q(case.id)}",
              'area = "SIM"', f"capability = {_q(case.capability)}", f"requirements = {_qlist(case.requirements)}",
              'tool = "ngspice"', f"description = {_q(case.description)}", f"provenance = {_qlist(provenance(case))}",
              "", "[reference]", 'argv = ["sh", "/work/input/run.sh"]', "allow_nonzero_exit = true",
-             f"timeout_s = {case.timeout_s}", "", "[hefesto]", 'args = ["--no-log", "{input}/hefesto.tcl"]',
-             'requires_commands = ["sim"]']
+             f"timeout_s = {case.timeout_s}"]
+    if case.pdks:  # M9 R11: the replay's PDK store finds the staged sets (<root>/<variant>, "Model library resolution")
+        lines += ["", "[env]", 'PDK_ROOT = "{work}/input/pdk"']
+    lines += ["", "[hefesto]", 'args = ["--no-log", "{input}/hefesto.tcl"]', 'requires_commands = ["sim"]',
+              *(["requires_engine = true"] if engine else [])]
     for ext in (e for pdk in case.pdks for e in PDK_EXTERNAL[pdk]):
         lines += ["", "[[external]]", *(f"{k} = {_q(v)}" for k, v in ext.items())]
     for name, source, comparator, masks in case.outputs:
@@ -1141,9 +1263,57 @@ def case_toml(case: Case) -> str:
     return "\n".join(lines) + "\n"
 
 
+# The Hefesto side's writers of the files run.sh writes (M9 R11): values.csv (name,value rows), exit.csv
+# (<label>,<exit status>: 0 when the run's job completed, else 1) and messages.txt (the engine's lines of the
+# run's job log that run.sh's grep keeps, prefixed with the label, the work folder written as <work>/).
+HV_PROLOGUE = r"""file mkdir out
+# Each file is opened on its first row (a script may write one itself); hv_close creates the ones nobody wrote.
+array set hv_files {values out/values.csv exits out/exit.csv messages out/messages.txt}
+proc hv_channel {kind} {
+  if {![info exists ::hv_$kind]} {
+    set ::hv_$kind [open $::hv_files($kind) w]
+    if {$kind eq "values"} { puts $::hv_values name,value }
+  }
+  return [set ::hv_$kind]
+}
+proc hv_put {name value} { puts [hv_channel values] "$name,$value" }
+proc hv_exit {label code} { puts [hv_channel exits] "$label,$code" }
+proc hv_plot {job} { lindex [sim plots $job] 0 }
+proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
+proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
+proc hv_last {job vec} { lindex [hv_vec $job $vec] end }
+proc hv_log {label job} {
+  if {$job eq "" || [catch {open sim/$job/log.txt} f]} { return }
+  set work "[pwd]/"
+  foreach line [split [read $f] \n] {
+    if {![regexp {^[OE] (?:stdout |stderr )?(.*)$} $line -> text]} { continue }
+    if {[regexp {^ *(Error|ERROR|error|Warning|warning)|[Tt]imestep too small|[Cc]ould not find|[Uu]nknown} $text]} {
+      puts [hv_channel messages] "$label: [string map [list $work <work>/] $text]"
+    }
+  }
+  close $f
+}
+# hv_run <label> ?<sim run option>...?: one run of the current testbench (exit.csv, messages.txt); the job id,
+# empty when the deck was refused before a job started.
+proc hv_run {label args} {
+  set before [llength [sim jobs]]
+  set code [catch {sim run -wait {*}$args}]
+  set job [expr {[llength [sim jobs]] > $before ? [lindex [sim jobs] 0] : ""}]
+  hv_exit $label [expr {$code ? 1 : 0}]
+  hv_log $label $job
+  return $job
+}
+proc hv_close {} {
+  foreach kind {values exits messages} {
+    if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
+  }
+}
+"""
+
+
 def hefesto_tcl(case: Case) -> str:
     return (f"# {case.id}: the Hefesto side ({DRIVER}); writes the compared files under out/.\n"
-            "file mkdir out\n" + "\n".join(case.hefesto) + "\n")
+            + HV_PROLOGUE + "\n".join(case.hefesto) + "\nhv_close\n")
 
 
 def files_of(case: Case) -> dict[str, str]:
