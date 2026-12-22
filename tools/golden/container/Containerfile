@@ -42,8 +42,9 @@ ARG NGSPICE_VERSION=47-hefesto2
 ARG NGSPICE_STOCK_REPO=https://git.code.sf.net/p/ngspice/ngspice
 ARG NGSPICE_STOCK_BRANCH=pre-master-48
 ARG NGSPICE_STOCK_COMMIT=7aa4716494c01ac1d3120211316e898539a6cb4c
-ARG OPENVAF_URL=https://fides.fe.uni-lj.si/openvaf/download/openvaf-reloaded-20260616-linux_x64.tar.gz
-ARG OPENVAF_SHA256=bd4854a6e5b55f1c64a0b853d90216d1e3961d2f6d3ac572125597d28b867301
+ARG OPENVAF_REPO=https://github.com/OpenVAF-Reloaded/OpenVAF
+ARG OPENVAF_COMMIT=44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7
+ARG OPENVAF_TAG=_20260616
 ARG XSCHEM_REPO=https://github.com/StefanSchippers/xschem
 ARG XSCHEM_COMMIT=4142e6d6f1eb5cd0e271bb183f14202af374ce27
 ARG WITH_XSCHEM=1
@@ -135,11 +136,12 @@ RUN set -eux; \
 # (ngspice-47) with the Hefesto patch series and feature table, built by the same CMake wrapper as
 # libngspice-hefesto (container/ngspice/ is the build context's copy of third_party/ngspice/), as the
 # `ngspice` executable and the shared library. Then OpenVAF-reloaded, a build-time tool that compiles
-# the IHP Verilog-A sources to OSDI objects. build_ngspice.sh prints `hefesto-golden: ngspice <version>`.
+# the IHP Verilog-A sources to OSDI objects, built from source at its pinned commit (the upstream binary
+# release was withdrawn). build_ngspice.sh prints `hefesto-golden: ngspice <version>`.
 COPY container/ngspice /opt/src/hefesto-ngspice
 COPY container/build_ngspice.sh /opt/src/
 RUN bash /opt/src/build_ngspice.sh /opt/src/hefesto-ngspice "${PREFIX}" "${NGSPICE_VERSION}" \
-        "${OPENVAF_URL}" "${OPENVAF_SHA256}"
+        "${OPENVAF_REPO}" "${OPENVAF_COMMIT}" "${OPENVAF_TAG}"
 
 # xschem (schematic netlisting cases only), run headless with -x --no_x.
 RUN set -eux; \

@@ -68,16 +68,19 @@ branch = "pre-master-48"
 commit = "7aa4716494c01ac1d3120211316e898539a6cb4c"
 
 # OpenVAF-reloaded (GPL-3.0), a build-time tool of the capture image only: it compiles the IHP Verilog-A
-# sources to OSDI 0.4 objects (Q-SIM-23 (a)). Never linked, shipped or run by Hefesto. Pinned by the
-# upstream binary release (linux_x64 only) and its SHA-256; upstream_commit is the tag _20260616
-# (GitHub tags API of arpadbuermen/OpenVAF, 2026-11-24).
+# sources to OSDI 0.4 objects (Q-SIM-23 (a)). Never linked, shipped or run by Hefesto. Built from source
+# at the tag _20260616 (commit verified after checkout) with the APT snapshot's rustc and LLVM 18, as the
+# ngspice.yml `openvaf` job builds it: the upstream binary release
+# (fides.fe.uni-lj.si/openvaf/download/openvaf-reloaded-20260616-linux_x64.tar.gz, SHA-256 bd4854a6...)
+# was withdrawn on 2026-12-22 (HTTP 404; the directory now lists only OSDI 0.5 builds) and the GitHub
+# releases carry no binaries. The repository moved from arpadbuermen/OpenVAF to OpenVAF-Reloaded/OpenVAF.
 [tools.openvaf]
-repo = "https://github.com/arpadbuermen/OpenVAF"
+repo = "https://github.com/OpenVAF-Reloaded/OpenVAF"
 version = "20260616"
-upstream_commit = "44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7"
-source = "binary"
-url = "https://fides.fe.uni-lj.si/openvaf/download/openvaf-reloaded-20260616-linux_x64.tar.gz"
-sha256 = "bd4854a6e5b55f1c64a0b853d90216d1e3961d2f6d3ac572125597d28b867301"
+tag = "_20260616"
+commit = "44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7"
+source = "commit"
+llvm = "18"
 binary = "openvaf-r"
 
 [tools.xschem]
