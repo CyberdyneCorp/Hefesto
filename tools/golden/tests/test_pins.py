@@ -18,9 +18,8 @@ from goldenlib.pins import base_image_ref, load_pins
 CONTAINERFILE = Path(__file__).resolve().parents[1] / "container" / "Containerfile"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 SHA256 = r"^[0-9a-f]{64}$"
-# Tools installed from a package, a wheel (m6-lef-def-oasis design D18) or a binary release
-# (OpenVAF, m9-lvs-simulation design D19) instead of built.
-INSTALLED = ("klayout", "gdstk", "openvaf")
+# Tools installed from a package or a wheel (m6-lef-def-oasis design D18) instead of built.
+INSTALLED = ("klayout", "gdstk")
 # Tools that run from their own pinned image in a CI job, not from the capture image's Containerfile
 # (LibreLane: the librelane-fixtures job, m10-digital-flow task 6.3).
 OWN_IMAGE = ("librelane",)
@@ -140,15 +139,17 @@ class PinsTest(unittest.TestCase):
         self.assertIn("COPY container/ngspice /opt/src/hefesto-ngspice", text)
         self.assertIn("build_ngspice.sh", text)
 
-    def test_openvaf_binary_pinned_and_matches(self):
-        """OpenVAF-reloaded: a build-time tool of the image, pinned by URL and SHA-256 (Q-SIM-23 (a))."""
+    def test_openvaf_built_from_its_release_tag(self):
+        """OpenVAF-reloaded: a build-time tool of the image, built from the commit of its release tag
+        (Q-SIM-23 (a)); the upstream binary release was withdrawn on 2026-12-22."""
         pin = self.pins["tools"]["openvaf"]
-        self.assertEqual(pin["source"], "binary")
-        self.assertRegex(pin["sha256"], SHA256)
-        self.assertRegex(pin["upstream_commit"], FULL_SHA)
-        self.assertIn(pin["version"], pin["url"])
-        self.assertEqual(self.args["OPENVAF_URL"], pin["url"])
-        self.assertEqual(self.args["OPENVAF_SHA256"], pin["sha256"])
+        self.assertEqual(pin["source"], "commit")
+        self.assertEqual(pin["tag"], f"_{pin['version']}")
+        self.assertEqual(self.args["OPENVAF_TAG"], pin["tag"])
+        self.assertNotIn("url", pin)
+        script = (CONTAINERFILE.parent / "build_ngspice.sh").read_text(encoding="utf-8")
+        self.assertIn(f"--features llvm{pin['llvm']}", script)
+        self.assertIn("--locked", script)
 
     def test_every_tool_has_a_repo_and_version_for_provenance(self):
         for tool, pin in self.pins["tools"].items():
