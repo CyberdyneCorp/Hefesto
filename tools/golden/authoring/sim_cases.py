@@ -1189,7 +1189,7 @@ M14_LEGS = {"SIM-ENG-01": "ipados-values.csv", "SIM-ENG-13": "ipados-inv.raw"}  
 
 # M9 R11: the outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why; every
 # other SIM case replays there with nothing deferred. Outputs that differ by an approved row are listed in DECIDED
-# (rows R11-SIM-4, -5, -7, recorded at the M9 R11 integration), and their entries name the row.
+# (rows R11-SIM-4, -5, -7, recorded as Q-SIM-34, -35, -36 at the M9 R11 integration), and their entries name the row.
 VALIDATION = ("Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), "
               "so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5")
 BATCH = ("ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty "
@@ -1233,13 +1233,13 @@ LEFT: dict[str, tuple[list[str], str]] = {
 # Outputs that differ by an approved decision row: case -> (rows, decided outputs). The other outputs of the
 # case's LEFT entry stay deferred to M9.
 DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "SIM-CMD-04": (("R11-SIM-5",), ("messages.txt",)),
-    "SIM-ENG-02": (("R11-SIM-4",), ("messages.txt", "exit.csv")),
-    "SIM-ENG-06": (("R11-SIM-5",), ("messages.txt",)),
-    "SIM-NET-08": (("R11-SIM-5",), ("messages.txt",)),
-    "SIM-NET-11": (("R11-SIM-5",), ("exit.csv",)),
-    "SIM-RES-02": (("R11-SIM-7",), ("messages.txt",)),
-    "SIM-RES-09": (("R11-SIM-7",), ("exit.csv",)),
+    "SIM-CMD-04": (("Q-SIM-35",), ("messages.txt",)),
+    "SIM-ENG-02": (("Q-SIM-34",), ("messages.txt", "exit.csv")),
+    "SIM-ENG-06": (("Q-SIM-35",), ("messages.txt",)),
+    "SIM-NET-08": (("Q-SIM-35",), ("messages.txt",)),
+    "SIM-NET-11": (("Q-SIM-35",), ("exit.csv",)),
+    "SIM-RES-02": (("Q-SIM-36",), ("messages.txt",)),
+    "SIM-RES-09": (("Q-SIM-36",), ("exit.csv",)),
 }
 for _id in ("SIM-NET-01", "SIM-NET-02", "SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
             "SIM-UI-05", "SIM-UI-06"):

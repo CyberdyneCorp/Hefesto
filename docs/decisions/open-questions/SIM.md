@@ -414,3 +414,30 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 ### R11-SIM-1 to R11-SIM-8: raw export, Monte Carlo, decided golden deviations, PDK descriptor and OSDI loading (round 11)
 - Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; R11-SIM-6's 1 MiB limit under the standing rule for crafted-input limits; recorded at the round-11 integration). Question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of round 11 recorded at integration". R11-SIM-8 was raised as `R11-SIM-V1`.
 - Resolution: (A) for each. R11-SIM-1: `sim export` writes `Title:` from the job deck's first line; `magic-compat` ON copies ngspice's form (leading `*`, lower case, `"` as a space, other unprintable bytes as `_`), OFF the line without its `*` and blanks. R11-SIM-2: `Plotname:` is ngspice's analysis name, the vectors follow ngspice's name order and a geometric frequency scale gets ` grid=3`, in both modes. R11-SIM-3: a process statistical parameter replaces the deck's own top-level `.param` in place (two such assignments: `SIM-RUNSET-005`). R11-SIM-4: SIM-ENG-02's stray-`.spiceinit` rows are a decided deviation. R11-SIM-5: decks Hefesto refuses before the engine runs (SIM-CMD-04, SIM-ENG-06, SIM-NET-08, SIM-NET-11) are decided deviations on `messages.txt` and `exit.csv`. R11-SIM-6: the PDK descriptor is `<variant>/libs.tech/hefesto/simulation.json` (`initCommands`), checked by `pdk import` (`SIM-DECK-026`, `SIM-DECK-027`, 1 MiB in both modes). R11-SIM-7: lines that only `ngspice -b` prints are decided deviations (SIM-RES-02, -03, -09). R11-SIM-8: jobs send `set hefesto_osdi_static_only` and `osdi <module>.osdi` per descriptor module after the PDK initialisation commands.
+
+### Q-SIM-34: SIM-ENG-02's stray-`.spiceinit` rows (records R11-SIM-4)
+- Kind: other
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 integration). Question and options in `docs/decisions/m9-decision-table.md` "Rows of round 11 recorded at integration".
+- ngspice behavior: the reference run of SIM-ENG-02 reads a stray `.spiceinit` (`ngbehavior=ps`) and prints its `ps` rows.
+- Evidence: `tests/golden/SIM/cases/SIM-ENG-02`; simulation-engine-embedding "Deterministic engine initialisation".
+- Options: (A) a decided deviation on `messages.txt` and `exit.csv`; (B) re-author the case without the `ps` run.
+- Recommendation: (A).
+- Resolution: (A): Hefesto never reads a stray `.spiceinit`, so SIM-ENG-02's `messages.txt` and `exit.csv` are a decided deviation (`tests/golden/deviations.toml` `[SIM-ENG-02]`). Both modes.
+
+### Q-SIM-35: decks Hefesto refuses before the engine runs (records R11-SIM-5)
+- Kind: other
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 integration).
+- ngspice behavior: ngspice loads these decks and prints its own messages (and exits 0 for a deck without an analysis).
+- Evidence: SIM-CMD-04 (`SIM-RUNSET-007`), SIM-ENG-06 (`SIM-DECK-006`), SIM-NET-08 (`SIM-DECK-023`), SIM-NET-11 (`SIM-DECK-008`); simulation-netlist-preparation "Deck validation and sanitisation".
+- Options: (A) a decided deviation on the messages and exit statuses of those decks; (B) pass the decks through to ngspice.
+- Recommendation: (A).
+- Resolution: (A): Hefesto's validation refuses these decks with its own coded diagnostic; the outputs listed in their `deviations.toml` entries are decided deviations. Both modes.
+
+### Q-SIM-36: lines only ngspice's batch mode prints (records R11-SIM-7)
+- Kind: other
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 integration).
+- ngspice behavior: `ngspice -b` prints `Error: incomplete or empty netlist` after a failed run and gives a run without a circuit its own exit status; the embedded library prints `Error: circuit not parsed.` instead.
+- Evidence: SIM-RES-02, SIM-RES-03, SIM-RES-09.
+- Options: (A) a decided deviation; (B) emulate the batch-mode lines.
+- Recommendation: (A).
+- Resolution: (A): the batch-mode lines are a decided deviation (`deviations.toml` entries of SIM-RES-02 and SIM-RES-09). Both modes.

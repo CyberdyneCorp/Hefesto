@@ -93,8 +93,16 @@ class SimCasesTest(unittest.TestCase):
                     entry = deviations.get(case.id)
                     self.assertTrue(entry is None or entry.deferred == "M14", case.id)
                     continue
-                self.assertEqual(deviations[case.id].deferred, "M9")
-                self.assertTrue(set(deviations[case.id].outputs) <= {o[0] for o in case.outputs})
+                entry = deviations[case.id]
+                if case.id in sim_cases.DECIDED:
+                    # M9 R11 integration: outputs an approved row covers are decided deviations naming it.
+                    rows, decided = sim_cases.DECIDED[case.id]
+                    self.assertEqual(entry.decisions, rows)
+                    self.assertTrue(set(decided) <= set(entry.outputs))
+                    self.assertEqual(entry.deferred, "M9" if set(entry.outputs) - set(decided) else "")
+                else:
+                    self.assertEqual(entry.deferred, "M9")
+                self.assertTrue(set(entry.outputs) <= {o[0] for o in case.outputs})
                 self.assertTrue(deviations[case.id].reason)
 
     def test_re_authored_cases_of_d19(self):

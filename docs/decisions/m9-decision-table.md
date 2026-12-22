@@ -1607,7 +1607,7 @@ Recorded by the HOUSEKEEPING/DECIDE workstream of M9 round 11 (branch `m9-round1
 
 ### Rows of round 11 recorded at integration (lvs, simgolden, views)
 
-Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-round11-lvs`, `m9-round11-simgolden`, `m9-round11-views`). The round-11 integration (branch `m9-round11`) records them with the recommended option under the user's standing rules: 2026-12-02 (follow the recommendation); crafted-input limits in both modes with the recommended value; behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF. The views workstream raised the row now numbered R11-SIM-8 as `R11-SIM-V1`, and the integration renumbered it.
+Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-round11-lvs`, `m9-round11-simgolden`, `m9-round11-views`). The round-11 integration (branch `m9-round11`) records them with the recommended option under the user's standing rules: 2026-12-02 (follow the recommendation); crafted-input limits in both modes with the recommended value; behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF. The views workstream raised the row now numbered R11-SIM-8 as `R11-SIM-V1`, and the integration renumbered it. R11-SIM-4, -5 and -7 are also recorded as Q-SIM-34, -35 and -36 in `open-questions/SIM.md`, the headings that their `tests/golden/deviations.toml` entries name.
 
 #### R11-LVS-1: duplicate-cell lines of the SPICE reader
 - Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 integration).
