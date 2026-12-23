@@ -141,6 +141,15 @@ using EngineFactory = std::function<diag::Outcome<std::unique_ptr<Engine>>()>;
 inline constexpr std::size_t kMaxJobLogBytes = std::size_t{64} << 20;
 
 /// Added in M9 R1.
+/// Added for the sim-bench sweep (m9-lvs-simulation task 19.2): the jobs a
+/// worker runs before the manager replaces it. Each job loads its deck into
+/// the reused worker and clears it afterwards; over hundreds of jobs the
+/// worker's heap fragments and every analysis slows down (Linux runner, a
+/// 300-point sweep: 0.80 s per point at the start, 0.89 s after 300 points,
+/// against a flat 0.79 s for ngspice's own loop). A new worker costs one
+/// start (a few ms), paid once per this many jobs.
+inline constexpr std::uint32_t kJobsPerEngine = 25;
+
 struct JobManagerOptions {
   /// Empty: no engine host; every job fails with SIM-ENGINE-031.
   EngineFactory make_engine;
@@ -160,6 +169,10 @@ struct JobManagerOptions {
   /// 4 GiB on desktop and 512 MiB on iPadOS until Q-SIM-25 decides);
   /// lowerable, at most twice the platform's default.
   std::uint64_t result_budget = kPlatformResultBudget;
+  /// Added for the sim-bench sweep: the jobs one engine runs before it is
+  /// replaced by a new one (kJobsPerEngine); 0 keeps an engine until it
+  /// faults or the pool is reset.
+  std::uint32_t jobs_per_engine = kJobsPerEngine;
 };
 
 /// Added in M9 R1: one job-log line and its stream (log.txt writes error

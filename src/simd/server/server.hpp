@@ -12,7 +12,12 @@
 //   - the engine thread makes every call into the adapter, in order, and
 //     after a run ends sends the vectors and then the new state;
 //   - the heartbeat thread writes a beat every interval and never touches
-//     the engine, so a long deck load or analysis cannot stop it.
+//     the engine, so a long deck load or analysis cannot stop it; between
+//     beats it writes the held job-log lines every kHeldOutputDelay.
+//
+// Job-log lines (the adapter's on_output) are held by the FrameWriter and go
+// out ahead of the next frame of any kind, so a burst of lines is one write
+// and every frame keeps its order.
 //
 // Reuse between jobs: `reset` (and a load that follows a loaded job without
 // one) clears the circuit and every plot; the first load frame's init
@@ -65,6 +70,10 @@ inline constexpr int kExitStartup = 4;
 inline constexpr int kExitProtocol = 5;
 /// The shortest time between two forwarded data points (100 per second).
 inline constexpr std::chrono::milliseconds kDataInterval{10};
+/// The longest a job-log line waits in FrameWriter's held frames before the
+/// heartbeat thread writes it (sim-bench sweep: ngspice prints ~500 lines
+/// at each transient's start, which went out as one write each).
+inline constexpr std::chrono::milliseconds kHeldOutputDelay{50};
 
 class Server {
  public:
