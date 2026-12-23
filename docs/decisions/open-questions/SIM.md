@@ -396,6 +396,19 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Spec effect: `simulation-engine-embedding` "Crash containment on desktop" (the paragraph on reuse between jobs and the scenario "Worker replaced after its job limit").
 - Resolution: platform — option (1): `sim::kJobsPerEngine` (25, `JobManagerOptions::jobs_per_engine`; 0 keeps a worker until it faults): after its 25th job a worker is ended and the slot's next job, or a pre-started worker, starts a new one; results do not depend on it (every job already loads its deck into a cleared engine with the per-load initialisation). Both compat modes (the worker has no compat branch).
 
+### Q-SIM-38: ngspice's timed reference-value text in the worker
+- Kind: platform
+- Status: approved 2026-12-23 (user's standing rule of 2026-12-02: follow the recommendation) (raised 2026-12-23 by the `sim-bench` inverter work after Performance run 51229865061 measured the inverter at 11.5 %)
+- ngspice behavior: unless the variable `norefvalue` is set, `OUTpData` (`src/frontend/outitf.c`) calls `clock()` at every stored point and, every 0.25 s of CPU time, prints ` Reference value : <v>` followed by a carriage return; `set norefvalue` sets `ft_norefprint`, which skips both.
+- Evidence: Q-SIM-28; Q-SIM-32; probe workflow on a scratch branch (2026-12-23, `sim-bench`'s inverter, op script minus base script as in `sim-bench`): on an AMD EPYC 7763 runner the job took 76.4 ms against `ngspice -b -r` 72.3 ms, of which the analysis (ngspice's background thread) 71.3 ms against the executable's `Total analysis time` of 67.2 ms, and every other phase (load 0.5 ms, result transfer 1.8 ms, `result.raw` and the job files 2.5 ms, teardown 1.1 ms) was no larger than the executable's own start-up, raw-file writing and exit; `strace -f` showed 20 033 `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)` system calls in the worker's analysis thread (glibc's `clock()`, called by `frontend/outitf.c` at every stored point to decide whether the timed `Reference value` text is due) and the same number in the executable; a loop of 20 000 `clock()` calls takes 11.1-11.5 ms on an AMD EPYC 9V74 runner (whatever the number of threads in the process) and ~5 ms on the M3 Pro (`getrusage`); `openspec/changes/m9-lvs-simulation/tasks.md` 19.2.
+- Options:
+  - (1) add `set norefvalue` to the adapter's fixed initialisation;
+  - (2) keep ngspice's default;
+  - (3) patch the pinned ngspice to read the clock less often (the reference executable is built from the same sources).
+- Recommendation: (1). The text carries no information Hefesto uses (progress comes from the status callback), it lands inside the next job-log line, and the golden reference runs already set `norefvalue`.
+- Spec effect: `simulation-engine-embedding` "Deterministic engine initialisation" (command 4 and the scenario "No timed reference-value text").
+- Resolution: platform — option (1): `set norefvalue` after `set filetype=binary` in `api_create` (`src/simd/adapter/ngspice_adapter.cpp`). Both compat modes (the worker has no compat branch).
+
 ### R10-BETA-1: the reference netlist of the Beta `lvs` step
 - Status: approved 2026-12-05 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and test in `docs/decisions/m9-decision-table.md` "Round 10".
 - Resolution: (A): `e2e.beta.<pdk>.lvs` compares the extracted `beta_inv` against the LVS-mode netlist of `beta_inv.sch` (`schematic netlist -lvs -topsubckt`), not the simulation netlist `beta_inv.spice` (whose sg13 devices carry `mm_ok=1`); both modes.

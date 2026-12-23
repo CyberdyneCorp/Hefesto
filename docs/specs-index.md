@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2055 requirements, 4465 scenarios, 1548 open questions.
+**Totals:** 163 capabilities, 2055 requirements, 4466 scenarios, 1549 open questions.
 
 ## Hefesto product (native)
 
@@ -175,14 +175,14 @@ Open questions: [37](decisions/open-questions/LVS.md) · Golden cases: [CASES.md
 
 ## Embedded simulation (ngspice) (SIM)
 
-Open questions: [34](decisions/open-questions/SIM.md) · Golden cases: [CASES.md](../tests/golden/SIM/CASES.md)
+Open questions: [35](decisions/open-questions/SIM.md) · Golden cases: [CASES.md](../tests/golden/SIM/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`simulation-analyses-and-results`](../openspec/specs/simulation-analyses-and-results/spec.md) | 13 | 29 | Defines which analyses Hefesto runs through the embedded ngspice engine (capability `simulation-engine-embedding`), and the job lifecycle around them: states, progress reporting, c… |
 | [`simulation-command`](../openspec/specs/simulation-command/spec.md) | 8 | 15 | Defines the `sim` command: the command-API surface (capability `hefesto-architecture`, Requirement "Single command API") through which the GUI, touch gestures, scripts and the head… |
 | [`simulation-corners`](../openspec/specs/simulation-corners/spec.md) | 9 | 11 | Defines corner analysis in Hefesto (decision P-19): - the corner definitions and corner sets held by each PDK's simulation model descriptor in the PDK store - the bundled corner ta… |
-| [`simulation-engine-embedding`](../openspec/specs/simulation-engine-embedding/spec.md) | 17 | 51 | Defines how Hefesto embeds the ngspice circuit simulator as a library so that SPICE simulation works on Linux, macOS and iPadOS (decision P-7). It covers how ngspice is built and l… |
+| [`simulation-engine-embedding`](../openspec/specs/simulation-engine-embedding/spec.md) | 17 | 52 | Defines how Hefesto embeds the ngspice circuit simulator as a library so that SPICE simulation works on Linux, macOS and iPadOS (decision P-7). It covers how ngspice is built and l… |
 | [`simulation-measurements-and-statistics`](../openspec/specs/simulation-measurements-and-statistics/spec.md) | 13 | 24 | Defines how Hefesto turns simulation results into numbers and verdicts, and how it summarises many runs (decision P-19): - named measurements on stored vectors, extending the wavef… |
 | [`simulation-monte-carlo`](../openspec/specs/simulation-monte-carlo/spec.md) | 12 | 21 | Defines Monte Carlo analysis in Hefesto (decision P-19): - the Monte Carlo modes (process, mismatch, both) and how each maps onto a PDK's own statistical model sections and switche… |
 | [`simulation-netlist-preparation`](../openspec/specs/simulation-netlist-preparation/spec.md) | 16 | 52 | Defines how Hefesto builds the SPICE deck that the embedded ngspice engine runs (capability `simulation-engine-embedding`). The deck is built from: - a circuit under test (DUT): ex… |

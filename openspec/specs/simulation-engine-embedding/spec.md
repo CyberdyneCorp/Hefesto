@@ -114,12 +114,15 @@ Before calling `ngSpice_Init`, the adapter SHALL call `ngSpice_nospinit` and `ng
 1. `set noaskquit`
 2. `set nomoremode`
 3. `set filetype=binary`
+4. `set norefvalue`
+
+`set norefvalue` (Q-SIM-38) turns off ngspice's timed `Reference value` progress text: without it ngspice reads the process CPU clock at every stored point of an analysis to decide whether the text is due, and prints it, with a carriage return and no newline, into the job log. Hefesto reports progress from the status callback (Requirement "Progress reporting" of capability `simulation-analyses-and-results`), so a job log SHALL NOT contain that text.
 
 Before each deck is loaded, it SHALL send the per-PDK initialisation commands of capability `simulation-netlist-preparation` (Requirement "PDK initialisation commands"), followed by `setseed <s>`, where `s` is 1 for ordinary jobs and the sample seed `s_i` for Monte Carlo samples (capability `simulation-monte-carlo`, Requirement "Sample seeds"). `setseed <n>` reseeds ngspice's generator immediately, including the pool used by `trnoise` and `trrandom` sources (stock ngspice-47's `setseed` reseeds only the main generator, and its `trnoise` pool is seeded from the process id at initialisation; Hefesto's patch 0004 makes `setseed` refill the pool and removes the process-id seed. Finding F2, carried by patch 0004, approved by the user 2026-11-25; see `docs/decisions/m9-decision-table.md` "Trace re-check against ngspice-47"); `set rndseed=<n>` only sets a variable and SHALL NOT be relied on, because the shared-library initialisation seeds the generator from the process id. Simulation results SHALL NOT depend on environment variables, the current directory, the user's home directory or the process id, on any platform.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/sharedspice.c:803-830, src/sharedspice.c:856-1091, src/sharedspice.c:930-935, src/sharedspice.c:1079-1081, src/maths/misc/randnumb.c:71-92, src/maths/misc/randnumb.c:286-322, src/frontend/trannoise/wallace.c:76) (See Q-SIMADV-7.)
+(Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/sharedspice.c:803-830, src/sharedspice.c:856-1091, src/sharedspice.c:930-935, src/sharedspice.c:1079-1081, src/maths/misc/randnumb.c:71-92, src/maths/misc/randnumb.c:286-322, src/frontend/trannoise/wallace.c:76, src/frontend/outitf.c:685-712, src/frontend/outitf.c:797-812) (See Q-SIMADV-7, Q-SIM-38.)
 
 #### Scenario: Stray .spiceinit ignored
 - **GIVEN** a `.spiceinit` file in the user's home directory containing `set ngbehavior=ps`
@@ -130,6 +133,11 @@ Compatibility: native
 - **GIVEN** a deck with a `trnoise` source and a top-level `.param p = 'agauss(1, 0.1, 1)'`, and no seed setting
 - **WHEN** it is simulated twice in fresh engine instances (different process ids) on the same machine
 - **THEN** `setseed 1` SHALL have been sent before each load, and both runs SHALL produce bit-identical vectors and the same value of `p`
+
+#### Scenario: No timed reference-value text
+- **GIVEN** a transient that runs for longer than 0.25 s of CPU time
+- **WHEN** it is run in a fresh engine instance
+- **THEN** `set norefvalue` SHALL have been sent at initialisation and no line of the job log SHALL contain `Reference value`
 
 #### Scenario: Reused engine repeats trnoise
 - **GIVEN** a deck with a `trnoise` source and no seed setting
