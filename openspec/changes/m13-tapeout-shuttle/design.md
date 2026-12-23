@@ -234,15 +234,17 @@ Comparator `package_tree` (new): compares a package's sorted file list and per-f
 
 | Workload | Target |
 |---|---|
-| Tiny Tapeout sky130A 1x1 digital tile (≈ 20 000 shapes), `shuttle export` with the stub sign-off port | ≤ 1.0 s wall on the M3 Pro; callgrind instructions ≤ 1.10 × (GDS write + LEF write of the same top) |
-| ChipFoundry wrapper with 500 000 rectangles | ≤ 1.10 × the sum of its GDS, LEF and DEF writes (callgrind); peak RSS ≤ 1.2 × that of the GDS, LEF and DEF writes in one session (Q-TAPEOUT-338; was: the GDS write alone) |
-| Manifest hashing of a 200 MB package | ≥ 300 MB/s on the M3 Pro |
+| Tiny Tapeout sky130A 1x1 digital tile (≈ 20 000 shapes), `shuttle export` with the stub sign-off port | ≤ 1.0 s wall on the M3 Pro; callgrind instructions, the manifest hash left out (Q-TAPEOUT-340), ≤ 1.10 × (GDS write + LEF write of the same top) |
+| ChipFoundry wrapper with 500 000 rectangles | ≤ 1.10 × the sum of its GDS, LEF and DEF writes (callgrind, the manifest hash left out); peak RSS ≤ 1.2 × that of the GDS, LEF and DEF writes in one session (Q-TAPEOUT-338; was: the GDS write alone) |
+| Manifest hashing of a 200 MB package | ≥ 300 MB/s on the M3 Pro; ≥ 250 MB/s on the CI runner (gated, Q-TAPEOUT-340) |
 | `.zip` of a 200 MB package | ≥ 50 MB/s on the M3 Pro |
 | `shuttle validate` of the Tiny Tapeout package | ≤ 200 ms |
 | Loading every built-in profile | ≤ 20 ms |
 | Wizard step change (view model) | ≤ 100 ms |
 
 Gates follow M7's rule: the recorded baseline + 2 % once recorded; the ratios above until then. The M1 Mac and iPad numbers are recorded, not gated.
+
+**Manifest hash (Q-TAPEOUT-340, approved 2026-12-23 by the user, Option 1 of the D15 gate decision).** Callgrind's CPU model has no SHA extensions, so the manifest hash costs a fixed ~34 instructions per byte there (the AVX + BMI2 form): at least 52 M on the tile against the 51 M that 1.10 × leaves over its views. The export ratios therefore leave the hash out (`--toggle-collect` on the shuttle writer's `sha256_hex`, kept out of line), and hashing has its own gate: the "Manifest hashing" workload's wall-time throughput, ≥ 300 MB/s on the M3 Pro and ≥ 250 MB/s on the CI runner, about half the slowest of six runner runs of the current hash code (510..903 MB/s, perf runs 50947956011 to 51245679214). The 1.10 × ratios, the workloads and the baselines are unchanged.
 
 ### D16. Exit table
 
@@ -322,4 +324,4 @@ All approved 2026-12-02 under the user's standing rule of 2026-12-02 (follow the
 - PERF (task 12.1): `bench/shuttle/shuttle_bench.py` and `shuttle_gate.py` (D15 workloads; instruction ratios on the runner, M3 Pro wall-time targets reported elsewhere), the `shuttle-bench` job appended to `perf.yml`, the ADDED requirement "Shuttle export throughput" of `hefesto-performance`. Continued 2026-12-18: the bench loads `sky130A.tech` by name beside its part files (an absolute path lost the includes, and every workload had measured nothing) and fails a script that writes no output; callgrind leaves out the sign-off checklist run (the stub sign-off port of D15, Q-TAPEOUT-339); the export hashes the layout once, reads package files in one read and scans the GDS in 1 MiB blocks. Run 50285976396: tile 1.41 ×, wrapper 1.18 × the views (gates fail), wrapper peak RSS 1.01 ×, hash 338 MB/s and zip 311 MB/s on the runner; the remaining excess is mostly `pdk::Sha256` (about 70 instructions per byte), an open item for the `pdk` area. No baseline recorded.
 - INTEGRATION (task 11.3, Q-TAPEOUT-335): `.github/workflows/shuttle-drift.yml` and `tools/golden/shuttle_drift.py`.
 - PROFILE (task 11.2, Q-TAPEOUT-336): the PDK catalog has no `programs` index on main; `CatalogProfileSource` is a later item.
-- Decisions raised: Q-TAPEOUT-330 to -339, approved 2026-12-17 under the standing rule.
+- Decisions raised: Q-TAPEOUT-330 to -339, approved 2026-12-17 under the standing rule; Q-TAPEOUT-340 (the manifest hash out of the export ratios, hashing gated by its throughput; D15), approved 2026-12-23 by the user (Option 1 of the D15 gate decision).

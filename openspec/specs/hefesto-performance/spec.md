@@ -163,12 +163,12 @@ Compatibility: native
 
 ### Requirement: Shuttle export throughput
 Shuttle export (capability `tapeout-shuttle-packages`) SHALL meet these gates, tracked in CI (`perf.yml` job `shuttle-bench`, `bench/shuttle/`), each workload measured by subtraction (the script with the operation minus the same script without it):
-- **Tiny Tapeout tile.** `shuttle export tinytapeout-sky130A` of a 1x1 tile of about 20 000 rectangles, with the stub sign-off port (the sign-off checklist run that the build's default sign-off port starts is not counted; the manifest hash and the validation scan are, Q-TAPEOUT-339), SHALL take at most 1.10 × the callgrind instructions of `gds write` plus `lef write` of the same top on the Linux x86_64 runner, and at most 1.0 s on the Apple M3 Pro.
-- **ChipFoundry wrapper.** `shuttle export chipfoundry-caravel` of a `user_project_wrapper` holding 500 000 rectangles SHALL take at most 1.10 × the callgrind instructions of its `gds write`, `lef write` and `def write`, and its peak resident set SHALL be at most 1.2 × that of the same three writes in one session (the LEF and DEF writes of a flat top dominate; `gds write` alone is reported).
-- **Manifest and archive.** Copying and hashing a 200 MB package file into `MANIFEST.sha256` SHALL run at 300 MB/s or more, and writing it into the `.zip` archive at 50 MB/s or more, on the M3 Pro.
+- **Tiny Tapeout tile.** `shuttle export tinytapeout-sky130A` of a 1x1 tile of about 20 000 rectangles, with the stub sign-off port (the sign-off checklist run that the build's default sign-off port starts is not counted, Q-TAPEOUT-339) and without the manifest hash (gated by its own throughput below, Q-TAPEOUT-340; the validation scan is counted), SHALL take at most 1.10 × the callgrind instructions of `gds write` plus `lef write` of the same top on the Linux x86_64 runner, and at most 1.0 s on the Apple M3 Pro.
+- **ChipFoundry wrapper.** `shuttle export chipfoundry-caravel` of a `user_project_wrapper` holding 500 000 rectangles SHALL take at most 1.10 × the callgrind instructions of its `gds write`, `lef write` and `def write` (the manifest hash left out, as for the tile), and its peak resident set SHALL be at most 1.2 × that of the same three writes in one session (the LEF and DEF writes of a flat top dominate; `gds write` alone is reported).
+- **Manifest and archive.** Copying and hashing a 200 MB package file into `MANIFEST.sha256` SHALL run at 300 MB/s or more on the M3 Pro and at 250 MB/s or more on the Linux x86_64 runner (Q-TAPEOUT-340), and writing it into the `.zip` archive at 50 MB/s or more on the M3 Pro.
 - **Validation and profiles.** `shuttle validate` of the Tiny Tapeout package SHALL take at most 200 ms, loading every built-in profile at most 20 ms, and a wizard step change (view model) at most 100 ms, on the M3 Pro.
 
-Once a workload's instruction count is recorded as its baseline, it SHALL take at most that baseline + 2 %. The wall-time and throughput targets are the M3 Pro's; the numbers of the CI runner, the Apple M1 Mac and an iPad are recorded, not gated.
+Once a workload's instruction count is recorded as its baseline, it SHALL take at most that baseline + 2 %. The wall-time and throughput targets are the M3 Pro's; the numbers of the CI runner (except its manifest hashing floor), the Apple M1 Mac and an iPad are recorded, not gated.
 
 Compatibility: native
 
@@ -179,10 +179,15 @@ Compatibility: native
 - **WHEN** `shuttle export` runs under callgrind on the x86_64 runner, and the same top's `gds write` and `lef write` run in a second script
 - **THEN** the export's instruction count SHALL be at most 1.10 × that of the two writes
 
-#### Scenario: Sign-off checklist run left out of the export count
+#### Scenario: Sign-off checklist run and manifest hash left out of the export count
 - **GIVEN** the build's default sign-off port, which runs the sign-off checklist on the written package GDS
 - **WHEN** the tile or wrapper export runs under callgrind
-- **THEN** the instructions of the checklist run SHALL not be counted (the stub sign-off port of the target), the manifest hash and the validation scan SHALL be counted, and a workload whose export or views count is zero SHALL fail the gate (Q-TAPEOUT-339)
+- **THEN** the instructions of the checklist run SHALL not be counted (the stub sign-off port of the target, Q-TAPEOUT-339), nor those of the manifest hash (Q-TAPEOUT-340); the validation scan SHALL be counted, and a workload whose export or views count is zero SHALL fail the gate
+
+#### Scenario: Manifest hashing on the runner
+- **GIVEN** the 200 MB package file copied and hashed into `MANIFEST.sha256` on the Linux x86_64 runner
+- **WHEN** its throughput (the export with the file minus the export without it) is below 250 MB/s
+- **THEN** the gate SHALL fail (Q-TAPEOUT-340)
 
 #### Scenario: Wrapper export memory
 - **WHEN** the ChipFoundry wrapper workload is exported, and the same top is written with `gds write`, `lef write` and `def write` in a second script
