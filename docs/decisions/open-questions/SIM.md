@@ -383,7 +383,7 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 - Spec effect: `simulation-engine-embedding` "Crash containment on desktop" (the paragraph on result vectors while a transient runs and the scenario "Result vectors sent while a transient runs"); `simulation-analyses-and-results` "Final vector retrieval".
 - Resolution: platform — option (1): ABI 3 (`hefesto_engine_vector::plot`, `hefesto_engine_api::stored_vectors`), protocol 2 (later chunks continue a vector by name; event `vectors_reset`); the stored result is unchanged bit for bit. Both compat modes.
 
-### Q-SIM-34: Worker reuse over long run sets
+### Q-SIM-37: Worker reuse over long run sets
 - Kind: platform
 - Status: approved 2026-12-23 (user's standing rule of 2026-12-02: follow the recommendation) (raised 2026-12-23 by the `sim-bench` sweep work after Performance run 51229865061 measured the 1 000-point sweep at 10.4-12.2 %)
 - ngspice behavior: n/a (ngspice runs unchanged; its own sweep keeps one circuit and alters it, Hefesto loads a new deck per point).
