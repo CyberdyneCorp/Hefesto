@@ -29,8 +29,8 @@ bool read_exact(int fd, std::byte* data, std::size_t size) {
   return true;
 }
 
-// A frame's body parts and its length prefix.
-constexpr std::size_t kMaxIovecs = FrameWriter::kMaxParts + 1;
+// The held frames, a frame's length prefix and its body parts.
+constexpr std::size_t kMaxIovecs = FrameWriter::kMaxParts + 2;
 
 // Writes every piece in order with writev (at most kMaxIovecs), continuing
 // after a short write.
@@ -103,17 +103,53 @@ bool FrameWriter::write_parts(std::span<const std::span<const std::byte>> parts)
     return false;
   }
   const Prefix prefix = length_prefix(body_size(parts));
-  std::array<std::span<const std::byte>, kMaxIovecs> all{};
+  std::array<std::span<const std::byte>, kMaxIovecs - 1> all{};
   all[0] = prefix;
   std::copy(parts.begin(), parts.end(), all.begin() + 1);
   std::lock_guard lock{mutex_};
-  return write_all_v(fd_, std::span{all}.first(parts.size() + 1));
+  return write_locked(std::span{all}.first(parts.size() + 1));
 }
 
 bool FrameWriter::write_framed(std::span<const std::byte> frames) {
   const std::array<std::span<const std::byte>, 1> all{frames};
   std::lock_guard lock{mutex_};
-  return write_all_v(fd_, all);
+  return write_locked(all);
+}
+
+bool FrameWriter::write_locked(std::span<const std::span<const std::byte>> pieces) {
+  std::array<std::span<const std::byte>, kMaxIovecs> all{};
+  std::size_t count = 0;
+  if (!held_.empty()) {
+    all[count++] = held_;
+  }
+  for (const auto& piece : pieces.first(std::min(pieces.size(), all.size() - count))) {
+    all[count++] = piece;
+  }
+  const bool ok = write_all_v(fd_, std::span{all}.first(count));
+  held_.clear();  // written, or the core has gone
+  return ok;
+}
+
+bool FrameWriter::hold(const sim::frames::Message& message) {
+  return hold(sim::frames::encode(message));
+}
+
+bool FrameWriter::hold(std::span<const std::byte> body) {
+  const Prefix prefix = length_prefix(body.size());
+  std::lock_guard lock{mutex_};
+  held_.insert(held_.end(), prefix.begin(), prefix.end());
+  held_.insert(held_.end(), body.begin(), body.end());
+  return held_.size() < kHeldBytes || write_locked({});
+}
+
+bool FrameWriter::flush() {
+  std::lock_guard lock{mutex_};
+  return held_.empty() || write_locked({});
+}
+
+std::size_t FrameWriter::held() const {
+  std::lock_guard lock{mutex_};
+  return held_.size();
 }
 
 FrameBatch::FrameBatch(FrameWriter& out, std::size_t capacity) : out_(out), capacity_(capacity) {}

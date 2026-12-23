@@ -114,8 +114,10 @@ Server::~Server() {
 
 void Server::on_output(void* user, const char* text, std::size_t size, int is_error) {
   auto* server = static_cast<Server*>(user);
-  server->out_.write(frames::Output{is_error != 0 ? frames::Stream::error : frames::Stream::output,
-                                    std::string{text != nullptr ? std::string_view{text, size} : std::string_view{}}});
+  // Held, not written (sim-bench sweep): the next frame of any kind, or the
+  // heartbeat thread within kHeldOutputDelay, takes it along.
+  server->out_.hold(frames::Output{is_error != 0 ? frames::Stream::error : frames::Stream::output,
+                                   std::string{text != nullptr ? std::string_view{text, size} : std::string_view{}}});
 }
 
 void Server::on_progress(void* user, const char* status, std::size_t size, double point) {
@@ -194,12 +196,22 @@ void Server::engine_loop() {
   }
 }
 
+// A beat every heartbeat_; in between, every kHeldOutputDelay, the job-log
+// lines held since the last frame are written.
 void Server::heartbeat_loop() {
+  using Clock = std::chrono::steady_clock;
   std::uint64_t sequence = 0;
+  Clock::time_point next_beat = Clock::now() + heartbeat_;
+  const std::chrono::milliseconds tick = std::min(heartbeat_, kHeldOutputDelay);
   std::unique_lock lock{mutex_};
-  while (!wake_.wait_for(lock, heartbeat_, [this] { return stopping_; })) {
+  while (!wake_.wait_for(lock, tick, [this] { return stopping_; })) {
     lock.unlock();
-    out_.write(frames::Beat{++sequence});
+    if (Clock::now() >= next_beat) {
+      out_.write(frames::Beat{++sequence});
+      next_beat = Clock::now() + heartbeat_;
+    } else {
+      (void)out_.flush();
+    }
     lock.lock();
   }
 }
@@ -239,6 +251,7 @@ int Server::run(int in_fd, const std::vector<std::string>& notes) {
   wake_.notify_all();
   engine_thread.join();
   heartbeat_thread.join();
+  (void)out_.flush();
   return status;
 }
 
