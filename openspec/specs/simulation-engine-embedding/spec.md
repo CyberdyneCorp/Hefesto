@@ -114,12 +114,15 @@ Before calling `ngSpice_Init`, the adapter SHALL call `ngSpice_nospinit` and `ng
 1. `set noaskquit`
 2. `set nomoremode`
 3. `set filetype=binary`
+4. `set norefvalue`
+
+`set norefvalue` (Q-SIM-38) turns off ngspice's timed `Reference value` progress text: without it ngspice reads the process CPU clock at every stored point of an analysis to decide whether the text is due, and prints it, with a carriage return and no newline, into the job log. Hefesto reports progress from the status callback (Requirement "Progress reporting" of capability `simulation-analyses-and-results`), so a job log SHALL NOT contain that text.
 
 Before each deck is loaded, it SHALL send the per-PDK initialisation commands of capability `simulation-netlist-preparation` (Requirement "PDK initialisation commands"), followed by `setseed <s>`, where `s` is 1 for ordinary jobs and the sample seed `s_i` for Monte Carlo samples (capability `simulation-monte-carlo`, Requirement "Sample seeds"). `setseed <n>` reseeds ngspice's generator immediately, including the pool used by `trnoise` and `trrandom` sources (stock ngspice-47's `setseed` reseeds only the main generator, and its `trnoise` pool is seeded from the process id at initialisation; Hefesto's patch 0004 makes `setseed` refill the pool and removes the process-id seed. Finding F2, carried by patch 0004, approved by the user 2026-11-25; see `docs/decisions/m9-decision-table.md` "Trace re-check against ngspice-47"); `set rndseed=<n>` only sets a variable and SHALL NOT be relied on, because the shared-library initialisation seeds the generator from the process id. Simulation results SHALL NOT depend on environment variables, the current directory, the user's home directory or the process id, on any platform.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/sharedspice.c:803-830, src/sharedspice.c:856-1091, src/sharedspice.c:930-935, src/sharedspice.c:1079-1081, src/maths/misc/randnumb.c:71-92, src/maths/misc/randnumb.c:286-322, src/frontend/trannoise/wallace.c:76) (See Q-SIMADV-7.)
+(Hefesto decision: docs/decisions/product.md#P-7) (ngspice ref: src/sharedspice.c:803-830, src/sharedspice.c:856-1091, src/sharedspice.c:930-935, src/sharedspice.c:1079-1081, src/maths/misc/randnumb.c:71-92, src/maths/misc/randnumb.c:286-322, src/frontend/trannoise/wallace.c:76, src/frontend/outitf.c:685-712, src/frontend/outitf.c:797-812) (See Q-SIMADV-7, Q-SIM-38.)
 
 #### Scenario: Stray .spiceinit ignored
 - **GIVEN** a `.spiceinit` file in the user's home directory containing `set ngbehavior=ps`
@@ -130,6 +133,11 @@ Compatibility: native
 - **GIVEN** a deck with a `trnoise` source and a top-level `.param p = 'agauss(1, 0.1, 1)'`, and no seed setting
 - **WHEN** it is simulated twice in fresh engine instances (different process ids) on the same machine
 - **THEN** `setseed 1` SHALL have been sent before each load, and both runs SHALL produce bit-identical vectors and the same value of `p`
+
+#### Scenario: No timed reference-value text
+- **GIVEN** a transient that runs for longer than 0.25 s of CPU time
+- **WHEN** it is run in a fresh engine instance
+- **THEN** `set norefvalue` SHALL have been sent at initialisation and no line of the job log SHALL contain `Reference value`
 
 #### Scenario: Reused engine repeats trnoise
 - **GIVEN** a deck with a `trnoise` source and no seed setting
@@ -257,7 +265,7 @@ Any fault SHALL make the running job `failed` with the diagnostic `simulation en
 
 The worker SHALL NOT be reused after a fault. The editor process and the open layouts SHALL NOT be affected.
 
-Between jobs, a worker SHALL be reused: after a job's results are copied out it SHALL clear the circuit as Requirement "Single engine instance per address space" requires, and before the next load it SHALL repeat the per-load steps of Requirement "Deterministic engine initialisation". `ngSpice_Reset` SHALL NOT be used on desktop.
+Between jobs, a worker SHALL be reused: after a job's results are copied out it SHALL clear the circuit as Requirement "Single engine instance per address space" requires, and before the next load it SHALL repeat the per-load steps of Requirement "Deterministic engine initialisation". `ngSpice_Reset` SHALL NOT be used on desktop. A healthy worker SHALL be reused for at most 25 jobs (Q-SIM-37): after its 25th job the core SHALL end it, and the slot's next job SHALL run in a new worker, started by that job or pre-started as the paragraph on workers started before the first job says.
 
 While a transient analysis runs, the worker SHALL send the result vectors' points that the engine has stored completely so far, at each of the analysis' progress reports, and after the run only the points not sent yet (Q-SIM-33). The points sent while the run lasts SHALL be read only up to the count the engine reported on its own thread at that progress report, with vector reallocation locked; every vector SHALL arrive whole and in order, so the stored result is bit for bit the one a send after the run gives. When the plot the run ends with is not the one whose points were sent, the worker SHALL void them (a `vectors_reset` event) and send the final plot whole. The core SHALL count a vector's growth against the result budget as its chunks arrive.
 
@@ -267,7 +275,12 @@ In-process execution on desktop SHALL exist only in developer builds, for debugg
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, Q-SIM-33, D-25.)
+(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, Q-SIM-33, Q-SIM-37, D-25.)
+
+#### Scenario: Worker replaced after its job limit
+- **GIVEN** a run set of 60 points on one worker
+- **WHEN** it runs
+- **THEN** points 1-25, 26-50 and 51-60 SHALL each run in their own worker, and every point's result SHALL be the one a fresh worker gives
 
 #### Scenario: ngspice segmentation fault
 - **GIVEN** a deck that makes ngspice crash in the worker

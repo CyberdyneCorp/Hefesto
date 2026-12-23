@@ -1273,6 +1273,51 @@ TEST_CASE("A job submitted while its worker is still starting waits for that sta
   CHECK(started(host) == 1);  // no second engine was started for the job
 }
 
+TEST_CASE("A worker is replaced after jobs_per_engine jobs",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManagerOptions o = options(host);
+  o.jobs_per_engine = 2;
+  sim::JobManager jobs(std::move(o));
+  std::vector<sim::JobId> ids;
+  for (int i = 0; i < 5; ++i) {
+    ids.push_back(submit(jobs, "* ok"));
+    settle(jobs);
+  }
+  for (const sim::JobId& id : ids) {
+    CHECK(jobs.state(id) == sim::JobState::completed);
+  }
+  CHECK(started(host) == 3);  // jobs 1-2, 3-4 and 5
+  CHECK(alive(host) == 1);    // the retired engines ended
+  const std::lock_guard lock{host.mutex};
+  CHECK(host.loads == std::vector<std::uint64_t>{1, 1, 2, 2, 3});
+}
+
+TEST_CASE("A retired worker is replaced by a pre-started one; 0 keeps the worker",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host;
+  sim::JobManagerOptions o = options(host);
+  o.jobs_per_engine = 1;
+  sim::JobManager jobs(std::move(o));
+  jobs.prestart();
+  settle_warm(jobs);
+  const sim::JobId first = submit(jobs, "* ok");
+  settle_warm(jobs);
+  CHECK(jobs.state(first) == sim::JobState::completed);
+  CHECK(started(host) == 2);  // the next worker started before any job asked for it
+  CHECK(jobs.loading() == 0);
+
+  FakeHost kept_host;
+  sim::JobManagerOptions k = options(kept_host);
+  k.jobs_per_engine = 0;
+  sim::JobManager kept(std::move(k));
+  for (int i = 0; i < 3; ++i) {
+    (void)submit(kept, "* ok");
+    settle(kept);
+  }
+  CHECK(started(kept_host) == 1);
+}
+
 TEST_CASE("A pre-started worker that crashes or is killed while idle is replaced",
           "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
   FakeHost host;

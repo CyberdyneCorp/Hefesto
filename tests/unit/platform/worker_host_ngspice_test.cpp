@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <cmath>
 #include <filesystem>
@@ -398,6 +399,26 @@ TEST_CASE("Stray .spiceinit ignored: the worker reads no .spiceinit from its dir
   const auto engine = start(host, real(job), recorder);
   hefesto::test::run_job(*engine, recorder, rc_deck(1000));
   CHECK_FALSE(recorder.said("spiceinit-was-read"));
+}
+
+// Q-SIM-38 regression (sim-bench inverter overhead): `set norefvalue` is part
+// of the fixed initialisation. Without it ngspice reads the process CPU clock
+// at every stored point and, once 0.25 s of CPU time has passed, prints its
+// timed "Reference value" progress text into the job log. A transient that
+// runs well past 0.25 s prints none.
+TEST_CASE("Deterministic engine initialisation: no timed reference-value text in a long transient",
+          "[cap:simulation-engine-embedding][req:Deterministic engine initialisation]") {
+  const TempDir job{"ng-norefvalue"};
+  hefesto::cli::PosixWorkerHost host;
+  Recorder recorder;
+  const auto engine = start(host, real(job), recorder);
+  const auto started = std::chrono::steady_clock::now();
+  const std::vector<sim::Vector> vectors = hefesto::test::run_job(*engine, recorder, long_rc_deck());
+  REQUIRE_FALSE(vectors.empty());
+  CHECK(std::chrono::steady_clock::now() - started > 500ms);  // long enough for the text to be due
+  const std::vector<std::string> output = recorder.output();
+  CHECK(std::none_of(output.begin(), output.end(),
+                     [](const std::string& line) { return line.find("Reference value") != std::string::npos; }));
 }
 
 TEST_CASE("Reproducible random sources: two fresh workers give bit-identical vectors",

@@ -169,6 +169,31 @@ TEST_CASE("a plain scalar in a flow mapping ends before trailing tabs", EDITOR) 
   CHECK(doc.source(*doc.get({"a"})) == "b");
 }
 
+TEST_CASE("a carriage return inside a YAML line opens the file read-only", EDITOR) {
+  // fuzz_flow_config (seed regression-yaml-cr-flow-comment.raw): in `\r{a: b\t,#c` the comment scan skipped
+  // the leading CR as a blank and took `{` as a flow mapping, so `,#` opened a comment, while the key reader
+  // took `\r{a` as a plain key with the value `b\t,`. Setting that value to a plain string moved the `#`
+  // after a non-blank, and the comment became part of the value. YAML takes a lone CR as a line break.
+  for (const std::string_view text : {std::string_view{"\r{a: b\t,#c\n"}, std::string_view{"A: 1\rB: 2\n"},
+                                      std::string_view{"A: x\r#c\n"}, std::string_view{"# c\rA: 1\n"}}) {
+    INFO(text);
+    const auto doc = parsed(text, cfg::ConfigFormat::yaml);
+    REQUIRE(doc.read_only());
+    CHECK(doc.read_only_reason()->code == "DIGITAL-CONFIG-028");
+    CHECK(doc.read_only_reason()->text.find("a carriage return inside a line") != std::string::npos);
+    CHECK(doc.to_text() == text);
+  }
+  // CRLF line ends, and a CR as the last byte, stay editable.
+  for (const std::string_view text : {std::string_view{"A: 1\r\nB: x # c\r\n"}, std::string_view{"A: 1\r"}}) {
+    INFO(text);
+    auto doc = parsed(text, cfg::ConfigFormat::yaml);
+    REQUIRE_FALSE(doc.read_only());
+    CHECK(doc.get({"A"})->text == "1");
+    REQUIRE(doc.set({"A"}, cfg::ConfigNode::string("dir::src/a b,[c].v")).ok());
+    CHECK(doc.get({"A"})->text == "dir::src/a b,[c].v");
+  }
+}
+
 TEST_CASE("YAML constructs outside the subset open read-only with DIGITAL-CONFIG-028", EDITOR) {
   const std::pair<std::string_view, std::string_view> cases[] = {
       {"A: 1\nB: &x 2\n", "line 2: an anchor"},
