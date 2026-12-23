@@ -114,6 +114,11 @@ TEST_CASE("A crafted views.json is refused whole", PERSIST_REQ) {
   CHECK(refused("{\"traces\": [{\"job\": \"j1\", \"plot\": \"tran1\", \"vector\": \"x\", \"panel\": 1}]}"));
   CHECK(refused("{\"cursors\": {\"a\": \"left\"}}"));
   CHECK(refused("{\"axes\": {\"range\": [0]}}"));
+  // Review fix: an axis scale of another type threw nlohmann's type_error
+  // out of parse_view_state (the app aborted on selecting the testbench).
+  CHECK(refused("{\"axes\": {\"x\": 1}}"));
+  CHECK(refused("{\"axes\": {\"y\": []}}"));
+  CHECK(refused("{\"axes\": {\"x\": null}}"));
   std::string many = "{\"traces\": [";
   for (std::size_t i = 0; i <= kMaxViewTraces; ++i) {
     many += std::string{i == 0 ? "" : ","} + "{\"job\":\"j\",\"plot\":\"tran1\",\"vector\":\"v\"}";

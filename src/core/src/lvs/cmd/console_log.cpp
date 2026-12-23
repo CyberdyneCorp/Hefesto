@@ -142,7 +142,9 @@ class LogCommand {
     }
     if (log_.open) {
       log_.open = false;
-      print(env_, "Closed old log file \"" + log_.file + "\".");
+      if (env_.netgen_compat) {  // review fix (R11-LVS-2): OFF prints nothing, as for start and end
+        print(env_, "Closed old log file \"" + log_.file + "\".");
+      }
     }
     log_.file = args.front();
     return cmd::CommandResult::success();

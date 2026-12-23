@@ -162,6 +162,30 @@ TEST_CASE("Streamed points beyond the limit",
   f.wait_for(sim::JobState::completed);
 }
 
+// Review fix: a dropped point did not mark the buffer fresh, so once every
+// vector was at its limit (ngspice streams them together) and a poll had
+// drained the last kept point, LivePoints::dropped stopped counting.
+TEST_CASE("Streamed points beyond the limit are counted after a poll at the limit",
+          "[cap:simulation-ui-and-crossprobe][req:Live waveforms during a run]") {
+  Fixture f;
+  const sim::EngineCallbacks c = f.wire->get();
+  for (std::size_t i = 0; i < sim::kMaxLivePoints; ++i) {
+    c.on_data("time", static_cast<double>(i));
+  }
+  (void)f.jobs.poll();
+  REQUIRE(f.live().vectors.size() == 1);
+  CHECK(f.live().vectors[0].real.size() == sim::kMaxLivePoints);
+  CHECK(f.live().dropped == 0);
+  for (std::size_t i = 0; i < 5; ++i) {
+    c.on_data("time", 1.0);
+  }
+  (void)f.jobs.poll();
+  CHECK(f.live().dropped == 5);
+  CHECK(f.live().vectors[0].real.size() == sim::kMaxLivePoints);
+  f.wire->get().on_state(sim::EngineState::loaded);
+  f.wait_for(sim::JobState::completed);
+}
+
 TEST_CASE("vectors_reset voids the streamed points kept so far",
           "[cap:simulation-ui-and-crossprobe][req:Live waveforms during a run]") {
   Fixture f;

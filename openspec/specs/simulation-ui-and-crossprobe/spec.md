@@ -332,12 +332,17 @@ Compatibility: native
 - **WHEN** the testbench is reopened
 - **THEN** the panel SHALL show the placeholder `missing: v(out) [j1]`
 
-As implemented (M9 R11, task 17.2): `views.json` holds `version` (1), `panels`, `axes` (`x`, `y`: `lin` or `log`; `range`: the x range or null), `cursors` (`a`, `b`: a number or null) and `traces` (`job`, `plot`, `vector`, `panel` from 0, `mode`). The desktop restores it when a testbench becomes the current one (`sim testbench select`, or the first testbench of a session) and writes it whenever the viewer's state differs from the file; a placeholder is written back as it was. A trace whose job, plot or vector is gone is restored as the placeholder, which is listed in the trace table and not drawn. Crafted-input limits (both modes; row R11-SHELL-1 under the standing rule): the file is read up to 1 MiB; more than 64 panels or 1 024 traces, a malformed document, or a field of the wrong type refuses the whole file with SIM-CMD-014 and the viewer keeps its traces.
+As implemented (M9 R11, task 17.2): `views.json` holds `version` (1), `panels`, `axes` (`x`, `y`: `lin` or `log`; `range`: the x range or null), `cursors` (`a`, `b`: a number or null) and `traces` (`job`, `plot`, `vector`, `panel` from 0, `mode`). The desktop restores it when a testbench becomes the current one (`sim testbench select`, or the first testbench of a session) and writes it whenever the viewer's state differs from the file; a placeholder is written back as it was. A trace whose job, plot or vector is gone is restored as the placeholder, which is listed in the trace table and not drawn. Crafted-input limits (both modes; row R11-SHELL-1 under the standing rule): the file is read up to 1 MiB; more than 64 panels or 1 024 traces, a malformed document, or a field of the wrong type (an axis scale that is not a string included) refuses the whole file with SIM-CMD-014 and the viewer keeps its traces. So that a saved view always loads again, `sim view panel add` beyond 64 panels and `sim view trace add` of a 1 025th trace are refused with SIM-CMD-001 (`sim view: at most 64 panels`, `sim view: at most 1024 traces`).
 
 #### Scenario: Oversized views file
 - **GIVEN** a `views.json` of 1 048 577 bytes
 - **WHEN** its testbench is reopened
 - **THEN** the file SHALL be refused with SIM-CMD-014 and the viewer SHALL keep its traces
+
+#### Scenario: Viewer at its panel limit
+- **GIVEN** a viewer with 64 panels
+- **WHEN** `sim view panel add 1` runs
+- **THEN** it SHALL fail with SIM-CMD-001 `sim view: at most 64 panels`, and the saved `views.json` SHALL load again (row R11-SHELL-1)
 
 ### Requirement: Probe names without length limits
 The hierarchical node names that probes use (Requirement "Probing a layout net") SHALL be computed without any fixed-size buffer, on every platform and in both `magic-compat` modes, whatever the hierarchy depth or label length. The naming function SHALL be available on every platform; it does not depend on any simulator interface.

@@ -166,6 +166,7 @@ class LiveBuffer {
     }
     if (kept_[it->second] >= kMaxLivePoints) {
       ++dropped_;
+      fresh_ = true;  // the count reaches LivePoints::dropped on the next drain
       return;
     }
     ++kept_[it->second];

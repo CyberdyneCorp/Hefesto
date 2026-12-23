@@ -13,6 +13,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -363,6 +364,21 @@ TEST_CASE("R11-LVS-2: the console's log command, netgen-compat OFF", "[cap:lvs-r
   REQUIRE(console.run("log", {"end"}).ok());
   CHECK(console.lines(false) == std::vector<std::string>{"hello"});
   CHECK(text_of(console.run("log", {"end"})) == "Not logging data.");
+}
+
+// Review fix (R11-LVS-2): `log file <new>` while logging printed netgen's
+// `Closed old log file` line with netgen-compat OFF too.
+TEST_CASE("R11-LVS-2: log file while logging, by mode", "[cap:lvs-reports][req:Log and console routing]") {
+  for (const bool compat : {true, false}) {
+    Console console{compat};
+    REQUIRE(console.run("log", {"file", "x.log"}).ok());
+    REQUIRE(console.run("log", {"start"}).ok());
+    REQUIRE(console.run("log", {"file", "y.log"}).ok());
+    const std::vector<std::string> lines = console.lines(false);
+    INFO(compat);
+    CHECK((std::find(lines.begin(), lines.end(), "Closed old log file \"x.log\".") != lines.end()) == compat);
+    CHECK(text_of(console.run("log", {"end"})) == "Not logging data.");
+  }
 }
 
 // ---- -list pins (NG-REP-01) ----------------------------------------------------------------------

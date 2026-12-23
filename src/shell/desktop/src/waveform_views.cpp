@@ -44,12 +44,20 @@ bool read_optional(const Json& j, std::string_view key, std::optional<double>& o
   return true;
 }
 
+// The axis scale at `key` of object `j`: lin when absent; false when present
+// and not a string (nlohmann's value() would throw type_error there).
+bool read_scale(const Json& j, std::string_view key, bool& log) {
+  const auto it = j.find(key);
+  if (it == j.end()) return true;
+  if (!it->is_string()) return false;
+  log = it->get_ref<const std::string&>() == "log";
+  return true;
+}
+
 bool read_axes(const Json& doc, ViewState& out) {
   const auto it = doc.find("axes");
   if (it == doc.end()) return true;
-  if (!it->is_object()) return false;
-  out.x_log = it->value("x", std::string{"lin"}) == "log";
-  out.y_log = it->value("y", std::string{"lin"}) == "log";
+  if (!it->is_object() || !read_scale(*it, "x", out.x_log) || !read_scale(*it, "y", out.y_log)) return false;
   const auto range = it->find("range");
   if (range == it->end() || range->is_null()) return true;
   if (!range->is_array() || range->size() != 2 || !(*range)[0].is_number() || !(*range)[1].is_number()) return false;

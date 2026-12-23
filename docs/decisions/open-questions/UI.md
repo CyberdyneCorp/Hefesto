@@ -410,7 +410,7 @@ Behaviours no Q-row covered, raised by the waveforms workstream of M9 round 10 a
 
 ### R11-SHELL-1: crafted-input limits of `views.json`
 - Status: approved 2026-12-22 under the standing rule for crafted-input limits (both modes, the recommended value; recorded at the round-11 integration).
-- Resolution: a `views.json` is read up to 1 MiB; more than 64 panels or 1 024 traces, a malformed document or a field of the wrong type is refused whole with `SIM-CMD-014`, and the viewer keeps its traces.
+- Resolution: a `views.json` is read up to 1 MiB; more than 64 panels or 1 024 traces, a malformed document or a field of the wrong type (also an axis scale that is not a string) is refused whole with `SIM-CMD-014`, and the viewer keeps its traces. `sim view panel add` beyond 64 panels and `trace add` of a 1 025th trace are refused with `SIM-CMD-001`, so a saved view always loads again (round-11 fix pass).
 
 ### R11-SHELL-2: the viewer commands' panel, trace and cursor rules
 - Status: approved 2026-12-22 (user's standing rule of 2026-12-02: behaviour no row covers, both modes; recorded at the round-11 integration). Options in `docs/decisions/m9-decision-table.md` "Rows of round 11 recorded at integration".

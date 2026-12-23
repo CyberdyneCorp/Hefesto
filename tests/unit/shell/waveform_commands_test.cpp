@@ -15,6 +15,7 @@
 
 #include "../sim/cmd/sim_fixture.hpp"
 #include "hefesto/shell/waveform_commands.hpp"
+#include "hefesto/shell/waveform_views.hpp"
 
 using namespace hefesto;
 using namespace hefesto::shell;
@@ -22,6 +23,7 @@ using hefesto::test::simcmd::Console;
 
 #define INPUT_REQ "[cap:simulation-ui-and-crossprobe][req:Viewer input on every platform]"
 #define HEADLESS_REQ "[cap:simulation-command][req:Headless and batch use]"
+#define PERSIST_REQ "[cap:simulation-ui-and-crossprobe][req:Viewer state persistence]"
 
 namespace {
 
@@ -116,6 +118,29 @@ TEST_CASE("sim view refuses unknown jobs, plots, vectors and panels", INPUT_REQ)
         "SIM-CMD-001 sim view: -mode applies to complex vectors only");
   CHECK(error(view_command(viewer, jobs.view(), {"axis", "z", "log"})).starts_with("SIM-CMD-001 Usage: sim view"));
   CHECK(error(view_command(viewer, jobs.view(), {})).starts_with("SIM-CMD-001 Usage: sim view"));
+}
+
+// Review fix (R11-SHELL-1): the commands made views of more panels and
+// traces than views.json allows, so the saved file was refused whole on the
+// next load and every trace was lost.
+TEST_CASE("sim view keeps to the panel and trace limits of views.json", PERSIST_REQ) {
+  WaveformViewer viewer;
+  Jobs jobs;
+  for (std::size_t i = 0; i <= kMaxViewTraces; ++i) jobs.plots["t" + std::to_string(i)] = tran(1.0);
+  while (viewer.panels() < kMaxViewPanels) {
+    (void)ok(view_command(viewer, jobs.view(), {"panel", "add", std::to_string(viewer.panels() + 1)}));
+  }
+  CHECK(error(view_command(viewer, jobs.view(), {"panel", "add", "1"})) == "SIM-CMD-001 sim view: at most 64 panels");
+  for (std::size_t i = 0; i < kMaxViewTraces; ++i) {
+    (void)ok(view_command(viewer, jobs.view(), {"trace", "add", "t" + std::to_string(i), "tran1", "out"}));
+  }
+  REQUIRE(viewer.size() == kMaxViewTraces);
+  CHECK(error(view_command(viewer, jobs.view(), {"trace", "add", "t1024", "tran1", "out"})) ==
+        "SIM-CMD-001 sim view: at most 1024 traces");
+  // Replacing a trace already shown is not a new trace.
+  CHECK(ok(view_command(viewer, jobs.view(), {"trace", "add", "t0", "tran1", "out"})).size() == 1);
+  CHECK(viewer.size() == kMaxViewTraces);
+  CHECK(parse_view_state(view_state_json(capture_view_state(viewer))).ok());  // what is saved loads again
 }
 
 TEST_CASE("sim view sets a complex trace's display mode", INPUT_REQ) {

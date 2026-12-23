@@ -54,9 +54,9 @@ A job SHALL pass through these states in this order: `queued` → `preparing` (n
 - `failed` (with a diagnostic)
 - `cancelled` (with a partial result)
 
-A job in `running` MAY move to `paused` and back. A job that fails in `preparing` SHALL never reach the engine. A job SHALL be `completed` only if every analysis in it produced a plot and ngspice reported no error-stream line that starts with `Error`. An error-stream line starting with `Warning` SHALL be kept in the job log and SHALL NOT fail the job.
+A job in `running` MAY move to `paused` and back. A job that fails in `preparing` SHALL never reach the engine. A job SHALL be `completed` only if every analysis in it produced a plot and ngspice reported no failure line on its error stream. A failure line is a line that starts with `Error`, a line that contains `Timestep too small`, or the line `run simulation(s) aborted` (ngspice stops a transient on a too-small step with `doAnalyses: TRAN:  Timestep too small; ...` and `run simulation(s) aborted`, and prints no `Error` line; row R11-SIM-9). The two answers of an engine without a built-in OSDI module to its preload, `Error: OSDI model '<m>' is not built into this app` and `Error: Library <m>.osdi couldn't be loaded!`, SHALL NOT be failure lines: they are kept in the job log, and a deck that uses that model still fails on its unknown model type (row R11-SIM-8; capability `simulation-engine-embedding`, Requirement "OSDI compact models"). An error-stream line starting with `Warning` SHALL be kept in the job log and SHALL NOT fail the job. Both `magic-compat` modes.
 
-**Job log limit.** A job SHALL keep at most 64 MiB of log text in memory. The limit SHALL be a setting that can be lowered and never raised above twice the default. A line that would pass the limit SHALL NOT be kept; the job SHALL count such lines and report the count with the job. A dropped line SHALL still count for the job's outcome: an error-stream line starting with `Error` fails the job and appears in its diagnostic even when it is not kept in the log (Q-SIM-25, amendment of 2026-11-27).
+**Job log limit.** A job SHALL keep at most 64 MiB of log text in memory. The limit SHALL be a setting that can be lowered and never raised above twice the default. A line that would pass the limit SHALL NOT be kept; the job SHALL count such lines and report the count with the job. A dropped line SHALL still count for the job's outcome: a failure line fails the job and appears in its diagnostic even when it is not kept in the log (Q-SIM-25, amendment of 2026-11-27; failure lines as amended by row R11-SIM-9).
 
 Compatibility: native
 
@@ -73,9 +73,14 @@ Compatibility: native
 - **THEN** the job SHALL be `failed` with a diagnostic saying that the run produced no plot
 
 #### Scenario: Convergence failure
-- **GIVEN** a deck whose transient analysis ends with `Error: Timestep too small`
+- **GIVEN** a deck whose transient analysis stops with the error-stream lines `doAnalyses: TRAN:  Timestep too small; time = 1.2e-09: trouble with node out` and `run simulation(s) aborted`, and no line that starts with `Error`
 - **WHEN** the job ends
-- **THEN** its state SHALL be `failed`, its diagnostic SHALL include that line, and any data computed before the error SHALL be kept as a partial result
+- **THEN** its state SHALL be `failed`, its diagnostic SHALL include both lines, and any data computed before the error SHALL be kept as a partial result (row R11-SIM-9)
+
+#### Scenario: Missing built-in OSDI module
+- **GIVEN** an sg13g2 resistor deck run by an engine built without the module `psp103`, whose preload answers `Error: OSDI model 'psp103' is not built into this app` and `Error: Library psp103.osdi couldn't be loaded!`
+- **WHEN** the job ends
+- **THEN** both lines SHALL be in the job log and the job SHALL be `completed` (row R11-SIM-8)
 
 #### Scenario: Job log capped in memory
 - **GIVEN** a run whose output stream produces more than 64 MiB of text, followed by one error-stream line starting with `Error`

@@ -276,8 +276,12 @@ std::string ngspice_plot_name(std::string_view name) {
   }
   const std::string_view type = name.substr(0, digits + 1);
   const std::string_view number = name.substr(digits + 1);
-  if (type == "noise" && number != "1") {
-    return number == "2" ? "Integrated Noise" : std::string{name};
+  // A `.noise` analysis makes two plots, so noise1, noise3, ... are spectral
+  // density curves and noise2, noise4, ... integrated noise (review fix: a
+  // second analysis's noise3 and noise4 kept their names).
+  const bool even = ((number.back() - '0') % 2) == 0;
+  if (type == "noise" && even) {
+    return "Integrated Noise";
   }
   for (const PlotType& t : kPlotTypes) {
     if (t.type == type) {

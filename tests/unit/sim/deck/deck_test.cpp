@@ -212,6 +212,47 @@ TEST_CASE("Process-starting control commands are rejected in any case",
   CHECK(sim::prepare(tb, f.context).ok());
 }
 
+// Review fix (R10-SEC-5, R11-SEC-1): `set` assigns several variables and
+// `setcs` is `set` too; a backquoted word runs through the shell, an alias
+// can name a forbidden command, and a `$` command word is substituted.
+TEST_CASE("Indirect ways to a shell are rejected in control sections",
+          "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
+  Fixture f;
+  const std::vector<std::pair<std::string, std::string>> refused = {
+      {"set foo unixcom", "set unixcom"},
+      {"set a=1 unixcom", "set unixcom"},
+      {"set a = 1 b = 2 UNIXCOM = 1", "set unixcom"},
+      {"set a = ( x y ) unixcom", "set unixcom"},
+      {"setcs unixcom", "set unixcom"},
+      {"SETCS foo=bar unixcom", "set unixcom"},
+      {"set \"unixcom\"", "set unixcom"},
+      {"set $v", "set unixcom"},
+      {"echo `rm -rf ~`", "`"},
+      {"let x = `ls`", "`"},
+      {"alias x shell", "alias"},
+      {"ALIAS ls dir", "alias"},
+      {"$cmd ls", "$cmd"}};
+  for (const auto& [line, command] : refused) {
+    for (const bool allow : {true, false}) {
+      sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", line, ".endc", ".end"});
+      tb.allow_control = allow;
+      const auto deck = sim::prepare(tb, f.context);
+      INFO(line);
+      REQUIRE_FALSE(deck.ok());
+      CHECK(deck.error().code == "SIM-DECK-004");
+      CHECK(deck.error().text == "Control command '" + command + "' is not allowed in simulation decks");
+    }
+  }
+  // Values (also lists and substitutions) are not variable names.
+  sim::Testbench tb = raw_bench({"* t", "R1 a 0 1k", "V1 a 0 1", ".op", ".control", "set a = unixcom",
+                                 "set b=( unixcom $c ) d=1", "setcs curplotname = \"foo\"", "set num=$n",
+                                 "* a comment with ` and alias", ".endc", ".end"});
+  tb.allow_control = true;
+  const auto kept = sim::prepare(tb, f.context);
+  INFO((kept.ok() ? std::string{} : kept.error().text));
+  CHECK(kept.ok());
+}
+
 TEST_CASE("Output redirection outside the job folder is rejected",
           "[cap:simulation-netlist-preparation][req:Deck validation and sanitisation]") {
   Fixture f;

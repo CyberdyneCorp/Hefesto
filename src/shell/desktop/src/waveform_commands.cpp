@@ -12,6 +12,7 @@
 #include <optional>
 #include <utility>
 
+#include "hefesto/shell/waveform_views.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
 #include "hefesto/sim/result/raw.hpp"
 
@@ -54,6 +55,11 @@ diag::Outcome<std::size_t> panel_number(std::string_view text, std::size_t last)
 ViewerAnswer panel_cmd(WaveformViewer& viewer, const Args& args) {
   if (args.size() != 3 || (args[1] != "add" && args[1] != "remove")) return usage(kViewSyntax);
   const bool add = args[1] == "add";
+  // Review fix (R11-SHELL-1): views.json refuses more than kMaxViewPanels
+  // panels, so the viewer does not make a view it could not load again.
+  if (add && viewer.panels() >= kMaxViewPanels) {
+    return diag::make(kUsage, "sim view: at most " + std::to_string(kMaxViewPanels) + " panels");
+  }
   const auto k = panel_number(args[2], viewer.panels() + (add ? 1 : 0));
   if (!k.ok()) return k.error();
   const bool done = add ? viewer.add_panel(k.value()) : viewer.remove_panel(k.value());
@@ -123,6 +129,11 @@ ViewerAnswer trace_add(WaveformViewer& viewer, const ViewerJobs& jobs, const Arg
   const sim::Vector* named = vector_named(*vectors, args[4]);
   if (options.value().mode && named != nullptr && !named->complex) {
     return diag::make(kUsage, "sim view: -mode applies to complex vectors only");
+  }
+  // Review fix (R11-SHELL-1): at most kMaxViewTraces traces, as views.json
+  // allows; replacing a trace already shown is not a new one.
+  if (viewer.size() >= kMaxViewTraces && !find_trace(viewer, args[2], args[3], args[4])) {
+    return diag::make(kUsage, "sim view: at most " + std::to_string(kMaxViewTraces) + " traces");
   }
   const std::string corner = jobs.corner ? jobs.corner(args[2]) : std::string{};
   const WaveformViewer::Added added = viewer.add(args[2], corner, *vectors, args[4]);

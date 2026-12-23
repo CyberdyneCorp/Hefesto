@@ -17,6 +17,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <utility>
 
 #include "hefesto/app/project_file.hpp"
 #include "hefesto/app/recent_projects.hpp"
@@ -555,9 +556,10 @@ class PdkRun {
   /// a descriptor command other than set, unset or option "SHALL be
   /// rejected when the PDK is imported"): the simulation descriptor of each
   /// imported variant (sim::kDescriptorFile) is checked; on a refusal the
-  /// imported version is uninstalled again and the import fails with the
-  /// descriptor's diagnostic.
-  diag::Status check_simulation_descriptors(const PackManifest& manifest) {
+  /// imported version is uninstalled again, unless `keep` (it was installed
+  /// before the import), and the import fails with the descriptor's
+  /// diagnostic.
+  diag::Status check_simulation_descriptors(const PackManifest& manifest, bool keep) {
     const Family* family = manager_.catalog().find_family(manifest.family);
     if (family == nullptr) {
       return diag::Done{};
@@ -568,11 +570,24 @@ class PdkRun {
         continue;
       }
       if (diag::Status checked = sim::check_descriptor_file(ctx_.services().files, *dir); !checked.ok()) {
-        (void)manager_.uninstall(*family, manifest.version);
+        if (!keep) {
+          (void)manager_.uninstall(*family, manifest.version);
+        }
         return checked;
       }
     }
     return diag::Done{};
+  }
+
+  /// The (family, version hash) pairs installed now.
+  std::set<std::pair<std::string, std::string>> installed_versions() const {
+    std::set<std::pair<std::string, std::string>> out;
+    if (auto installed = manager_.installed()) {
+      for (const InstalledVersion& v : installed.value()) {
+        out.emplace(v.family, v.version.hash);
+      }
+    }
+    return out;
   }
 
   CommandResult import_() {
@@ -580,11 +595,14 @@ class PdkRun {
     if (!file) {
       return usage("pdk import: missing pack file");
     }
+    const std::set<std::pair<std::string, std::string>> before = installed_versions();
     auto manifest = import_pack(manager_, platform::Path{*file}, install_options(PdkVersion{}), ctx_.sink());
     if (!manifest) {
       return CommandResult::failure(manifest.error());
     }
-    if (diag::Status checked = check_simulation_descriptors(manifest.value()); !checked.ok()) {
+    // Review fix: a refused re-import removed a version installed before it.
+    const bool keep = before.contains({manifest.value().family, manifest.value().version});
+    if (diag::Status checked = check_simulation_descriptors(manifest.value(), keep); !checked.ok()) {
       return CommandResult::failure(checked.error());
     }
     diag::Status status = diag::Done{};

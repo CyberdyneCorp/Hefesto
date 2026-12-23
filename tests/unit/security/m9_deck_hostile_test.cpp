@@ -75,7 +75,11 @@ TEST_CASE("Hostile deck: shell and system escapes in a control section are refus
                                    "load /tmp/evil.raw", "write /tmp/escaped.raw v(a)", "wrdata /tmp/x v(a)",
                                    "codemodel /tmp/evil.cm", "osdi /tmp/evil.osdi", "pre_osdi /tmp/e.osdi", "edit",
                                    "aspice deck.cir", "rspice deck.cir", "gnuplot g v(a)", "hardcopy h v(a)",
-                                   "set unixcom", "print v(a) > /tmp/x"}) {
+                                   "set unixcom", "print v(a) > /tmp/x",
+                                   // review fix (R11-SEC-1): multi-variable `set`, `setcs`, backquotes,
+                                   // aliases and `$` command words
+                                   "set foo unixcom", "set a=1 unixcom", "setcs unixcom", "echo `rm -rf ~`",
+                                   "alias x shell", "$c ls"}) {
     for (const std::string control : {".control", ".CONTROL", "  .Control"}) {
       INFO(control << " / " << escape);
       CHECK(f.code(deck({control, escape, ".endc"}), true) == "SIM-DECK-004");

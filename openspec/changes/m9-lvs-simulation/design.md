@@ -1629,3 +1629,16 @@ Branch `m9-round11` (PR #215, 2026-12-22): the lvs, simgolden, views and houseke
 - **Golden.** `lvs-canonical` compares runs of `Cell: <c> (instanced <k> times)` lines as a set (NG-READ-05 replays; NG-READ-07's stdout replays). The Hefesto-side `hv_log` skips the OSDI preload answers. Local replays: all suites 1042 pass, 159 deviation, with the 7 failures all from environment (6 PLUGIN cases whose samples were not staged, and NG-READ-05, which this integration fixed); SIM and SIMADV with the engine 47 pass, 46 deviation, 0 fail, and 55 pass, 38 deviation, 0 fail after the 12 re-authored cases were captured (golden-capture run 51168898394; SIMADV-MC-04 and MC-05 differ on the sky130 mismatch seeding, an open item, and MC-07 needs the sg13g2 OSDI modules on the engine leg). On CI the engine leg (ci.yml run 51143156351, job 157944385296) gave SIM and SIMADV 47 pass, 46 deviation, 0 fail, and `beta-e2e` passed 24 of 24 on Linux and macOS (IHP simulate and postlayout included).
 - **Test fix.** `huge_extent_test.cpp` computed its positions with an int overflow (UBSan on `linux-asan`); they are now computed in 64 bits.
 - **Security and spec.** `m9_deck_hostile_test.cpp` lists the R10-SEC-5 escapes. `simulation-engine-embedding` "OSDI compact models" has an as-implemented paragraph on the preload.
+
+## As landed (round-11 fix pass, PR #215 review)
+
+Fixes of the adversarial review of PR #215, each with a regression test that fails without it; both compat modes unless said.
+
+- **Viewer.** A `views.json` axis scale that is not a string is refused with `SIM-CMD-014` (nlohmann's `value()` threw and aborted the desktop app). `sim view panel add` beyond 64 panels and `trace add` of a 1 025th trace are refused with `SIM-CMD-001`, so a saved view always loads again (R11-SHELL-1).
+- **Live points.** A point dropped at `kMaxLivePoints` marks the buffer fresh, so `LivePoints::dropped` keeps counting once every vector is at its limit.
+- **Control sections.** `set`/`setcs` lines are checked for `unixcom` among all their variables; backquotes, `alias` and `$` command words are refused (new row R11-SEC-1).
+- **Job outcome.** "Job lifecycle" now names the failure lines the job manager uses (new row R11-SIM-9) and the R11-SIM-8 exception; scenario "Convergence failure" quotes ngspice's lines.
+- **PDK descriptor.** The shipped `simulation.json` is checked at import only (spec and R11-SIM-6 text corrected; reading it at job time is an open item for SIMDECK); a refused re-import keeps a version installed before it.
+- **Raw export.** `noise3`, `noise4`, ... get ngspice's plot names by parity.
+- **LVS console.** `log file` while logging prints `Closed old log file` with `netgen-compat` ON only (R11-LVS-2; the `lvs-reports` table and `open-questions/LVS.md` wording are an open item for the LVS spec team). `LVS-READ-030` moved after `-029` in `lvs/read/codes.hpp`.
+- **Decision IDs.** Q-SIM-34..36 withdrawn as duplicates of R11-SIM-4, -5, -7; `tools/golden/tests/test_deviations.py` accepts `R<n>-` headings and `deviations.toml` names the R11 rows.

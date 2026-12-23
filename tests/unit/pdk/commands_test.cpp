@@ -302,6 +302,29 @@ TEST_CASE("Shell command in descriptor", "[cap:simulation-netlist-preparation][r
   CHECK_FALSE(fs::exists(s.root / "sky130A"));
 }
 
+// Review fix: a refused re-import of a version that was installed before it
+// uninstalled that version.
+TEST_CASE("A refused re-import keeps the version installed before it",
+          "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  Session s;
+  REQUIRE(s.run({"install", "sky130A", kHash, "-lib", "sky130_fd_sc_hd", "-source", kBase, "-accept-license",
+                 "-accept-unverified"})
+              .ok());
+  const auto version = s.root / "ciel/sky130/versions" / kHash;
+  const auto descriptor = version / "sky130A" / std::string{hefesto::sim::kDescriptorFile};
+  fs::create_directories(descriptor.parent_path());
+  {
+    std::ofstream(descriptor) << R"({"initCommands": ["shell ls"]})";
+  }
+  fs::remove_all(s.root / "ciel/sky130/.hefesto-downloads");
+  const auto exported = s.run({"export", "sky130", kHash, "-to", (s.dir.path() / "packs").string()});
+  REQUIRE(exported.ok());
+  const auto imported = s.run({"import", exported.value.to_string(), "-accept-unverified"});
+  REQUIRE_FALSE(imported.ok());
+  CHECK(imported.diagnostics.back().code == "SIM-DECK-026");
+  CHECK(fs::exists(version / "sky130A"));  // installed before the import: kept
+}
+
 TEST_CASE("A PDK descriptor file is read when present and checked",
           "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
   hefesto::test::TempDir dir;

@@ -308,19 +308,76 @@ std::size_t control_end(const std::vector<std::string>& lines, std::size_t from)
   return lines.size() - 1;
 }
 
+// The variable names that a `set` or `setcs` line assigns: ngspice takes
+// `set [word [= value]] ...`, with `=` also written against a word. A value
+// is skipped, a list value `( a b )` up to its `)`.
+std::size_t skip_value(const std::vector<std::string>& words, std::size_t at) {
+  if (at >= words.size() || words[at].front() != '(') {
+    return at;
+  }
+  while (at < words.size() && words[at].back() != ')') {
+    ++at;
+  }
+  return at;
+}
+
+std::vector<std::string> set_names(std::string_view rest) {
+  std::string spaced;
+  for (const char c : rest) {
+    spaced += c == '=' ? std::string{" = "} : std::string(1, c);
+  }
+  std::vector<std::string> words;
+  for (std::size_t at = spaced.find_first_not_of(" \t\r"); at != std::string::npos;
+       at = spaced.find_first_not_of(" \t\r", at)) {
+    const std::size_t end = std::min(spaced.find_first_of(" \t\r", at), spaced.size());
+    words.push_back(spaced.substr(at, end - at));
+    at = end;
+  }
+  std::vector<std::string> names;
+  for (std::size_t i = 0; i < words.size(); ++i) {
+    if (words[i] == "=") {
+      i = skip_value(words, i + 1);
+      continue;
+    }
+    names.push_back(ascii_lower(words[i]));
+  }
+  return names;
+}
+
+// A variable name that is, or may become, `unixcom`: the name itself, in
+// quotes, or one made by `$` substitution.
+bool unixcom_name(std::string name) {
+  std::erase_if(name, [](char c) { return c == '"' || c == '\''; });
+  return name == "unixcom" || name.find('$') != std::string::npos;
+}
+
 // `set unixcom` (R10-SEC-5): ngspice then runs every unknown command
-// through the shell. Matches `set unixcom`, `set unixcom=1` and
-// `set unixcom = 1` in any case.
+// through the shell. Matches `set unixcom`, `set unixcom=1`, `set unixcom
+// = 1`, `set a=1 unixcom` and the same with `setcs`, in any case (review
+// fix: only the first word after `set` was checked, and `setcs` not at all).
 bool forbidden_set(std::string_view line, std::string_view command) {
-  if (command != "set") {
+  if (command != "set" && command != "setcs") {
     return false;
   }
-  const std::size_t at = line.find_first_not_of(" \t", line.find_first_not_of(" \t") + command.size());
-  if (at == std::string_view::npos) {
-    return false;
+  const std::size_t start = line.find_first_not_of(" \t") + command.size();
+  const std::vector<std::string> names = set_names(line.substr(std::min(start, line.size())));
+  return std::any_of(names.begin(), names.end(), unixcom_name);
+}
+
+// Review fix (R11-SEC-1): ngspice runs a backquoted word through the shell
+// (`popen`), an alias can name a forbidden command, and a `$` command word
+// is substituted before it runs. The command that is refused, or nullopt.
+std::optional<std::string> forbidden_indirection(std::string_view line, const std::string& command) {
+  if (is_blank_or_comment(line)) {
+    return std::nullopt;
   }
-  const std::size_t end = line.find_first_of(" \t=", at);
-  return ascii_lower(line.substr(at, end == std::string_view::npos ? std::string_view::npos : end - at)) == "unixcom";
+  if (line.find('`') != std::string_view::npos) {
+    return std::string{"`"};
+  }
+  if (command == "alias" || command.find('$') != std::string::npos) {
+    return command;
+  }
+  return std::nullopt;
 }
 
 // The words of a control line outside quotes, with `>`, `>>`, `>&` and
@@ -407,6 +464,9 @@ std::optional<diag::Diagnostic> forbidden_command(const std::vector<std::string>
     }
     if (forbidden_set(lines[i], command)) {
       return diag::make("SIM-DECK-004", "Control command 'set unixcom' is not allowed in simulation decks");
+    }
+    if (const auto indirect = forbidden_indirection(lines[i], command)) {
+      return diag::make("SIM-DECK-004", "Control command '" + *indirect + "' is not allowed in simulation decks");
     }
     if (const auto redirection = outside_redirection(lines[i])) {
       return diag::make("SIM-DECK-004", "Output redirection '" + *redirection +

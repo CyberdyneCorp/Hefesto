@@ -1607,7 +1607,7 @@ Recorded by the HOUSEKEEPING/DECIDE workstream of M9 round 11 (branch `m9-round1
 
 ### Rows of round 11 recorded at integration (lvs, simgolden, views)
 
-Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-round11-lvs`, `m9-round11-simgolden`, `m9-round11-views`). The round-11 integration (branch `m9-round11`) records them with the recommended option under the user's standing rules: 2026-12-02 (follow the recommendation); crafted-input limits in both modes with the recommended value; behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF. The views workstream raised the row now numbered R11-SIM-8 as `R11-SIM-V1`, and the integration renumbered it. R11-SIM-4, -5 and -7 are also recorded as Q-SIM-34, -35 and -36 in `open-questions/SIM.md`, the headings that their `tests/golden/deviations.toml` entries name.
+Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-round11-lvs`, `m9-round11-simgolden`, `m9-round11-views`). The round-11 integration (branch `m9-round11`) records them with the recommended option under the user's standing rules: 2026-12-02 (follow the recommendation); crafted-input limits in both modes with the recommended value; behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF. The views workstream raised the row now numbered R11-SIM-8 as `R11-SIM-V1`, and the integration renumbered it. R11-SIM-4, -5 and -7 were also recorded as Q-SIM-34, -35 and -36 in `open-questions/SIM.md`; the round-11 fix pass withdrew those duplicates, and `tests/golden/deviations.toml` names the R11 rows.
 
 #### R11-LVS-1: duplicate-cell lines of the SPICE reader
 - Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 integration).
@@ -1617,7 +1617,7 @@ Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-rou
 
 #### R11-LVS-2: the console `log` command's texts
 - Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration).
-- Resolution: (A): with `netgen-compat` ON, `log start|end` print `Logging to file "<f>" enabled|disabled` (NG-REP-05). With it OFF they print nothing, as R9-CMD-4 does. Tests: "R11-LVS-2: the console's log command, netgen-compat ON|OFF".
+- Resolution: (A): with `netgen-compat` ON, `log start|end` print `Logging to file "<f>" enabled|disabled` (NG-REP-05), and `log file <new>` while logging prints `Closed old log file "<f>".`. With it OFF they print nothing, as R9-CMD-4 does (the `Closed old log file` line printed in both modes until the round-11 fix pass). Tests: "R11-LVS-2: the console's log command, netgen-compat ON|OFF", "R11-LVS-2: log file while logging, by mode".
 - Options: (A) as above; (B) both modes print it.
 - Recommendation: (A).
 
@@ -1689,7 +1689,7 @@ Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-rou
 
 #### R11-SIM-6: the location and limits of a PDK's simulation descriptor
 - Status: approved 2026-12-22 (standing rule of 2026-12-02, and the standing rule for crafted-input limits: both modes, the recommended value; recorded at the round-11 integration).
-- Resolution: (A): the descriptor is `<variant>/libs.tech/hefesto/simulation.json`, a JSON object whose optional `initCommands` is an array of strings. `pdk import` checks it (`SIM-DECK-026`, new `SIM-DECK-027`) and uninstalls the version when it is refused. Files over 1 MiB are refused in both modes. Tests: the pdk import descriptor test and the pinned-set deck test (`HEFESTO_REQUIRE_PINNED_NGSPICE=1` on `engine-boundary-release`).
+- Resolution: (A): the descriptor is `<variant>/libs.tech/hefesto/simulation.json`, a JSON object whose optional `initCommands` is an array of strings. `pdk import` checks it (`SIM-DECK-026`, new `SIM-DECK-027`) and uninstalls the version when it is refused, unless the version was installed before the import (round-11 fix pass; test "A refused re-import keeps the version installed before it"). Files over 1 MiB are refused in both modes. The file is checked only: jobs send the commands of Hefesto's bundled descriptor (`ModelDescriptor::load`); reading the shipped file at job time is an open item for SIMDECK (round-11 fix pass: the spec said the PDK ships the commands the engine sends). Tests: the pdk import descriptor test and the pinned-set deck test (`HEFESTO_REQUIRE_PINNED_NGSPICE=1` on `engine-boundary-release`).
 - Options: (A) as above; (B) derive the commands from `libs.tech/ngspice/.spiceinit` (this would reject IHP, whose file holds `osdi` lines).
 - Recommendation: (A).
 
@@ -1707,7 +1707,7 @@ Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-rou
 
 #### R11-SHELL-1: crafted-input limits of `views.json`
 - Status: approved 2026-12-22 (standing rule for crafted-input limits: both modes, the recommended value; recorded at the round-11 integration).
-- Resolution: (A): a `views.json` is read up to 1 MiB (1 048 576 bytes). A file with more than 64 panels or 1 024 traces, a malformed document, or a field of the wrong type is refused whole with `SIM-CMD-014`, and the viewer keeps its traces. Tests: "A crafted views.json is refused whole" and "Oversized views file" (`tests/unit/shell/waveform_views_test.cpp`).
+- Resolution: (A): a `views.json` is read up to 1 MiB (1 048 576 bytes). A file with more than 64 panels or 1 024 traces, a malformed document, or a field of the wrong type (an axis scale that is not a string included, round-11 fix pass) is refused whole with `SIM-CMD-014`, and the viewer keeps its traces. So that a saved view always loads again, `sim view panel add` beyond 64 panels and `sim view trace add` of a 1 025th trace are refused with `SIM-CMD-001` `sim view: at most 64 panels` / `at most 1024 traces` (round-11 fix pass). Tests: "A crafted views.json is refused whole" and "Oversized views file" (`tests/unit/shell/waveform_views_test.cpp`), "sim view keeps to the panel and trace limits of views.json" (`waveform_commands_test.cpp`).
 - Options: (A) the values above; (B) no limit.
 - Recommendation: (A).
 
@@ -1716,6 +1716,22 @@ Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-rou
 - Resolution: (A): `sim view panel add <k>` inserts an empty panel at k (1 to panels + 1). `panel remove <k>` removes panel k and its traces, and the last panel cannot be removed (`SIM-CMD-001`). `trace add` returns the trace's legend, and `-mode` applies to complex vectors only. `cursor a|b` returns `%.17g`, or an empty list when the cursor is not placed. Tests: `tests/unit/shell/waveform_commands_test.cpp`.
 - Options: (A) as above; (B) leave the commands unspecified.
 - Recommendation: (A).
+
+### Rows of the round-11 fix pass
+
+Raised by the adversarial review of PR #215 and recorded with the recommended option under the user's standing rules (2026-12-02: follow the recommendation; behaviours no row covers: the reference tool's with the compat mode ON, the intended one with it OFF; security fixes in both modes).
+
+#### R11-SIM-9: the error-stream lines that fail a job
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: behaviour no row covers, both modes; recorded at the round-11 fix pass).
+- Resolution: (A): a failure line is a line that starts with `Error`, a line that contains `Timestep too small`, or the line `run simulation(s) aborted`; the two missing-OSDI preload answers of R11-SIM-8 are not failure lines. ngspice stops a transient on a too-small step with `doAnalyses: TRAN:  Timestep too small; ...` and `run simulation(s) aborted` and prints no `Error` line, so such a job ended `completed` before the round-11 integration (SIM-RES-03). Both modes. Spec: `simulation-analyses-and-results` "Job lifecycle" and its scenario "Convergence failure". Tests: "Convergence failure: ngspice's Timestep too small and aborted lines fail the job", "OSDI compact models: a descriptor module the engine lacks is logged and does not fail the job" (`tests/unit/sim/engine/job_manager_test.cpp`).
+- Options: (A) as above; (B) only `Error` lines fail a job (the spec text before).
+- Recommendation: (A).
+
+#### R11-SEC-1: indirect ways to a shell in a control section (R10-SEC-5 hardening)
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; both modes; recorded at the round-11 fix pass).
+- Resolution: (A): `SIM-DECK-004` also refuses `set` and `setcs` lines that assign `unixcom` as any of their variables (`set foo unixcom`, `set a=1 unixcom`; a quoted name, and a name made by `$` substitution), a control line with a backquote (ngspice runs the backquoted word through the shell), `alias` (an alias can name a forbidden command), and a command word with `$` (substituted before it runs). Comment lines are not checked. Both modes, with and without `allow_control`. Tests: "Indirect ways to a shell are rejected in control sections" (`tests/unit/sim/deck/deck_test.cpp`) and the hostile-deck spellings (`tests/unit/security/m9_deck_hostile_test.cpp`).
+- Options: (A) refuse them; (B) rely on the worker's confinement.
+- Recommendation: (A): defence in depth, as R10-SEC-5. The backquote behaviour is from ngspice's documented frontend (`frontend/parser/backq.c`), not checked against a local ngspice source.
 
 ### Findings for other workstreams (no decision needed)
 - Nightly fuzz (`fuzz-nightly.yml`, scheduled on main 2026-12-18 to -22): every run was cancelled at the 150-minute job timeout. Cause (run 50953203752): the `linux-fuzz` build takes 55 to 100 minutes on a cold ccache (100 min on shard 0 that night), then 12 or 13 targets of 98 at 10 minutes each per shard do not fit. PR #204 moves to 16 shards (6 or 7 targets, 60 to 70 minutes); with a 100-minute build that can still exceed 150 minutes: this round's dispatches with at most 3 targets per shard took 117 to 128 minutes per job (builds of 85 to 100 minutes on contended runners), so 6 or 7 targets need about 160 to 170 minutes. Open item for PR #204's owner: more shards (about 24 for 98 targets) or a longer timeout, or a shared build artifact.

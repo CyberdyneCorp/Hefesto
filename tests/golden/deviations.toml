@@ -1149,7 +1149,7 @@ reason = "staged in round 2 (task 2.5): the reference ring's capture is dispatch
 # --- SIM deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/sim_cases.py) ---
 
 [SIM-CMD-04]
-decisions = ["Q-SIM-35"]
+decisions = ["R11-SIM-5"]
 outputs = ["messages.txt"]
 reason = "corner xx: Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5 (SIM-RUNSET-007 unknown corner)"
 
@@ -1159,12 +1159,12 @@ outputs = ["ipados-values.csv"]
 reason = "ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
 
 [SIM-ENG-02]
-decisions = ["Q-SIM-34"]
+decisions = ["R11-SIM-4"]
 outputs = ["messages.txt", "exit.csv"]
 reason = "the ps rows are the reference's run that reads the stray .spiceinit (ngbehavior=ps); Hefesto never reads it (\"Deterministic engine initialisation\"), so its side has no such run: row R11-SIM-4"
 
 [SIM-ENG-06]
-decisions = ["Q-SIM-35"]
+decisions = ["R11-SIM-5"]
 outputs = ["messages.txt"]
 reason = "the unbalanced .subckt: Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5 (SIM-DECK-006)"
 
@@ -1210,12 +1210,12 @@ outputs = ["values.csv", "exit.csv"]
 reason = "the sg13g2 run: needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg)"
 
 [SIM-NET-08]
-decisions = ["Q-SIM-35"]
+decisions = ["R11-SIM-5"]
 outputs = ["messages.txt"]
 reason = "$MYLIB: Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5 (SIM-DECK-023)"
 
 [SIM-NET-11]
-decisions = ["Q-SIM-35"]
+decisions = ["R11-SIM-5"]
 outputs = ["exit.csv"]
 reason = "the deck without an analysis (noan, exit 0 in ngspice): Hefesto refuses the deck before the engine runs (its own coded diagnostic, checked by the unit tests), so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5 (SIM-DECK-008, \"Raw decks\")"
 
@@ -1230,12 +1230,12 @@ outputs = ["noise.raw", "tf.raw"]
 reason = "a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11); tf: a one-point plot is named op1 and the tf vectors keep ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"
 
 [SIM-RES-02]
-decisions = ["Q-SIM-36"]
+decisions = ["R11-SIM-7"]
 outputs = ["messages.txt"]
 reason = "ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-RES-03]
-decisions = ["Q-SIM-36"]
+decisions = ["R11-SIM-7"]
 outputs = ["messages.txt"]
 reason = "ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7 (the job's failed state matches since the M9 R11 integration)"
 
@@ -1245,7 +1245,7 @@ outputs = ["buf.spice", "magic.txt", "default.raw", "all.raw", "currents.raw", "
 reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
 
 [SIM-RES-09]
-decisions = ["Q-SIM-36"]
+decisions = ["R11-SIM-7"]
 outputs = ["exit.csv"]
 reason = "the reference's `load` run: ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 

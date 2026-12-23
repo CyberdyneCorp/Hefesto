@@ -103,6 +103,10 @@ TEST_CASE("Plot names, vector order and scale grid as ngspice writes them",
   CHECK(sim::ngspice_plot_name("tf1") == "Transfer Function");
   CHECK(sim::ngspice_plot_name("noise1") == "Noise Spectral Density Curves");
   CHECK(sim::ngspice_plot_name("noise2") == "Integrated Noise");
+  // Review fix: a second noise analysis's plots kept their own names.
+  CHECK(sim::ngspice_plot_name("noise3") == "Noise Spectral Density Curves");
+  CHECK(sim::ngspice_plot_name("noise4") == "Integrated Noise");
+  CHECK(sim::ngspice_plot_name("noise10") == "Integrated Noise");
   CHECK(sim::ngspice_plot_name("Transient Analysis") == "Transient Analysis");
   CHECK(sim::ngspice_plot_name("tran") == "tran");
   std::vector<sim::Vector> v{real("time", "time", {0}), real("v2#branch", "current", {0}), real("out", "voltage", {0}),
