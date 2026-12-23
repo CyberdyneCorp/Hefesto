@@ -41,9 +41,33 @@ class FrameWriter {
   /// prefixes included (a FrameBatch), written in one go under the lock.
   bool write_framed(std::span<const std::byte> frames);
 
+  /// Added for the sim-bench sweep (job-log lines): queues one frame without
+  /// writing it. Held frames go out, in order, ahead of the next frame any
+  /// write above sends, on flush(), or as soon as they reach kHeldBytes, so
+  /// the bytes on the channel are the same frames in the same order; the
+  /// ~500 lines ngspice prints at each transient's start (its initial
+  /// solution) are a few writes instead of one per line. The caller bounds
+  /// how long a frame stays held by calling flush() (hefesto-simd's
+  /// heartbeat thread, every kHeldOutputDelay).
+  static constexpr std::size_t kHeldBytes = std::size_t{64} << 10U;
+  bool hold(std::span<const std::byte> body);
+  bool hold(const sim::frames::Message& message);
+  /// Writes the held frames; true when there were none.
+  bool flush();
+  /// flush() unless another thread is writing: then it returns at once and
+  /// the held frames wait for the next write or flush. The heartbeat thread
+  /// uses it, so its beats never queue behind a long write twice.
+  bool try_flush();
+  /// The bytes held (length prefixes included).
+  [[nodiscard]] std::size_t held() const;
+
  private:
+  // Under mutex_: the held frames, then `pieces`, in one writev.
+  bool write_locked(std::span<const std::span<const std::byte>> pieces);
+
   int fd_;
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
+  std::vector<std::byte> held_;  // under mutex_
 };
 
 /// Added in M9 R10 (sim-bench, PR #190): whole frames gathered in one
