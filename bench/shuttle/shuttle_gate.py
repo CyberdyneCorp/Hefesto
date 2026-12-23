@@ -6,11 +6,12 @@
 Reads the JSON shuttle_bench.py wrote and checks the D15 targets:
 
   tt-export  callgrind instructions of the export (op minus base) <= 1.10 x those of the views
-             (gds write + lef write of the same top); wall time <= 1.0 s (M3 Pro target, information
-             on another machine);
+             (gds write + lef write of the same top), the manifest hash left out (Q-TAPEOUT-340);
+             wall time <= 1.0 s (M3 Pro target, information on another machine);
   cf-export  the same ratio against gds + lef + def write; peak RSS of the export <= 1.2 x the peak
              RSS of those three writes in one session (Q-TAPEOUT-338; `gds write` alone is reported);
-  hash       200 MB copied and hashed at >= 300 MB/s;
+  hash       200 MB copied and hashed at >= 300 MB/s on the M3 Pro, >= 250 MB/s on the CI
+             runner (Q-TAPEOUT-340: the hash's own gate, since the export counts leave it out);
   zip        200 MB archived at >= 50 MB/s;
   validate   `shuttle validate` <= 200 ms;
   profiles   every built-in profile loaded <= 20 ms.
@@ -18,7 +19,8 @@ Reads the JSON shuttle_bench.py wrote and checks the D15 targets:
 Instruction counts (with --callgrind) follow M7's rule: once baseline.json records a workload's
 count for the machine, the gate is that count + 2 %; the ratio applies until then. Wall-time and
 throughput targets are the M3 Pro's: on another machine they are reported, not gated (the M1 Mac,
-the iPad and the CI runner are recorded, design D15).
+the iPad and the CI runner are recorded, design D15), except the runner's hashing floor
+(MACHINE_FLOORS).
 
   python3 bench/shuttle/shuttle_gate.py shuttle-bench.json [--baseline bench/shuttle/baseline.json]
       [--summary FILE] [--record RUN_ID --commit SHA]
@@ -40,7 +42,11 @@ RSS_RATIO = 1.2
 BASELINE_MARGIN = 1.02
 TARGET_MACHINE = "m3-pro"
 WALL_TARGETS = {"tt-export": 1.0, "validate": 0.2, "profiles": 0.02}
-THROUGHPUT_TARGETS = {"hash": 300.0, "zip": 50.0}  # MB/s
+THROUGHPUT_TARGETS = {"hash": 300.0, "zip": 50.0}  # MB/s, M3 Pro
+# Q-TAPEOUT-340: floors gated on other machines. The runner's hash floor is about half the slowest of
+# the six ubuntu-24.04 runs of the current hash code (510..903 MB/s, perf runs 50947956011 to 51245679214):
+# runner-to-runner spread passes, a hashing path twice as slow fails.
+MACHINE_FLOORS = {"runner": {"hash": 250.0}}  # MB/s
 
 
 def delta(rows: dict, op: str, key: str = "s") -> float | None:
@@ -60,7 +66,8 @@ def instruction_check(name: str, rows: dict, recorded: int | None) -> tuple[str,
         ok = export <= recorded * BASELINE_MARGIN
         return f"{name}: {export:,.0f} instructions, baseline {recorded:,} + 2 %", ok
     ok = export <= views * RATIO
-    return f"{name}: {export:,.0f} instructions = {export / views:.3f} x the views (<= {RATIO})", ok
+    return (f"{name}: {export:,.0f} instructions = {export / views:.3f} x the views (<= {RATIO}; "
+            "manifest hash left out, Q-TAPEOUT-340)"), ok
 
 
 def rss_check(rows: dict) -> tuple[str, bool] | None:
@@ -84,14 +91,25 @@ def wall_check(name: str, rows: dict, gated: bool) -> tuple[str, bool] | None:
         cost <= target or not gated
 
 
-def throughput_check(name: str, rows: dict, size: int, gated: bool) -> tuple[str, bool] | None:
+def throughput_target(name: str, machine: str) -> tuple[float, str, bool]:
+    """The MB/s target of `name` on `machine`, its label and whether it is gated."""
+    if machine == TARGET_MACHINE:
+        return THROUGHPUT_TARGETS[name], "target", True
+    floor = MACHINE_FLOORS.get(machine, {}).get(name)
+    if floor is not None:
+        return floor, f"{machine} floor", True
+    return THROUGHPUT_TARGETS[name], "target", False
+
+
+def throughput_check(name: str, rows: dict, size: int, machine: str) -> tuple[str, bool] | None:
     op = "big" if name == "hash" else "zip"
     cost = delta(rows, op)
     if cost is None:
         return None
     rate = size / 1e6 / cost if cost > 0 else float("inf")
-    target = THROUGHPUT_TARGETS[name]
-    return f"{name}: {rate:.0f} MB/s (target >= {target:.0f}{'' if gated else ', information'})", rate >= target or not gated
+    target, label, gated = throughput_target(name, machine)
+    return f"{name}: {rate:.0f} MB/s ({label} >= {target:.0f}{'' if gated else ', information'})", \
+        rate >= target or not gated
 
 
 def checks(report: dict, baseline: dict) -> list[tuple[str, bool]]:
@@ -110,7 +128,7 @@ def checks(report: dict, baseline: dict) -> list[tuple[str, bool]]:
             out.append(wall_check(name, results[name], gated))
     for name in ("hash", "zip"):
         if name in results:
-            out.append(throughput_check(name, results[name], report.get("big_file_bytes", 0), gated))
+            out.append(throughput_check(name, results[name], report.get("big_file_bytes", 0), machine))
     return [c for c in out if c is not None]
 
 

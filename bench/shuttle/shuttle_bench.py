@@ -11,7 +11,8 @@ and, with --callgrind, callgrind instructions). Workloads:
   tt-export    a Tiny Tapeout 1x1 tile `tt_um_bench` with about 20 000 rectangles:
                `shuttle export tinytapeout-sky130A` (the build's default ports) against
                `gds write` + `lef write` of the same top (the views alone); the callgrind count
-               leaves out the sign-off checklist run (SIGNOFF_TOGGLE, D15 "stub sign-off port");
+               leaves out the sign-off checklist run (SIGNOFF_TOGGLE, D15 "stub sign-off port") and
+               the manifest hash (HASH_TOGGLE, Q-TAPEOUT-340: gated by the `hash` throughput instead);
   cf-export    a ChipFoundry `user_project_wrapper` holding 500 000 rectangles (an array of
                5 000 instances of a 100-rectangle cell): `shuttle export chipfoundry-caravel`
                against `gds write` + `lef write` + `def write`; peak RSS against those writes (Q-TAPEOUT-338);
@@ -22,8 +23,9 @@ and, with --callgrind, callgrind instructions). Workloads:
   profiles     `shuttle profiles` (every built-in profile read and validated).
 
 Gates (shuttle_gate.py): tt-export instructions <= 1.10 x the views; cf-export instructions
-<= 1.10 x its views and peak RSS <= 1.2 x the views' (Q-TAPEOUT-338); hash >= 300 MB/s; zip >= 50 MB/s;
-validate <= 200 ms; profiles <= 20 ms. The wall-time targets are set for the M3 Pro; on the CI
+<= 1.10 x its views and peak RSS <= 1.2 x the views' (Q-TAPEOUT-338), both without the manifest hash;
+hash >= 300 MB/s on the M3 Pro and >= 250 MB/s on the CI runner (Q-TAPEOUT-340); zip >= 50 MB/s;
+validate <= 200 ms; profiles <= 20 ms. The other wall-time targets are set for the M3 Pro; on the CI
 runner they are recorded, and the gate applies the recorded baseline + 2 % once one is recorded
 (baseline.json), the D15 targets until then (instruction ratios always).
 
@@ -200,7 +202,15 @@ def rss_bytes(ru_maxrss: int) -> int:
 # and toggled off on entry to the adapter's virtual `run` (never inlined) and on again on its return.
 # --toggle-collect implies --collect-atstart=no, so collection is switched on again after it (perf run
 # 50266987797 counted only the sign-off run otherwise).
-SIGNOFF_TOGGLE = ("--toggle-collect=*ChecklistSignoffPort::run*", "--collect-atstart=yes")
+SIGNOFF_TOGGLE = "--toggle-collect=*ChecklistSignoffPort::run*"
+# Q-TAPEOUT-340 (Option 1 of the D15 gate decision, 2026-12-23): the manifest hash is left out of the export
+# counts and gated by the `hash` workload's throughput instead. Callgrind's CPU model has no SHA extensions, so
+# there the hash costs a fixed ~34 instructions per byte whatever the export does. Every package file and the
+# manifest are hashed through the shuttle writer's `sha256_hex` (kept out of line, package/fs/atomic_writer.cpp);
+# `pdk::sha256_hex` and the sign-off code are not matched. Should the toggle ever miss, the hash is counted
+# again and the ratio gets stricter, never looser.
+HASH_TOGGLE = "--toggle-collect=hefesto::tapeout::shuttle::sha256_hex*"
+CALLGRIND_OPTIONS = (SIGNOFF_TOGGLE, HASH_TOGGLE, "--collect-atstart=yes")
 
 CALLGRIND_TOTAL = re.compile(r"^(?:summary|totals):\s+(\d+)", re.MULTILINE)
 
@@ -214,7 +224,7 @@ def run_script(cli: str, script: Path, cwd: Path, callgrind: bool) -> Run:
     out_file = cwd / (script.stem + ".callgrind")
     argv = [str(Path(cli).resolve()), "--no-log", "--magic", "-dnull", "-noconsole", "-norc", str(script)]
     if callgrind:
-        argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", *SIGNOFF_TOGGLE, *argv]
+        argv = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out_file}", *CALLGRIND_OPTIONS, *argv]
     env = dict(os.environ, HEFESTO_STATE_DIR=str(cwd / (script.stem + ".state")))
     start = time.perf_counter()
     with open(cwd / (script.stem + ".log"), "w", encoding="utf-8") as log:

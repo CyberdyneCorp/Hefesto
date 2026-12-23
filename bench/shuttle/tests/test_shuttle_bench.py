@@ -3,14 +3,15 @@
 """bench/shuttle: the shuttle export bench and its gates.
 
 m13-tapeout-shuttle design D15, task 12.1: the export within 1.10 x the views' callgrind
-instructions (then the recorded baseline + 2 %), the ChipFoundry export's peak RSS within
-1.2 x `gds write`, manifest hashing >= 300 MB/s, `.zip` >= 50 MB/s, validate <= 200 ms and the
-profiles <= 20 ms (M3 Pro targets).
+instructions (then the recorded baseline + 2 %) without the manifest hash, the ChipFoundry export's
+peak RSS within 1.2 x the views', manifest hashing >= 300 MB/s (>= 250 MB/s on the runner,
+Q-TAPEOUT-340), `.zip` >= 50 MB/s, validate <= 200 ms and the profiles <= 20 ms (M3 Pro targets).
 [cap:hefesto-performance][req:Shuttle export throughput]
 
 Run with: python3 -m unittest discover -s bench/shuttle/tests
 """
 
+import fnmatch
 import importlib.util
 import json
 import sys
@@ -95,6 +96,29 @@ class GateTest(unittest.TestCase):
         slow = {"hash": {"base": row(0.0), "big": row(1.0)}}  # 200 MB/s < 300
         self.assertFalse(all(ok for _, ok in GATE.checks(report("m3-pro", **slow), {})))
 
+    def test_hash_floor_gates_the_runner(self):
+        # Q-TAPEOUT-340: the manifest hash left the export counts and is gated by its throughput on the runner.
+        slow = {"hash": {"base": row(0.0), "big": row(1.0)}}  # 200 MB/s < the runner's 250
+        rows = GATE.checks(report("runner", **slow), {})
+        self.assertIn(("hash: 200 MB/s (runner floor >= 250)", False), rows)
+        fast = {"hash": {"base": row(0.0), "big": row(0.5)}}  # 400 MB/s
+        self.assertIn(("hash: 400 MB/s (runner floor >= 250)", True), GATE.checks(report("runner", **fast), {}))
+
+    def test_hash_floor_is_the_runners_only(self):
+        slow = {"hash": {"base": row(0.0), "big": row(1.0)}, "zip": {"base": row(0.0), "zip": row(10.0)}}
+        rows = GATE.checks(report("m1-mac", **slow), {})
+        self.assertIn(("hash: 200 MB/s (target >= 300, information)", True), rows)
+        # The zip target stays information on the runner.
+        self.assertIn(("zip: 20 MB/s (target >= 50, information)", True), GATE.checks(report("runner", **slow), {}))
+
+    def test_export_ratio_unchanged(self):
+        # Q-TAPEOUT-340 leaves the 1.10 x ratio as it was: 1.11 x fails, 1.10 x passes.
+        over = report(**{"tt-export": {"base": row(ins=0), "views": row(ins=1000), "export": row(ins=1110)}})
+        self.assertFalse(dict(GATE.checks(over, {}))[
+            "tt-export: 1,110 instructions = 1.110 x the views (<= 1.1; manifest hash left out, Q-TAPEOUT-340)"])
+        at = report(**{"tt-export": {"base": row(ins=0), "views": row(ins=1000), "export": row(ins=1100)}})
+        self.assertTrue(all(ok for text, ok in GATE.checks(at, {}) if text.startswith("tt-export")))
+
     def test_record_writes_the_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "r.json"
@@ -149,8 +173,38 @@ class BenchTest(unittest.TestCase):
 
     def test_signoff_toggle_keeps_collection_on(self):
         # Regression (perf run 50266987797): --toggle-collect alone starts with collection off.
-        self.assertEqual(BENCH.SIGNOFF_TOGGLE[-1], "--collect-atstart=yes")
-        self.assertTrue(BENCH.SIGNOFF_TOGGLE[0].startswith("--toggle-collect="))
+        self.assertEqual(BENCH.CALLGRIND_OPTIONS[-1], "--collect-atstart=yes")
+        self.assertIn(BENCH.SIGNOFF_TOGGLE, BENCH.CALLGRIND_OPTIONS)
+        self.assertTrue(BENCH.SIGNOFF_TOGGLE.startswith("--toggle-collect="))
+
+    def test_hash_toggle_names_only_the_shuttle_writer_hash(self):
+        # Q-TAPEOUT-340: the manifest hash is left out of the export counts; pdk::sha256_hex (other
+        # callers) and the sign-off run's own hashing are not matched.
+        self.assertIn(BENCH.HASH_TOGGLE, BENCH.CALLGRIND_OPTIONS)
+        pattern = BENCH.HASH_TOGGLE.removeprefix("--toggle-collect=")
+        self.assertTrue(fnmatch.fnmatchcase(
+            "hefesto::tapeout::shuttle::sha256_hex(std::basic_string_view<char, std::char_traits<char> >)", pattern))
+        self.assertFalse(fnmatch.fnmatchcase(
+            "hefesto::pdk::sha256_hex(std::basic_string_view<char, std::char_traits<char> >)", pattern))
+        self.assertFalse(fnmatch.fnmatchcase("hefesto::pdk::Sha256::update(std::basic_string_view<char>)", pattern))
+
+    def test_callgrind_runs_with_the_toggles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seen = []
+
+            class Proc:
+                pid = 0
+
+            original_popen, original_wait4 = BENCH.subprocess.Popen, BENCH.os.wait4
+            BENCH.subprocess.Popen = lambda argv, **_: seen.append(argv) or Proc()
+            BENCH.os.wait4 = lambda *_: (0, 0, type("Usage", (), {"ru_maxrss": 1})())
+            try:
+                BENCH.run_script("cli", Path(tmp) / "s.tcl", Path(tmp), True)
+            finally:
+                BENCH.subprocess.Popen, BENCH.os.wait4 = original_popen, original_wait4
+            self.assertEqual(seen[0][0], "valgrind")
+            for option in BENCH.CALLGRIND_OPTIONS:
+                self.assertIn(option, seen[0])
 
     def test_callgrind_total(self):
         with tempfile.TemporaryDirectory() as tmp:

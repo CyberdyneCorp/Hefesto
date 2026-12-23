@@ -92,7 +92,10 @@ diag::Status write_exclusive(const fs::path& path, std::string_view bytes) {
 
 }  // namespace
 
-std::string sha256_hex(std::string_view bytes) {
+// Kept out of line: the shuttle-bench job leaves this function out of the
+// export's callgrind count by name and gates hashing by its throughput
+// (bench/shuttle/shuttle_bench.py HASH_TOGGLE, Q-TAPEOUT-340).
+[[gnu::noinline]] std::string sha256_hex(std::string_view bytes) {
   pdk::Sha256 hash;
   hash.update(bytes);
   return hash.finish_hex();
