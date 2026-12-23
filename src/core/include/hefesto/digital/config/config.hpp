@@ -15,7 +15,8 @@
 // that was not edited (number spelling, string escapes, preprocessor
 // expressions) is copied byte for byte. A YAML file with a construct outside
 // the subset (anchors, aliases, tags, multi-line scalars, several documents,
-// nested or multi-line flow collections, complex keys) and every legacy Tcl
+// nested or multi-line flow collections, complex keys, a carriage return
+// inside a line, which YAML reads as a line break) and every legacy Tcl
 // configuration open read-only with DIGITAL-CONFIG-028 naming the line and
 // the construct; they stay launchable. Limits (Q-DIGITAL-18): 16 MiB, nesting
 // depth 64, 100,000 keys; at a limit the read stops with the limit code of

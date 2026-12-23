@@ -293,6 +293,12 @@ class YamlReader {
 
   diag::Status add_line(std::size_t start, std::size_t eol, std::size_t number) {
     const std::string_view raw = text_.substr(start, eol - start);
+    // A CR is a blank only as the end of the line (CRLF, or the last byte). Anywhere else YAML takes it
+    // as a line break that this line-based reader does not see: the comment scan and the key and value
+    // readers would disagree on where a node starts (a leading CR before `{`).
+    if (const std::size_t cr = raw.find('\r'); cr != std::string_view::npos && cr + 1 < raw.size()) {
+      return read_only_error(number, "a carriage return inside a line");
+    }
     const std::size_t indent = std::min(raw.find_first_not_of(' '), raw.size());
     const std::string_view rest = raw.substr(indent);
     const std::size_t length = content_length(rest);
