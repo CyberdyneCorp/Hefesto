@@ -293,7 +293,13 @@ hefesto_engine* api_create(const hefesto_engine_callbacks* callbacks) {
     delete engine;  // NOLINT(cppcoreguidelines-owning-memory)
     return nullptr;
   }
-  for (const char* line : {"set noaskquit", "set nomoremode", "set filetype=binary"}) {
+  // `norefvalue` (Q-SIM-38): without it ngspice reads the process CPU clock
+  // (clock(), a system call) at every stored point to decide whether to print
+  // its timed "Reference value" progress text (frontend/outitf.c), ~20 000
+  // calls for sim-bench's inverter; the text is not a line of its own (a
+  // carriage return, no newline) and Hefesto reports progress from the status
+  // callback, so it is not printed.
+  for (const char* line : {"set noaskquit", "set nomoremode", "set filetype=binary", "set norefvalue"}) {
     command(line);
   }
   return engine;
