@@ -125,6 +125,7 @@ struct JobManager::Impl {
     std::shared_ptr<std::atomic<std::uint64_t>> streamed;
     std::uint64_t over_budget = 0;       // the estimate that passed the budget; 0 = within it
     bool unused = false;                 // M9 R10: a pre-started engine that has run no job yet
+    std::uint32_t jobs_run = 0;          // jobs the current engine has run (kJobsPerEngine)
   };
 
   /// Deferred states kept per loading job before they are coalesced.
@@ -322,6 +323,7 @@ struct JobManager::Impl {
     slot.engine = std::move(loader->made);
     slot.engine_number = ++engines;
     slot.unused = true;
+    slot.jobs_run = 0;
   }
 
   /// Joins every warm start (used before the pool is resized or reset).
@@ -466,6 +468,7 @@ struct JobManager::Impl {
     if (loader->made) {
       slot.engine = std::move(loader->made);
       slot.engine_number = ++engines;
+      slot.jobs_run = 0;
     }
     const std::size_t job = *slot.job;
     JobRecord& rec = records[job];
@@ -652,6 +655,18 @@ struct JobManager::Impl {
       rec.vectors.clear();
     }
     slot.job.reset();  // a healthy engine is reused
+    retire_if_worn(slot);
+  }
+
+  /// After its jobs_per_engine-th job a healthy engine is replaced: the next
+  /// job (or a warm start, when workers are pre-started) starts a new one.
+  void retire_if_worn(Slot& slot) const {
+    if (options.jobs_per_engine == 0 || ++slot.jobs_run < options.jobs_per_engine) {
+      return;
+    }
+    slot.engine.reset();
+    slot.generation = 0;  // late events of the retired engine are dropped
+    slot.jobs_run = 0;
   }
 
   /// "Saved vectors and memory budget": the job fails with its partial result.

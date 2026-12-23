@@ -257,7 +257,7 @@ Any fault SHALL make the running job `failed` with the diagnostic `simulation en
 
 The worker SHALL NOT be reused after a fault. The editor process and the open layouts SHALL NOT be affected.
 
-Between jobs, a worker SHALL be reused: after a job's results are copied out it SHALL clear the circuit as Requirement "Single engine instance per address space" requires, and before the next load it SHALL repeat the per-load steps of Requirement "Deterministic engine initialisation". `ngSpice_Reset` SHALL NOT be used on desktop.
+Between jobs, a worker SHALL be reused: after a job's results are copied out it SHALL clear the circuit as Requirement "Single engine instance per address space" requires, and before the next load it SHALL repeat the per-load steps of Requirement "Deterministic engine initialisation". `ngSpice_Reset` SHALL NOT be used on desktop. A healthy worker SHALL be reused for at most 25 jobs (Q-SIM-34): after its 25th job the core SHALL end it, and the slot's next job SHALL run in a new worker, started by that job or pre-started as the paragraph on workers started before the first job says.
 
 While a transient analysis runs, the worker SHALL send the result vectors' points that the engine has stored completely so far, at each of the analysis' progress reports, and after the run only the points not sent yet (Q-SIM-33). The points sent while the run lasts SHALL be read only up to the count the engine reported on its own thread at that progress report, with vector reallocation locked; every vector SHALL arrive whole and in order, so the stored result is bit for bit the one a send after the run gives. When the plot the run ends with is not the one whose points were sent, the worker SHALL void them (a `vectors_reset` event) and send the final plot whole. The core SHALL count a vector's growth against the result budget as its chunks arrive.
 
@@ -267,7 +267,12 @@ In-process execution on desktop SHALL exist only in developer builds, for debugg
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, Q-SIM-33, D-25.)
+(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, Q-SIM-33, Q-SIM-34, D-25.)
+
+#### Scenario: Worker replaced after its job limit
+- **GIVEN** a run set of 60 points on one worker
+- **WHEN** it runs
+- **THEN** points 1-25, 26-50 and 51-60 SHALL each run in their own worker, and every point's result SHALL be the one a fresh worker gives
 
 #### Scenario: ngspice segmentation fault
 - **GIVEN** a deck that makes ngspice crash in the worker

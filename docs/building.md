@@ -469,6 +469,11 @@ its only variable is `GLIBC_TUNABLES` with glibc's malloc tunables
 (`sim::kWorkerMallocTunables`: one arena, a 64 MiB top pad and transparent huge
 pages for ngspice's result vectors; other C libraries ignore it).
 
+A worker runs at most 25 jobs (`sim::kJobsPerEngine`, Q-SIM-34): after its
+25th the core ends it and the next job, or a pre-started worker, starts a
+new one. Job-log lines are held by the worker and written ahead of its next
+frame, or within 50 ms by the heartbeat thread.
+
 Confinement is applied before the plugin is loaded:
 
 - macOS: a `sandbox_init` profile that denies the network, sockets, process

@@ -303,6 +303,7 @@ Two related audit decisions are already resolved and are used as they stand: D-1
 | Q-SIM-31 | Worker start before the first job | **platform** | (1) Start the session's workers, confined as now, when a testbench is created or selected; replace a faulted one; end them with the session |
 | Q-SIM-32 | Reference of the simulation overhead gate | **platform** | (1) Standalone ngspice's batch wall time (`-b -r`), median of the same runs; target 10 % unchanged |
 | Q-SIM-33 | Result vectors while a transient runs | **platform** | (1) Send the points a transient has stored at each progress report (ABI 3, protocol 2), only the rest after the run; result bytes unchanged |
+| Q-SIM-34 | Worker reuse over long run sets | **platform** | (1) Replace a healthy worker after 25 jobs (`kJobsPerEngine`); a pre-started one takes over |
 | Q-SIMADV-13 | Worker pool size and result order | **platform** | (a) A memory-aware pool, results in point-index order |
 | Q-SCHEM-39 | SCHEM-LVS-01 needs the LVS engine | **other** | (a) Defer to M9, as SCHEM-SIM-01/02 were |
 
@@ -1477,6 +1478,13 @@ Recorded by the BETA-EXIT workstream of M9 round 10 (branch `m9-round10-beta-exi
 - Question: after the earlier result-path fixes `sim-bench` rc1000 still sat on the 10 % gate on the Linux runner (9.3 %, 10.3 %, 10.7 %, 10.1 %). Timed per phase on the runner (probe of 2026-12-19): of the ~52 ms that follow the analysis, the 40 MB result crossing the worker's pipe took ~27 ms, all of it after the run. What does Hefesto do?
 - Options: (1) send a transient's points while it runs, at each progress report, the rest after it; (2) the worker writes `result.raw` itself (needs a writable job directory for the worker, R10-SEC-3, and a host reader for an untrusted file; the host still needs the vectors in memory, so they would be parsed back); (3) keep the send after the run.
 - Recommendation: (1): the result is in the core shortly after the run ends, for every transient that outlasts a progress report, without widening the worker's confinement or changing a byte of the stored result. (2) moves the transposition into the worker and adds a second one in the host for ~1 % on rc1000 (round-10 estimate in `openspec/changes/m9-lvs-simulation/tasks.md` 19.2).
+
+#### Q-SIM-34: worker reuse over long run sets
+- Status: approved 2026-12-23 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (1): a healthy worker is replaced after `sim::kJobsPerEngine` (25) jobs (`JobManagerOptions::jobs_per_engine`, 0 = never); the slot's next job, or a pre-started worker when the session pre-starts them (Q-SIM-31), starts the new one. Results do not depend on it. Tests: `tests/unit/sim/engine/job_manager_test.cpp` "A worker is replaced after jobs_per_engine jobs", "A retired worker is replaced by a pre-started one; 0 keeps the worker".
+- Question: on the Linux runner a reused worker's analyses slow down job after job (a heap that every deck load and clear fragments further), so the 1 000-point `sim-bench` sweep, one worker for every point, went over the 10 % gate (10.4-12.2 %) while 100-point sweeps measured 2-3 %. What does Hefesto do? Evidence: probe workflow on a scratch branch (2026-12-23), the 300-point `sim-bench` sweep timed per point inside the worker: Intel Xeon 6975P-C runner, a reused worker 543 ms per point over the first 25 points and 556 ms over the last 25, a worker replaced every 25 jobs a flat 544 ms (every 10: 544 ms), ngspice's `.control` loop 532 ms per point; AMD EPYC 7763 runner, a reused worker 799 ms rising to 885-895 ms after 300 points; `malloc_trim` after each clear and glibc's tcache and fastbins turned off did not change the rise; 10 sweeps of 100 points in fresh workers took 707 s against 721 s for one 1 000-point sweep while ngspice took 684 s both ways.
+- Options: (1) replace a worker after 25 jobs; (2) keep one worker for the session; (3) alter the loaded circuit for sweep points.
+- Recommendation: (1).
 
 ### Rows of round 10 recorded at integration (lvs, simadv, waveforms)
 
