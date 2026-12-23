@@ -197,7 +197,10 @@ void Server::engine_loop() {
 }
 
 // A beat every heartbeat_; in between, every kHeldOutputDelay, the job-log
-// lines held since the last frame are written.
+// lines held since the last frame are written unless a write is under way
+// (try_flush). A blocking flush here queued behind the engine thread's
+// vector writes and the beat that followed queued again, so a large result
+// on a slow host (TSan CI) missed the heartbeat timeout.
 void Server::heartbeat_loop() {
   using Clock = std::chrono::steady_clock;
   std::uint64_t sequence = 0;
@@ -210,7 +213,7 @@ void Server::heartbeat_loop() {
       out_.write(frames::Beat{++sequence});
       next_beat = Clock::now() + heartbeat_;
     } else {
-      (void)out_.flush();
+      (void)out_.try_flush();  // never waits behind the engine thread's writes: the next beat must not
     }
     lock.lock();
   }

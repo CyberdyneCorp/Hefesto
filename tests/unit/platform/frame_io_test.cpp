@@ -12,6 +12,9 @@
 #include <unistd.h>
 
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <future>
 #include <cerrno>
 #include <cstddef>
 #include <span>
@@ -171,6 +174,42 @@ TEST_CASE("Held frames are written once they reach the held-bytes bound",
   reader_thread.join();
   CHECK(received == std::vector<std::vector<std::byte>>{big, big});
   CHECK(last == FrameReader::Result::end);
+}
+
+// Regression (PR #216, linux-tsan): the heartbeat thread's flush waited behind
+// the engine thread's vector writes, and the beat after it waited again, so a
+// large result on a slow host missed the 1.5 s heartbeat timeout of
+// "a vector longer than one frame arrives in chunks". try_flush never waits.
+TEST_CASE("try_flush returns at once while another thread is writing",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  Pipe pipe;
+  FrameWriter writer{pipe.fds[1]};
+  const std::vector<std::byte> big = bytes(std::size_t{4} << 20U, 'v');  // larger than any pipe buffer
+  std::atomic<bool> writing{false};
+  std::atomic<bool> wrote{false};
+  std::thread engine{[&] {
+    writing = true;
+    wrote = writer.write_body(big);  // blocks in writev, holding the writer, until the pipe is read
+  }};
+  while (!writing) {
+    std::this_thread::yield();
+  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));  // inside the blocked writev
+  auto flushed = std::async(std::launch::async, [&writer] { return writer.try_flush(); });
+  const bool returned = flushed.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+  std::vector<std::vector<std::byte>> received;
+  FrameReader::Result last = FrameReader::Result::frame;
+  std::thread reader_thread{[&] {
+    FrameReader reader{pipe.fds[0], static_cast<std::uint32_t>(big.size())};
+    received = read_all(reader, last);
+  }};
+  CHECK(returned);  // did not wait for the engine thread's write
+  CHECK(flushed.get());
+  engine.join();
+  CHECK(wrote);
+  pipe.close_write();
+  reader_thread.join();
+  CHECK(received == std::vector<std::vector<std::byte>>{big});
 }
 
 TEST_CASE("The frame reader reports empty and oversize frames, and a cut frame as the end",
