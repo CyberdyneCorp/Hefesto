@@ -800,8 +800,12 @@ jobs:
         run: |
           lef_sets=()
           [ "$FETCH_LEF_SETS" != "true" ] || lef_sets=(sky130-lef gf180mcu-lef ihp-lef)
+          # The xschem legs are --must-run legs of the determinism job: a cache evicted under the 10 GB limit
+          # (ccache churn) must not turn their xschem-backed golden cases into skips, so a miss installs the sets.
+          xschem_sets=()
+          [ "${{ matrix.xschem || false }}" != "true" ] || xschem_sets=(sky130-xschem gf180mcu-xschem ihp-xschem)
           python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-gds-sc gf180mcu-gds-sc ihp-gds-sc \
-            "${lef_sets[@]}" --cli "build/${{ matrix.preset }}/src/cli/hefesto-cli"
+            "${lef_sets[@]}" "${xschem_sets[@]}" --cli "build/${{ matrix.preset }}/src/cli/hefesto-cli"
 
       # m10-plot-route task 5.3: the AtomicFile full-file-system test (tests/unit/plot/io/atomic_file_test.cpp)
       # fills the small tmpfs named by HEFESTO_FULL_TMPFS; mounting needs root, so the job does it. Linux only.
