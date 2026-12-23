@@ -147,6 +147,11 @@ bool FrameWriter::flush() {
   return held_.empty() || write_locked({});
 }
 
+bool FrameWriter::try_flush() {
+  std::unique_lock lock{mutex_, std::try_to_lock};
+  return !lock.owns_lock() || held_.empty() || write_locked({});
+}
+
 std::size_t FrameWriter::held() const {
   std::lock_guard lock{mutex_};
   return held_.size();

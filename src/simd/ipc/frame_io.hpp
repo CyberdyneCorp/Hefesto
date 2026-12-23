@@ -54,6 +54,10 @@ class FrameWriter {
   bool hold(const sim::frames::Message& message);
   /// Writes the held frames; true when there were none.
   bool flush();
+  /// flush() unless another thread is writing: then it returns at once and
+  /// the held frames wait for the next write or flush. The heartbeat thread
+  /// uses it, so its beats never queue behind a long write twice.
+  bool try_flush();
   /// The bytes held (length prefixes included).
   [[nodiscard]] std::size_t held() const;
 
