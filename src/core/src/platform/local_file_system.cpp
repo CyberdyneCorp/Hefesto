@@ -328,7 +328,7 @@ diag::Status FileSystem::write_at(const Path& path, std::uint64_t offset, std::s
   if (offset > bytes.size()) {
     return io_error(codes::kPlatformWrite, "cannot write past the end of", path);
   }
-  const auto at = static_cast<std::size_t>(offset);
+  const std::size_t at = offset;  // the same type on Linux (gcc -Wuseless-cast), unsigned long long on macOS
   bytes.replace(at, std::min(data.size(), bytes.size() - at), data);
   return write_atomic(path, bytes);
 }
