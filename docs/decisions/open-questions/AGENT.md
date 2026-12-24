@@ -746,3 +746,13 @@ Rows Q-AGENT-32 to Q-AGENT-55 were raised by the round-1 workstreams of `openspe
 - Recommendation: (1). The counted script then does exactly the tool's work, so the 1 % ratio bounds the MCP overhead and not a selection the tool does not make.
 - Status: approved 2026-12-15 (user's decision of 2026-12-15: approve every proposed row with its recommended option; raised by the round-3 PERF workstream of `openspec/changes/m11-agent-mcp-server`, task 19.2; recorded at the round-3 integration)
 - Resolution: option (1). `bench/mcp/callgrind_drc.py` (`BBOX_SCRIPT` grows the box by `SKY130_DRC_HALO`, `equivalent_script`) and `bench/mcp/tests`. No product behaviour changes, so no spec requirement or per-mode test applies (design D20 method, like Q-AGENT-72 and -73).
+
+### Q-AGENT-78: Call-rate limit of the server the desktop D20 probe starts
+- Kind: bench method
+- Finding: `hefesto-bench-mcp-desktop` sends 100 read calls per second and keeps at most 100 in any 1,002 ms by its own send times; the server counts tool calls by arrival (`Limits::max_calls_per_window` = 100 per 1,000 ms, `MCP-LIMIT-006`). A delay of more than 2 ms on one call puts 101 calls in a server window, and the `desktop-frame-time` row failed with a refused read (perf.yml runs 51157902124, 51437648139; 2 of 2 local macOS runs).
+- Options:
+  1. Raise the limit of the server the probe starts to 120 calls per second (a non-user endpoint option); keep the workload and the users' limit of 100.
+  2. Widen the probe's pacing margin (changes the workload's pacing).
+- Recommendation: (1). The row measures frame time under 100 reads per second, not the rate limiter; the limiter keeps its own tests.
+- Status: approved 2026-12-23 by the user (raise the bench server's call-rate limit; workload unchanged)
+- Resolution: option (1). `McpEndpointOptions::max_calls_per_window` (0: the default 100; no setting or flag exposes it), set to 120 by `bench/mcp/desktop/main.cpp`; tested in `tests/unit/mcp/endpoint/endpoint_test.cpp` ("The endpoint's call-rate limit"). No product behaviour changes, so no spec requirement applies.

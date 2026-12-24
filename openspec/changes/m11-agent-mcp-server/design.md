@@ -394,6 +394,8 @@ As landed (round 3, PERF): the `view_image` rows run 3 discarded warm-up calls, 
 
 As landed (round 3, integration): the `drc-check-callgrind` script reads the halo-grown box in its uncounted run (`box grow c 630i` on sky130A) and gives the counted script `box values` of that box, the box the tool sets (Q-AGENT-47, Q-AGENT-77). The desktop probe waits out the connection's call-rate window (100 calls per second) after the frame-time reads before it sends the approval-latency paint; before that fix the paint was refused without a card. On the merged branch (perf.yml run 49836398521) every runner gate is met: approval card in 1 frame, `view-image-inv` median 34.1 ms, `drc-check-callgrind` 1.0030; desktop frame time on lavapipe p99 4.42 ms (information; the M3 Pro row is the user's).
 
+As landed (2026-12-23, Q-AGENT-78): the server the desktop probe starts allows 120 tool calls per second (`McpEndpointOptions::max_calls_per_window`), so scheduling delay between the probe's send and the server's read no longer gets a read refused (`MCP-LIMIT-006`). The workload is unchanged (100 read calls per second, same pacing and threshold) and users keep the limit of 100.
+
 ### D21. Exit list
 
 | Item | Evidence |
