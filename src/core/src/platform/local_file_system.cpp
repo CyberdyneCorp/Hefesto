@@ -319,6 +319,40 @@ diag::Status LocalFileSystem::write_atomic_stream(const Path& path, const ChunkP
   return Done{};
 }
 
+diag::Status FileSystem::write_at(const Path& path, std::uint64_t offset, std::string_view data) {
+  auto text = read(path);
+  if (!text.ok()) {
+    return text.error();
+  }
+  std::string& bytes = text.value();
+  if (offset > bytes.size()) {
+    return io_error(codes::kPlatformWrite, "cannot write past the end of", path);
+  }
+  const std::size_t at = offset;  // the same type on Linux (gcc -Wuseless-cast), unsigned long long on macOS
+  bytes.replace(at, std::min(data.size(), bytes.size() - at), data);
+  return write_atomic(path, bytes);
+}
+
+diag::Status LocalFileSystem::write_at(const Path& path, std::uint64_t offset, std::string_view data) {
+  std::error_code ec;
+  const auto size = fs::file_size(path, ec);
+  if (ec) {
+    return io_error(codes::kPlatformNotFound, "no such file", path, ec);
+  }
+  if (offset > size) {
+    return io_error(codes::kPlatformWrite, "cannot write past the end of", path);
+  }
+  // in | out: opens the existing file without truncating it.
+  std::fstream file(path, std::ios::binary | std::ios::in | std::ios::out);
+  file.seekp(static_cast<std::streamoff>(offset));
+  file.write(data.data(), static_cast<std::streamsize>(data.size()));
+  file.close();
+  if (!file) {
+    return io_error(codes::kPlatformWrite, "cannot write", path);
+  }
+  return Done{};
+}
+
 diag::Status LocalFileSystem::append(const Path& path, std::string_view data) {
   if (!write_file(path, data, std::ios::app)) {
     return io_error(codes::kPlatformWrite, "cannot append to", path);

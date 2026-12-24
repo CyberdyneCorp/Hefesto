@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,7 +38,7 @@ inline constexpr std::string_view kEngineVersion = "47-hefesto2";
 
 /// The plot name of a job's vectors: the analysis named by its scale
 /// (`tran1`, `ac1`, `noise1`, `op1`, `dc1`); job_store.cpp.
-[[nodiscard]] std::string plot_name(const std::vector<Vector>& vectors);
+[[nodiscard]] std::string plot_name(std::span<const Vector> vectors);
 
 /// One `sim <option> <args...>` call.
 class Call {

@@ -44,6 +44,9 @@ struct Session {
   /// are not stored yet; store_finished_jobs (sim/cmd/commands.hpp) stores
   /// a job when it reaches a final state, with or without `-wait`.
   std::map<JobId, PreparedDeck> unstored;
+  /// Q-SIM-40: the `result.raw` each kept job writes while it runs, until
+  /// the job is stored (keep_for_store, store_job).
+  std::map<JobId, std::shared_ptr<RawStream>> raw_streams;
 
   // SIMENG: the engine status and, when unavailable, the reason shown in
   // `simulation engine unavailable: <reason>`.

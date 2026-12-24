@@ -81,6 +81,19 @@ class FileSystem {
   [[nodiscard]] virtual diag::Status write_atomic_stream(const Path& path, const ChunkProducer& produce);
   /// Appends to the file, creating it if needed (used by logs).
   [[nodiscard]] virtual diag::Status append(const Path& path, std::string_view data) = 0;
+  /// Added for Q-SIM-40 (a result file written while its run lasts): writes
+  /// `data` over the existing file's bytes from `offset`, which is at most
+  /// the file's size; the file grows when the data passes its end, and its
+  /// other bytes are unchanged. Not atomic: for a file no reader opens yet
+  /// (a temporary sibling renamed into place afterwards). A missing file
+  /// fails with PLATFORM-IO-004, an offset past the end with
+  /// PLATFORM-IO-002. The default reads the whole file and writes it back
+  /// with write_atomic(), so a caller that writes often first asks
+  /// positioned_writes().
+  [[nodiscard]] virtual diag::Status write_at(const Path& path, std::uint64_t offset, std::string_view data);
+  /// Whether write_at() writes only the range (LocalFileSystem,
+  /// MemoryFileSystem and the sandbox over them); false for the default.
+  [[nodiscard]] virtual bool positioned_writes() const noexcept { return false; }
   [[nodiscard]] virtual bool exists(const Path& path) = 0;
   /// Size in bytes; PLATFORM-IO-004 when the file does not exist.
   [[nodiscard]] virtual diag::Outcome<std::uint64_t> size(const Path& path) = 0;
@@ -128,6 +141,8 @@ class LocalFileSystem final : public FileSystem {
   StreamRead read_stream(const Path& path) override;
   diag::Status write_atomic(const Path& path, std::string_view data) override;
   diag::Status write_atomic_stream(const Path& path, const ChunkProducer& produce) override;
+  diag::Status write_at(const Path& path, std::uint64_t offset, std::string_view data) override;
+  [[nodiscard]] bool positioned_writes() const noexcept override { return true; }
   diag::Status append(const Path& path, std::string_view data) override;
   bool exists(const Path& path) override;
   diag::Outcome<std::uint64_t> size(const Path& path) override;
@@ -149,6 +164,8 @@ class MemoryFileSystem final : public FileSystem {
   [[nodiscard]] bool ranged_reads() const noexcept override { return true; }
   StreamRead read_stream(const Path& path) override;
   diag::Status write_atomic(const Path& path, std::string_view data) override;
+  diag::Status write_at(const Path& path, std::uint64_t offset, std::string_view data) override;
+  [[nodiscard]] bool positioned_writes() const noexcept override { return true; }
   diag::Status append(const Path& path, std::string_view data) override;
   bool exists(const Path& path) override;
   diag::Outcome<std::uint64_t> size(const Path& path) override;

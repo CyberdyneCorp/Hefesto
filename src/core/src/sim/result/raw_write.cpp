@@ -7,11 +7,16 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
-#include <future>
+#include <mutex>
+#include <span>
+#include <string>
 #include <system_error>
+#include <thread>
+#include <vector>
 
 #include "hefesto/sim/result/raw.hpp"
 
@@ -23,7 +28,7 @@ namespace {
 // copying them into a Plot first (sim-bench overhead).
 struct PlotView {
   std::string_view name;
-  const std::vector<Vector>& vectors;
+  std::span<const Vector> vectors;
 };
 
 std::string format_e15(double value) {
@@ -56,7 +61,8 @@ bool any_complex(const PlotView& plot) {
 
 double imag_at(const Vector& v, std::size_t i) { return v.complex && i < v.imag.size() ? v.imag[i] : 0.0; }
 
-std::string header(const PlotView& plot, const RawWriteOptions& options, bool complex) {
+// The header of `plot` with `points` points, before its data.
+std::string header(const PlotView& plot, const RawWriteOptions& options, bool complex, std::size_t points) {
   std::string out;
   out += "Title: " + options.title + "\n";
   out += "Date: " + (options.date.empty() ? now_asctime() : options.date) + "\n";
@@ -66,7 +72,7 @@ std::string header(const PlotView& plot, const RawWriteOptions& options, bool co
   out += "Plotname: " + std::string{plot.name} + "\n";
   out += std::string{"Flags: "} + (complex ? "complex" : "real") + "\n";
   out += "No. Variables: " + std::to_string(plot.vectors.size()) + "\n";
-  out += "No. Points: " + std::to_string(plot.vectors.front().real.size()) + "\n";
+  out += "No. Points: " + std::to_string(points) + "\n";
   out += "Variables:\n";
   for (std::size_t i = 0; i < plot.vectors.size(); ++i) {
     const Vector& v = plot.vectors[i];
@@ -116,62 +122,174 @@ void fill_block(char* data, const PlotView& plot, bool complex, std::size_t firs
   }
 }
 
-// Renders points [first, min(first + block_points, points)) into `block`.
-void render_block(std::string& block, const PlotView& plot, bool complex, std::size_t first, std::size_t block_points) {
-  const std::size_t points = plot.vectors.front().real.size();
-  const std::size_t last = std::min(points, first + block_points);
+// Renders points [first, min(first + block_points, end)) into `block`.
+void render_block(std::string& block, const PlotView& plot, bool complex, std::size_t first, std::size_t block_points,
+                  std::size_t end) {
+  const std::size_t last = std::min(end, first + block_points);
   const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
   block.resize((last - first) * stride);
   fill_block(block.data(), plot, complex, first, last);
 }
 
-// Starts rendering the block at `first` on another thread, so it overlaps the
-// sink's write of the block before it (M9 R10 sim-bench: a 1 000-node `tran`
-// result is ~40 MB, transposed point by point). Renders it here, returning
-// no future, when no thread can be started.
-std::future<void> render_ahead(std::string& block, const PlotView& plot, bool complex, std::size_t first,
-                               std::size_t block_points) {
-  try {
-    return std::async(std::launch::async,
-                      [&block, &plot, complex, first, block_points] {
-                        render_block(block, plot, complex, first, block_points);
-                      });
-  } catch (const std::system_error&) {
-    render_block(block, plot, complex, first, block_points);
-    return {};
-  }
+// At most this many helper threads transpose the binary block's pieces
+// (rc1000 overhead, Q-SIM-39): on the Linux runner one helper transposed a
+// 40 MB result more slowly than the core's thread wrote it.
+constexpr unsigned kMaxRenderHelpers = 3;
+
+// The helpers a binary block of `pieces` pieces gets: one per core but the
+// writer's, at least one, at most kMaxRenderHelpers and `pieces`.
+unsigned render_helpers(std::size_t pieces) {
+  const unsigned cores = std::max(2U, std::thread::hardware_concurrency());
+  const auto wanted = static_cast<std::size_t>(std::min(cores - 1, kMaxRenderHelpers));
+  return static_cast<unsigned>(std::min(wanted, pieces));
 }
 
-// The binary block in pieces of at most kBlockBytes (at least one point),
-// two buffers: the next piece is rendered while the sink takes this one.
-bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
-  const std::size_t points = plot.vectors.front().real.size();
-  const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
-  const std::size_t block_points = std::max<std::size_t>(1, kBlockBytes / stride);
-  if (!sink("Binary:\n")) {
-    return false;
-  }
-  std::string current;
-  std::string next;
-  if (points > 0) {
-    render_block(current, plot, complex, 0, block_points);
-  }
-  for (std::size_t first = 0; first < points; first += block_points) {
-    const std::size_t following = first + block_points;
-    std::future<void> rendering;
-    if (following < points) {
-      rendering = render_ahead(next, plot, complex, following, block_points);
+// The binary block's pieces transposed by a few helper threads, piece i by
+// helper i mod helpers, into a ring of one buffer per helper plus one, which
+// the writer takes in order; a helper renders a piece only once the writer
+// has released the piece that last used its buffer, so the transposition
+// overlaps the write (M9 R10 sim-bench: a 1 000-node `tran` result is
+// ~40 MB). The helpers serve the whole block: a thread started per 1 MiB
+// piece cost ~40 thread starts and stack releases on the job's serial tail
+// (rc1000 overhead, Q-SIM-39).
+class PieceRenderer {
+ public:
+  // Points [first, last) of `plot`, in pieces of `block_points` points.
+  PieceRenderer(const PlotView& plot, bool complex, std::size_t block_points, std::size_t first, std::size_t last)
+      : plot_(plot), complex_(complex), block_points_(block_points), first_(first), last_(last),
+        pieces_((last - first + block_points - 1) / block_points) {}
+
+  PieceRenderer(const PieceRenderer&) = delete;
+  PieceRenderer& operator=(const PieceRenderer&) = delete;
+  PieceRenderer(PieceRenderer&&) = delete;
+  PieceRenderer& operator=(PieceRenderer&&) = delete;
+
+  ~PieceRenderer() { stop_helpers(); }
+
+  [[nodiscard]] std::size_t pieces() const noexcept { return pieces_; }
+
+  // Starts `count` helpers (at least one); false, with none left running,
+  // when one of them cannot be started.
+  bool start(unsigned count) {
+    buffers_.resize(std::size_t{count} + 1);
+    ready_.assign(buffers_.size(), 0);
+    for (unsigned h = 0; h < count; ++h) {
+      try {
+        helpers_.emplace_back([this, h, count] { render_every(h, count); });
+      } catch (const std::system_error&) {
+        break;
+      }
     }
-    const bool taken = sink(current);
-    if (rendering.valid()) {
-      rendering.get();
-    }
-    if (!taken) {
+    if (helpers_.size() < count) {
+      stop_helpers();  // a helper missing would leave its pieces unrendered
       return false;
     }
-    std::swap(current, next);
+    return true;
+  }
+
+  // Piece `index` once rendered; it stays the writer's until release().
+  const std::string& take(std::size_t index) {
+    const std::size_t slot = index % buffers_.size();
+    std::unique_lock lock{mutex_};
+    changed_.wait(lock, [this, slot, index] { return ready_[slot] == index + 1; });
+    return buffers_[slot];
+  }
+
+  // The last piece taken is written: its buffer may take a later piece.
+  void release() {
+    {
+      std::lock_guard lock{mutex_};
+      ++released_;
+    }
+    changed_.notify_all();
+  }
+
+ private:
+  // Stops the helpers between pieces and waits for them.
+  void stop_helpers() {
+    {
+      std::lock_guard lock{mutex_};
+      stopping_ = true;
+    }
+    changed_.notify_all();
+    for (std::thread& helper : helpers_) {
+      helper.join();
+    }
+    helpers_.clear();
+  }
+
+  // Helper `first` of `step`: pieces first, first + step, ... in order.
+  void render_every(std::size_t first, std::size_t step) {
+    for (std::size_t index = first; index < pieces_; index += step) {
+      const std::size_t slot = index % buffers_.size();
+      {
+        std::unique_lock lock{mutex_};
+        changed_.wait(lock, [this, index] { return stopping_ || index - released_ < buffers_.size(); });
+        if (stopping_) {
+          return;
+        }
+      }
+      render_block(buffers_[slot], plot_, complex_, first_ + index * block_points_, block_points_, last_);
+      {
+        std::lock_guard lock{mutex_};
+        ready_[slot] = index + 1;
+      }
+      changed_.notify_all();
+    }
+  }
+
+  const PlotView& plot_;
+  bool complex_;
+  std::size_t block_points_;
+  std::size_t first_;
+  std::size_t last_;
+  std::size_t pieces_;
+  std::vector<std::string> buffers_;  // one per helper, plus the writer's
+  std::vector<std::thread> helpers_;
+  std::mutex mutex_;  // the counts and the flag below
+  std::condition_variable changed_;
+  std::vector<std::size_t> ready_;  // per buffer: 1 + the piece rendered into it, 0 for none
+  std::size_t released_ = 0;        // pieces the writer is done with
+  bool stopping_ = false;
+};
+
+// The pieces of points [first, last) rendered here, one at a time, when no
+// helper thread can start.
+bool binary_pieces_inline(const PlotView& plot, bool complex, std::size_t block_points, std::size_t first,
+                          std::size_t last, const platform::ChunkSink& sink) {
+  std::string block;
+  for (std::size_t at = first; at < last; at += block_points) {
+    render_block(block, plot, complex, at, block_points, last);
+    if (!sink(block)) {
+      return false;
+    }
   }
   return true;
+}
+
+// Points [first, last) of the binary block in pieces of at most kBlockBytes
+// (at least one point).
+bool binary_points(const PlotView& plot, bool complex, std::size_t first, std::size_t last,
+                   const platform::ChunkSink& sink) {
+  const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
+  const std::size_t block_points = std::max<std::size_t>(1, kBlockBytes / stride);
+  PieceRenderer renderer{plot, complex, block_points, first, last};
+  if (renderer.pieces() < 2 || !renderer.start(render_helpers(renderer.pieces()))) {
+    return binary_pieces_inline(plot, complex, block_points, first, last, sink);
+  }
+  for (std::size_t index = 0; index < renderer.pieces(); ++index) {
+    const bool taken = sink(renderer.take(index));
+    renderer.release();
+    if (!taken) {
+      return false;  // the renderer stops and is joined
+    }
+  }
+  return true;
+}
+
+// The whole binary block.
+bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
+  return sink("Binary:\n") && binary_points(plot, complex, 0, plot.vectors.front().real.size(), sink);
 }
 
 bool ascii_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
@@ -215,7 +333,7 @@ diag::Status check_plot(const PlotView& plot) {
 // A checked plot into the sink; false when the sink refused a piece.
 bool stream_plot(const PlotView& plot, const RawWriteOptions& options, const platform::ChunkSink& sink) {
   const bool complex = any_complex(plot);
-  if (!sink(header(plot, options, complex))) {
+  if (!sink(header(plot, options, complex, plot.vectors.front().real.size()))) {
     return false;
   }
   return options.binary ? binary_data(plot, complex, sink) : ascii_data(plot, complex, sink);
@@ -274,6 +392,23 @@ diag::Outcome<std::string> render_raw(std::string_view name, const std::vector<V
     return ok.error();
   }
   return out;
+}
+
+std::string raw_binary_header(std::string_view name, std::span<const Vector> vectors, std::size_t points,
+                              const RawWriteOptions& options) {
+  const PlotView plot{name, vectors};
+  return header(plot, options, any_complex(plot), points) + "Binary:\n";
+}
+
+bool stream_raw_points(std::span<const Vector> vectors, std::size_t first, std::size_t last,
+                       const platform::ChunkSink& sink) {
+  // One piece at a time on the caller's thread: while a run lasts its
+  // points come a report at a time, and helper threads would take cores
+  // from the analysis.
+  const PlotView plot{{}, vectors};
+  const bool complex = any_complex(plot);
+  const std::size_t stride = vectors.size() * (complex ? 16U : 8U);
+  return binary_pieces_inline(plot, complex, std::max<std::size_t>(1, kBlockBytes / stride), first, last, sink);
 }
 
 diag::Status check_raw_plot(std::string_view name, const std::vector<Vector>& vectors) {

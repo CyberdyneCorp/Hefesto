@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "hefesto/sim/result/raw.hpp"
+#include "hefesto/sim/result/raw_stream.hpp"
 
 namespace hefesto::sim {
 
@@ -27,6 +28,21 @@ diag::Status ResultStore::write_raw(const JobId& job, const Plot& plot) const {
 
 diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name,
                                     const std::vector<Vector>& vectors) const {
+  return write_raw(job, plot_name, vectors, nullptr);
+}
+
+std::shared_ptr<RawStream> ResultStore::open_raw_stream(const JobId& job,
+                                                        std::function<std::string(std::span<const Vector>)> name) const {
+  if (files == nullptr || !files->positioned_writes() || !is_safe_job_id(job)) {
+    return nullptr;
+  }
+  RawWriteOptions options;
+  options.title = job;
+  return std::make_shared<RawStream>(*files, root / job / "result.raw", std::move(options), std::move(name));
+}
+
+diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name, const std::vector<Vector>& vectors,
+                                    RawStream* streamed) const {
   if (files == nullptr) {
     return no_files();
   }
@@ -39,6 +55,10 @@ diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name
   const platform::Path dir = root / job;
   if (diag::Status made = files->create_directories(dir); !made.ok()) {
     return diag::make("SIM-RESULT-009", "cannot create " + dir.generic_string() + ": " + made.error().text);
+  }
+  // Q-SIM-40: the file written while the job ran, when it fits.
+  if (streamed != nullptr && streamed->complete(plot_name, vectors)) {
+    return diag::Done{};
   }
   // M9 R10 (sim-bench): streamed into the file, never rendered whole.
   RawWriteOptions options;

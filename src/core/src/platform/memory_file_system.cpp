@@ -85,6 +85,21 @@ diag::Status MemoryFileSystem::write_atomic(const Path& path, std::string_view d
   return Done{};
 }
 
+diag::Status MemoryFileSystem::write_at(const Path& path, std::uint64_t offset, std::string_view data) {
+  const std::scoped_lock lock{mutex_};
+  const auto it = files_.find(normal(path));
+  if (it == files_.end()) {
+    return not_found(path);
+  }
+  std::string& bytes = it->second;
+  if (offset > bytes.size()) {
+    return diag::make(codes::kPlatformWrite, "cannot write past the end of '" + path.generic_string() + "'");
+  }
+  const std::size_t at = offset;  // LP64: no cast (GCC -Wuseless-cast)
+  bytes.replace(at, std::min(data.size(), bytes.size() - at), data);
+  return Done{};
+}
+
 diag::Status MemoryFileSystem::append(const Path& path, std::string_view data) {
   const std::scoped_lock lock{mutex_};
   files_[normal(path)] += data;

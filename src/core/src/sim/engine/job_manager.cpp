@@ -138,6 +138,8 @@ struct JobManager::Impl {
   std::deque<JobRecord> records;         // stable addresses for record()
   std::deque<PreparedDeck> decks;        // by record index; released once handed to the loader
   std::deque<ProgressTracker> trackers;  // by record index
+  /// Q-SIM-40: by record index, until the job starts (stream_points).
+  std::deque<std::function<void(std::span<const Vector>, std::size_t, double)>> point_sinks;
   std::map<JobId, std::size_t, std::less<>> index;
   std::deque<std::size_t> queue;
   std::vector<Slot> slots;
@@ -358,7 +360,8 @@ struct JobManager::Impl {
 
   // --- starting jobs ---
 
-  EngineCallbacks callbacks_for(std::size_t s, std::uint64_t generation) {
+  EngineCallbacks callbacks_for(std::size_t s, std::uint64_t generation,
+                                std::function<void(std::span<const Vector>, std::size_t, double)> points = {}) {
     EventQueue* queue_ptr = &events;
     std::shared_ptr<std::atomic<std::uint64_t>> streamed = slots[s].streamed;
     EngineCallbacks callbacks;
@@ -384,6 +387,7 @@ struct JobManager::Impl {
         queue_ptr->post(std::move(event));
       }
     };
+    callbacks.on_points = std::move(points);
     return callbacks;
   }
 
@@ -453,7 +457,8 @@ struct JobManager::Impl {
     slot.loader = std::make_unique<Loader>();
     slot.loader->thread =
         std::thread([this, loader = slot.loader.get(), engine = slot.engine.get(),
-                     callbacks = callbacks_for(s, slot.generation), s, generation = slot.generation,
+                     callbacks = callbacks_for(s, slot.generation, std::exchange(point_sinks[job], {})), s,
+                     generation = slot.generation,
                      lines = std::move(lines), load_options = std::move(load_options)]() mutable {
           load_job(*loader, engine, std::move(callbacks), s, generation, lines, load_options);
         });
@@ -933,6 +938,7 @@ diag::Outcome<JobId> JobManager::submit(PreparedDeck deck, JobOptions options) {
   impl_->records.push_back(std::move(rec));
   impl_->decks.push_back(std::move(deck));
   impl_->trackers.emplace_back();
+  impl_->point_sinks.emplace_back();
   impl_->index.insert_or_assign(id.value(), n);  // a re-run point takes over its id
   impl_->queue.push_back(n);
   return id;
@@ -1062,6 +1068,14 @@ diag::Status JobManager::reset_engines() {
   }
   impl_->warm_idle();  // pre-started workers are replaced by new ones
   return diag::Done{};
+}
+
+void JobManager::stream_points(const JobId& id,
+                               std::function<void(std::span<const Vector>, std::size_t, double)> sink) {
+  const auto it = impl_->index.find(id);
+  if (it != impl_->index.end() && impl_->records[it->second].job.state == JobState::queued) {
+    impl_->point_sinks[it->second] = std::move(sink);
+  }
 }
 
 std::vector<JobId> JobManager::ids() const {
