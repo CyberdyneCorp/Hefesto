@@ -489,14 +489,17 @@ jobs:
   # scripts/fetch_pdk.py and cached per OS (the reference-data caches are Linux-only archives).
   beta-e2e:
     name: Desktop Beta e2e (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    # Legs with self_hosted run on the project's own Mac (runner label hefesto-mac) while the repository
+    # variable HEFESTO_MAC_RUNNER is 'on', and only for pushes and same-repository pull requests: a fork's
+    # pull request always runs on GitHub's image. Set the variable to anything else to fall back to GitHub.
+    runs-on: ${{ matrix.self_hosted && vars.HEFESTO_MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","hefesto-mac"]') || matrix.os }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: linux-x64, os: ubuntu-24.04, preset: linux-release }
-          - { name: macos-arm64, os: macos-15, preset: macos-release }
+          - { name: macos-arm64, os: macos-15, preset: macos-release, self_hosted: true }
     env:
       CMAKE_C_COMPILER_LAUNCHER: ""
       CMAKE_CXX_COMPILER_LAUNCHER: ""
@@ -564,7 +567,10 @@ jobs:
   build:
     name: ${{ matrix.name }}
     needs: reference-data
-    runs-on: ${{ matrix.os }}
+    # Legs with self_hosted run on the project's own Mac (runner label hefesto-mac) while the repository
+    # variable HEFESTO_MAC_RUNNER is 'on', and only for pushes and same-repository pull requests: a fork's
+    # pull request always runs on GitHub's image. Set the variable to anything else to fall back to GitHub.
+    runs-on: ${{ matrix.self_hosted && vars.HEFESTO_MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","hefesto-mac"]') || matrix.os }}
     # macOS legs build, test and replay the golden cases in 18-50 minutes
     # depending on runner load. The Linux desktop legs take 60-90 minutes with
     # a warm ccache and longer on a cold one (a compiler-flag change misses
@@ -611,6 +617,7 @@ jobs:
           - { name: macos-arm64-xcode-oldest, os: macos-15, cc: clang, cxx: clang++, preset: ci-macos, xcode: oldest, ipados: true, xschem: true }
           - name: macos-arm64-latest
             os: macos-latest
+            self_hosted: true
             cc: clang
             cxx: clang++
             preset: ci-macos-desktop

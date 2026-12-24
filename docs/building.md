@@ -500,6 +500,10 @@ is off); `--developer-build` on a release tree is refused. CI's
 `engine-boundary-release` leg builds a release tree with the plugin and runs
 the check and the worker tests.
 
+## CI on the project's Mac runner
+
+GitHub allows only a few hosted macOS jobs at a time, so the macOS legs of `ci.yml` used to wait hours in the queue. Two of them, `macos-arm64-latest` (build) and `macos-arm64` (Desktop Beta e2e), can run on the project's own Mac instead: a self-hosted runner with the label `hefesto-mac`. They go there only while the repository variable `HEFESTO_MAC_RUNNER` is `on`, and only for pushes and pull requests from branches of this repository; a fork's pull request always runs on GitHub's image. Setting the variable to anything else (`gh variable set HEFESTO_MAC_RUNNER --body off`) sends both legs back to GitHub at once, for example while that Mac is off. `macos-arm64-xcode-oldest` stays on GitHub: it selects the oldest Xcode with `sudo xcode-select`, which must not change a developer machine. The runner's toolchain is whatever that Mac has installed, newer than GitHub's `macos-latest` image; no gate, threshold or workload differs between the two.
+
 ## Golden capture
 
 Golden references are captured with the pinned reference tools in the capture image (`tools/golden/container/Containerfile`, pins in `tools/golden/pins.toml`), normally in CI through `golden-capture.yml`; `tools/golden/README.md` also documents local container runs (and the `local` and `model` runners of the hash harness) and is the full guide; the image holds:
