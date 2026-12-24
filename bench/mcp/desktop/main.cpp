@@ -103,6 +103,10 @@ using Clock = std::chrono::steady_clock;
 constexpr std::chrono::microseconds kFramePeriod{16'667};  // 60 frames per second
 constexpr std::chrono::milliseconds kWarmup{500};
 constexpr std::chrono::seconds kIdleTick{1};  // the approval loop's frame when nothing wakes it
+/// The call-rate limit of the probe's endpoint (Q-AGENT-78): above the 100
+/// read calls per second the workload sends, so a call delayed between the
+/// send and the server's read is not refused; users keep the default 100.
+constexpr std::size_t kBenchCallsPerWindow = 120;
 constexpr std::string_view kProject = "/work";
 constexpr std::string_view kPreferences = "/prefs/preferences.json";
 
@@ -378,7 +382,7 @@ class Client {
 };
 
 /// Sends read calls at `rate` per second, never more than 100 in any 1 s
-/// (the server's per-connection limit, design D7), until stopped.
+/// (the users' per-connection limit, design D7), until stopped.
 class ReadSender {
  public:
   ReadSender(Client& client, double rate) : client_(client), period_(1.0 / rate) {
@@ -608,6 +612,7 @@ json run(const Options& o) {
         mcp::desktop_endpoint_options(session.files(), std::string{kProject}, std::string{kPreferences});
     options.socket_dir = sockets;
     options.audit_files = &session.files();
+    options.max_calls_per_window = kBenchCallsPerWindow;
     return options;
   };
   mcp::McpWindowWiring* wiring_ptr = nullptr;

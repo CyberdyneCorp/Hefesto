@@ -128,6 +128,10 @@ struct McpEndpointOptions {
   platform::FileSystem* audit_files = nullptr;
   std::function<std::chrono::system_clock::time_point()> audit_now;
   std::uint64_t audit_max_file = 0;   // 0: the default (64 MiB)
+  /// Tool calls per connection per rate window (Limits::max_calls_per_window);
+  /// 0: the default (100). Not a user setting: only bench/mcp's desktop probe
+  /// raises it (Q-AGENT-78).
+  std::size_t max_calls_per_window = 0;
 };
 
 /// One attached client.
