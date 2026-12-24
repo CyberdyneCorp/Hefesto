@@ -8,8 +8,7 @@
 // (child digest, transform, array) records; each cell's digest is memoised
 // for one walk. Labels, the built-in planes (DRC, hints), use ids and the
 // fill cell with its tiles are not part of it, so a label edit or a fill
-// regeneration keeps the digest. apply() lands with the fill flows
-// (tasks.md 7.1); it answers CORE-NOTIMPL-011 until then.
+// regeneration keeps the digest. apply() and clear_fill() are in apply.cpp.
 //
 // Owner: FILLCELL.
 
@@ -27,7 +26,6 @@
 #include "hefesto/db/property.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/pdk/sha256.hpp"
-#include "hefesto/tapeout/fill/not_implemented.hpp"
 
 namespace hefesto::tapeout::fill {
 
@@ -161,10 +159,6 @@ FillStatus status(const editor::EditorState& session, const db::CellDef& top) {
   }
   const std::string expected = digest_property_value(fill_digest(session, top), text->substr(recipe + 8));
   return expected == *text ? FillStatus::current : FillStatus::stale;
-}
-
-diag::Status apply(editor::EditorState& /*session*/, db::CellDef& /*top*/, FillResult&& /*result*/) {
-  return not_implemented("fill apply");
 }
 
 }  // namespace hefesto::tapeout::fill

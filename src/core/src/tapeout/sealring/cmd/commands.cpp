@@ -218,7 +218,7 @@ std::string job_name(const Prepared& prepared) {
     case Kind::sky130_quadrant:
       return std::string{sky130::kTop} + ".gds";
     case Kind::ihp_side_corner:
-      return std::string{ihp::kTop} + ".mag";
+      return prepared.request.magic_assembly ? std::string{ihp::kTop} + ".mag" : std::string{ihp::kPcellTop} + ".gds";
     case Kind::native_gf180:
       return prepared.recipe.top_cell + ".gds";
   }

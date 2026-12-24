@@ -101,8 +101,4 @@ ShuttlePorts stub_ports() {
                       std::make_shared<StubFillPort>()};
 }
 
-ShuttlePorts default_ports() {
-  return stub_ports();
-}
-
 }  // namespace hefesto::tapeout::shuttle

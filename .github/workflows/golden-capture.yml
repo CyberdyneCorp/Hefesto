@@ -47,9 +47,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "verify (captured cases), capture (cases without expected/), both, d19-timing (m5 task 1.1), ext-inputs or oasis-validate (m6 tasks 1.6, 1.7), sim-refruns (m9 task 3.3), plot-validate (m10-plot-route task 2.8), mcp-sdk (m11-agent-mcp-server task 14.5)"
+        description: "verify (captured cases), capture (cases without expected/), both, d19-timing (m5 task 1.1), ext-inputs or oasis-validate (m6 tasks 1.6, 1.7), sim-refruns (m9 task 3.3), plot-validate (m10-plot-route task 2.8), mcp-sdk (m11-agent-mcp-server task 14.5), sealring-validate (m13-tapeout-sealring tasks 2.7, 12.2)"
         type: choice
-        options: [both, verify, capture, d19-timing, ext-inputs, oasis-validate, sim-refruns, plot-validate, mcp-sdk]
+        options: [both, verify, capture, d19-timing, ext-inputs, oasis-validate, sim-refruns, plot-validate, mcp-sdk, sealring-validate]
         default: both
       cases:
         description: "Space-separated case directories (e.g. tests/golden/TECH/cases/TECH-G01); empty = all"
@@ -151,7 +151,8 @@ jobs:
         shell: bash
         run: |
           if [ "$MODE" = "d19-timing" ] || [ "$MODE" = "ext-inputs" ] || [ "$MODE" = "oasis-validate" ] ||
-             [ "$MODE" = "sim-refruns" ] || [ "$MODE" = "plot-validate" ] || [ "$MODE" = "mcp-sdk" ]; then
+             [ "$MODE" = "sim-refruns" ] || [ "$MODE" = "plot-validate" ] || [ "$MODE" = "mcp-sdk" ] ||
+             [ "$MODE" = "sealring-validate" ]; then
             { echo "regular=0"; echo "rt_any=false"; echo 'rt_matrix={"include":[]}'; echo 'rt_sets={"include":[]}'; } \
               >> "$GITHUB_OUTPUT"
             exit 0
@@ -179,7 +180,12 @@ jobs:
     needs: plan
     if: needs.plan.outputs.regular != '0'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # 200: the captured gf180mcu KLayout seal ring cases (m13 round 3) are the verify step's long pole.
+    # Run 50963832550: verify 118 min, TAPEOUT-SEAL-08 3776 s (five sealring.py runs, one per die) and
+    # TAPEOUT-SEAL-16 1574 s (one 3932 x 5122 um ring); every other case under 3 min. Running SEAL-08's
+    # five dies side by side was slower (4459 s, run 51012798869), so they stay sequential. capture.py
+    # prints each case's time.
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
 
@@ -1699,5 +1705,93 @@ jobs:
           path: |
             mcp-sdk.json
             mcp-sdk-freeze.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # m13-tapeout-sealring round 3, tasks 2.7 and 12.2 (design D12, Q-TAPEOUT-43; TAPEOUT-SEAL-14): the PDKs' KLayout
+  # DRC decks on the reference rings and on Hefesto's rings for the same inputs. `produce` runs hefesto-cli (built
+  # here) once per PDK on the runner; `check` runs, in the capture image without network, the case's reference.sh
+  # (reference rings, decks, rules_<pdk>.txt) and the same decks on Hefesto's rings, and fails when Hefesto's ring
+  # reports a rule the reference ring does not (tools/golden/sealring_validate.py). On demand and before the exit,
+  # never on pull requests. Verdicts: the job summary and the artifact sealring-validate.
+  sealring-validate:
+    name: Seal ring KLayout decks (sealring-validate)
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'sealring-validate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build hefesto-cli
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev  # libcurl's TLS
+          python3 -m pip install "cmake==3.31.6" "ninja==1.11.1.4"
+          cmake --preset linux-release -DHEFESTO_BUILD_TESTS=OFF -DHEFESTO_BUILD_DESKTOP=OFF
+          cmake --build --preset linux-release --target hefesto-cli
+      - name: Cache keys of the reference data
+        id: keys
+        run: python3 scripts/fetch_pdk.py --cache-info >> "$GITHUB_OUTPUT"
+      - name: Restore sky130
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.sky130_path }}
+          key: ${{ steps.keys.outputs.sky130_key }}
+      - name: Restore gf180mcu
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_key }}
+      - name: Restore ihp
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_path }}
+          key: ${{ steps.keys.outputs.ihp_key }}
+      - name: Restore gf180mcu-sealring
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      - name: Restore ihp-sealring
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
+      - name: Fetch or verify the data sets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/fetch_pdk.py sky130 gf180mcu ihp gf180mcu-sealring ihp-sealring \
+            --cli build/linux-release/src/cli/hefesto-cli
+      - name: Hefesto's rings
+        run: |
+          python3 tools/golden/sealring_validate.py produce \
+            --hefesto-cli build/linux-release/src/cli/hefesto-cli --out sealring-validate
+      - name: Build reference-tool image
+        if: ${{ !cancelled() }}
+        run: docker build -f tools/golden/container/Containerfile -t hefesto-golden:ci tools/golden
+      - name: Run the decks and compare
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          status=0
+          docker run --rm --network=none -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TZ=UTC -e LC_ALL=C hefesto-golden:ci \
+            python3 tools/golden/sealring_validate.py check --out sealring-validate || status=$?
+          cat sealring-validate/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sealring-validate
+          path: |
+            sealring-validate/*.md
+            sealring-validate/*.log
+            sealring-validate/*.txt
+            sealring-validate/*.lyrdb
           if-no-files-found: ignore
           retention-days: 30

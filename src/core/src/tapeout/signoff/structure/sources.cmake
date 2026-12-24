@@ -15,6 +15,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/items_support.cpp
   ${CMAKE_CURRENT_LIST_DIR}/items_top.cpp
   ${CMAKE_CURRENT_LIST_DIR}/messages.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/record_cursor.cpp
   ${CMAKE_CURRENT_LIST_DIR}/scan_gds.cpp
   ${CMAKE_CURRENT_LIST_DIR}/scan_oasis.cpp
   ${CMAKE_CURRENT_LIST_DIR}/table.cpp)

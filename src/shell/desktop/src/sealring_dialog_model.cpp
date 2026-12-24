@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "hefesto/tapeout/sealring/codes.hpp"
+#include "hefesto/tapeout/sealring/gf180/gf180.hpp"
 #include "hefesto/tapeout/sealring/ihp/ihp.hpp"
 #include "hefesto/tapeout/sealring/recipe/limits.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
@@ -49,6 +50,28 @@ std::optional<std::string> largest_side(const sr::Recipe& recipe, const sr::Ring
 
 diag::Outcome<sr::RingGeometry> SealRingPreviewJob::run() const {
   return sr::preview(recipe, request, sr::CancelToken{cancel.get()});
+}
+
+void SealRingPreviewSlot::offer(std::uint64_t edit, sr::RingGeometry geometry) {
+  const std::lock_guard lock{mutex_};
+  if (edit < done_) {
+    return;  // a newer edit's preview already finished
+  }
+  geometry_ = std::move(geometry);
+  done_ = edit;
+}
+
+std::optional<sr::RingGeometry> SealRingPreviewSlot::take(std::uint64_t current) {
+  const std::lock_guard lock{mutex_};
+  if (done_ != current) {
+    if (done_ < current) {
+      geometry_.reset();  // an older edit's: the current one may still finish
+    }
+    return std::nullopt;
+  }
+  std::optional<sr::RingGeometry> out = std::move(geometry_);
+  geometry_.reset();
+  return out;
 }
 
 SealRingDialogModel::SealRingDialogModel(SealRingDialogInput input)
@@ -115,6 +138,17 @@ void SealRingDialogModel::set_separation(std::string text) {
 void SealRingDialogModel::set_folder(std::string folder) {
   folder_ = std::move(folder);
   edited();
+}
+
+void SealRingDialogModel::set_magic(bool on) {
+  magic_ = on;
+  edited();
+}
+
+bool SealRingDialogModel::magic_applies() const {
+  // Round 3 (task 6.4): Q-TAPEOUT-13 made IHP's PCell the default ring, so
+  // the dialog offers "Magic cell assembly" (D10) for ihp-sg13g2.
+  return current() != nullptr && current()->kind == sr::Kind::ihp_side_corner;
 }
 
 void SealRingDialogModel::set_wrap(bool on) {
@@ -234,6 +268,9 @@ std::string SealRingDialogModel::size_words() const {
   if (r.separation.micro != 0) {
     words += " -separation " + r.separation.to_string();
   }
+  if (magic_ && magic_applies()) {
+    words += " -magic";
+  }
   return words;
 }
 
@@ -261,8 +298,14 @@ std::vector<platform::Path> SealRingDialogModel::existing_outputs(platform::File
   if (current()->kind == sr::Kind::sky130_quadrant) {
     const auto files = sr::sky130::output_files(r);
     targets.assign(files.begin(), files.end());
-  } else if (current()->kind == sr::Kind::ihp_side_corner) {
+  } else if (current()->kind == sr::Kind::ihp_side_corner && magic_) {
     targets = sr::ihp::output_files(r);
+  } else if (current()->kind == sr::Kind::ihp_side_corner) {
+    const auto files = sr::ihp::pcell_output_files(r);  // the default PCell ring (task 6.4)
+    targets.assign(files.begin(), files.end());
+  } else {
+    const auto files = sr::gf180::output_files(r);
+    targets.assign(files.begin(), files.end());
   }
   for (const platform::Path& path : targets) {
     if (fs.exists(path)) {

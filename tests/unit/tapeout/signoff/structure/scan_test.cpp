@@ -260,6 +260,53 @@ TEST_CASE("the structural pass refuses a malformed GDS stream with TAPEOUT-SIGNO
   }
 }
 
+TEST_CASE("scan_gds reads records that cross its 1 MiB read blocks, and an XY of up to 8,191 points",
+          "[cap:tapeout-signoff-checklist][req:Sign-off run isolation and execution]") {
+  // About 2.5 MiB of records: block edges fall inside headers and payloads.
+  constexpr int kRects = 40000;
+  GdsBuilder b;
+  b.begin("leaf");
+  for (int i = 0; i < kRects; ++i) {
+    b.rect(68, 20, i, 0, i + 5, 7);
+  }
+  // A boundary of 8,191 points (an XY record of 65,532 bytes, near the 65,535 maximum).
+  std::vector<std::array<std::int32_t, 2>> ring;
+  for (std::int32_t i = 0; i < 8190; ++i) {
+    ring.push_back({i, i % 2});
+  }
+  ring.push_back(ring.front());
+  b.boundary(1, 0, ring).end();
+  const Bytes bytes = b.finish();
+  REQUIRE(bytes.size() > (std::size_t{2} << 20));
+  const std::vector<std::string> events = events_of(bytes);
+  REQUIRE(events.size() == static_cast<std::size_t>(kRects) + 4);
+  CHECK(events[2] == "boundary 68/20 5");
+  CHECK(events[kRects + 1] == "boundary 68/20 5");
+  CHECK(events[kRects + 2] == "boundary 1/0 8191");
+  CHECK(events.back() == "end");
+}
+
+TEST_CASE("a GDS stream cut inside a record payload is GDS-STREAM-001, inside a header the end of the records",
+          "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
+  GdsBuilder b;
+  b.begin("top").rect(1, 0, 0, 0, 1, 1).end();
+  const Bytes whole = b.finish();
+  // Cut 2 bytes into the XY payload of the rectangle (its 44-byte record ends 8 bytes before ENDLIB).
+  const std::size_t xy_start = whole.size() - 4 - 4 - 4 - 44;
+  Bytes cut(whole.begin(), whole.begin() + static_cast<std::ptrdiff_t>(xy_start + 6));
+  auto table = table_of(cut);
+  REQUIRE_FALSE(table.ok());
+  CHECK(table.error().code == "GDS-STREAM-001");
+  CHECK(table.error().text == "Unexpected end of file inside the record at byte position " + std::to_string(xy_start) +
+                                  ": expected 40 data bytes, found 2.");
+  Bytes in_header(whole.begin(), whole.end() - 2);  // ENDLIB's header cut in half
+  auto ended = table_of(in_header);
+  REQUIRE_FALSE(ended.ok());
+  CHECK(ended.error().code == "TAPEOUT-SIGNOFF-100");
+  CHECK(ended.error().text == "The GDS stream is malformed at byte position " + std::to_string(in_header.size()) +
+                                  ": the stream ends before ENDLIB.");
+}
+
 TEST_CASE("a corrupt OASIS file stops the pass with TAPEOUT-SIGNOFF-104",
           "[cap:tapeout-signoff-checklist][req:Sign-off input safety and limits]") {
   OasisBuilder b;

@@ -23,6 +23,7 @@
 #include "hefesto/gds/stream/records.hpp"
 #include "hefesto/gds/stream/values.hpp"
 #include "hefesto/tapeout/signoff/structure/scan.hpp"
+#include "record_cursor.hpp"
 #include "scan_internal.hpp"
 
 namespace hefesto::tapeout::signoff::structure {
@@ -114,12 +115,18 @@ bool is_element_field(RecordType t) {
   }
 }
 
-std::uint64_t unsigned_int2(const gds::Record& r) {
+std::uint64_t unsigned_int2(const RecordView& r) {
   const auto v = gds::i2_at(r.data, 0);
   return v ? static_cast<std::uint16_t>(*v) : 0U;
 }
 
-std::int64_t int4_or_zero(const gds::Record& r) {
+std::int32_t be_int4(const std::byte* p) {
+  const std::uint32_t u = (std::to_integer<std::uint32_t>(p[0]) << 24U) | (std::to_integer<std::uint32_t>(p[1]) << 16U) |
+                          (std::to_integer<std::uint32_t>(p[2]) << 8U) | std::to_integer<std::uint32_t>(p[3]);
+  return static_cast<std::int32_t>(u);
+}
+
+std::int64_t int4_or_zero(const RecordView& r) {
   const auto v = gds::i4_at(r.data, 0);
   return v ? *v : 0;
 }
@@ -130,15 +137,14 @@ class GdsScanner {
       : reader_(source), names_(limits), sink_(sink) {}
 
   diag::Status run() {
+    RecordView r;
     for (;;) {
-      auto next = reader_.next();
-      if (!next.ok()) {
-        return next.error();
-      }
-      if (!next.value()) {
+      if (!reader_.next(r)) {
+        if (reader_.error()) {
+          return *reader_.error();
+        }
         return malformed(reader_.position(), "the stream ends before ENDLIB");
       }
-      const gds::Record& r = *next.value();
       if (static_cast<RecordType>(r.type) == RecordType::endlib) {
         return library_end(r);
       }
@@ -150,14 +156,14 @@ class GdsScanner {
   }
 
  private:
-  diag::Status library_end(const gds::Record& r) {
+  diag::Status library_end(const RecordView& r) {
     if (in_structure_ || pending_name_) {
       return malformed(r.offset, "ENDLIB inside a structure");
     }
     return diag::Done{};
   }
 
-  diag::Status on_record(const gds::Record& r) {
+  diag::Status on_record(const RecordView& r) {
     const auto t = static_cast<RecordType>(r.type);
     if (open_) {
       return on_element_record(r, t);
@@ -176,7 +182,7 @@ class GdsScanner {
     return on_library_record(r, t);
   }
 
-  diag::Status on_library_record(const gds::Record& r, RecordType t) {
+  diag::Status on_library_record(const RecordView& r, RecordType t) {
     switch (t) {
       case RecordType::units:
         return sink_.units(gds::r8_at(r.data, 0).value_or(0.0), gds::r8_at(r.data, 1).value_or(0.0));
@@ -199,7 +205,7 @@ class GdsScanner {
     }
   }
 
-  diag::Status begin_structure(const gds::Record& r) {
+  diag::Status begin_structure(const RecordView& r) {
     if (!pending_name_) {
       return malformed(r.offset, "STRNAME without BGNSTR");
     }
@@ -213,7 +219,7 @@ class GdsScanner {
     return sink_.begin_structure(name);
   }
 
-  diag::Status on_element_record(const gds::Record& r, RecordType t) {
+  diag::Status on_element_record(const RecordView& r, RecordType t) {
     if (t == RecordType::endel) {
       open_ = false;
       return finish_element();
@@ -231,7 +237,7 @@ class GdsScanner {
     return t == RecordType::bgnstr || t == RecordType::strname || t == RecordType::endstr;
   }
 
-  diag::Status on_field(const gds::Record& r, RecordType t) {
+  diag::Status on_field(const RecordView& r, RecordType t) {
     switch (t) {
       case RecordType::layer:
         element_.layer = unsigned_int2(r);
@@ -255,7 +261,7 @@ class GdsScanner {
     return diag::Done{};
   }
 
-  void on_shape_field(const gds::Record& r, RecordType t) {
+  void on_shape_field(const RecordView& r, RecordType t) {
     switch (t) {
       case RecordType::width:
         element_.width = int4_or_zero(r);
@@ -274,7 +280,7 @@ class GdsScanner {
     }
   }
 
-  void on_transform_field(const gds::Record& r, RecordType t) {
+  void on_transform_field(const RecordView& r, RecordType t) {
     switch (t) {
       case RecordType::strans:
         element_.strans = static_cast<std::uint16_t>(gds::i2_at(r.data, 0).value_or(0));
@@ -294,15 +300,18 @@ class GdsScanner {
     }
   }
 
-  void read_xy(const gds::Record& r) {
-    const std::vector<std::int32_t> values = gds::i4_values(r.data);
-    element_.xy.clear();
-    for (std::size_t i = 0; i + 1 < values.size(); i += 2) {
-      element_.xy.push_back(Point{values[i], values[i + 1]});
+  // The pairs of big-endian int4 values, decoded in place (a trailing
+  // unpaired value or partial word is ignored, as gds::i4_values does).
+  void read_xy(const RecordView& r) {
+    const std::size_t points = r.data.size() / 8;
+    element_.xy.resize(points);
+    const std::byte* p = r.data.data();
+    for (std::size_t i = 0; i < points; ++i, p += 8) {
+      element_.xy[i] = Point{be_int4(p), be_int4(p + 4)};
     }
   }
 
-  diag::Status read_sname(const gds::Record& r) {
+  diag::Status read_sname(const RecordView& r) {
     element_.sname = gds::string_value(r.data);
     return names_.reference(element_.sname);
   }
@@ -368,7 +377,7 @@ class GdsScanner {
     return sink_.reference(element_.sname, transform, lattice);
   }
 
-  gds::RecordReader reader_;
+  RecordCursor reader_;
   NameLimiter names_;
   ElementSink& sink_;
   ElementState element_;

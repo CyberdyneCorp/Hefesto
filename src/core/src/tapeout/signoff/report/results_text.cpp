@@ -117,15 +117,32 @@ void write_testcase_body(const ItemResult& item, std::ostream& out) {
   }
 }
 
-void write_testcase(const ItemResult& item, bool waived, std::ostream& out) {
+// The ids of the item's lapsed waivers, comma-separated (empty: none).
+std::string lapsed_ids(const WaiverEvaluation& waivers, std::string_view item_id) {
+  std::string out;
+  if (const auto* state = waivers.item_state(item_id)) {
+    for (const auto& id : state->lapsed) {
+      out += (out.empty() ? "" : ",") + id;
+    }
+  }
+  return out;
+}
+
+void write_testcase(const ItemResult& item, const WaiverEvaluation& waivers, std::ostream& out) {
   const std::string& name = item.program_name.empty() ? item.title : item.program_name;
   out << "    <testcase name=\"" << xml_escape(name) << "\" classname=\"signoff." << xml_escape(item.id)
       << "\" time=\"" << seconds(item.timing.duration) << "\">\n";
   // A failure covered by a waiver on a waivable item passes, with the property.
-  const bool covered = waived && item.waivable && (item.result == Result::fail || item.result == Result::warning);
+  const bool covered =
+      waivers.covers(item.id) && item.waivable && (item.result == Result::fail || item.result == Result::warning);
+  const std::string lapsed = lapsed_ids(waivers, item.id);
   if (covered || item.result == Result::waived) {
     out << "      <properties>\n        <property name=\"waived\" value=\"true\"/>\n      </properties>\n";
   } else {
+    if (!lapsed.empty()) {
+      out << "      <properties>\n        <property name=\"lapsed_waivers\" value=\"" << xml_escape(lapsed)
+          << "\"/>\n      </properties>\n";
+    }
     write_testcase_body(item, out);
   }
   out << "    </testcase>\n";
@@ -145,6 +162,26 @@ std::string md_cell(std::string_view text) {
   return out;
 }
 
+// The waivers of the run: covered items and lapsed waivers (round 3).
+void write_md_waivers(const RunResult& run, const WaiverEvaluation& waivers, std::ostream& out) {
+  if (waivers.items.empty()) {
+    return;
+  }
+  out << "\n## Waivers\n\n| Check | Waiver | State |\n|---|---|---|\n";
+  for (const auto& item : run.items) {
+    const auto* state = waivers.item_state(item.id);
+    if (state == nullptr) {
+      continue;
+    }
+    for (const auto& id : state->active) {
+      out << "| " << md_cell(item.title) << " | `" << id << "` | active |\n";
+    }
+    for (const auto& id : state->lapsed) {
+      out << "| " << md_cell(item.title) << " | `" << id << "` | lapsed |\n";
+    }
+  }
+}
+
 void write_md_details(const ItemResult& item, std::ostream& out) {
   out << "\n## " << md_cell(item.title) << " (" << to_string(item.result) << ")\n\n";
   const std::size_t shown = std::min(item.messages.size(), kMdMessages);
@@ -160,6 +197,11 @@ void write_md_details(const ItemResult& item, std::ostream& out) {
 }
 
 }  // namespace
+
+Result reported_result(const ItemResult& item, const WaiverEvaluation& waivers) noexcept {
+  const bool failing = item.result == Result::fail || item.result == Result::warning;
+  return failing && item.waivable && waivers.covers(item.id) ? Result::waived : item.result;
+}
 
 std::string xml_escape(std::string_view text) {
   std::string out;
@@ -188,8 +230,9 @@ void write_results_md(const RunResult& run, const ChecklistProfile& profile, con
   out << "- State: " << to_string(run.state) << "; ready: " << (readiness.ready ? "yes" : "no") << "\n\n";
   out << "| Check | Result |\n|---|---|\n";
   for (const auto& item : run.items) {
-    out << "| " << md_cell(item.title) << " | " << to_string(item.result) << " |\n";
+    out << "| " << md_cell(item.title) << " | " << to_string(reported_result(item, waivers)) << " |\n";
   }
+  write_md_waivers(run, waivers, out);
   for (const auto& item : run.items) {
     if (item.result != Result::pass) {
       write_md_details(item, out);
@@ -219,7 +262,7 @@ void write_results_xml(const RunResult& run, const ChecklistProfile& profile, co
   out << "      <property name=\"ready\" value=\"" << (readiness.ready ? "true" : "false") << "\"/>\n";
   out << "    </properties>\n";
   for (const auto& item : run.items) {
-    write_testcase(item, waivers.covers(item.id), out);
+    write_testcase(item, waivers, out);
   }
   out << "  </testsuite>\n</testsuites>\n";
 }

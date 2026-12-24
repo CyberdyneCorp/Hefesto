@@ -344,3 +344,12 @@ from . import mcp_transcript  # noqa: E402
 
 COMPARATORS[mcp_transcript.NAME] = mcp_transcript.canonicalize
 PAIRWISE[mcp_transcript.NAME] = mcp_transcript.compare
+
+# The M13 seal ring compact oracle (openspec/changes/m13-tapeout-sealring round 3, Q-TAPEOUT-300); its rules are in
+# geometry_digest.py's docstring: ``stream-geometry-digest`` (a stream's ``stream-geometry`` text summarised per
+# layer: counts, twice the area, SHA-256), for references too large to commit (TAPEOUT-SEAL-08, -16). The capture
+# stores the digest itself in expected/ for the comparators of STORED_CANONICAL (capture.py).
+from . import geometry_digest  # noqa: E402
+
+COMPARATORS[geometry_digest.NAME] = geometry_digest.canonicalize
+STORED_CANONICAL = frozenset({geometry_digest.NAME})

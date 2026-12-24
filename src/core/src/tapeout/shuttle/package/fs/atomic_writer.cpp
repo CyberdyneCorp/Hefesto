@@ -11,8 +11,6 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <system_error>
 #include <utility>
@@ -20,6 +18,7 @@
 #include "hefesto/pdk/sha256.hpp"
 #include "hefesto/tapeout/shuttle/package/archive/manifest.hpp"
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/read.hpp"
 #include "hefesto/tapeout/shuttle/profile/validate.hpp"
 
 namespace hefesto::tapeout::shuttle {
@@ -93,7 +92,10 @@ diag::Status write_exclusive(const fs::path& path, std::string_view bytes) {
 
 }  // namespace
 
-std::string sha256_hex(std::string_view bytes) {
+// Kept out of line: the shuttle-bench job leaves this function out of the
+// export's callgrind count by name and gates hashing by its throughput
+// (bench/shuttle/shuttle_bench.py HASH_TOGGLE, Q-TAPEOUT-340).
+[[gnu::noinline]] std::string sha256_hex(std::string_view bytes) {
   pdk::Sha256 hash;
   hash.update(bytes);
   return hash.finish_hex();
@@ -204,12 +206,11 @@ diag::Status AtomicPackageWriter::keep(std::string_view relative_path) {
     return checked;
   }
   const fs::path path = folder_ / std::string{relative_path};
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
+  const std::optional<std::string> bytes = read_whole_file(path);
+  if (!bytes) {
     return write_error(path, "cannot read the existing file");
   }
-  const std::string bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-  record(relative_path, bytes);
+  record(relative_path, *bytes);
   return diag::Done{};
 }
 

@@ -94,16 +94,39 @@ void report_stale(const TargetInfo& target, const std::vector<PackageFile>& file
   }
 }
 
+/// The checklist's run folder base (Q-TAPEOUT-331): `<project>/signoff`, or
+/// `<folder>.signoff` beside the package folder; never inside the package.
+std::filesystem::path signoff_base(const ExportRequest& request) {
+  if (!request.project_dir.empty()) {
+    return request.project_dir / "signoff";
+  }
+  std::filesystem::path folder = request.folder.lexically_normal();
+  if (folder.filename().empty()) {
+    folder = folder.parent_path();
+  }
+  return folder.parent_path() / (folder.filename().string() + ".signoff");
+}
+
+/// The SHA-256 the writer recorded for `path` (the manifest's), so the
+/// layout is not hashed a second time; empty for a kept file.
+std::string recorded_sha256(const AtomicPackageWriter& writer, const std::string& path) {
+  const auto& written = writer.written();
+  const auto found =
+      std::find_if(written.begin(), written.end(), [&path](const WrittenFile& f) { return f.path == path; });
+  return found == written.end() ? std::string{} : found->sha256;
+}
+
 SignoffSummary run_signoff(const ExportRequest& request, const std::vector<PackageFile>& files,
-                           const std::string& pdk) {
+                           const AtomicPackageWriter& writer, const std::string& pdk) {
   const auto layout = std::find_if(files.begin(), files.end(),
                                    [](const PackageFile& f) { return is_layout_generator(f.generator); });
   if (request.ports.signoff == nullptr || layout == files.end()) {
     return map_signoff(request.profile, not_run_summary(request.profile, kSignoffUnavailable), pdk);
   }
-  SignoffRequest signoff{request.folder / layout->path, sha256_hex(layout->bytes), request.pdk_pin, request.profile};
-  if (layout->keep) {
-    signoff.gds_sha256.clear();
+  SignoffRequest signoff{request.folder / layout->path, std::string{}, request.pdk_pin, request.profile,
+                         signoff_base(request)};
+  if (!layout->keep) {
+    signoff.gds_sha256 = recorded_sha256(writer, layout->path);
   }
   auto ran = request.ports.signoff->run(signoff, request.cancel);
   if (!ran) {
@@ -138,7 +161,7 @@ diag::Status write_package(const ExportRequest& request, const ExportPlan& plan,
   }
   result.validation = validate_package(request.profile, request.folder, validate_options(request, plan)).messages;
   report_stage(request, kStageSignoff);
-  result.signoff = run_signoff(request, files, plan.placeholders.pdk);
+  result.signoff = run_signoff(request, files, writer, plan.placeholders.pdk);
   if (request.cancel.requested()) {
     return cancelled("before the manifest");
   }

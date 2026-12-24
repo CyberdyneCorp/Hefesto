@@ -7,10 +7,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <random>
+#include <span>
 #include <string>
 #include <system_error>
+#include <vector>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -110,6 +114,94 @@ TEST_CASE("a stream read of a FIFO does not wait for a writer", FS_TAGS) {
   const auto read = local.read_stream(fifo);
   CHECK_FALSE(read.error);
   CHECK(read.text.empty());
+}
+
+namespace {
+
+/// A file system with only the required members, so read_range() is the
+/// default (whole read, then the range).
+class WholeReadFileSystem final : public platform::FileSystem {
+ public:
+  hefesto::diag::Outcome<std::string> read(const platform::Path& p) override { return base.read(p); }
+  hefesto::diag::Status write_atomic(const platform::Path& p, std::string_view d) override {
+    return base.write_atomic(p, d);
+  }
+  hefesto::diag::Status append(const platform::Path& p, std::string_view d) override { return base.append(p, d); }
+  bool exists(const platform::Path& p) override { return base.exists(p); }
+  hefesto::diag::Outcome<std::uint64_t> size(const platform::Path& p) override { return base.size(p); }
+  hefesto::diag::Outcome<std::vector<platform::Path>> list(const platform::Path& d) override { return base.list(d); }
+  hefesto::diag::Status create_directories(const platform::Path& d) override { return base.create_directories(d); }
+  hefesto::diag::Status rename(const platform::Path& a, const platform::Path& b) override { return base.rename(a, b); }
+  hefesto::diag::Status remove(const platform::Path& p) override { return base.remove(p); }
+
+  platform::MemoryFileSystem base;
+};
+
+std::string range_of(platform::FileSystem& files, const platform::Path& path, std::uint64_t offset, std::size_t count) {
+  std::string out(count, '\0');
+  const auto got = files.read_range(path, offset, std::as_writable_bytes(std::span{out}));
+  REQUIRE(got.ok());
+  out.resize(got.value());
+  return out;
+}
+
+}  // namespace
+
+TEST_CASE("a ranged read copies the bytes from an offset, fewer at the end and none past it", FS_TAGS) {
+  ScratchDir dir;
+  platform::LocalFileSystem local;
+  platform::MemoryFileSystem memory;
+  WholeReadFileSystem whole;
+  CHECK(local.ranged_reads());
+  CHECK(memory.ranged_reads());
+  CHECK_FALSE(whole.ranged_reads());
+  for (platform::FileSystem* files : {static_cast<platform::FileSystem*>(&local), static_cast<platform::FileSystem*>(&memory),
+                                      static_cast<platform::FileSystem*>(&whole)}) {
+    const fs::path file = dir.path() / "data.bin";
+    REQUIRE(files->write_atomic(file, "0123456789").ok());
+    CHECK(range_of(*files, file, 0, 4) == "0123");
+    CHECK(range_of(*files, file, 3, 4) == "3456");
+    CHECK(range_of(*files, file, 8, 4) == "89");
+    CHECK(range_of(*files, file, 10, 4).empty());
+    CHECK(range_of(*files, file, 50, 4).empty());
+    std::array<std::byte, 4> out{};
+    const auto missing = files->read_range(dir.path() / "nope", 0, out);
+    REQUIRE_FALSE(missing.ok());
+    CHECK(missing.error().code == codes::kPlatformNotFound);
+  }
+  std::array<std::byte, 4> out{};
+  const auto folder = local.read_range(dir.path(), 0, out);
+  REQUIRE_FALSE(folder.ok());
+  CHECK(folder.error().code == codes::kPlatformRead);
+}
+
+// Shuttle export review (m13 round 3): the seal-ring files went to a fixed
+// /tmp folder that every export and user shared. A private folder is a new
+// one per call, mode 0700 on the local disk.
+TEST_CASE("a private folder is new per call and only its owner opens it", FS_TAGS) {
+  ScratchDir dir;
+  platform::LocalFileSystem local;
+  const auto first = local.create_private_directory(dir.path() / "cache", "run-");
+  const auto second = local.create_private_directory(dir.path() / "cache", "run-");
+  REQUIRE(first.ok());
+  REQUIRE(second.ok());
+  CHECK(first.value() != second.value());
+  CHECK(first.value().parent_path() == dir.path() / "cache");
+  CHECK(first.value().filename().string().rfind("run-", 0) == 0);
+  CHECK(fs::is_directory(first.value()));
+  const fs::perms perms = fs::status(first.value()).permissions();
+  CHECK((perms & fs::perms::all) == fs::perms::owner_all);
+}
+
+TEST_CASE("the default private folder claims a new name through create_directory_new", FS_TAGS) {
+  platform::MemoryFileSystem memory;
+  const auto first = memory.create_private_directory("/cache", "run-");
+  const auto second = memory.create_private_directory("/cache", "run-");
+  REQUIRE(first.ok());
+  REQUIRE(second.ok());
+  CHECK(first.value() != second.value());
+  CHECK(memory.exists(first.value()));
+  CHECK(first.value().filename().string().rfind("run-", 0) == 0);
 }
 
 // M9 R10 (sim-bench): result.raw is streamed into the file piece by piece;

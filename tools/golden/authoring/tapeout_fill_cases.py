@@ -480,15 +480,20 @@ def gate(command: str, probe: str) -> list[str]:
 
 
 def hefesto_fill_tcl(case_id: str, layout: str, extra: tuple[str, ...] = ()) -> str:
+    """The Hefesto side of a generate_fill.py case (m13-tapeout-fill round 3): the sky130A technology the
+    project pins (the fill reads ``sky130A-GDS.tech`` beside it, as the reference does), ``fillgen run
+    input/<layout>`` (Q-TAPEOUT-310; the output goes beside the input, as the reference's does), then the
+    output decompressed through a gunzip channel (a binary ``puts`` of the whole stream does not survive
+    hefesto-cli's ``puts`` wrapper). Paths stay relative to the work directory: hefesto-cli resolves file
+    commands there, not in a Tcl ``cd`` directory."""
     stem = layout.split(".", 1)[0]
     return "\n".join([
-        f"# {case_id}, Hefesto side (provisional: COMMANDS, m13-tapeout-fill task 9.1, fixes the syntax).",
+        f"# {case_id}, Hefesto side (m13-tapeout-fill round 3 syntax).",
         "# sky130 tiled fill of the input, then its output decompressed as input/reference.sh does.",
-        *gate("fillgen", "fillgen status"), "cd [file join [file dirname [info script]]]", *extra,
-        f"fillgen run {layout}",
-        f"set in [open {stem}_fill_pattern.gds.gz rb]",
-        "set data [zlib gunzip [read $in]]", "close $in",
-        "set out [open ../fill_pattern.gds wb]", "puts -nonewline $out $data", "close $out",
+        *gate("fillgen", "fillgen status"), SKY_TECH_LOAD, *extra,
+        f"fillgen run input/{layout}",
+        f"set in [open input/{stem}_fill_pattern.gds.gz rb]", "zlib push gunzip $in",
+        "set out [open fill_pattern.gds wb]", "fcopy $in $out", "close $in", "close $out",
         "quit -noprompt"]) + "\n"
 
 
@@ -526,8 +531,10 @@ KLAYOUT_REFERENCE = {"argv": ["python3", "input/klayout_density.py", "input/deck
 # One output per case: stream-hierarchy compares each tile's own geometry per layer as well as the
 # structures, so it covers stream-geometry for the tiled outputs (TAPEOUT-FILL-01, -02); the single-tile
 # cases (-04, -08) use stream-geometry, design D16.
-HIERARCHY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-hierarchy", [])]
-GEOMETRY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-geometry", [])]
+# Hefesto's tile streams carry the time of the run as their BGNLIB and BGNSTR modification dates, so the
+# cross-platform determinism job saw the legs differ in those bytes only (CI run 50432441418): masked as FILL-03's.
+HIERARCHY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-hierarchy", ["gds-mod-dates"])]
+GEOMETRY_OUTPUT = [("fill_pattern.gds", "fill_pattern.gds", "stream-geometry", ["gds-mod-dates"])]
 REQ_TILED = "sky130 tiled fill generation"
 REQ_WAFFLE = "sky130 wafflefill style semantics"
 REQ_STEPPED = "sky130 stepped density check"
@@ -574,7 +581,7 @@ def fill_script_cases() -> list[Case]:
                                                      "check": "no Hefesto fill shape intersects instance_box_um",
                                                      "source": "hand oracle (spec: Analog block protected)"},
                                                     indent=2) + "\n"},
-                         extra_tcl=("fillgen nofill add analog_blk_0",),
+                         extra_tcl=("gds read input/chip.gds", "load chip", "fillgen nofill add analog_blk_0"),
                          notes=["The reference has no no-fill instance: its fill covers the analog block, which",
                                 "the oracle checks Hefesto's does not (design D16: stream_geometry for the",
                                 "fillblock part)."]),
@@ -857,8 +864,10 @@ DEV_REASON = ("captured from the reference (m13-tapeout-fill design D16, gate G1
 # Captured cases whose replay passes. The Tcl cases (FILL-03, -05, -06, DEN-01) replay since round 1;
 # the stepped-check cases DEN-02, -03, -05 (Q-TAPEOUT-138), the precheck case DEN-06 and the gf180mcu
 # rule list DEN-10 since round 2 (RULES, REPORT, COMMANDS); the too-small log DEN-04 since the round-2
-# review fix (Q-TAPEOUT-247, magic-compat ON).
-REPLAYED: set[str] = {"TAPEOUT-FILL-03", "TAPEOUT-FILL-05", "TAPEOUT-FILL-06", "TAPEOUT-FILL-DEN-01",
+# review fix (Q-TAPEOUT-247, magic-compat ON); the sky130 tiled fill cases FILL-01, -02 and -04 since round 3
+# (SKYFILL, `fillgen run <layout>`).
+REPLAYED: set[str] = {"TAPEOUT-FILL-01", "TAPEOUT-FILL-02", "TAPEOUT-FILL-04",
+                      "TAPEOUT-FILL-03", "TAPEOUT-FILL-05", "TAPEOUT-FILL-06", "TAPEOUT-FILL-DEN-01",
                       "TAPEOUT-FILL-DEN-02", "TAPEOUT-FILL-DEN-03", "TAPEOUT-FILL-DEN-04", "TAPEOUT-FILL-DEN-05",
                       "TAPEOUT-FILL-DEN-06", "TAPEOUT-FILL-DEN-10"}
 
@@ -868,12 +877,8 @@ def deferred_cases() -> list[Case]:
     return [c for c in all_cases() if not c.capture_blocked and c.id not in REPLAYED]
 
 
-# Why a captured case still does not replay (round 2); DEV_REASON for the others.
-FILL_FLOWS = ("captured from the reference (m13-tapeout-fill design D16, gate G1); fillgen run answers "
-              "CORE-NOTIMPL-011 until the sky130 tiled fill flow lands (tasks 5.1-5.3, 7.1, 7.3)")
+# Why a captured case still does not replay; DEV_REASON for the others.
 CASE_REASONS = {
-    "TAPEOUT-FILL-01": FILL_FLOWS, "TAPEOUT-FILL-02": FILL_FLOWS, "TAPEOUT-FILL-04": FILL_FLOWS,
-    "TAPEOUT-FILL-08": FILL_FLOWS,
     "TAPEOUT-FILL-DEN-07": ("captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the "
                             "spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) "
                             "window while the native placement measures it (Q-TAPEOUT-248: follow the deck; "
@@ -881,8 +886,26 @@ CASE_REASONS = {
 }
 
 
+# Captured cases that differ from the reference by a decision, not a missing feature: the decisions behind the
+# difference and why. TAPEOUT-FILL-08: Hefesto keeps fill off the "no fill over" instance (Q-TAPEOUT-49, spec
+# "Analog block protected"), where the reference fills over it; outside the instance box every layer equals the
+# reference (round 3 local replay: per layer the rectangles outside the box are the same set, none inside).
+DECIDED = {
+    "TAPEOUT-FILL-08": (["Q-TAPEOUT-49"],
+                        "the instance analog_blk_0 is marked 'no fill over' on the Hefesto side (HEFESTO_NOFILL, "
+                        "Q-TAPEOUT-49), so Hefesto places no fill shape that overlaps its box while the reference "
+                        "fills over it; the fill outside the box, the fillblock patch included, equals the "
+                        "reference's"),
+}
+
+
 def deviation_entry(case: Case) -> str:
     outputs = ", ".join(f'"{name}"' for name, _source, _comparator, _masks in case.outputs)
+    if case.id in DECIDED:
+        decisions, why = DECIDED[case.id]
+        listed = ", ".join(f'"{d}"' for d in decisions)
+        return "\n".join([f"[{case.id}]", f"decisions = [{listed}]", f"outputs = [{outputs}]",
+                          f'reason = "{why}"']) + "\n"
     reason = CASE_REASONS.get(case.id, DEV_REASON)
     return "\n".join([f"[{case.id}]", f'deferred = "{MILESTONE}"', f"outputs = [{outputs}]",
                       f'reason = "{reason}"']) + "\n"

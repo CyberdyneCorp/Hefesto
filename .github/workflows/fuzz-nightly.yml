@@ -6,9 +6,10 @@
 # keep the 60 s per target of ci.yml's `fuzz` job; this run is the 10-minute run per target that
 # openspec/changes/m8-schematic task 6.4 asks for.
 #
-# The targets are split over eight shards so that each job stays well under the 6-hour job limit
+# The targets are split over sixteen shards so that each job stays well under the 6-hour job limit
 # (32 targets on 2026-11-22: 32 x 10 minutes is over 5 hours in one job, 8 per shard is 80 minutes;
-# 60 targets on 2026-12-04 over four shards reached the 150-minute timeout, so eight since then). Each shard builds the linux-fuzz preset, as
+# 60 targets on 2026-12-04 over four shards reached the 150-minute timeout, so eight since then;
+# 97 targets on 2026-12-18 over eight shards were cancelled at 150 minutes, so sixteen since then). Each shard builds the linux-fuzz preset, as
 # ci.yml's `fuzz` job does, and runs the targets whose position in the sorted list of seed corpora
 # (tests/fuzz/corpus/<target>/, one per target) is its shard index modulo the shard count. The
 # corpus each target grows is uploaded with its crashes, so a finding can be replayed with
@@ -43,17 +44,17 @@ env:
   PYTHON_VERSION: "3.12"
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
-  FUZZ_SHARDS: "8"
+  FUZZ_SHARDS: "16"
 
 jobs:
   fuzz:
     name: fuzz (libFuzzer, 10 min per target, shard ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 150  # 8 targets x 10 minutes (62 targets over 8 shards on 2026-12-04), plus the build; at most 12 fit
+    timeout-minutes: 150  # at most 7 targets x 10 minutes (97 targets over 16 shards on 2026-12-18), plus the build; at most 12 fit
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     env:
       FUZZ_SECONDS: ${{ github.event.inputs.seconds || '600' }}
       FUZZ_TARGETS: ${{ github.event.inputs.targets || '' }}

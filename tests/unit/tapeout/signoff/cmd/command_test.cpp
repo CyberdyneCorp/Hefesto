@@ -110,7 +110,10 @@ TEST_CASE("signoff profiles lists the generic profiles and run reads a profile f
   Console c;
   const auto profiles = c.signoff({"profiles"});
   REQUIRE(profiles.ok());
-  CHECK(profiles.value.to_string() == "generic-gf180mcu generic-ihp-sg13g2 generic-sky130");
+  // The generic profiles, then the built-in program profiles (Q-TAPEOUT-320).
+  CHECK(profiles.value.to_string().starts_with("generic-gf180mcu generic-ihp-sg13g2 generic-sky130 "));
+  CHECK(profiles.value.to_string().find(" tinytapeout-sky130A ") != std::string::npos);
+  CHECK(profiles.value.to_string().ends_with(" waferspace-gf180mcu"));
   c.write("/p/top.gds", text_of(one_rect_gds()));
   c.write("/p/mine.json", R"({"id": "mine", "version": 3, "pdk": {"family": "sky130", "variants": ["sky130A"]},
                               "checks": [{"id": "top-cell"}]})");
@@ -167,6 +170,29 @@ TEST_CASE("signoff attach applies a matching report and refuses a foreign one",
       CHECK(item.result == so::Result::fail);
       CHECK(item.markers.size() == 2);
     }
+  }
+}
+
+// Q-TAPEOUT-324: `signoff panel` opens the host's Sign-off panel (Window >
+// Sign-off and the DRC panel's Sign-off row run it); a host without one
+// (hefesto-cli, headless scripts) answers PLATFORM-UNSUPPORTED-001. Native: the
+// same in both magic-compat modes.
+TEST_CASE("signoff panel opens the host's Sign-off panel or says the host has none",
+          "[cap:tapeout-signoff-checklist][req:Sign-off panel]") {
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << compat);
+    Console c;
+    c.project.compat.magic_compat = compat;
+    so::set_signoff_host(nullptr);
+    CHECK(first_code(c.signoff({"panel"})) == "PLATFORM-UNSUPPORTED-001");
+    CHECK(first_code(c.signoff({"panel", "extra"})) == "TAPEOUT-SIGNOFF-601");
+    int opened = 0;
+    so::SignoffHost host;
+    host.open_panel = [&opened] { ++opened; };
+    so::set_signoff_host(&host);
+    CHECK(c.signoff({"panel"}).ok());
+    CHECK(opened == 1);
+    so::set_signoff_host(nullptr);
   }
 }
 

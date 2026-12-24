@@ -17,6 +17,8 @@
 #include "hefesto/ui/input.hpp"
 #include "hefesto/ui/macros.hpp"
 #include "ops_menu.hpp"
+#include "shuttle_wizard_model.hpp"
+#include "signoff_menu.hpp"
 
 namespace hefesto::shell {
 
@@ -253,6 +255,7 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   // M10 (tasks 13.2, 13.3): Options > Maze Router and File > Export Image….
   MenuBarView view = menu_bar_view(wrapper, editor.script.menu_model, editor.script.gencell.menus, inputs);
   add_export_image_item(view);
+  add_export_shuttle_item(view);  // M13 shuttle (task 10.2): File > Export for Shuttle…
   // M10 digital flow (task 7.2, Q-DIGITAL-33): the Digital menu; Show Halo's
   // option also switches the halo overlay (read here, as every check item).
   const bool halo = inputs.option(digital::kDigitalHaloVariable).value_or(false);
@@ -261,6 +264,9 @@ MenuBarView session_menu_bar(const editor::EditorState& editor, bool scripts_dec
   operations::add_ops_menu_items(view);  // M13 operations (tasks 15.2, 15.3): New Project…, Privacy & Updates…
   // M11 MCP server (task 17.2, hook H4, Q-AGENT-31): the Agent menu with "MCP Server…".
   mcp::add_agent_menu(view, mcp::AgentMenuInputs{});
+  // M13 seal ring (task 11.2): Tapeout > Seal Ring….
+  add_tapeout_menu_item(view, kSealRingLabel, kSealRingScript);
+  signoff::add_signoff_menu_item(view);  // M13 sign-off (task 16.2): Window > Sign-off
   return view;
 }
 
@@ -319,6 +325,28 @@ void add_export_image_item(MenuBarView& view) {
     menu.items.insert(gds == menu.items.end() ? gds : gds + 1, std::move(item));
     return;
   }
+}
+
+
+void add_tapeout_menu_item(MenuBarView& view, std::string_view label, std::string_view script) {
+  auto menu = std::find_if(view.menus.begin(), view.menus.end(),
+                           [](const MenuBarMenu& m) { return !m.pdk && m.title == kTapeoutMenuTitle; });
+  if (menu == view.menus.end()) {
+    // A Hefesto-native menu: last of the menus before the PDK divider (as
+    // Digital and Agent), so the toolkit menus stay after the divider.
+    MenuBarMenu created;
+    created.title = std::string{kTapeoutMenuTitle};
+    const std::size_t at = std::min(view.divider, view.menus.size());
+    menu = view.menus.insert(view.menus.begin() + static_cast<std::ptrdiff_t>(at), std::move(created));
+    view.divider = at + 1;
+  }
+  const bool present = std::any_of(menu->items.begin(), menu->items.end(),
+                                   [&](const MenuBarItem& i) { return i.script == script; });
+  if (present) return;
+  MenuBarItem item;
+  item.label = std::string{label};
+  item.script = std::string{script};
+  menu->items.push_back(std::move(item));
 }
 
 }  // namespace hefesto::shell

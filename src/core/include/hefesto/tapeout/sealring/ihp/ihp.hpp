@@ -25,6 +25,7 @@
 #include "hefesto/db/geometry.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/tapeout/sealring/recipe/gds_stream.hpp"
 #include "hefesto/tapeout/sealring/recipe/recipe.hpp"
 #include "hefesto/tapeout/sealring/sky130/sky130.hpp"
 
@@ -122,5 +123,46 @@ inline constexpr std::string_view kCorner = "sealring_corner";
 [[nodiscard]] diag::Outcome<GeneratedRing> generate_ihp(const RingRequest& request, const PdkPaths& pdk,
                                                         GenerationHost& host, script::Interpreter* interpreter,
                                                         const CancelToken& cancel);
+
+// --- The PCell ring (task 6.4; Q-TAPEOUT-13 Verified: the KLayout `sealring` PCell differs from the
+// Magic-cell assembly, so it is the default IHP ring and `-magic` selects the assembly) ---------------
+
+/// The PCell ring's cell, as LibreLane's tech/scripts/sealring.py names it.
+inline constexpr std::string_view kPcellTop = "sealring";
+/// sg13g2_tech.json `sealring_complete_edgeBox`: EdgeSeal boundary to the ring, µm.
+inline constexpr double kPcellEdgeBoxUm = 25.0;
+/// The die around a padframe: the PCell's metal starts edgeBox + 3 + 4.2 =
+/// 32.2 µm inside the die, and the Magic frame W puts its Metal1 box at W +
+/// 17.8 µm, so die = W + 82.2 µm (+ 2·E with a separation E): the two rings'
+/// metal coincide (TAPEOUT-SEAL-07 aligns them on 8/0).
+inline constexpr db::Coord kPcellDieExtraNm = 82200;
+/// The padframe's offset inside the PCell die: half of kPcellDieExtraNm.
+inline constexpr db::Coord kPcellFrameOffsetNm = kPcellDieExtraNm / 2;
+/// The straight metal's inner edge from the die edge (edgeBox + 3 + 4.2 + 4.2).
+inline constexpr db::Coord kPcellBandNm = 36400;
+
+/// Every shape of IHP's `sealring` PCell (sg13g2_pycell_lib/ihp/sealring_code.py,
+/// IHP-Open-PDK 5e6d592e, Apache-2.0) for a die of `die_x_um` x `die_y_um`
+/// with its defaults (no label, no slit), lower-left corner at (0, 0), in nm.
+void pcell_shapes(double die_x_um, double die_y_um, const ShapeSink& sink);
+
+/// The PCell's two text labels (TEXT 63/0): the registration size and area,
+/// and the PDK version as the PCell writes it for a PDK that is not a git
+/// checkout (ciel installs): "Unknown (Not a Git repo or Git not installed)".
+[[nodiscard]] std::vector<StreamText> pcell_texts(double die_x_um, double die_y_um);
+
+/// The PCell die of a validated request, nm: W + 82.2 µm + 2·E per side.
+[[nodiscard]] std::array<db::Coord, 2> pcell_die_nm(const RingRequest& request);
+
+/// The PCell ring's outputs: sealring.gds and its vendor view sealring.mag.
+[[nodiscard]] std::array<platform::Path, 2> pcell_output_files(const RingRequest& request);
+
+/// The default IHP ring: the PCell geometry as Hefesto's own GDS stream behind
+/// a GDS-backed vendor view (as gf180mcu, Q-TAPEOUT-301), named `sealring`.
+/// Needs no PDK script. TAPEOUT-SEALRING-020 without -force when an output
+/// exists; a cancelled token writes nothing.
+[[nodiscard]] diag::Outcome<GeneratedRing> generate_ihp_pcell(const RingRequest& request,
+                                                              std::string_view technology, GenerationHost& host,
+                                                              const CancelToken& cancel);
 
 }  // namespace hefesto::tapeout::sealring::ihp

@@ -69,6 +69,21 @@ Json marker_json(const Marker& marker) {
   return out;
 }
 
+// The item's waivers with their state (Q-TAPEOUT-56; round 3: lapsed
+// waivers are listed as well as covered ones).
+Json waivers_json(const WaiverEvaluation& waivers, std::string_view item_id) {
+  Json out = Json::array();
+  if (const auto* state = waivers.item_state(item_id)) {
+    for (const auto& id : state->active) {
+      out.push_back(Json{{"id", id}, {"state", "active"}});
+    }
+    for (const auto& id : state->lapsed) {
+      out.push_back(Json{{"id", id}, {"state", "lapsed"}});
+    }
+  }
+  return out;
+}
+
 Json item_json(const ItemResult& item, const WaiverEvaluation& waivers) {
   Json out;
   out["id"] = item.id;
@@ -77,13 +92,17 @@ Json item_json(const ItemResult& item, const WaiverEvaluation& waivers) {
   out["severity"] = to_string(item.severity);
   out["program_name"] = item.program_name;
   out["waivable"] = item.waivable;
-  out["result"] = to_string(item.result);
+  // An item whose failures are all covered by waivers reads `waived`; the
+  // evaluated result is kept for the waiver re-evaluation (Q-TAPEOUT-321).
+  out["result"] = to_string(reported_result(item, waivers));
+  out["evaluated_result"] = to_string(item.result);
   out["stale"] = false;  // fresh when written; staleness() decides later
   out["fingerprint"] = Json::object();
   for (const auto& [name, value] : item.fingerprint.entries) {
     out["fingerprint"][name] = value;
   }
   out["waived"] = waivers.covers(item.id);
+  out["waivers"] = waivers_json(waivers, item.id);
   out["messages"] = Json::array();
   for (const auto& m : item.messages) {
     out["messages"].push_back(Json{{"code", m.code}, {"text", m.text}, {"location", location_json(m.location)}});
@@ -299,6 +318,15 @@ ItemResult read_item(const Json& value, const std::string& path) {
   item.program_name = text(value, "program_name", path);
   item.waivable = boolean(value, "waivable", path);
   item.result = enum_field(value, "result", path, &parse_result);
+  // `result` is what the reports show (`waived` for a covered failure,
+  // Q-TAPEOUT-321); `evaluated_result`, when present, is what the run found.
+  if (value.contains("evaluated_result")) {
+    const Result shown = item.result;
+    item.result = enum_field(value, "evaluated_result", path, &parse_result);
+    if (shown != item.result && shown != Result::waived) {
+      refuse(path + ".result", "differs from evaluated_result");
+    }
+  }
   read_item_lists(value, path, item);
   item.unlisted_markers = integer<std::uint64_t>(field(value, "unlisted_markers", path), path + ".unlisted_markers");
   item.timing.duration = duration(field(value, "timing", path), path + ".timing");
