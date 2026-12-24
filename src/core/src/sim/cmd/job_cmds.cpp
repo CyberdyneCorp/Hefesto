@@ -24,7 +24,7 @@
 
 namespace hefesto::sim::cmdimpl {
 
-std::string plot_name(const std::vector<Vector>& vectors) {
+std::string plot_name(std::span<const Vector> vectors) {
   if (vectors.empty()) {
     return {};
   }

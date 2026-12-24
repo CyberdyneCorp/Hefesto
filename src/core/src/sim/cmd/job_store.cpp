@@ -21,6 +21,7 @@
 #include "hefesto/sim/engine/pool.hpp"
 #include "hefesto/sim/result/job_json.hpp"
 #include "hefesto/sim/result/raw.hpp"
+#include "hefesto/sim/result/raw_stream.hpp"
 #include "hefesto/sim/session.hpp"
 #include "hefesto/version.hpp"
 #include "sim/cmd/sim_command.hpp"
@@ -187,7 +188,10 @@ bool is_final(JobState s) {
 
 /// The files of a final job. False when a write failed; `raw` is the
 /// `result.raw` written (empty without vectors or on a failed write).
-bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDeck& deck, platform::Path& raw) {
+/// `streamed` is the `result.raw` the job wrote while it ran, if any
+/// (Q-SIM-40).
+bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDeck& deck, platform::Path& raw,
+                     RawStream* streamed) {
   const JobId& id = rec.job.id;
   const platform::Path folder = store.root / id;
   (void)store.files->create_directories(folder);
@@ -195,11 +199,17 @@ bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDec
   ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
   const std::vector<Vector>& vectors = result_vectors(rec);
   const bool has_vectors = !vectors.empty();
-  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(vectors), vectors).ok();
+  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(vectors), vectors, streamed).ok();
   ok = (!has_vectors || raw_ok) && ok;
   ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
   raw = raw_ok ? folder / "result.raw" : platform::Path{};
   return ok;
+}
+
+/// The job's RawStream taken out of Session::raw_streams (nullptr: none).
+std::shared_ptr<RawStream> take_stream(Session& session, const JobId& id) {
+  auto node = session.raw_streams.extract(id);
+  return node.empty() ? nullptr : std::move(node.mapped());
 }
 
 /// The kept jobs that reached a final state, each taken out of
@@ -227,7 +237,8 @@ platform::Path store_job(cmd::CommandContext& ctx, Session& session, const JobId
   }
   ResultStore& store = result_store(ctx, session);
   platform::Path raw;
-  if (!write_job_files(store, *rec, deck, raw)) {
+  const std::shared_ptr<RawStream> streamed = take_stream(session, id);
+  if (!write_job_files(store, *rec, deck, raw, streamed.get())) {
     ctx.emit(diag::make(cmd_codes::kStoreWarning, "sim: the results of job " + id + " could not be stored in " +
                                                       (store.root / id).generic_string()));
   }
@@ -236,8 +247,15 @@ platform::Path store_job(cmd::CommandContext& ctx, Session& session, const JobId
 }
 
 void keep_for_store(cmd::CommandContext& ctx, Session& session, const JobId& id, PreparedDeck deck) {
-  (void)result_store(ctx, session);
+  const ResultStore& store = result_store(ctx, session);
   session.unstored.insert_or_assign(id, std::move(deck));
+  // Q-SIM-40: its `result.raw` is written while it runs.
+  if (std::shared_ptr<RawStream> stream = store.open_raw_stream(id, &cmdimpl::plot_name)) {
+    session.jobs.stream_points(id, [stream](std::span<const Vector> vectors, std::size_t points, double fraction) {
+      stream->points(vectors, points, fraction);
+    });
+    session.raw_streams.insert_or_assign(id, std::move(stream));
+  }
 }
 
 void store_finished_jobs(cmd::CommandContext& ctx, Session& session) {
@@ -251,9 +269,10 @@ void store_finished_jobs(Session& session) {
     return;  // keep_for_store sets the store up; nothing was kept
   }
   for (const auto& [id, deck] : take_finished(session)) {
+    const std::shared_ptr<RawStream> streamed = take_stream(session, id);
     if (const JobRecord* rec = session.jobs.record(id)) {
       platform::Path raw;
-      (void)write_job_files(session.results, *rec, deck, raw);
+      (void)write_job_files(session.results, *rec, deck, raw, streamed.get());
     }
   }
 }

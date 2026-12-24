@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,6 +60,22 @@ struct RawWriteOptions {
 /// render_raw (before any piece); SIM-RESULT-009 when the sink refuses one.
 [[nodiscard]] diag::Status stream_raw(std::string_view name, const std::vector<Vector>& vectors,
                                       const RawWriteOptions& options, const platform::ChunkSink& sink);
+
+/// Added for Q-SIM-40 (`result.raw` written while the run lasts): the first
+/// bytes stream_raw() writes for a binary plot named `name` of `vectors`
+/// with `points` points, up to and including the `Binary:` line. Only the
+/// `No. Points:` line depends on `points`, and only its digit count on the
+/// length of the header.
+[[nodiscard]] std::string raw_binary_header(std::string_view name, std::span<const Vector> vectors,
+                                            std::size_t points, const RawWriteOptions& options);
+
+/// Added for Q-SIM-40: the binary data of points [first, last) of
+/// `vectors`, the bytes stream_raw() writes for them (point-major, every
+/// vector's value, complex ones as two values when any vector is complex),
+/// streamed in pieces as stream_raw() streams them. Every vector holds at
+/// least `last` points. False when the sink refused a piece.
+[[nodiscard]] bool stream_raw_points(std::span<const Vector> vectors, std::size_t first, std::size_t last,
+                                     const platform::ChunkSink& sink);
 
 /// Parses a raw file of one or more plots, binary or ASCII. `name` prefixes
 /// the diagnostics (`<name>:<line>: expected "No. Points:"`, `<name>: binary

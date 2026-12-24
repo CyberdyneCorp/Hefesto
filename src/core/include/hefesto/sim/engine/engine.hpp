@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,6 +58,14 @@ struct EngineCallbacks {
   /// for live display and progress only; stored results come from
   /// vectors() ("Final vector retrieval"). Unset: the stream is not sent.
   std::function<void(std::string_view vector, double value)> on_data;
+  /// Added for Q-SIM-40: while a run lasts, the vectors received so far
+  /// (borrowed for the call; only this callback's thread changes them)
+  /// once every one of them holds `points` points, at most once per round
+  /// of vectors the worker sends (Q-SIM-33), with the fraction of the run
+  /// done (0 when unknown). `points` 0: a new set of vectors starts, and
+  /// what earlier calls showed is void. It may write a file; the final
+  /// vectors still come from vectors(). Unset: not called.
+  std::function<void(std::span<const Vector> vectors, std::size_t points, double fraction)> on_points;
 };
 
 /// Added in M9 R2: what a load sends before the deck ("Deterministic engine

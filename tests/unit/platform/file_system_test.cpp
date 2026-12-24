@@ -175,6 +175,40 @@ TEST_CASE("a ranged read copies the bytes from an offset, fewer at the end and n
   CHECK(folder.error().code == codes::kPlatformRead);
 }
 
+// Q-SIM-40: result.raw is written while its run lasts, its header written
+// over the first one at the end. write_at overwrites the range, grows the
+// file past its end, and refuses a missing file or an offset past the end.
+TEST_CASE("a positioned write overwrites the range and keeps the other bytes", FS_TAGS) {
+  ScratchDir dir;
+  platform::LocalFileSystem local;
+  platform::MemoryFileSystem memory;
+  WholeReadFileSystem whole;
+  CHECK(local.positioned_writes());
+  CHECK(memory.positioned_writes());
+  CHECK_FALSE(whole.positioned_writes());  // the default reads and rewrites the file
+  for (platform::FileSystem* files : {static_cast<platform::FileSystem*>(&local), static_cast<platform::FileSystem*>(&memory),
+                                      static_cast<platform::FileSystem*>(&whole)}) {
+    const fs::path file = dir.path() / "part.bin";
+    REQUIRE(files->write_atomic(file, "0123456789").ok());
+    REQUIRE(files->write_at(file, 0, "ab").ok());
+    REQUIRE(files->write_at(file, 4, "XY").ok());
+    CHECK(files->read(file).value() == "ab23XY6789");
+    REQUIRE(files->write_at(file, 8, "uvwz").ok());  // grows the file
+    CHECK(files->read(file).value() == "ab23XY67uvwz");
+    REQUIRE(files->write_at(file, 12, "!").ok());  // at the end: appends
+    CHECK(files->read(file).value() == "ab23XY67uvwz!");
+    const auto past = files->write_at(file, 20, "?");
+    REQUIRE_FALSE(past.ok());
+    CHECK(past.error().code == codes::kPlatformWrite);
+    CHECK(files->read(file).value() == "ab23XY67uvwz!");
+    const auto missing = files->write_at(dir.path() / "nope", 0, "x");
+    REQUIRE_FALSE(missing.ok());
+    CHECK(missing.error().code == codes::kPlatformNotFound);
+    CHECK_FALSE(files->exists(dir.path() / "nope"));
+    REQUIRE(files->remove(file).ok());
+  }
+}
+
 // Shuttle export review (m13 round 3): the seal-ring files went to a fixed
 // /tmp folder that every export and user shared. A private folder is a new
 // one per call, mode 0700 on the local disk.

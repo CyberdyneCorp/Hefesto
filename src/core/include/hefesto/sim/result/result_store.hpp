@@ -15,7 +15,10 @@
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
+#include <functional>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +67,8 @@ struct WaveformMeasure {
   std::optional<std::string> target;
 };
 
+class RawStream;  // raw_stream.hpp (Q-SIM-40)
+
 struct ResultStore {
   platform::FileSystem* files = nullptr;  // required by every member function
   platform::Path root;                    // the project's sim/ folder
@@ -72,6 +77,17 @@ struct ResultStore {
   /// The same as write_raw(job, Plot{plot_name, vectors}) without copying the vectors.
   [[nodiscard]] diag::Status write_raw(const JobId& job, std::string_view plot_name,
                                        const std::vector<Vector>& vectors) const;
+  /// Added for Q-SIM-40: write_raw(job, plot_name, vectors) that first
+  /// lets `streamed` (nullptr: none) complete the `result.raw` it wrote
+  /// while the job ran, and writes the file whole only when it cannot.
+  [[nodiscard]] diag::Status write_raw(const JobId& job, std::string_view plot_name, const std::vector<Vector>& vectors,
+                                       RawStream* streamed) const;
+  /// Added for Q-SIM-40: a RawStream of job `job`'s `result.raw` (titled as
+  /// write_raw titles it, plots named by `name`); nullptr without a file
+  /// system, for an unsafe job id, or when the file system has no
+  /// positioned writes (FileSystem::positioned_writes()).
+  [[nodiscard]] std::shared_ptr<RawStream> open_raw_stream(
+      const JobId& job, std::function<std::string(std::span<const Vector>)> name) const;
   [[nodiscard]] diag::Outcome<Plot> read_raw(const platform::Path& path) const;
   [[nodiscard]] diag::Status export_csv(const Plot& plot, const platform::Path& path) const;
   [[nodiscard]] diag::Outcome<double> measure_waveform(const Plot& plot, const WaveformMeasure& measure) const;

@@ -477,6 +477,10 @@ frame, or within 50 ms by the heartbeat thread. The adapter sets ngspice's
 and ngspice does not read the CPU clock at every stored point.
 The core writes a job's `result.raw` with up to three helper threads
 transposing its 1 MiB pieces while it writes them in order (Q-SIM-39).
+While a stored transient runs, the core appends each round of points to
+`result.raw.part` and, when the job is stored, writes the final header over the
+first one and renames the file; it writes the file whole when the point count
+it projected had another number of digits (Q-SIM-40).
 
 Confinement is applied before the plugin is loaded:
 

@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -61,6 +62,7 @@ class FakeEngine final : public sim::Engine {
     if (has("fail-timestep")) {
       callbacks_.on_error("Error: Timestep too small");
     }
+    report_points();
     if (!has("hold-run")) {
       callbacks_.on_state(sim::EngineState::loaded);
     }
@@ -91,6 +93,21 @@ class FakeEngine final : public sim::Engine {
   }
 
  private:
+  // Q-SIM-40: a transient reports half its points while it runs, half the
+  // run done; with `bad-guess` in the deck a tenth (the point count it
+  // projects then has another digit count).
+  void report_points() const {
+    auto held = vectors();
+    if (!callbacks_.on_points || has(".op") || !held.ok()) {
+      return;
+    }
+    for (sim::Vector& v : held.value()) {
+      v.real.resize(2);
+    }
+    callbacks_.on_points(held.value(), 0, 0.0);
+    callbacks_.on_points(held.value(), 2, has("bad-guess") ? 0.1 : 0.5);
+  }
+
   [[nodiscard]] bool has(std::string_view text) const {
     for (const std::string& line : deck_) {
       if (line.find(text) != std::string::npos) {
