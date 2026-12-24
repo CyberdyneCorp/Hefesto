@@ -139,10 +139,16 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/plot_export_window.cpp
   src/plot_route_job_host.cpp)
 
-# M13 seal ring (openspec/changes/m13-tapeout-sealring task 11.1, SHELL): the
-# Seal Ring dialog's view model.
+# M13 seal ring (openspec/changes/m13-tapeout-sealring tasks 11.1, 11.2, SHELL): the
+# Seal Ring dialog's view model and its window.
 target_sources(hefesto_shell_desktop PRIVATE
-  src/sealring_dialog_model.cpp)
+  src/sealring_dialog_model.cpp
+  src/sealring_dialog.cpp)
+
+# M13 shuttle export (openspec/changes/m13-tapeout-shuttle task 10.2, SHELL):
+# the Export for Shuttle wizard's view model.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/shuttle_wizard_model.cpp)
 
 # POSIX host services (fcntl locks, file ownership/ctime, process liveness,
 # posix_spawn process runner): hefesto::platform_posix, and the HTTPS Fetcher
@@ -337,3 +343,12 @@ target_sources(hefesto_shell_desktop PRIVATE
 # (FAULT, Q-PLUGIN-21) the desktop's plugin start-up maps the same way.
 target_sources(hefesto_shell_desktop PRIVATE ${PROJECT_SOURCE_DIR}/src/cli/plugin_loader_posix.cpp
                                              ${PROJECT_SOURCE_DIR}/src/cli/plugin_breadcrumb_posix.cpp)
+
+# M13 sign-off (openspec/changes/m13-tapeout-signoff tasks 15.2, 16.2, 16.3, HOSTS and SHELL): the
+# POSIX ExternalToolRunner shared with hefesto-cli (the same source, design D8), Window > Sign-off and
+# the Sign-off panel over the toolkit-free SignoffPanelSession.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/signoff_menu.cpp
+  src/signoff_panel.cpp
+  src/signoff_tool_runner.cpp
+  ${PROJECT_SOURCE_DIR}/src/cli/external_tool_runner_posix.cpp)

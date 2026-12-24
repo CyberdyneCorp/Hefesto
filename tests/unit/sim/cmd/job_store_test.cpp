@@ -25,6 +25,7 @@
 #include "hefesto/platform/worker_host.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/result/job_json.hpp"
+#include "hefesto/sim/result/raw.hpp"
 #include "hefesto/sim/session.hpp"
 #include "sim_fixture.hpp"
 
@@ -75,6 +76,34 @@ TEST_CASE("Stored job files", "[cap:simulation-analyses-and-results][req:Result 
   CHECK(json["plots"][0]["vectors"][1]["displayName"] == "v(out)");
   CHECK(json["plots"][0]["vectors"][1]["complex"] == false);
   CHECK(json["netMap"].is_null());
+}
+
+// Q-SIM-40: a kept job's result.raw is written while it runs (the fake
+// engine reports half its points half-way) and completed when the job is
+// stored; when the point count projected then has another digit count
+// (`bad-guess`), it is written whole. Either way the bytes are those of the
+// whole file, and no part file is left.
+TEST_CASE("Stored result.raw written while the job ran", "[cap:simulation-engine-embedding]"
+          "[req:Crash containment on desktop][cap:simulation-analyses-and-results][req:Result storage]") {
+  for (const bool bad_guess : {false, true}) {
+    Console c;
+    c.inverter_testbench();
+    if (bad_guess) {
+      c.ok({"extra", "add", "*", "bad-guess"});
+    }
+    const std::string id = c.ok({"run", "-wait"});
+    INFO(id);
+    const std::string stored = c.read("sim/" + id + "/result.raw");
+    const sim::JobRecord* rec = c.editor.sim.jobs.record(id);
+    REQUIRE(rec != nullptr);
+    sim::RawWriteOptions options;
+    options.title = id;
+    const std::string whole = sim::render_raw("tran1", sim::result_vectors(*rec), options).value();
+    CHECK(stored.substr(stored.find("Plotname:")) == whole.substr(whole.find("Plotname:")));
+    CHECK(stored.find("No. Points: 4\n") != std::string::npos);
+    CHECK_FALSE(c.services.files().exists("sim/" + id + "/result.raw.part"));
+    CHECK(c.editor.sim.raw_streams.empty());
+  }
 }
 
 TEST_CASE("job.json of a failed job",

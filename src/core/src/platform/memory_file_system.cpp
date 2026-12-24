@@ -2,6 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 
 #include <algorithm>
+#include <cstring>
 
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/platform/file_system.hpp"
@@ -51,6 +52,23 @@ diag::Outcome<std::string> MemoryFileSystem::read(const Path& path) {
   return it->second;
 }
 
+diag::Outcome<std::size_t> MemoryFileSystem::read_range(const Path& path, std::uint64_t offset,
+                                                        std::span<std::byte> out) {
+  const std::scoped_lock lock{mutex_};
+  const auto it = files_.find(normal(path));
+  if (it == files_.end()) {
+    return not_found(path);
+  }
+  const std::string& text = it->second;
+  if (offset >= text.size()) {
+    return std::size_t{0};
+  }
+  const std::size_t start = offset;  // LP64: no cast (GCC -Wuseless-cast)
+  const std::size_t count = std::min(out.size(), text.size() - start);
+  std::memcpy(out.data(), text.data() + start, count);
+  return count;
+}
+
 StreamRead MemoryFileSystem::read_stream(const Path& path) {
   {
     const std::scoped_lock lock{mutex_};
@@ -64,6 +82,21 @@ StreamRead MemoryFileSystem::read_stream(const Path& path) {
 diag::Status MemoryFileSystem::write_atomic(const Path& path, std::string_view data) {
   const std::scoped_lock lock{mutex_};
   files_[normal(path)] = std::string{data};
+  return Done{};
+}
+
+diag::Status MemoryFileSystem::write_at(const Path& path, std::uint64_t offset, std::string_view data) {
+  const std::scoped_lock lock{mutex_};
+  const auto it = files_.find(normal(path));
+  if (it == files_.end()) {
+    return not_found(path);
+  }
+  std::string& bytes = it->second;
+  if (offset > bytes.size()) {
+    return diag::make(codes::kPlatformWrite, "cannot write past the end of '" + path.generic_string() + "'");
+  }
+  const std::size_t at = offset;  // LP64: no cast (GCC -Wuseless-cast)
+  bytes.replace(at, std::min(data.size(), bytes.size() - at), data);
   return Done{};
 }
 

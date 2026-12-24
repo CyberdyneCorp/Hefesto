@@ -18,7 +18,9 @@
 #include "hefesto/tapeout/signoff/cmd/support.hpp"
 #include "hefesto/tapeout/signoff/layers/evaluator.hpp"
 #include "hefesto/tapeout/signoff/pins/pins.hpp"
+#include "hefesto/tapeout/signoff/profile/program.hpp"
 #include "hefesto/tapeout/signoff/providers/evaluators.hpp"
+#include "hefesto/tapeout/signoff/providers/tapeout_providers.hpp"
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "hefesto/tapeout/signoff/session/evaluators.hpp"
 #include "hefesto/tapeout/signoff/structure/evaluators.hpp"
@@ -130,6 +132,12 @@ diag::Outcome<ResolvedProfile> resolve_profile(platform::FileSystem& files, cons
     }
     return ResolvedProfile{std::move(parsed).value(), std::string{*text}};
   }
+  if (auto program = find_builtin_program_profile(id)) {  // Q-TAPEOUT-320
+    if (!program->ok()) {
+      return program->error();
+    }
+    return ResolvedProfile{std::move(program->value().profile), std::move(program->value().json)};
+  }
   if (!profile || !files.exists(platform::Path{*profile})) {
     return diag::make(profile_codes::kUnknown, "unknown checklist profile " + id + " (no generic profile or file has this id)");
   }
@@ -159,7 +167,7 @@ void add_default_evaluators(RunContext& context, const KlayoutSettings& klayout)
 }
 
 diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args, platform::PlatformServices services,
-                                             bool magic_compat) {
+                                             bool magic_compat, const RunControls& controls) {
   const std::string family = args.pdk ? family_of(*args.pdk) : std::string{"sky130"};
   auto resolved = resolve_profile(services.files, args.profile, family);
   if (!resolved.ok()) {
@@ -173,7 +181,15 @@ diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args, platf
   context.hefesto_version = std::string{version()};
   apply_host(context, signoff_host());
   add_default_evaluators(context, signoff_host().klayout);
+  register_tapeout_providers(context.providers);  // seal ring and density adapters (18.1)
+  context.progress = controls.progress;
+  if (controls.cancel_flag) {
+    controls.cancel_flag(&context.cancel);
+  }
   auto run = run_signoff(request, context);
+  if (controls.cancel_flag) {
+    controls.cancel_flag(nullptr);
+  }
   if (!run.ok()) {
     return run.error();
   }

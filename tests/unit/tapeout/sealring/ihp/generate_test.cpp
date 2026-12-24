@@ -93,7 +93,7 @@ TEST_CASE("a square IHP frame is closed in both modes", "[cap:tapeout-seal-ring]
       SKIP(kNoPdk);
     }
     c->compat(compat);
-    const auto r = c->run("sealring generate ihp-sg13g2 1000 -dir /sq");
+    const auto r = c->run("sealring generate ihp-sg13g2 1000 -magic -dir /sq");
     INFO(test::first_code(r) << ": " << test::first_text(r));
     REQUIRE(r.ok());
     const std::string complete = c->file("/sq/sealring_complete.mag");
@@ -117,7 +117,7 @@ TEST_CASE("1000 and 1000.0 give one side cell in both modes", "[cap:tapeout-seal
       SKIP(kNoPdk);
     }
     c->compat(compat);
-    REQUIRE(c->run("sealring generate ihp-sg13g2 1000 1000.0 -dir /two").ok());
+    REQUIRE(c->run("sealring generate ihp-sg13g2 1000 1000.0 -magic -dir /two").ok());
     CHECK(c->exists("/two/sealring_side.mag"));
     CHECK_FALSE(c->exists("/two/sealring_side_topbottom.mag"));
     CHECK_FALSE(c->exists("/two/sealring_side_leftright.mag"));
@@ -131,14 +131,14 @@ TEST_CASE("IHP output exists", "[cap:tapeout-seal-ring][req:Seal ring command]")
   }
   REQUIRE(c->fs().create_directories("/out").ok());
   REQUIRE(c->fs().write_atomic("/out/sealring_complete.mag", "mine\n").ok());
-  const auto r = c->run("sealring generate ihp-sg13g2 1000 -dir /out");
+  const auto r = c->run("sealring generate ihp-sg13g2 1000 -magic -dir /out");
   REQUIRE_FALSE(r.ok());
   CHECK(test::first_code(r) == "TAPEOUT-SEALRING-020");
   CHECK(test::first_text(r).find("sealring_complete.mag") != std::string::npos);
   CHECK(c->file("/out/sealring_complete.mag") == "mine\n");
   CHECK_FALSE(c->exists("/out/sealring_side.mag"));
   CHECK_FALSE(c->exists("/out/sealring_corner.mag"));
-  REQUIRE(c->run("sealring generate ihp-sg13g2 1000 -dir /out -force").ok());
+  REQUIRE(c->run("sealring generate ihp-sg13g2 1000 -magic -dir /out -force").ok());
   CHECK(c->file("/out/sealring_complete.mag") != "mine\n");
 }
 

@@ -196,9 +196,11 @@ void DrcPanel::build_list() {
     p.text_centered_y(TextRole::mono_small, w - kPadX - mw, h / 2.0F, signoff.milestone, t.text_tertiary);
   });
   signoff_row->set_size(-1.0F, kTitleHeight);
-  signoff_row->set_enabled(false);
-  signoff_row->set_accessible_name("Sign-off, arrives in M13");
-  signoff_row->set_tooltip(signoff.tooltip);
+  // M13 sign-off (m13-tapeout-signoff task 16.2, named exception): the row
+  // opens the Sign-off panel through `signoff panel` (Q-TAPEOUT-324).
+  signoff_row->set_accessible_name("Sign-off, opens the Sign-off panel");
+  signoff_row->set_tooltip("Open the Sign-off panel (signoff panel)");
+  signoff_row->on_click([this](float, float) { ctx_.run("signoff panel"); });
   list_column_.add(*signoff_row);
   painted_.push_back(std::move(signoff_row));
 

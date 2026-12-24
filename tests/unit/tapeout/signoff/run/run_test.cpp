@@ -20,6 +20,7 @@
 
 #include "hefesto/gds/stream/gzip.hpp"
 #include "hefesto/gds/stream/io.hpp"
+#include "hefesto/pdk/sha256.hpp"
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "run_fixture.hpp"
 
@@ -286,6 +287,22 @@ TEST_CASE("Compressed input", kIdentity) {
   REQUIRE(f.files.write_atomic("/proj/abc", "abc").ok());
   CHECK(so::compute_input_identity(f.files, "/proj/abc").value().sha256 ==
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+}
+
+TEST_CASE("the input identity of a file larger than one read chunk is its whole SHA-256 and size", kIdentity) {
+  RunFixture f;
+  std::string big((std::size_t{9} << 20) + 77, '\0');
+  for (std::size_t i = 0; i < big.size(); ++i) {
+    big[i] = static_cast<char>((i * 2654435761U) >> 13U);
+  }
+  REQUIRE(f.files.write_atomic("/proj/big.gds", big).ok());
+  hefesto::pdk::Sha256 whole;
+  whole.update(big);
+  const auto identity = so::compute_input_identity(f.files, "/proj/big.gds");
+  REQUIRE(identity.ok());
+  CHECK(identity.value().sha256 == whole.finish_hex());
+  CHECK(identity.value().size == big.size());
+  CHECK_FALSE(identity.value().decompressed_sha256.has_value());
 }
 
 TEST_CASE("a corrupt gzip input is refused before the run", kIdentity) {

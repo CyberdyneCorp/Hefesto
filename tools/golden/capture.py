@@ -62,10 +62,11 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 
-from compare import COMPARATORS, compare_bytes, compare_collected
+from compare import COMPARATORS, STORED_CANONICAL, compare_bytes, compare_collected
 from goldenlib import collect, schem_driver
 from goldenlib.case import RUN_SOURCES, Case, CaseError, image_variant, load_case, run_output
 from goldenlib.derived import read_output
@@ -155,6 +156,17 @@ def run_reference(case: Case, runner, raw: RawKeep | None = None) -> tuple[RunRe
         return result, collect_outputs(case, work, result, before)
 
 
+def stored_outputs(case: Case, outputs: dict[str, bytes]) -> dict[str, bytes]:
+    """What expected/ keeps of each output: its bytes, or for a comparator of STORED_CANONICAL (Q-TAPEOUT-300)
+    its canonical form (the digest of a stream too large to commit; provenance.json keeps the stream's SHA-256,
+    which a capture in CI regenerates)."""
+    stored = dict(outputs)
+    for out in case.outputs:
+        if out.comparator in STORED_CANONICAL and out.name in stored:
+            stored[out.name] = COMPARATORS[out.comparator](stored[out.name])
+    return stored
+
+
 def write_expected(case: Case, prov: dict, outputs: dict[str, bytes]) -> None:
     if case.expected_dir.exists():
         shutil.rmtree(case.expected_dir)
@@ -235,14 +247,18 @@ def process(case_dir: Path, args: argparse.Namespace, pins: dict) -> bool:
         print(f"{case.id}: skipped, needs the {image_variant(case)} image ({missing_image_hint(image_variant(case))})")
         return True
     runner = make_runner(args, pins, image)
+    started = time.monotonic()
     result, outputs = run_reference(case, runner, getattr(args, "raw", None))
     if args.verify:
         problems = verify_expected(case, outputs)
-        print(f"{case.id}: {'matches expected/' if not problems else 'DIFFERS'} ({runner.name} runner)")
+        # The reference run's time, flushed per case, so a slow case shows in the CI log.
+        took = time.monotonic() - started
+        print(f"{case.id}: {'matches expected/' if not problems else 'DIFFERS'} ({runner.name} runner, {took:.0f} s)")
         for problem in problems:
             print(f"  {problem}")
+        sys.stdout.flush()
         return not problems
-    write_expected(case, provenance(case, pins, runner.name, result, outputs), outputs)
+    write_expected(case, provenance(case, pins, runner.name, result, outputs), stored_outputs(case, outputs))
     print(f"{case.id}: captured {len(outputs)} output(s) with the {runner.name} runner")
     return True
 

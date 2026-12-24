@@ -109,6 +109,13 @@ class MemorySink final : public ByteSink {
 [[nodiscard]] diag::Outcome<std::unique_ptr<ByteSource>> open_source(platform::FileSystem& fs,
                                                                       const platform::Path& path);
 
+/// open_source in bounded memory: a plain file is read in blocks through
+/// FileSystem::read_range when the file system has ranged reads, so a
+/// multi-gigabyte stream never sits in memory whole. A gzip file, or a file
+/// system without ranged reads, is opened as open_source opens it.
+[[nodiscard]] diag::Outcome<std::unique_ptr<ByteSource>> open_streaming_source(platform::FileSystem& fs,
+                                                                                const platform::Path& path);
+
 /// Opens `path` for writing; `compress_level` 0 writes plain bytes, 1-9 one
 /// gzip member at that deflate level.
 [[nodiscard]] diag::Outcome<std::unique_ptr<ByteSink>> open_sink(platform::FileSystem& fs, const platform::Path& path,

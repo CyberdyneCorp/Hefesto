@@ -495,6 +495,12 @@ new one. Job-log lines are held by the worker and written ahead of its next
 frame, or within 50 ms by the heartbeat thread. The adapter sets ngspice's
 `norefvalue` (Q-SIM-38), so a job log holds no timed `Reference value` text
 and ngspice does not read the CPU clock at every stored point.
+The core writes a job's `result.raw` with up to three helper threads
+transposing its 1 MiB pieces while it writes them in order (Q-SIM-39).
+While a stored transient runs, the core appends each round of points to
+`result.raw.part` and, when the job is stored, writes the final header over the
+first one and renames the file; it writes the file whole when the point count
+it projected had another number of digits (Q-SIM-40).
 
 Confinement is applied before the plugin is loaded:
 
@@ -519,6 +525,10 @@ release binary other than `hefesto-simd` names the plugin or its entry point
 is off); `--developer-build` on a release tree is refused. CI's
 `engine-boundary-release` leg builds a release tree with the plugin and runs
 the check and the worker tests.
+
+## CI on the project's Mac runner
+
+GitHub allows only a few hosted macOS jobs at a time, so the macOS legs of `ci.yml` used to wait hours in the queue. Two of them, `macos-arm64-latest` (build) and `macos-arm64` (Desktop Beta e2e), can run on the project's own Mac instead: a self-hosted runner with the label `hefesto-mac`. They go there only while the repository variable `HEFESTO_MAC_RUNNER` is `on`, and only for pushes and pull requests from branches of this repository; a fork's pull request always runs on GitHub's image. Setting the variable to anything else (`gh variable set HEFESTO_MAC_RUNNER --body off`) sends both legs back to GitHub at once, for example while that Mac is off. `macos-arm64-xcode-oldest` stays on GitHub: it selects the oldest Xcode with `sudo xcode-select`, which must not change a developer machine. The runner's toolchain is whatever that Mac has installed, newer than GitHub's `macos-latest` image; no gate, threshold or workload differs between the two. On that runner the jobs skip `actions/setup-python` (GitHub's Python builds install under `/Users/runner`) and use a throwaway venv from the Mac's own Python under the job's temp folder, and Homebrew neither updates itself nor upgrades installed formulae (`HOMEBREW_NO_AUTO_UPDATE`, `HOMEBREW_NO_INSTALL_UPGRADE`). Its dependency and ccache caches have their own keys (suffix `-mac-runner`): CMake's FetchContent sub-builds record their absolute folder, so a cache saved on GitHub's image cannot be reused there.
 
 ## Golden capture
 

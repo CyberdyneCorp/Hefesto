@@ -12,6 +12,7 @@
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -46,6 +47,9 @@ constexpr std::string_view kOverBudget = "SIM-ENGINE-013";
 constexpr std::string_view kTerminatedText = "simulation engine terminated";
 constexpr std::size_t kKeptErrorLines = 50;
 constexpr std::size_t kBacklogLines = 1000;
+// A streamed vector is grown at most to this many times the points it needs
+// now from a transient's progress (reserve_for).
+constexpr double kMaxProjection = 8.0;
 
 std::string_view code_of(frames::Error error) {
   switch (error) {
@@ -62,12 +66,6 @@ std::string exit_text(const platform::WorkerExit& exit) {
   return exit.exited() ? "the worker exited with status " + std::to_string(exit.status)
                        : "the worker was killed by signal " + std::to_string(exit.signal);
 }
-
-// One vector being assembled from its chunks.
-struct PartialVector {
-  Vector vector;
-  std::uint64_t length = 0;
-};
 
 // What a vector of `length` points costs against the result budget: its
 // values and a fixed overhead per vector (so empty vectors count too).
@@ -374,6 +372,10 @@ class WorkerEngine final : public Engine {
   }
 
   void handle(frames::Progress& progress) {
+    if (progress.status == "tran") {
+      std::lock_guard lock{mutex_};
+      transient_percent_ = progress.point;
+    }
     if (const EngineCallbacks c = callbacks(); c.on_progress) {
       c.on_progress(progress.status, progress.point);
     }
@@ -411,11 +413,49 @@ class WorkerEngine final : public Engine {
   // may come while it runs, a round of every vector at each progress report.
   void handle(frames::VecChunk& chunk) {
     std::unique_lock lock{mutex_};
+    const bool fresh = chunk.offset == 0 && partial_.empty();
     const bool within = chunk.offset == 0 ? start_vector(chunk) : continue_vector(chunk);
     if (!within) {
       const std::uint64_t budget = limits_.max_result_bytes;
       lock.unlock();
       fail(kOverBudget, "the worker sent more result data than the budget of " + std::to_string(budget) + " bytes");
+      return;
+    }
+    // A later chunk of the last vector ends a round of the run's vectors.
+    const bool round_end = chunk.offset > 0 && !bad_chunk_ && continued_ + 1 == partial_.size();
+    const double fraction = transient_percent_ > 0.0 ? transient_percent_ / 100.0 : 0.0;
+    std::function<void(std::span<const Vector>, std::size_t, double)> report;
+    if ((fresh || round_end) && !closing_) {
+      report = callbacks_.on_points;  // copied a round at a time, not per chunk
+    }
+    lock.unlock();
+    if (fresh) {
+      reported_points_ = 0;
+    }
+    if (report) {
+      report_points(report, fresh, round_end, fraction);
+    }
+  }
+
+  // Q-SIM-40, on the reader thread (the only one that changes partial_):
+  // a new set of vectors voids what was reported; after a chunk that
+  // continued the last vector (the end of a round), the points every
+  // vector now holds. The first round is reported with the second.
+  void report_points(const std::function<void(std::span<const Vector>, std::size_t, double)>& report, bool fresh,
+                     bool round_end, double fraction) {
+    if (fresh) {
+      report(partial_, 0, fraction);
+    }
+    if (!round_end) {
+      return;
+    }
+    std::size_t points = partial_.front().real.size();
+    for (const Vector& v : partial_) {
+      points = std::min(points, v.real.size());
+    }
+    if (points > reported_points_) {
+      reported_points_ = points;
+      report(partial_, points, fraction);
     }
   }
 
@@ -438,13 +478,13 @@ class WorkerEngine final : public Engine {
       bad_chunk_ = true;  // a second vector of that name
       return true;
     }
-    PartialVector& p = partial_.emplace_back();
-    p.vector.name = std::move(chunk.name);
-    p.vector.type = std::move(chunk.type);
-    p.vector.complex = chunk.complex;
-    p.vector.real = std::move(chunk.real);
-    p.vector.imag = std::move(chunk.imag);
-    p.length = chunk.length;
+    Vector& v = partial_.emplace_back();
+    v.name = std::move(chunk.name);
+    v.type = std::move(chunk.type);
+    v.complex = chunk.complex;
+    v.real = std::move(chunk.real);
+    v.imag = std::move(chunk.imag);
+    partial_length_.push_back(chunk.length);
     return true;
   }
 
@@ -453,22 +493,49 @@ class WorkerEngine final : public Engine {
   // its run lasts grows). False past the result budget.
   bool continue_vector(const frames::VecChunk& chunk) {
     const auto it = partial_index_.find(chunk.name);
-    if (it == partial_index_.end() || partial_[it->second].vector.real.size() != chunk.offset ||
-        partial_[it->second].vector.complex != chunk.complex) {
+    if (it == partial_index_.end() || partial_[it->second].real.size() != chunk.offset ||
+        partial_[it->second].complex != chunk.complex) {
       bad_chunk_ = true;
       return true;
     }
-    PartialVector& p = partial_[it->second];
+    continued_ = it->second;
+    Vector& v = partial_[it->second];
+    std::uint64_t& length = partial_length_[it->second];
     const std::uint64_t per_point = chunk.complex ? 2 * sizeof(double) : sizeof(double);
-    const std::uint64_t growth = std::min(chunk.length - std::min(chunk.length, p.length),
+    const std::uint64_t growth = std::min(chunk.length - std::min(chunk.length, length),
                                           std::numeric_limits<std::uint64_t>::max() / per_point);
     if (!charge(growth * per_point)) {
       return false;
     }
-    p.vector.real.insert(p.vector.real.end(), chunk.real.begin(), chunk.real.end());
-    p.vector.imag.insert(p.vector.imag.end(), chunk.imag.begin(), chunk.imag.end());
-    p.length = std::max(p.length, chunk.length);
+    reserve_for(v, chunk);
+    v.real.insert(v.real.end(), chunk.real.begin(), chunk.real.end());
+    v.imag.insert(v.imag.end(), chunk.imag.begin(), chunk.imag.end());
+    length = std::max(length, chunk.length);
     return true;
+  }
+
+  // Under mutex_: room for `chunk` after what `vector` holds. A transient's
+  // vector is grown once to the length its last progress report projects
+  // (points so far / fraction of the run done, with a sixteenth to spare, at
+  // most kMaxProjection times its length), not doubled again and again: each
+  // doubling copied the whole vector and faulted in fresh pages, and the copy
+  // the run's last points caused fell on the job's serial tail (rc1000
+  // overhead, Q-SIM-39). Without a report it grows as std::vector does.
+  void reserve_for(Vector& vector, const frames::VecChunk& chunk) const {
+    const std::size_t needed = vector.real.size() + chunk.real.size();
+    if (needed <= vector.real.capacity()) {
+      return;
+    }
+    std::size_t target = std::max(needed, 2 * vector.real.capacity());
+    if (transient_percent_ > 0.0 && transient_percent_ < 100.0) {
+      const double projected = static_cast<double>(chunk.length) * (100.0 / transient_percent_) * (17.0 / 16.0);
+      const double bound = static_cast<double>(needed) * kMaxProjection;
+      target = std::max(needed, static_cast<std::size_t>(std::min(projected, bound)));
+    }
+    vector.real.reserve(target);
+    if (vector.complex) {
+      vector.imag.reserve(target);
+    }
   }
 
   void handle(frames::VectorsReset& /*reset*/) {
@@ -485,6 +552,7 @@ class WorkerEngine final : public Engine {
   // Under mutex_.
   void clear_partial() {
     partial_.clear();
+    partial_length_.clear();
     partial_index_.clear();
     partial_bytes_ = 0;
     bad_chunk_ = false;
@@ -494,14 +562,13 @@ class WorkerEngine final : public Engine {
     bool consistent = false;
     {
       std::lock_guard lock{mutex_};
-      consistent = !bad_chunk_ && partial_.size() == done.count &&
-                   std::all_of(partial_.begin(), partial_.end(),
-                               [](const PartialVector& p) { return p.vector.real.size() == p.length; });
+      transient_percent_ = -1.0;  // the run ended; the next one reports afresh
+      consistent = !bad_chunk_ && partial_.size() == done.count;
+      for (std::size_t i = 0; consistent && i < partial_.size(); ++i) {
+        consistent = partial_[i].real.size() == partial_length_[i];
+      }
       if (consistent) {
-        results_.clear();
-        for (PartialVector& p : partial_) {
-          results_.push_back(std::move(p.vector));
-        }
+        results_ = std::exchange(partial_, {});
         results_ready_ = true;
       }
       clear_partial();
@@ -537,10 +604,17 @@ class WorkerEngine final : public Engine {
   std::deque<frames::Reply> replies_;
   std::deque<std::string> error_lines_;
   std::vector<frames::Output> backlog_;  // output before the first on_output
-  std::vector<PartialVector> partial_;
+  // The vectors being assembled from their chunks, and the length each
+  // one's chunks announce. Only the reader thread changes them (Q-SIM-40:
+  // on_points reads partial_ without mutex_).
+  std::vector<Vector> partial_;
+  std::vector<std::uint64_t> partial_length_;
+  std::size_t continued_ = 0;        // the vector of the last chunk that continued one
+  std::size_t reported_points_ = 0;  // reader thread only: the last on_points count
   std::unordered_map<std::string, std::size_t> partial_index_;
   std::uint64_t partial_bytes_ = 0;  // result_bytes of partial_
   bool bad_chunk_ = false;
+  double transient_percent_ = -1.0;  // the running transient's last progress report, -1 for none
   std::vector<Vector> results_;
   bool results_ready_ = false;
 };

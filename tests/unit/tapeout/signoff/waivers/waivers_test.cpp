@@ -9,10 +9,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <nlohmann/json.hpp>
+#include <sstream>
 #include <string>
 
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/tapeout/signoff/profile/profile.hpp"
+#include "hefesto/tapeout/signoff/report/report.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
 #include "hefesto/tapeout/signoff/waivers/waivers.hpp"
 
@@ -191,4 +194,90 @@ TEST_CASE("Unwaivable precheck item", "[cap:tapeout-signoff-checklist][req:Waive
   const auto evaluation = so::evaluate(store, run, profile).value();
   CHECK_FALSE(evaluation.covers("boundary"));
   CHECK(evaluation.refused.size() == 1);
+}
+
+// Round 3 (tasks.md 12.2): every report lists lapsed waivers as well as
+// covered ones (spec "Waiver store": lapsed waivers "SHALL be shown as
+// lapsed in every report"). Before round 3 the reports carried only the
+// `waived` flag of covered items, so a lapsed waiver was invisible.
+TEST_CASE("reports list lapsed waivers as well as covered ones", "[cap:tapeout-signoff-checklist][req:Waiver store]") {
+  so::WaiverStore store;
+  REQUIRE(store.add(marker_waiver(box(0, 0, 100, 140))).ok());
+  const std::string id = store.waivers().front().id;
+  const auto profile = tt_profile();
+  so::RunResult run = run_with_marker(box(5, 0, 105, 140));  // moved: the waiver lapses
+  run.run_id = "20261217-100000-lapsed";
+  auto evaluation = so::evaluate(store, run, profile);
+  REQUIRE(evaluation.ok());
+  REQUIRE(evaluation.value().items.size() == 1);
+  CHECK(evaluation.value().items.front().lapsed == std::vector<std::string>{id});
+
+  std::ostringstream json;
+  so::write_results_json(run, profile, evaluation.value(), json);
+  const auto doc = nlohmann::json::parse(json.str());
+  const auto& drc = doc["items"][0];
+  CHECK(drc["id"] == "magic-drc");
+  CHECK_FALSE(drc["waived"].get<bool>());
+  REQUIRE(drc["waivers"].size() == 1);
+  CHECK(drc["waivers"][0]["id"] == id);
+  CHECK(drc["waivers"][0]["state"] == "lapsed");
+  CHECK(doc["items"][1]["waivers"].empty());
+
+  std::ostringstream md;
+  so::write_results_md(run, profile, evaluation.value(), md);
+  CHECK(md.str().find("| `" + id + "` | lapsed |") != std::string::npos);
+
+  std::ostringstream xml;
+  so::write_results_xml(run, profile, evaluation.value(), xml);
+  CHECK(xml.str().find("<property name=\"lapsed_waivers\" value=\"" + id + "\"/>") != std::string::npos);
+  CHECK(xml.str().find("<error type=\"blocking\"") != std::string::npos);  // still a failure
+
+  // The same waiver on the unmoved marker is listed as active and covers the item.
+  const so::RunResult same = run_with_marker(box(0, 0, 100, 140));
+  evaluation = so::evaluate(store, same, profile);
+  REQUIRE(evaluation.ok());
+  std::ostringstream covered;
+  so::write_results_json(same, profile, evaluation.value(), covered);
+  const auto again = nlohmann::json::parse(covered.str());
+  CHECK(again["items"][0]["waived"].get<bool>());
+  CHECK(again["items"][0]["waivers"][0]["state"] == "active");
+  std::ostringstream covered_md;
+  so::write_results_md(same, profile, evaluation.value(), covered_md);
+  CHECK(covered_md.str().find("| `" + id + "` | active |") != std::string::npos);
+}
+
+// Q-TAPEOUT-321: an item whose failures are all covered by waivers reads
+// `waived` in results.json and results.md (spec "Checklist model" lists
+// `waived` as a result); the evaluated result stays in `evaluated_result`,
+// which the reader takes back, so `signoff unwaive` on a stored run
+// restores the failure. Before round 3 the reports said `fail` with a
+// `waived` flag.
+TEST_CASE("an item covered by waivers reads waived in the reports and reads back as evaluated",
+          "[cap:tapeout-signoff-checklist][req:Waivers]") {
+  so::WaiverStore store;
+  REQUIRE(store.add(marker_waiver(box(0, 0, 100, 140))).ok());
+  const auto profile = tt_profile();
+  so::RunResult run = run_with_marker(box(0, 0, 100, 140));
+  run.run_id = "20261217-100000-covered";
+  run.key.profile.id = profile.id;
+  const auto evaluation = so::evaluate(store, run, profile);
+  REQUIRE(evaluation.ok());
+  CHECK(so::reported_result(run.items[0], evaluation.value()) == so::Result::waived);
+  CHECK(so::reported_result(run.items[1], evaluation.value()) == so::Result::fail);  // boundary: no waiver
+  std::ostringstream json;
+  so::write_results_json(run, profile, evaluation.value(), json);
+  const auto doc = nlohmann::json::parse(json.str());
+  CHECK(doc["items"][0]["result"] == "waived");
+  CHECK(doc["items"][0]["evaluated_result"] == "fail");
+  CHECK(doc["items"][1]["result"] == "fail");
+  std::ostringstream md;
+  so::write_results_md(run, profile, evaluation.value(), md);
+  CHECK(md.str().find("| waived |") != std::string::npos);
+  auto back = so::read_results_json(json.str());
+  REQUIRE(back.ok());
+  CHECK(back.value().run.items[0].result == so::Result::fail);
+  // Without a covering waiver the same run reads `fail`.
+  std::ostringstream plain;
+  so::write_results_json(run, profile, so::WaiverEvaluation{}, plain);
+  CHECK(nlohmann::json::parse(plain.str())["items"][0]["result"] == "fail");
 }

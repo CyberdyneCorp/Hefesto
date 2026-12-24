@@ -82,8 +82,13 @@ style gdsii
         squares 5 20 20
         calma 70 44
     layer M4 metal4,via3,via4
-        labels metal4
         calma 71 20
+    layer M4TXT
+        labels metal4
+        calma 71 5
+    layer M4PIN
+        labels metal4 port
+        calma 71 16
     layer VIA4 via4
         squares 5 20 20
         calma 71 44
@@ -102,11 +107,11 @@ end
 
 lef
     masterslice poly poly
-    routing metal1 metal1 met1
-    routing metal2 metal2 met2
-    routing metal3 metal3 met3
-    routing metal4 metal4 met4
-    routing metal5 metal5 met5
+    routing metal1 met1 metal1
+    routing metal2 met2 metal2
+    routing metal3 met3 metal3
+    routing metal4 met4 metal4
+    routing metal5 met5 metal5
     cut via1 via1 via
     cut via2 via2
     cut via3 via3

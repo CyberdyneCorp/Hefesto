@@ -1,0 +1,5 @@
+Afillgen run
+property HEFESTO_FILL_DIGEST "sha256:ff recipe:sky130-fill"
+fillgen clear
+fillgen clear
+fillgen status

@@ -789,20 +789,12 @@ class Session {
     return netlist_failed ? kExitNetlistFailed : kExitFailure;
   }
 
-  // `--density` and `--fill`: `density check <layout>`, or `gds read
-  // <layout>` then `fillgen run`; 0, 10 (a rule fails, a window stays below
-  // its minimum) or 1 (tapeout::fill::cli_status).
+  // `--density` and `--fill`: `density check <layout>` or `fillgen run
+  // <layout>` (each reads the layout itself); 0, 10 (a rule fails, a window
+  // stays below its minimum) or 1 (tapeout::fill::cli_status).
   int run_fill_density() {
-    std::vector<std::string> words;
-    if (options_.density) {
-      words = tapeout::fill::cli_density_words(*options_.density);
-    } else {
-      const std::string layout = options_.fill->layout.string();
-      if (!dispatcher_->execute({"gds", {"read", layout}, cmd::Origin::script, std::nullopt}).ok()) {
-        return kExitFailure;
-      }
-      words = tapeout::fill::cli_fill_words(*options_.fill);
-    }
+    std::vector<std::string> words = options_.density ? tapeout::fill::cli_density_words(*options_.density)
+                                                      : tapeout::fill::cli_fill_words(*options_.fill);
     const std::string name = words.front();
     words.erase(words.begin());
     return tapeout::fill::cli_status(dispatcher_->execute({name, std::move(words), cmd::Origin::script, std::nullopt}));

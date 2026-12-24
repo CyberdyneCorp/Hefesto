@@ -209,6 +209,44 @@ TEST_CASE("Fifth connection refused", ENDPOINT_TAGS) {
   CHECK(host.wait_clients(4));
 }
 
+namespace {
+
+// Sends `count` session_info calls one after another on a fresh connection
+// (the fake clock stands still: one rate window) and returns how many were
+// refused with MCP-LIMIT-006.
+int refused_calls(DeskHost& host, int count) {
+  host.enable();
+  auto client = host.client("rate");
+  REQUIRE(host.wait_clients(1));
+  int refused = 0;
+  for (int id = 1; id <= count; ++id) {
+    client->send({{"jsonrpc", "2.0"}, {"id", id}, {"method", "tools/call"},
+                  {"params", {{"name", "session_info"}, {"arguments", JsonValue::object()}}}});
+    const auto r = client->response(id);
+    REQUIRE(r);
+    if (r->at("result").value("isError", false)) {
+      CHECK(r->at("result").dump().find("MCP-LIMIT-006") != std::string::npos);
+      ++refused;
+    }
+  }
+  return refused;
+}
+
+}  // namespace
+
+TEST_CASE("The endpoint's call-rate limit: 100 by default, raised only by the option", ENDPOINT_TAGS) {
+  SECTION("default: the 101st call in one window is refused") {
+    DeskHost host;
+    CHECK(host.options().max_calls_per_window == 0);
+    CHECK(refused_calls(host, 101) == 1);
+  }
+  SECTION("max_calls_per_window = 120 (the desktop bench, Q-AGENT-78)") {
+    DeskHost host;
+    host.options().max_calls_per_window = 120;
+    CHECK(refused_calls(host, 121) == 1);
+  }
+}
+
 TEST_CASE("MCP-DESK-03: User denies a paint", APPROVAL_TAGS) {
   DeskHost host;
   edit_top(host);

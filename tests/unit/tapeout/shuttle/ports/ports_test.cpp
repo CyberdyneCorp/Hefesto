@@ -24,6 +24,7 @@
 #include "hefesto/tapeout/shuttle/codes.hpp"
 #include "hefesto/tapeout/shuttle/ports/scripted_ports.hpp"
 #include "hefesto/tapeout/shuttle/ports/shuttle_ports.hpp"
+#include "hefesto/tapeout/shuttle/ports/signoff_adapter.hpp"
 #include "hefesto/tapeout/shuttle/profile/reader.hpp"
 #include "hefesto/tapeout/shuttle/profile/sources/source.hpp"
 #include "hefesto/tech/loader.hpp"
@@ -192,10 +193,16 @@ TEST_CASE("the stub ports are unavailable and the default ports are the stubs", 
     REQUIRE(ports.fill != nullptr);
     CHECK_FALSE(ports.seal_ring->available());
     CHECK_FALSE(ports.fill->available());
-    const auto summary = ports.signoff->run(request_for(sample_profiles().front()), shuttle::CancelToken{});
-    REQUIRE(summary.ok());
-    CHECK_FALSE(summary.value().ready);
   }
+  const auto summary = shuttle::stub_ports().signoff->run(request_for(sample_profiles().front()), shuttle::CancelToken{});
+  REQUIRE(summary.ok());
+  CHECK_FALSE(summary.value().ready);
+  // Round 3 (task 11.1): the default sign-off port is the checklist adapter;
+  // on a file it cannot read it fails, which the export reports as every
+  // item not-run (never ready).
+  const auto ports = shuttle::default_ports();
+  CHECK(dynamic_cast<const shuttle::ChecklistSignoffPort*>(ports.signoff.get()) != nullptr);
+  CHECK_FALSE(ports.signoff->run(request_for(sample_profiles().front()), shuttle::CancelToken{}).ok());
 }
 
 TEST_CASE("the stub seal-ring port stops a required seal ring with TAPEOUT-SHUTTLE-001", ASSEMBLY_TAGS) {

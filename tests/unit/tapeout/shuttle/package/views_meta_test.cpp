@@ -101,6 +101,36 @@ TEST_CASE("layout_ports reads the port labels with their classes", "[cap:tapeout
   CHECK(ports.back().power);
 }
 
+TEST_CASE("the package LEF marks only the power pins and copies the rest unchanged",
+          "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
+  const std::vector<shuttle::PowerPin> pins{{"VGND", shuttle::PinUse::ground, false},
+                                            {"VDPWR", shuttle::PinUse::power, false}};
+  // USE after DIRECTION is replaced; a pin without USE gets it before its
+  // first other statement; other pins, "PIN" inside a line and the text
+  // between pins (D15: copied whole) are left as they are.
+  const std::string lef =
+      "MACRO tt_um_x\n  CLASS BLOCK ;\n"
+      "  PIN VGND\n    DIRECTION INOUT ;\n    USE SIGNAL ;\n    PORT\n    END\n  END VGND\n"
+      "  PIN ui_in[0]\n    DIRECTION INPUT ;\n    USE SIGNAL ;\n  END ui_in[0]\n"
+      "  # a PIN VDPWR in a comment\n"
+      "\tPIN VDPWR\n\t  DIRECTION INOUT ;\n\t  PORT\n\t  END\n\tEND VDPWR\n"
+      "  OBS\n    LAYER met1 ;\n      RECT 0 0 1 1 ;\n  END\nEND tt_um_x";
+  const std::string expected =
+      "MACRO tt_um_x\n  CLASS BLOCK ;\n"
+      "  PIN VGND\n    DIRECTION INOUT ;\n    USE GROUND ;\n    PORT\n    END\n  END VGND\n"
+      "  PIN ui_in[0]\n    DIRECTION INPUT ;\n    USE SIGNAL ;\n  END ui_in[0]\n"
+      "  # a PIN VDPWR in a comment\n"
+      "\tPIN VDPWR\n\t  DIRECTION INOUT ;\n\t  USE POWER ;\n\t  PORT\n\t  END\n\tEND VDPWR\n"
+      "  OBS\n    LAYER met1 ;\n      RECT 0 0 1 1 ;\n  END\nEND tt_um_x";
+  CHECK(shuttle::mark_power_pins(lef, pins) == expected);
+  CHECK(shuttle::mark_power_pins(lef + "\n", pins) == expected + "\n");
+  CHECK(shuttle::mark_power_pins(lef, {}) == lef);
+  CHECK(shuttle::mark_power_pins("", pins).empty());
+  // USE before DIRECTION (the TAPEOUT-SHUTTLE-06 replay order) is replaced in place.
+  CHECK(shuttle::mark_power_pins("PIN VGND\n  USE SIGNAL ;\n  DIRECTION INOUT ;\nEND VGND\n", pins) ==
+        "PIN VGND\n  USE GROUND ;\n  DIRECTION INOUT ;\nEND VGND\n");
+}
+
 TEST_CASE("the gate-level netlist must carry the power pins", "[cap:tapeout-shuttle-packages][req:Generated companion views]") {
   const auto profile = builtin("chipfoundry-caravel");
   const std::string without = golden("TAPEOUT-SHUTTLE-10/input/verilog/gl/user_project_wrapper.v");
@@ -250,7 +280,7 @@ TEST_CASE("Sign-off checklist not available", "[cap:tapeout-shuttle-packages][re
     INFO(id);
     const auto profile = builtin(id);
     shuttle::StubSignoffPort stub;
-    auto ran = stub.run(shuttle::SignoffRequest{"x.gds", "", "", profile}, shuttle::CancelToken{});
+    auto ran = stub.run(shuttle::SignoffRequest{"x.gds", "", "", profile, {}}, shuttle::CancelToken{});
     REQUIRE(ran.ok());
     const auto mapped = shuttle::map_signoff(profile, ran.value(), "");
     auto r = shuttle::build_readiness(profile, shuttle::ValidationReport{}, mapped, false, true);

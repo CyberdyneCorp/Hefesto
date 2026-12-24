@@ -39,6 +39,11 @@ env:
   # The PDK install test over the network (ctest label `network`, tests/unit/pdk/network_e2e.cpp) skips
   # itself everywhere except the one leg that runs it on purpose (matrix `network`, step "PDK network test").
   HEFESTO_SKIP_NETWORK_TESTS: "1"
+  # Homebrew (MoltenVK, ccache) never updates itself or upgrades installed formulae: on the project's Mac runner
+  # those belong to the machine's owner. No effect on GitHub's images beyond skipping the auto-update.
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_UPGRADE: "1"
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
   # The LEF data sets (sky130-lef, gf180mcu-lef, ihp-lef; openspec/changes/archive/2026-11-22-m6-lef-def-oasis design D2, task
   # 1.4): the tech LEF and standard-cell LEF of each PDK. "true" makes reference-data look them up, fetch the
   # missing ones and save them, and the build legs restore and verify them. On since the M6 round 3: the
@@ -495,14 +500,17 @@ jobs:
   # GPL-3.0 build-time tool: it is never linked or shipped.
   beta-e2e:
     name: Desktop Beta e2e (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    # Legs with self_hosted run on the project's own Mac (runner label hefesto-mac) while the repository
+    # variable HEFESTO_MAC_RUNNER is 'on', and only for pushes and same-repository pull requests: a fork's
+    # pull request always runs on GitHub's image. Set the variable to anything else to fall back to GitHub.
+    runs-on: ${{ matrix.self_hosted && vars.HEFESTO_MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","hefesto-mac"]') || matrix.os }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: linux-x64, os: ubuntu-24.04, preset: linux-release }
-          - { name: macos-arm64, os: macos-15, preset: macos-release }
+          - { name: macos-arm64, os: macos-15, preset: macos-release, self_hosted: true }
     env:
       CMAKE_C_COMPILER_LAUNCHER: ""
       CMAKE_CXX_COMPILER_LAUNCHER: ""
@@ -513,8 +521,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
+        if: runner.environment != 'self-hosted'
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      # GitHub's Python builds install under /Users/runner, which the project's Mac runner doesn't have; there the
+      # job uses a throwaway venv from the Mac's own Python so pip never touches the machine's installs.
+      - name: Python venv on the project's Mac runner
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          py="$(command -v /opt/homebrew/bin/python3 || command -v python3)"
+          "$py" -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Unit tests of run_beta.py
         run: python3 -m unittest discover -s tests/e2e/beta/tests -v
       - name: Install CMake, Ninja and the OpenSSL headers
@@ -528,8 +546,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-beta-e2e-${{ matrix.name }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json', 'third_party/ngspice/patches/**') }}
-          restore-keys: deps-beta-e2e-${{ matrix.name }}-
+          key: deps-beta-e2e-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json', 'third_party/ngspice/patches/**') }}
+          restore-keys: deps-beta-e2e-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-
       - uses: actions/cache@v4
         with:
           path: .cache/pdks
@@ -644,7 +662,10 @@ jobs:
   build:
     name: ${{ matrix.name }}
     needs: reference-data
-    runs-on: ${{ matrix.os }}
+    # Legs with self_hosted run on the project's own Mac (runner label hefesto-mac) while the repository
+    # variable HEFESTO_MAC_RUNNER is 'on', and only for pushes and same-repository pull requests: a fork's
+    # pull request always runs on GitHub's image. Set the variable to anything else to fall back to GitHub.
+    runs-on: ${{ matrix.self_hosted && vars.HEFESTO_MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","hefesto-mac"]') || matrix.os }}
     # macOS legs build, test and replay the golden cases in 18-50 minutes
     # depending on runner load. The Linux desktop legs take 60-90 minutes with
     # a warm ccache and longer on a cold one (a compiler-flag change misses
@@ -691,6 +712,7 @@ jobs:
           - { name: macos-arm64-xcode-oldest, os: macos-15, cc: clang, cxx: clang++, preset: ci-macos, xcode: oldest, ipados: true, xschem: true }
           - name: macos-arm64-latest
             os: macos-latest
+            self_hosted: true
             cc: clang
             cxx: clang++
             preset: ci-macos-desktop
@@ -737,8 +759,18 @@ jobs:
           clang++ --version
 
       - uses: actions/setup-python@v5
+        if: runner.environment != 'self-hosted'
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      # GitHub's Python builds install under /Users/runner, which the project's Mac runner doesn't have; there the
+      # job uses a throwaway venv from the Mac's own Python so pip never touches the machine's installs.
+      - name: Python venv on the project's Mac runner
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          py="$(command -v /opt/homebrew/bin/python3 || command -v python3)"
+          "$py" -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Install CMake and Ninja
         run: python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
@@ -762,17 +794,20 @@ jobs:
         if: matrix.moltenvk
         run: brew install molten-vk vulkan-loader vulkan-headers
 
+      # The dependency and ccache caches of the project's Mac runner are its own: CMake's FetchContent sub-builds
+      # record their absolute folder, and a cache saved on GitHub's image (/Users/runner/work/...) fails there with
+      # "CMakeCache.txt directory ... is different" (and the other way round).
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ matrix.name }}
+          key: ${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}
           max-size: 500M
 
       # FetchContent sources (design D4: FETCHCONTENT_BASE_DIR=.cache/deps/<preset>).
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ matrix.name }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
-          restore-keys: deps-${{ matrix.name }}-
+          key: deps-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-
 
       # Pinned reference data (job reference-data above; docs/building.md, "Reference data for tests"):
       # the PDK data sets in .cache/pdks, one cache entry each, and a sparse Magic checkout (scmos/,

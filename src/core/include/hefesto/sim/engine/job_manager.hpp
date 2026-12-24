@@ -109,6 +109,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -343,6 +344,12 @@ class JobManager {
   [[nodiscard]] diag::Status reset_engines();
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
+
+  /// Added for Q-SIM-40: the points job `id`'s engine reports while the job
+  /// runs (EngineCallbacks::on_points, on the engine's reader thread) go to
+  /// `sink`. Set it after submit() and before the poll() that starts the
+  /// job; a job that started already, or an unknown id, is not changed.
+  void stream_points(const JobId& id, std::function<void(std::span<const Vector>, std::size_t, double)> sink);
 
   /// Added in M9 R10 (Q-SIM-31, simulation-engine-embedding "Worker start
   /// before the first job"): starts an engine through the factory, on a

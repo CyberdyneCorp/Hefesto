@@ -7,4 +7,5 @@
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/assembly.cpp
   ${CMAKE_CURRENT_LIST_DIR}/cells.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/generate.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/generate.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/pcell_geometry.cpp)

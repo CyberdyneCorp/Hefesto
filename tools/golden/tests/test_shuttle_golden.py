@@ -206,8 +206,9 @@ class ProgramPinsTest(unittest.TestCase):
     def test_full_shas_licences_and_containerfile_args(self):
         args = dict(re.findall(r"^ARG (\w+)=(\S+)$", CONTAINERFILE.read_text(encoding="utf-8"), re.MULTILINE))
         tools = load_pins()["program_tools"]
-        self.assertEqual(sorted(tools), ["caravel_golden", "cf_precheck", "gf180mcu_precheck", "open_silicon_mpw",
-                                         "tt_support_tools", "ttsky_verilog_template"])
+        self.assertEqual(sorted(tools), ["caravel_golden", "cf_precheck", "gf180mcu_precheck",
+                                         "gf180mcu_project_template", "open_silicon_mpw", "tt_support_tools",
+                                         "ttsky_verilog_template"])
         for name, pin in tools.items():
             with self.subTest(tool=name):
                 self.assertRegex(pin["commit"], FULL_SHA)
@@ -215,6 +216,16 @@ class ProgramPinsTest(unittest.TestCase):
                 self.assertEqual(args[f"{name.upper()}_COMMIT"], pin["commit"])
                 self.assertEqual(args[f"{name.upper()}_REPO"], pin["repo"])
         self.assertEqual(args["WITH_PROGRAM_TOOLS"], "0")
+
+    def test_precheck_python_pins(self):
+        """Q-TAPEOUT-101 (a), task 8.6: the pinned CPython 3.12 and the cf-precheck requirements."""
+        text = CONTAINERFILE.read_text(encoding="utf-8")
+        args = dict(re.findall(r"^ARG (\w+)=(\S+)$", text, re.MULTILINE))
+        python = load_pins()["program_tools_python"]
+        self.assertEqual(args["PYTHON312_URL"], python["url"])
+        self.assertEqual(args["PYTHON312_SHA256"], python["sha256"])
+        requirements = re.findall(r'^ARG CF_(?:SDIST_)?REQUIREMENTS="([^"]+)"$', text, re.MULTILINE)
+        self.assertEqual(sorted(" ".join(requirements).split()), sorted(python["cf_requirements"]))
 
     def test_spec_pins_match(self):
         """The commits are the ones the spec's Purpose cites."""

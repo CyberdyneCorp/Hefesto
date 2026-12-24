@@ -8,7 +8,8 @@
 
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/generic.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/profile.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/profile.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/program.cpp)
 
 # The generic profiles (assets/tapeout/signoff/profiles/generic-<family>.json;
 # Q-TAPEOUT-65), embedded as raw string literals at configure time, as the

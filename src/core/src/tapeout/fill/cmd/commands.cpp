@@ -138,7 +138,7 @@ std::vector<std::string> cli_density_words(const CliDensityOptions& options) {
 }
 
 std::vector<std::string> cli_fill_words(const CliFillOptions& options) {
-  std::vector<std::string> words{"fillgen", "run"};
+  std::vector<std::string> words{"fillgen", "run", options.layout.string()};
   if (options.recipe) {
     words.insert(words.end(), {"-recipe", *options.recipe});
   }

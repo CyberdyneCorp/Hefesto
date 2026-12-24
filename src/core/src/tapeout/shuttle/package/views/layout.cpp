@@ -151,10 +151,54 @@ std::string_view use_word(const PowerPin& pin) {
   return pin.use == PinUse::ground ? "GROUND" : "POWER";
 }
 
-std::string trim_left(std::string_view line) {
+std::string_view trim_left(std::string_view line) {
   const std::size_t at = line.find_first_not_of(" \t");
-  return at == std::string_view::npos ? std::string{} : std::string{line.substr(at)};
+  return at == std::string_view::npos ? std::string_view{} : line.substr(at);
 }
+
+/// The start of the first line at or after `at` (a line start) whose first
+/// word is PIN; lef.size() when there is none.
+std::size_t next_pin_line(std::string_view lef, std::size_t at) {
+  for (std::size_t hit = lef.find("PIN ", at); hit != std::string_view::npos; hit = lef.find("PIN ", hit + 1)) {
+    const std::size_t newline = lef.rfind('\n', hit);
+    const std::size_t start = newline == std::string_view::npos || newline < at ? at : newline + 1;
+    if (lef.substr(start, hit - start).find_first_not_of(" \t") == std::string_view::npos) {
+      return start;
+    }
+  }
+  return lef.size();
+}
+
+/// mark_power_pins' state: the power pin being marked, if any.
+struct PinMarker {
+  std::map<std::string, const PowerPin*, std::less<>> by_name;
+  const PowerPin* current = nullptr;
+  std::string_view pin_indent;
+
+  [[nodiscard]] std::string use_line() const {
+    return std::string{pin_indent} + "  USE " + std::string{use_word(*current)} + " ;";
+  }
+
+  /// Appends `line` (without its newline) as marked.
+  void append_line(std::string_view line, std::string& out) {
+    const std::string_view body = trim_left(line);
+    if (body.starts_with("PIN ")) {
+      const auto it = by_name.find(body.substr(4));
+      current = it == by_name.end() ? nullptr : it->second;
+      pin_indent = line.substr(0, line.size() - body.size());
+      out.append(line);
+    } else if (current != nullptr && body.starts_with("USE ")) {
+      out += use_line();
+      current = nullptr;  // done with this pin
+    } else if (current != nullptr && !body.starts_with("DIRECTION ")) {
+      out += use_line() + "\n";
+      out.append(line);
+      current = nullptr;
+    } else {
+      out.append(line);
+    }
+  }
+};
 
 db::PortClass class_of(const db::Label& label) {
   return label.port_class;
@@ -179,33 +223,32 @@ std::optional<PortDirection> direction_of(db::PortClass port_class) {
 }  // namespace
 
 std::string mark_power_pins(std::string_view lef, std::span<const PowerPin> pins) {
-  std::map<std::string, const PowerPin*, std::less<>> by_name;
+  PinMarker marker;
   for (const PowerPin& pin : pins) {
-    by_name[pin.name] = &pin;
+    marker.by_name[pin.name] = &pin;
   }
+  // A power pin's USE line is replaced where the writer put it (after
+  // DIRECTION, as Magic's lef write orders a pin); a pin without one gets it
+  // before its first other statement (regression: TAPEOUT-SHUTTLE-06 LEF
+  // replay, where USE came before DIRECTION). Outside a power pin the text up
+  // to the next PIN line is copied whole (D15: a LEF of 500 000 obstruction
+  // rectangles was rebuilt line by line).
   std::string out;
-  const PowerPin* current = nullptr;
+  out.reserve(lef.size());
   std::size_t at = 0;
   while (at < lef.size()) {
+    if (marker.current == nullptr) {
+      const std::size_t pin = next_pin_line(lef, at);
+      out.append(lef.substr(at, pin - at));
+      at = pin;
+      if (at == lef.size()) {
+        break;
+      }
+    }
     const std::size_t end = std::min(lef.find('\n', at), lef.size());
-    const std::string_view line = lef.substr(at, end - at);
-    const std::string body = trim_left(line);
-    const std::string indent{line.substr(0, line.size() - body.size())};
-    if (body.starts_with("PIN ")) {
-      const auto it = by_name.find(body.substr(4));
-      current = it == by_name.end() ? nullptr : it->second;
-      out.append(line).append("\n");
-      if (current != nullptr) {
-        out += indent + "  USE " + std::string{use_word(*current)} + " ;\n";
-      }
-    } else if (current == nullptr || !body.starts_with("USE ")) {  // a power pin's USE line is replaced
-      if (body.starts_with("END ")) {
-        current = nullptr;
-      }
-      out.append(line);
-      if (end < lef.size()) {
-        out += '\n';
-      }
+    marker.append_line(lef.substr(at, end - at), out);
+    if (end < lef.size()) {
+      out += '\n';
     }
     at = end + 1;
   }

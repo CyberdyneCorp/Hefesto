@@ -24,6 +24,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -748,4 +749,133 @@ TEST_CASE("vectors_reset reaches on_vectors_reset",
   host.channel_->emit(frames::VectorsReset{});
   CHECK(resets == 1);
   CHECK_FALSE(host.channel_->terminated_);
+}
+
+// rc1000 overhead (Q-SIM-39): a vector streamed while a transient runs is
+// grown once to the length the last progress report projects (points so far
+// over the fraction done, a sixteenth to spare, at most 8 times what it
+// needs), not doubled round after round: each doubling copied the vector and
+// faulted in fresh pages, and the copy the last points caused fell on the
+// job's serial tail. The values are the ones sent, in order.
+TEST_CASE("Result vectors while a transient runs: a vector grows once to its projected length",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  std::vector<double> sent;
+  const auto send = [&](double percent, std::uint64_t length) {
+    if (percent > 0.0) {
+      host.channel_->emit(frames::Progress{"tran", percent});
+    }
+    std::vector<double> values;
+    for (std::uint64_t i = sent.size(); i < length; ++i) {
+      values.push_back(static_cast<double>(i) * 0.5);
+    }
+    const std::uint64_t offset = sent.size();
+    sent.insert(sent.end(), values.begin(), values.end());
+    host.channel_->emit(frames::VecChunk{"time", "time", false, length, offset, std::move(values), {}});
+  };
+  send(20.0, 100);
+  send(40.0, 200);   // 200 / 0.4 * 17 / 16 = 531.25 points projected
+  send(60.0, 300);
+  send(80.0, 400);
+  send(-1.0, 500);   // the rest, after the run
+  host.channel_->emit(frames::VectorsDone{1});
+  auto vectors = engine->take_vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 1);
+  CHECK(vectors.value()[0].real == sent);
+  CHECK(vectors.value()[0].real.capacity() == 531);  // doubling would have reached 800
+
+  SECTION("a tiny fraction done projects at most 8 times what is needed") {
+    sent.clear();
+    send(0.001, 10);
+    send(0.002, 20);
+    host.channel_->emit(frames::VectorsDone{1});
+    auto small = engine->take_vectors();
+    REQUIRE(small.ok());
+    CHECK(small.value()[0].real == sent);
+    CHECK(small.value()[0].real.capacity() == 160);
+  }
+  SECTION("without a progress report a vector grows as std::vector does") {
+    sent.clear();
+    send(-1.0, 100);
+    send(-1.0, 101);
+    host.channel_->emit(frames::VectorsDone{1});
+    auto plain = engine->take_vectors();
+    REQUIRE(plain.ok());
+    CHECK(plain.value()[0].real == sent);
+    CHECK(plain.value()[0].real.capacity() == 200);
+  }
+}
+
+// Q-SIM-40: `result.raw` is written while a transient runs from what
+// on_points reports: once per round of vectors, after the chunk of the last
+// vector, the points every vector holds and the fraction done; a new set of
+// vectors (the first chunk of a run, after vectors_reset or vectors_done)
+// is reported with 0 points, voiding the earlier reports. The vectors are
+// the ones received so far, on the reader thread.
+TEST_CASE("Result vectors while a transient runs: on_points reports each round once every vector holds it",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  struct Report {
+    std::size_t vectors;
+    std::size_t points;
+    double fraction;
+    bool operator==(const Report&) const = default;
+  };
+  std::vector<Report> reports;
+  sim::EngineCallbacks callbacks;
+  callbacks.on_points = [&](std::span<const sim::Vector> vectors, std::size_t points, double fraction) {
+    reports.push_back(Report{vectors.size(), points, fraction});
+    for (const sim::Vector& v : vectors) {
+      CHECK(v.real.size() >= points);
+    }
+  };
+  engine->set_callbacks(callbacks);
+  const auto chunk = [&](const char* name, std::uint64_t from, std::uint64_t to) {
+    std::vector<double> values;
+    for (std::uint64_t i = from; i < to; ++i) {
+      values.push_back(static_cast<double>(i));
+    }
+    host.channel_->emit(frames::VecChunk{name, "voltage", false, to, from, std::move(values), {}});
+  };
+  host.channel_->emit(frames::Progress{"tran", 25.0});
+  chunk("time", 0, 10);
+  chunk("out", 0, 10);  // the first round: a new set, reported with the second round
+  CHECK(reports == std::vector<Report>{{1, 0, 0.25}});
+  host.channel_->emit(frames::Progress{"tran", 50.0});
+  chunk("time", 10, 20);
+  CHECK(reports.size() == 1);  // the round is not over
+  chunk("out", 10, 20);
+  CHECK(reports.back() == Report{2, 20, 0.5});
+  chunk("time", 20, 30);  // the rest, after the run
+  chunk("out", 20, 30);
+  CHECK(reports.back() == Report{2, 30, 0.5});
+  host.channel_->emit(frames::VectorsDone{2});
+  CHECK(reports.size() == 3);
+  auto vectors = engine->take_vectors();
+  REQUIRE(vectors.ok());
+  CHECK(vectors.value()[1].real.size() == 30);
+
+  SECTION("vectors_reset starts a new set") {
+    chunk("time", 0, 5);
+    chunk("out", 0, 5);
+    chunk("time", 5, 8);
+    chunk("out", 5, 8);
+    host.channel_->emit(frames::VectorsReset{});
+    chunk("time", 0, 4);
+    CHECK(reports.size() == 6);
+    CHECK(reports[3].points == 0);
+    CHECK(reports[4] == Report{2, 8, 0.0});  // vectors_done ended the run: no fraction
+    CHECK(reports[5].points == 0);
+  }
+  SECTION("without on_points nothing is reported") {
+    engine->set_callbacks(sim::EngineCallbacks{});
+    chunk("time", 0, 5);
+    chunk("out", 0, 5);
+    chunk("time", 5, 8);
+    chunk("out", 5, 8);
+    CHECK(reports.size() == 3);
+  }
 }

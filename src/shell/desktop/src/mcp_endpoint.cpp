@@ -478,6 +478,9 @@ diag::Status McpEndpoint::Impl::build_connection(Connection& c) {
   config.level = options_.level;
   config.session_id = session_id_;
   config.server_version = options_.server_version;
+  if (options_.max_calls_per_window != 0) {
+    config.limits.max_calls_per_window = options_.max_calls_per_window;
+  }
   c.server = std::make_unique<mcp::Server>(std::move(config), registry_, *c.resources, *queue_, *c.audit);
   c.server->set_host(host_for(c));
   if (start_.warning) {

@@ -12,6 +12,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/hosts.cpp
   ${CMAKE_CURRENT_LIST_DIR}/manager.cpp
   ${CMAKE_CURRENT_LIST_DIR}/sha256.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/sha256_blocks.cpp
   ${CMAKE_CURRENT_LIST_DIR}/packs.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tar_reader.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tar_writer.cpp
