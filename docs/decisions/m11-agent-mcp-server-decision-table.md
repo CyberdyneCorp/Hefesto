@@ -114,6 +114,14 @@ Q-AGENT-72 and -73 were raised by the round-3 plan of `openspec/changes/m11-agen
 | Q-AGENT-76 | Window form of the MCP Server sheet, Activity panel and scratch side-by-side | (1) Utility windows and a titles-and-bounding-boxes review accepted as a documented gap of this milestone. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | none (conformance gap, `docs/design/m11-mcp-ui-conformance.md`) | R3 SHELL (tasks 17.2, 17.4) |
 | Q-AGENT-77 | How the `drc-check-callgrind` script sets the tool's box | (1) `box values` of the halo-grown box read in an uncounted run. | approved 2026-12-15 (user's decision of 2026-12-15: follow the recommendation) | none (bench method, design D20) | R3 PERF (task 19.2), integration |
 
+## Row raised after round 3
+
+Q-AGENT-78 was raised by the `desktop-frame-time` failures of perf.yml runs 51157902124 and 51437648139 (`MCP-LIMIT-006` on a read call: the probe paces 100 calls per 1002 ms by its own clock, the server counts arrivals, so a few ms of scheduling delay put 101 calls in one server window). It changes no product behaviour, so no spec requirement carries it.
+
+| Row | Question | Approved option | Status | Spec requirement | Implemented by |
+|---|---|---|---|---|---|
+| Q-AGENT-78 | Call-rate limit of the server the desktop D20 probe starts | (1) The probe's endpoint allows 120 tool calls per second (`McpEndpointOptions::max_calls_per_window`); the workload (100 read calls per second, same pacing, run length and threshold) and the limit users get (100) are unchanged. | approved 2026-12-23 by the user (raise the bench server's call-rate limit; workload unchanged) | none (bench method, design D20) | bench fix (PR #218) |
+
 ## Personal items (pending; never marked approved here)
 
 | Item | Owner | State |

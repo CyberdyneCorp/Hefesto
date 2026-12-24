@@ -103,6 +103,10 @@ using Clock = std::chrono::steady_clock;
 constexpr std::chrono::microseconds kFramePeriod{16'667};  // 60 frames per second
 constexpr std::chrono::milliseconds kWarmup{500};
 constexpr std::chrono::seconds kIdleTick{1};  // the approval loop's frame when nothing wakes it
+/// The call-rate limit of the probe's endpoint (Q-AGENT-78): above the 100
+/// read calls per second the workload sends, so a call delayed between the
+/// send and the server's read is not refused; users keep the default 100.
+constexpr std::size_t kBenchCallsPerWindow = 120;
 constexpr std::string_view kProject = "/work";
 constexpr std::string_view kPreferences = "/prefs/preferences.json";
 
@@ -278,6 +282,14 @@ class Session {
 
 // --- the MCP client --------------------------------------------------------------------------
 
+/// "id N (tool): text" for an error response; the ReadSender's ids are 1000 + i,
+/// query_region for even i and cell_info for odd i.
+std::string describe_error(int id, const std::string& text) {
+  std::string tool = "other";
+  if (id >= 1000) tool = (id - 1000) % 2 == 0 ? "query_region" : "cell_info";
+  return "id " + std::to_string(id) + " (" + tool + "): " + text;
+}
+
 /// One MCP client on the endpoint's socket: writes from the caller's thread,
 /// a reader thread counts the responses and notes when an id is answered.
 class Client {
@@ -307,6 +319,11 @@ class Client {
   }
   [[nodiscard]] int responses() const { return responses_.load(); }
   [[nodiscard]] int errors() const { return errors_.load(); }
+  /// The first error response, "id N (tool): text" (empty without one).
+  [[nodiscard]] std::string first_error() const {
+    const std::lock_guard lock{mutex_};
+    return first_error_;
+  }
 
  private:
   void send_raw(std::string_view bytes) const {
@@ -335,9 +352,24 @@ class Client {
     const json m = json::parse(line, nullptr, false);
     if (!m.is_object() || !m.contains("id") || !m["id"].is_number_integer()) return;
     responses_.fetch_add(1);
-    if (m.contains("error") || (m.contains("result") && m["result"].value("isError", false))) errors_.fetch_add(1);
+    const bool failed = m.contains("error") || (m.contains("result") && m["result"].value("isError", false));
+    if (failed) errors_.fetch_add(1);
     const std::lock_guard lock{mutex_};
     answered_.push_back(m["id"].get<int>());
+    if (failed && first_error_.empty()) first_error_ = describe_error(m["id"].get<int>(), error_text(m));
+  }
+  /// A JSON-RPC error's message, or a tool error result's first text block.
+  static std::string error_text(const json& m) {
+    const json none;
+    const json& e = m.contains("error") ? m["error"] : none;
+    const json& r = m.contains("result") ? m["result"] : none;
+    const json content = r.is_object() ? r.value("content", json::array()) : json::array();
+    const json text = e.is_object()                                    ? e.value("message", json{})
+                      : !content.empty() && content.front().is_object() ? content.front().value("text", json{})
+                                                                        : json{};
+    std::string out = text.is_string() ? text.get<std::string>() : m.dump();
+    if (out.size() > 300) out.resize(300);
+    return out;
   }
 
   int fd_ = -1;
@@ -346,10 +378,11 @@ class Client {
   std::atomic<int> errors_{0};
   mutable std::mutex mutex_;
   std::vector<int> answered_;
+  std::string first_error_;
 };
 
 /// Sends read calls at `rate` per second, never more than 100 in any 1 s
-/// (the server's per-connection limit, design D7), until stopped.
+/// (the users' per-connection limit, design D7), until stopped.
 class ReadSender {
  public:
   ReadSender(Client& client, double rate) : client_(client), period_(1.0 / rate) {
@@ -477,7 +510,9 @@ json frame_time(mcp::McpWindowWiring& wiring, Client& client, Frame& frame, cons
     (void)wiring.drain(false);
     std::this_thread::sleep_for(std::chrono::milliseconds{5});
   }
-  if (client.errors() > 0) return error(std::to_string(client.errors()) + " read calls answered with an error");
+  if (client.errors() > 0) {
+    return error(std::to_string(client.errors()) + " read calls answered with an error (first: " + client.first_error() + ")");
+  }
   if (frame.canvas == nullptr) return error("no Vulkan device: the frames were not rendered");
   return json{{"status", "ok"},
               {"p99_s", percentile(times, 99.0)},
@@ -577,6 +612,7 @@ json run(const Options& o) {
         mcp::desktop_endpoint_options(session.files(), std::string{kProject}, std::string{kPreferences});
     options.socket_dir = sockets;
     options.audit_files = &session.files();
+    options.max_calls_per_window = kBenchCallsPerWindow;
     return options;
   };
   mcp::McpWindowWiring* wiring_ptr = nullptr;
