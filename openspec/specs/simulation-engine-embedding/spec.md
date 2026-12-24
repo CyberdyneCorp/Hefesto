@@ -269,13 +269,15 @@ Between jobs, a worker SHALL be reused: after a job's results are copied out it 
 
 While a transient analysis runs, the worker SHALL send the result vectors' points that the engine has stored completely so far, at each of the analysis' progress reports, and after the run only the points not sent yet (Q-SIM-33). The points sent while the run lasts SHALL be read only up to the count the engine reported on its own thread at that progress report, with vector reallocation locked; every vector SHALL arrive whole and in order, so the stored result is bit for bit the one a send after the run gives. When the plot the run ends with is not the one whose points were sent, the worker SHALL void them (a `vectors_reset` event) and send the final plot whole. The core SHALL count a vector's growth against the result budget as its chunks arrive.
 
+After the run, the core SHALL write a job's binary `result.raw` in pieces of at most 1 MiB, transposed to point-major order by helper threads started once for the whole file: one per processor core besides the writing thread, at least one and at most three, each piece rendered into a ring of one buffer per helper plus one and written in order, so the transposition overlaps the write (Q-SIM-39). The core SHALL NOT start a thread per piece, and when the helpers cannot be started it SHALL render each piece itself before writing it. The file's bytes SHALL NOT depend on how many threads render it.
+
 A worker SHALL be started before the first job (Q-SIM-31): when a testbench is created or selected, the core SHALL start, in the background, a worker for every pool slot that has none. A pre-started worker SHALL be started and confined exactly as a job's worker (Requirement "Worker confinement", the same job directory and read-only roots), and its job-log lines (the confinement notes) SHALL go to the log of the first job it runs. A job submitted while its worker is still starting SHALL wait for that start; creating or selecting a testbench SHALL NOT wait for it. A pre-started worker that faults while idle (it crashes, is killed or misses its heartbeat) SHALL be discarded and replaced by a new pre-started worker, as SHALL the worker of a job that faulted; after 3 failed starts in a row the core SHALL stop starting replacements until the next testbench is created or selected, and a job then starts its worker itself. Pre-started workers SHALL belong to the session whose testbench started them: a session SHALL NOT use another session's worker, and every worker of a session SHALL be shut down when the session ends. The job time of Requirement "LVS and simulation throughput" (capability `hefesto-performance`) still runs from the job's request to its result.
 
 In-process execution on desktop SHALL exist only in developer builds, for debugging. The developer host loads the same `hefesto-ngspice-adapter` plugin behind the same engine interface. Release builds SHALL NOT offer it and SHALL NOT load the plugin into the editor process.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, Q-SIM-33, Q-SIM-37, D-25.)
+(Hefesto decision: docs/decisions/product.md#P-7) (See Q-SIM-11, Q-SIM-21, Q-SIM-22, Q-SIM-31, Q-SIM-33, Q-SIM-37, Q-SIM-39, D-25.)
 
 #### Scenario: Worker replaced after its job limit
 - **GIVEN** a run set of 60 points on one worker
@@ -296,6 +298,11 @@ Compatibility: native
 - **GIVEN** a transient whose analysis outlasts several progress reports
 - **WHEN** it runs in the worker
 - **THEN** most of its vectors' points SHALL cross the channel before the analysis ends, only the rest SHALL be sent after it, and the job's vectors and `result.raw` SHALL equal, bit for bit, those of the same deck in another fresh worker
+
+#### Scenario: Result file written with a few helper threads
+- **GIVEN** a finished transient whose binary `result.raw` takes 20 pieces of 1 MiB
+- **WHEN** the core writes it
+- **THEN** at most three helper threads, started once, SHALL transpose the 20 pieces while the core's own thread writes them in order, and the file SHALL equal, byte for byte, the one rendered whole on one thread
 
 #### Scenario: Worker started before the first job
 - **GIVEN** a session on macOS with a pool of one worker and no worker started

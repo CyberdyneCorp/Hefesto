@@ -734,3 +734,60 @@ TEST_CASE("Result vectors while a transient runs: a vector counts against the bu
   CHECK(host.channel_->terminated_);
   CHECK(engine->vectors().error().code == "SIM-ENGINE-013");
 }
+
+// rc1000 overhead (Q-SIM-39): a vector streamed while a transient runs is
+// grown once to the length the last progress report projects (points so far
+// over the fraction done, a sixteenth to spare, at most 8 times what it
+// needs), not doubled round after round: each doubling copied the vector and
+// faulted in fresh pages, and the copy the last points caused fell on the
+// job's serial tail. The values are the ones sent, in order.
+TEST_CASE("Result vectors while a transient runs: a vector grows once to its projected length",
+          "[cap:simulation-engine-embedding][req:Crash containment on desktop]") {
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  std::vector<double> sent;
+  const auto send = [&](double percent, std::uint64_t length) {
+    if (percent > 0.0) {
+      host.channel_->emit(frames::Progress{"tran", percent});
+    }
+    std::vector<double> values;
+    for (std::uint64_t i = sent.size(); i < length; ++i) {
+      values.push_back(static_cast<double>(i) * 0.5);
+    }
+    const std::uint64_t offset = sent.size();
+    sent.insert(sent.end(), values.begin(), values.end());
+    host.channel_->emit(frames::VecChunk{"time", "time", false, length, offset, std::move(values), {}});
+  };
+  send(20.0, 100);
+  send(40.0, 200);   // 200 / 0.4 * 17 / 16 = 531.25 points projected
+  send(60.0, 300);
+  send(80.0, 400);
+  send(-1.0, 500);   // the rest, after the run
+  host.channel_->emit(frames::VectorsDone{1});
+  auto vectors = engine->take_vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 1);
+  CHECK(vectors.value()[0].real == sent);
+  CHECK(vectors.value()[0].real.capacity() == 531);  // doubling would have reached 800
+
+  SECTION("a tiny fraction done projects at most 8 times what is needed") {
+    sent.clear();
+    send(0.001, 10);
+    send(0.002, 20);
+    host.channel_->emit(frames::VectorsDone{1});
+    auto small = engine->take_vectors();
+    REQUIRE(small.ok());
+    CHECK(small.value()[0].real == sent);
+    CHECK(small.value()[0].real.capacity() == 160);
+  }
+  SECTION("without a progress report a vector grows as std::vector does") {
+    sent.clear();
+    send(-1.0, 100);
+    send(-1.0, 101);
+    host.channel_->emit(frames::VectorsDone{1});
+    auto plain = engine->take_vectors();
+    REQUIRE(plain.ok());
+    CHECK(plain.value()[0].real == sent);
+    CHECK(plain.value()[0].real.capacity() == 200);
+  }
+}

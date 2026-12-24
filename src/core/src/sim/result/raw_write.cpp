@@ -7,11 +7,15 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
-#include <future>
+#include <mutex>
+#include <string>
 #include <system_error>
+#include <thread>
+#include <vector>
 
 #include "hefesto/sim/result/raw.hpp"
 
@@ -125,51 +129,156 @@ void render_block(std::string& block, const PlotView& plot, bool complex, std::s
   fill_block(block.data(), plot, complex, first, last);
 }
 
-// Starts rendering the block at `first` on another thread, so it overlaps the
-// sink's write of the block before it (M9 R10 sim-bench: a 1 000-node `tran`
-// result is ~40 MB, transposed point by point). Renders it here, returning
-// no future, when no thread can be started.
-std::future<void> render_ahead(std::string& block, const PlotView& plot, bool complex, std::size_t first,
-                               std::size_t block_points) {
-  try {
-    return std::async(std::launch::async,
-                      [&block, &plot, complex, first, block_points] {
-                        render_block(block, plot, complex, first, block_points);
-                      });
-  } catch (const std::system_error&) {
-    render_block(block, plot, complex, first, block_points);
-    return {};
-  }
+// At most this many helper threads transpose the binary block's pieces
+// (rc1000 overhead, Q-SIM-39): on the Linux runner one helper transposed a
+// 40 MB result more slowly than the core's thread wrote it.
+constexpr unsigned kMaxRenderHelpers = 3;
+
+// The helpers a binary block of `pieces` pieces gets: one per core but the
+// writer's, at least one, at most kMaxRenderHelpers and `pieces`.
+unsigned render_helpers(std::size_t pieces) {
+  const unsigned cores = std::max(2U, std::thread::hardware_concurrency());
+  const auto wanted = static_cast<std::size_t>(std::min(cores - 1, kMaxRenderHelpers));
+  return static_cast<unsigned>(std::min(wanted, pieces));
 }
 
-// The binary block in pieces of at most kBlockBytes (at least one point),
-// two buffers: the next piece is rendered while the sink takes this one.
-bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
+// The binary block's pieces transposed by a few helper threads, piece i by
+// helper i mod helpers, into a ring of one buffer per helper plus one, which
+// the writer takes in order; a helper renders a piece only once the writer
+// has released the piece that last used its buffer, so the transposition
+// overlaps the write (M9 R10 sim-bench: a 1 000-node `tran` result is
+// ~40 MB). The helpers serve the whole block: a thread started per 1 MiB
+// piece cost ~40 thread starts and stack releases on the job's serial tail
+// (rc1000 overhead, Q-SIM-39).
+class PieceRenderer {
+ public:
+  PieceRenderer(const PlotView& plot, bool complex, std::size_t block_points)
+      : plot_(plot), complex_(complex), block_points_(block_points),
+        pieces_((plot.vectors.front().real.size() + block_points - 1) / block_points) {}
+
+  PieceRenderer(const PieceRenderer&) = delete;
+  PieceRenderer& operator=(const PieceRenderer&) = delete;
+  PieceRenderer(PieceRenderer&&) = delete;
+  PieceRenderer& operator=(PieceRenderer&&) = delete;
+
+  ~PieceRenderer() { stop_helpers(); }
+
+  [[nodiscard]] std::size_t pieces() const noexcept { return pieces_; }
+
+  // Starts `count` helpers (at least one); false, with none left running,
+  // when one of them cannot be started.
+  bool start(unsigned count) {
+    buffers_.resize(std::size_t{count} + 1);
+    ready_.assign(buffers_.size(), 0);
+    for (unsigned h = 0; h < count; ++h) {
+      try {
+        helpers_.emplace_back([this, h, count] { render_every(h, count); });
+      } catch (const std::system_error&) {
+        break;
+      }
+    }
+    if (helpers_.size() < count) {
+      stop_helpers();  // a helper missing would leave its pieces unrendered
+      return false;
+    }
+    return true;
+  }
+
+  // Piece `index` once rendered; it stays the writer's until release().
+  const std::string& take(std::size_t index) {
+    const std::size_t slot = index % buffers_.size();
+    std::unique_lock lock{mutex_};
+    changed_.wait(lock, [this, slot, index] { return ready_[slot] == index + 1; });
+    return buffers_[slot];
+  }
+
+  // The last piece taken is written: its buffer may take a later piece.
+  void release() {
+    {
+      std::lock_guard lock{mutex_};
+      ++released_;
+    }
+    changed_.notify_all();
+  }
+
+ private:
+  // Stops the helpers between pieces and waits for them.
+  void stop_helpers() {
+    {
+      std::lock_guard lock{mutex_};
+      stopping_ = true;
+    }
+    changed_.notify_all();
+    for (std::thread& helper : helpers_) {
+      helper.join();
+    }
+    helpers_.clear();
+  }
+
+  // Helper `first` of `step`: pieces first, first + step, ... in order.
+  void render_every(std::size_t first, std::size_t step) {
+    for (std::size_t index = first; index < pieces_; index += step) {
+      const std::size_t slot = index % buffers_.size();
+      {
+        std::unique_lock lock{mutex_};
+        changed_.wait(lock, [this, index] { return stopping_ || index - released_ < buffers_.size(); });
+        if (stopping_) {
+          return;
+        }
+      }
+      render_block(buffers_[slot], plot_, complex_, index * block_points_, block_points_);
+      {
+        std::lock_guard lock{mutex_};
+        ready_[slot] = index + 1;
+      }
+      changed_.notify_all();
+    }
+  }
+
+  const PlotView& plot_;
+  bool complex_;
+  std::size_t block_points_;
+  std::size_t pieces_;
+  std::vector<std::string> buffers_;  // one per helper, plus the writer's
+  std::vector<std::thread> helpers_;
+  std::mutex mutex_;  // the counts and the flag below
+  std::condition_variable changed_;
+  std::vector<std::size_t> ready_;  // per buffer: 1 + the piece rendered into it, 0 for none
+  std::size_t released_ = 0;        // pieces the writer is done with
+  bool stopping_ = false;
+};
+
+// The pieces rendered here, one at a time, when no helper thread can start.
+bool binary_pieces_inline(const PlotView& plot, bool complex, std::size_t block_points,
+                          const platform::ChunkSink& sink) {
   const std::size_t points = plot.vectors.front().real.size();
+  std::string block;
+  for (std::size_t first = 0; first < points; first += block_points) {
+    render_block(block, plot, complex, first, block_points);
+    if (!sink(block)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The binary block in pieces of at most kBlockBytes (at least one point).
+bool binary_data(const PlotView& plot, bool complex, const platform::ChunkSink& sink) {
   const std::size_t stride = plot.vectors.size() * (complex ? 16U : 8U);
   const std::size_t block_points = std::max<std::size_t>(1, kBlockBytes / stride);
   if (!sink("Binary:\n")) {
     return false;
   }
-  std::string current;
-  std::string next;
-  if (points > 0) {
-    render_block(current, plot, complex, 0, block_points);
+  PieceRenderer renderer{plot, complex, block_points};
+  if (renderer.pieces() < 2 || !renderer.start(render_helpers(renderer.pieces()))) {
+    return binary_pieces_inline(plot, complex, block_points, sink);
   }
-  for (std::size_t first = 0; first < points; first += block_points) {
-    const std::size_t following = first + block_points;
-    std::future<void> rendering;
-    if (following < points) {
-      rendering = render_ahead(next, plot, complex, following, block_points);
-    }
-    const bool taken = sink(current);
-    if (rendering.valid()) {
-      rendering.get();
-    }
+  for (std::size_t index = 0; index < renderer.pieces(); ++index) {
+    const bool taken = sink(renderer.take(index));
+    renderer.release();
     if (!taken) {
-      return false;
+      return false;  // the renderer stops and is joined
     }
-    std::swap(current, next);
   }
   return true;
 }

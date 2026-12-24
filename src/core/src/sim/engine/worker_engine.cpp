@@ -46,6 +46,9 @@ constexpr std::string_view kOverBudget = "SIM-ENGINE-013";
 constexpr std::string_view kTerminatedText = "simulation engine terminated";
 constexpr std::size_t kKeptErrorLines = 50;
 constexpr std::size_t kBacklogLines = 1000;
+// A streamed vector is grown at most to this many times the points it needs
+// now from a transient's progress (reserve_for).
+constexpr double kMaxProjection = 8.0;
 
 std::string_view code_of(frames::Error error) {
   switch (error) {
@@ -374,6 +377,10 @@ class WorkerEngine final : public Engine {
   }
 
   void handle(frames::Progress& progress) {
+    if (progress.status == "tran") {
+      std::lock_guard lock{mutex_};
+      transient_percent_ = progress.point;
+    }
     if (const EngineCallbacks c = callbacks(); c.on_progress) {
       c.on_progress(progress.status, progress.point);
     }
@@ -465,10 +472,35 @@ class WorkerEngine final : public Engine {
     if (!charge(growth * per_point)) {
       return false;
     }
+    reserve_for(p.vector, chunk);
     p.vector.real.insert(p.vector.real.end(), chunk.real.begin(), chunk.real.end());
     p.vector.imag.insert(p.vector.imag.end(), chunk.imag.begin(), chunk.imag.end());
     p.length = std::max(p.length, chunk.length);
     return true;
+  }
+
+  // Under mutex_: room for `chunk` after what `vector` holds. A transient's
+  // vector is grown once to the length its last progress report projects
+  // (points so far / fraction of the run done, with a sixteenth to spare, at
+  // most kMaxProjection times its length), not doubled again and again: each
+  // doubling copied the whole vector and faulted in fresh pages, and the copy
+  // the run's last points caused fell on the job's serial tail (rc1000
+  // overhead, Q-SIM-39). Without a report it grows as std::vector does.
+  void reserve_for(Vector& vector, const frames::VecChunk& chunk) const {
+    const std::size_t needed = vector.real.size() + chunk.real.size();
+    if (needed <= vector.real.capacity()) {
+      return;
+    }
+    std::size_t target = std::max(needed, 2 * vector.real.capacity());
+    if (transient_percent_ > 0.0 && transient_percent_ < 100.0) {
+      const double projected = static_cast<double>(chunk.length) * (100.0 / transient_percent_) * (17.0 / 16.0);
+      const double bound = static_cast<double>(needed) * kMaxProjection;
+      target = std::max(needed, static_cast<std::size_t>(std::min(projected, bound)));
+    }
+    vector.real.reserve(target);
+    if (vector.complex) {
+      vector.imag.reserve(target);
+    }
   }
 
   void handle(frames::VectorsReset& /*reset*/) {
@@ -488,6 +520,7 @@ class WorkerEngine final : public Engine {
     bool consistent = false;
     {
       std::lock_guard lock{mutex_};
+      transient_percent_ = -1.0;  // the run ended; the next one reports afresh
       consistent = !bad_chunk_ && partial_.size() == done.count &&
                    std::all_of(partial_.begin(), partial_.end(),
                                [](const PartialVector& p) { return p.vector.real.size() == p.length; });
@@ -535,6 +568,7 @@ class WorkerEngine final : public Engine {
   std::unordered_map<std::string, std::size_t> partial_index_;
   std::uint64_t partial_bytes_ = 0;  // result_bytes of partial_
   bool bad_chunk_ = false;
+  double transient_percent_ = -1.0;  // the running transient's last progress report, -1 for none
   std::vector<Vector> results_;
   bool results_ready_ = false;
 };

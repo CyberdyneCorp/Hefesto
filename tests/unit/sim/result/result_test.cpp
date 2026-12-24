@@ -11,10 +11,12 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "hefesto/platform/file_system.hpp"
@@ -393,6 +395,44 @@ TEST_CASE("Binary raw pieces rendered ahead hold the right points",
   const auto refused = sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view) { return ++taken < 3; });
   CHECK(refused.error().code == "SIM-RESULT-009");
   CHECK(taken == 3);  // the header, "Binary:", then the first piece is refused
+}
+
+// rc1000 overhead (Q-SIM-39): helper threads started once for the file
+// transpose the binary pieces, a ring of buffers ahead at most, while the
+// caller's thread hands each one to the sink in order (a thread per 1 MiB
+// piece cost ~40 thread starts on the job's serial tail). The bytes are
+// render_raw's whatever the sink's pace, and a sink that refuses a piece
+// mid-way ends the stream at that piece.
+TEST_CASE("Binary raw pieces come from helpers started once, in order, on the caller's thread",
+          "[cap:simulation-analyses-and-results][req:Raw file format][cap:simulation-engine-embedding]"
+          "[req:Crash containment on desktop]") {
+  const std::vector<sim::Vector> vectors = ladder_vectors(5200);  // 20 pieces of 260 points
+  const std::string rendered = sim::render_raw("tran1", vectors, fixed(true)).value();
+  const std::thread::id caller = std::this_thread::get_id();
+  for (const bool slow : {false, true}) {
+    std::string streamed;
+    std::size_t calls = 0;
+    bool same_thread = true;
+    REQUIRE(sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view piece) {
+              same_thread = same_thread && std::this_thread::get_id() == caller;
+              ++calls;
+              if (slow) {
+                std::this_thread::sleep_for(std::chrono::milliseconds{1});
+              }
+              streamed.append(piece);
+              return true;
+            }).ok());
+    CHECK(streamed == rendered);
+    CHECK(same_thread);
+    CHECK(calls == 2 + 20);  // the header, "Binary:", then the 20 pieces
+  }
+  for (const std::size_t refuse_at : {std::size_t{3}, std::size_t{12}, std::size_t{22}}) {
+    std::size_t calls = 0;
+    const auto refused =
+        sim::stream_raw("tran1", vectors, fixed(true), [&](std::string_view) { return ++calls < refuse_at; });
+    CHECK(refused.error().code == "SIM-RESULT-009");
+    CHECK(calls == refuse_at);
+  }
 }
 
 // Regression (M9 R10 sim-bench, PR #190): ResultStore::write_raw rendered

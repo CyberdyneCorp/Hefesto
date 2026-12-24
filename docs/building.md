@@ -475,6 +475,8 @@ new one. Job-log lines are held by the worker and written ahead of its next
 frame, or within 50 ms by the heartbeat thread. The adapter sets ngspice's
 `norefvalue` (Q-SIM-38), so a job log holds no timed `Reference value` text
 and ngspice does not read the CPU clock at every stored point.
+The core writes a job's `result.raw` with up to three helper threads
+transposing its 1 MiB pieces while it writes them in order (Q-SIM-39).
 
 Confinement is applied before the plugin is loaded:
 
