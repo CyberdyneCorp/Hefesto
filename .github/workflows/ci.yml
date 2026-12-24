@@ -536,8 +536,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-beta-e2e-${{ matrix.name }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json', 'third_party/ngspice/patches/**') }}
-          restore-keys: deps-beta-e2e-${{ matrix.name }}-
+          key: deps-beta-e2e-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json', 'third_party/ngspice/patches/**') }}
+          restore-keys: deps-beta-e2e-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-
       - uses: actions/cache@v4
         with:
           path: .cache/pdks
@@ -714,17 +714,20 @@ jobs:
         if: matrix.moltenvk
         run: brew install molten-vk vulkan-loader vulkan-headers
 
+      # The dependency and ccache caches of the project's Mac runner are its own: CMake's FetchContent sub-builds
+      # record their absolute folder, and a cache saved on GitHub's image (/Users/runner/work/...) fails there with
+      # "CMakeCache.txt directory ... is different" (and the other way round).
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ matrix.name }}
+          key: ${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}
           max-size: 500M
 
       # FetchContent sources (design D4: FETCHCONTENT_BASE_DIR=.cache/deps/<preset>).
       - uses: actions/cache@v4
         with:
           path: .cache/deps
-          key: deps-${{ matrix.name }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
-          restore-keys: deps-${{ matrix.name }}-
+          key: deps-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
+          restore-keys: deps-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-
 
       # Pinned reference data (job reference-data above; docs/building.md, "Reference data for tests"):
       # the PDK data sets in .cache/pdks, one cache entry each, and a sparse Magic checkout (scmos/,
