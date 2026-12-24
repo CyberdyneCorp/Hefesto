@@ -1,0 +1,16 @@
+{
+  "comment": "The D14 targets of openspec/changes/m13-tapeout-signoff/design.md, checked by bench/signoff/signoff_bench.py --gate against a result of the same script. `checks`: [field, op, value]; `machines`: where the row gates (other machines record it as information); `aliases`: the workload a row reads. `pending`: rows not measured by signoff_bench.py, with the reason; reported, never passed. A gate that is not met blocks the exit (D14).",
+  "workloads": {
+    "structure-runner": {"target": ">= 120 MB/s over a 2 GiB sky130 GDS on the x86_64 runner", "checks": [["mb_per_s", ">=", 120]], "machines": ["runner"]},
+    "structure-m3pro": {"target": ">= 200 MB/s over a 2 GiB sky130 GDS on the M3 Pro", "checks": [["mb_per_s", ">=", 200]], "machines": ["m3pro"]},
+    "structure-memory": {"target": "peak RSS <= 64 MiB + 256 bytes per structure and reference", "checks": [["rss_ratio", "<=", 1.0]]},
+    "lyrdb": {"target": ".lyrdb import, 1,000,000 markers: <= 8 s and <= 1 GiB peak", "checks": [["seconds", "<=", 8.0], ["peak_rss", "<=", 1073741824]]},
+    "report": {"target": "report writing with 100,000 markers: all three files <= 2 s", "checks": [["seconds", "<=", 2.0]]},
+    "run": {"target": "orchestration overhead <= 2 % of the run or <= 1 s", "checks": [["within_budget", ">=", 1]]}
+  },
+  "aliases": {"structure-runner": "structure", "structure-m3pro": "structure", "structure-memory": "structure"},
+  "pending": {
+    "drc-callgrind": "Magic DRC item on a sky130 TT 1x2 tile and on the 2920 x 3520 um wrapper: callgrind instruction count <= Magic running magic_drc.tcl on the same file; needs Magic and valgrind in the capture image (the drc workload records the wall time only)",
+    "panel-100k": "Panel with 100,000 markers: virtualised rows within the frame budget and the first item state <= 200 ms after Run; needs the desktop benchmark (the panel builds only with the desktop, CI)"
+  }
+}

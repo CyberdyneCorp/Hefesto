@@ -1,0 +1,12 @@
+ fillgen clear
+fillgen status
+fillgen run missing.gds -gds_layers x28
+fillgen run chip.mag -o /o -keep
+fillgen run -recipe ghost
+fillgen run -recipe gf180mcu-metfill
+fillgen run a.gds b.gds
+fillgen clear extra
+fillgen nofill add u1
+fillgen run
+fillgen clear
+fillgen status

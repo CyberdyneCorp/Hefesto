@@ -25,8 +25,10 @@ Recipe sky130_recipe(std::string_view name) {
 
 // ihp-sg13g2: the side cell's band, FIXED_BBOX y -1440..700 internal units
 // of 5 nm (10.7 µm); the separation to the padframe is added by the assembly.
+// The default ring is IHP's PCell, cell `sealring` (task 6.4, Q-TAPEOUT-13
+// Verified); `-magic` gives the assembly `sealring_complete`.
 Recipe ihp_recipe() {
-  return Recipe{"ihp-sg13g2", Kind::ihp_side_corner, 10700, "", 5, "sealring_complete"};
+  return Recipe{"ihp-sg13g2", Kind::ihp_side_corner, 10700, "", 5, "sealring"};
 }
 
 // gf180mcu: 26 µm (wafer.space). The reference script's default width and

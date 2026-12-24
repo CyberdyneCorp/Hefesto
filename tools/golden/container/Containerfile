@@ -378,3 +378,48 @@ RUN set -eux; \
       cat "$P/versions.tsv"; \
     fi
 LABEL io.hefesto.program_tools="${WITH_PROGRAM_TOOLS}"
+
+# The prechecks' own Python environments and the wafer.space template (openspec/changes/m13-tapeout-shuttle
+# task 8.6, round 3; Q-TAPEOUT-101 (a)): CPython 3.12 from a pinned python-build-standalone release (URL and
+# SHA-256 in pins.toml [program_tools_python]) under /opt/programs/python3.12, one virtual environment per
+# program with exactly that program's pins: venv-tt holds tt-support-tools' precheck/requirements.txt with
+# klayout==0.30.8 (the lowest its range allows), venv-cf holds cf-precheck with klayout==0.29.12 and its
+# dependencies at the versions of pins.toml [program_tools_python.cf_requirements]. Wheels only, except
+# pyverilog (a pure-Python sdist). gf180mcu-project-template is the complete-CoB input of TAPEOUT-SHUTTLE-12.
+# gf180mcu-precheck imports LibreLane (`from librelane...`) and runs in the LibreLane image instead (later round).
+# Only with WITH_PROGRAM_TOOLS=1; each environment's versions are appended to /opt/programs/versions.tsv.
+ARG PYTHON312_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20250317/cpython-3.12.9%2B20250317-x86_64-unknown-linux-gnu-install_only.tar.gz
+ARG PYTHON312_SHA256=ef382fb88cbb41a3b0801690bd716b8a1aec07a6c6471010bcc6bd14cd575226
+ARG GF180MCU_PROJECT_TEMPLATE_REPO=https://github.com/wafer-space/gf180mcu-project-template
+ARG GF180MCU_PROJECT_TEMPLATE_COMMIT=d99f6e1ba14e549e80d5d83e113fbd82ed37ed5c
+ARG CF_REQUIREMENTS="klayout==0.29.12 numpy==1.26.4 pyyaml==6.0.1 requests==2.32.3 rich==13.9.4 strsimpy==0.2.1"
+ARG CF_SDIST_REQUIREMENTS="pyverilog==1.3.0 hatchling==1.27.0"
+RUN set -eux; \
+    if [ "${WITH_PROGRAM_TOOLS}" = "1" ]; then \
+      P=/opt/programs; \
+      fetch_commit "$P/gf180mcu-project-template" "${GF180MCU_PROJECT_TEMPLATE_REPO}" "${GF180MCU_PROJECT_TEMPLATE_COMMIT}"; \
+      python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
+          "${PYTHON312_URL}" /tmp/python312.tar.gz; \
+      echo "${PYTHON312_SHA256}  /tmp/python312.tar.gz" | sha256sum -c -; \
+      mkdir -p "$P/python3.12"; tar -xzf /tmp/python312.tar.gz -C "$P/python3.12" --strip-components=1; \
+      rm -f /tmp/python312.tar.gz; \
+      PY="$P/python3.12/bin/python3"; \
+      "$PY" -m venv "$P/venv-tt"; \
+      sed 's/^klayout>=0\.30\.8,<0\.31\.0$/klayout==0.30.8/' "$P/tt-support-tools/precheck/requirements.txt" > /tmp/tt-req.txt; \
+      grep -qx 'klayout==0.30.8' /tmp/tt-req.txt; \
+      "$P/venv-tt/bin/pip" install --no-cache-dir --only-binary=:all: -r /tmp/tt-req.txt; \
+      "$PY" -m venv "$P/venv-cf"; \
+      "$P/venv-cf/bin/pip" install --no-cache-dir --only-binary=:all: ${CF_REQUIREMENTS}; \
+      "$P/venv-cf/bin/pip" install --no-cache-dir ${CF_SDIST_REQUIREMENTS}; \
+      "$P/venv-cf/bin/pip" install --no-cache-dir --no-deps --no-build-isolation "$P/cf-precheck"; \
+      printf 'gf180mcu-project-template\t%s\t%s\t-\n' "${GF180MCU_PROJECT_TEMPLATE_REPO}" \
+          "$(git -C "$P/gf180mcu-project-template" rev-parse HEAD)" >> "$P/versions.tsv"; \
+      printf 'python3.12\tpython-build-standalone\t-\t%s\n' "$("$PY" -c 'import platform; print(platform.python_version())')" \
+          >> "$P/versions.tsv"; \
+      for venv in venv-tt venv-cf; do \
+        printf '%s\tpip freeze\t-\t%s\n' "$venv" "$("$P/$venv/bin/pip" freeze | tr '\n' ' ')" >> "$P/versions.tsv"; \
+      done; \
+      "$P/venv-tt/bin/python3" -c 'import gdstk, klayout.db, yaml, numpy'; \
+      "$P/venv-cf/bin/cf-precheck" --help > /dev/null; \
+      cat "$P/versions.tsv"; \
+    fi

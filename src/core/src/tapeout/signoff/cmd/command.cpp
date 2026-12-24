@@ -11,14 +11,17 @@
 #include <charconv>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/registry.hpp"
+#include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/diagnostic.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/cmd/support.hpp"
 #include "hefesto/tapeout/signoff/klayout/evaluator.hpp"
+#include "hefesto/tapeout/signoff/profile/program.hpp"
 #include "hefesto/tapeout/signoff/report/report.hpp"
 #include "tapeout/signoff/cmd/codes.hpp"
 
@@ -30,7 +33,7 @@ using cmd::CommandResult;
 using cmd::Value;
 
 constexpr std::string_view kUsage =
-    "signoff run|status|list|report|waive|unwaive|attach|delete|profiles [args]";
+    "signoff run|status|list|report|waive|unwaive|attach|delete|profiles|panel [args]";
 
 platform::Path base_of(const SignoffArguments& args) { return platform::Path{args.out.value_or("signoff")}; }
 
@@ -104,7 +107,13 @@ CommandResult delete_sub(cmd::CommandContext& ctx, const SignoffArguments& args)
   return CommandResult::success();
 }
 
-CommandResult profiles_sub() { return CommandResult::success(list_of(generic_profile_ids())); }
+// The generic profiles, then the built-in program profiles (Q-TAPEOUT-320).
+CommandResult profiles_sub() {
+  std::vector<std::string> ids = generic_profile_ids();
+  const std::vector<std::string> programs = builtin_program_profile_ids();
+  ids.insert(ids.end(), programs.begin(), programs.end());
+  return CommandResult::success(list_of(ids));
+}
 
 std::optional<std::size_t> marker_index(const std::optional<std::string>& text) {
   if (!text) {
@@ -210,6 +219,18 @@ CommandResult attach_sub(cmd::CommandContext& ctx, const SignoffArguments& args)
   return CommandResult::success(Value{std::string{to_string(decision.value().match)}});
 }
 
+// `signoff panel` (Q-TAPEOUT-324): the host's Sign-off panel, so that
+// Window > Sign-off and the DRC panel's Sign-off row open it through the
+// console like every other panel action.
+CommandResult panel_sub() {
+  const SignoffHost& host = signoff_host();
+  if (!host.open_panel) {
+    return CommandResult::failure(diag::make(diag::codes::kPlatformUnsupported, "signoff panel: this host has no Sign-off panel"));
+  }
+  host.open_panel();
+  return CommandResult::success();
+}
+
 CommandResult dispatch(cmd::CommandContext& ctx, const SignoffArguments& args) {
   const std::string& sub = args.subcommand;
   if (sub == "run") return run_sub(ctx, args);
@@ -220,6 +241,7 @@ CommandResult dispatch(cmd::CommandContext& ctx, const SignoffArguments& args) {
   if (sub == "unwaive") return unwaive_sub(ctx, args);
   if (sub == "attach") return attach_sub(ctx, args);
   if (sub == "delete") return delete_sub(ctx, args);
+  if (sub == "panel") return panel_sub();
   return profiles_sub();
 }
 

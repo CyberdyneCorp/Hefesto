@@ -6,7 +6,7 @@ mkdir -p sq
 (cd sq && python3 ../input/pdk/ihp-sg13g2/libs.tech/magic/generate_seal.py 1917.8 > generate_seal.log && magic -dnull -noconsole -rcfile ../input/pdk/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc ../input/post.tcl > post.log)
 mkdir -p rect
 (cd rect && python3 ../input/pdk/ihp-sg13g2/libs.tech/magic/generate_seal.py 917.8 2917.8 > generate_seal.log && magic -dnull -noconsole -rcfile ../input/pdk/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc ../input/post.tcl > post.log)
-klayout -b -r input/ihp_pcell.py -rd klayout=input/pdk/ihp-sg13g2/libs.tech/klayout -rd length=2000 -rd width=2000 -rd output=sq/pcell.gds
-klayout -b -r input/ihp_pcell.py -rd klayout=input/pdk/ihp-sg13g2/libs.tech/klayout -rd length=1000 -rd width=3000 -rd output=rect/pcell.gds
+klayout -b -r input/ihp_pcell.py -rd klayout=input/pdk/ihp-sg13g2/libs.tech/klayout -rd lyp=/opt/ref/share/pdk_scripts/ihp_sealring_lyp/ihp-sg13g2/libs.tech/klayout/tech/sg13g2.lyp -rd length=2000 -rd width=2000 -rd output=sq/pcell.gds > sq/pcell.log 2>&1 || { cat sq/pcell.log >&2; exit 1; }
+klayout -b -r input/ihp_pcell.py -rd klayout=input/pdk/ihp-sg13g2/libs.tech/klayout -rd lyp=/opt/ref/share/pdk_scripts/ihp_sealring_lyp/ihp-sg13g2/libs.tech/klayout/tech/sg13g2.lyp -rd length=1000 -rd width=3000 -rd output=rect/pcell.gds > rect/pcell.log 2>&1 || { cat rect/pcell.log >&2; exit 1; }
 klayout -b -r input/xor_layers.py -rd a=sq/sealring_complete.gds -rd b=sq/pcell.gds -rd align=8/0 -rd out=xor_2000x2000.txt
 klayout -b -r input/xor_layers.py -rd a=rect/sealring_complete.gds -rd b=rect/pcell.gds -rd align=8/0 -rd out=xor_1000x3000.txt

@@ -15,6 +15,7 @@
 
 #include "../../../src/shell/desktop/src/sealring_dialog_model.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/shell/menu_bar_model.hpp"
 
 namespace sr = hefesto::tapeout::sealring;
 namespace shell = hefesto::shell;
@@ -85,6 +86,12 @@ TEST_CASE("the dialog issues sealring generate and wrap lines", "[cap:tapeout-se
   ihp.set_height("1500");
   ihp.set_separation("5");
   CHECK(ihp.command_line() == "sealring generate ihp-sg13g2 1000 1500 -separation 5 -dir out");
+  // Round 3 (task 6.4): the PCell is the default IHP ring; "Magic cell
+  // assembly" (D10) asks for the generate_seal.py assembly.
+  REQUIRE(ihp.magic_applies());
+  CHECK_FALSE(m.magic_applies());
+  ihp.set_magic(true);
+  CHECK(ihp.command_line() == "sealring generate ihp-sg13g2 1000 1500 -separation 5 -magic -dir out");
 }
 
 TEST_CASE("every field error disables Generate", "[cap:tapeout-seal-ring][req:Seal Ring dialog]") {
@@ -140,7 +147,15 @@ TEST_CASE("Replace lists the outputs that exist", "[cap:tapeout-seal-ring][req:S
   CHECK(existing[0] == platform::Path{"out/advSeal_6um_gen.mag"});
   shell::SealRingDialogModel ihp{input("ihp-sg13g2")};
   REQUIRE(fs.write_atomic("out/sealring_complete.mag", "x").ok());
+  // Round 3 (task 6.4): the default IHP ring is the PCell's sealring.gds/.mag;
+  // "Magic cell assembly" targets the assembly's cells.
+  CHECK(ihp.existing_outputs(fs).empty());
+  REQUIRE(fs.write_atomic("out/sealring.mag", "x").ok());
   CHECK(ihp.existing_outputs(fs).size() == 1);
+  ihp.set_magic(true);
+  const auto assembly = ihp.existing_outputs(fs);
+  REQUIRE(assembly.size() == 1);
+  CHECK(assembly[0] == platform::Path{"out/sealring_complete.mag"});
 }
 
 TEST_CASE("an edit cancels the preview in progress", "[cap:tapeout-seal-ring][req:Seal ring input limits]") {
@@ -157,4 +172,57 @@ TEST_CASE("an edit cancels the preview in progress", "[cap:tapeout-seal-ring][re
   CHECK(second->run().ok());
   m.set_width("bad");
   CHECK_FALSE(m.start_preview().has_value());  // invalid: the view keeps the last ring, stale
+}
+
+TEST_CASE("Tapeout > Seal Ring… creates the Tapeout menu once", "[cap:tapeout-seal-ring][req:Seal Ring dialog]") {
+  // Round 3 (task 11.2, design D10): the Hefesto-native Tapeout menu is
+  // created by its first item, as the last menu before the PDK divider
+  // (Q-TAPEOUT-304: the toolkit menus stay after the divider); the item is
+  // not repeated.
+  shell::MenuBarView view;
+  shell::MenuBarMenu file;
+  file.title = "File";
+  view.menus.push_back(file);
+  shell::MenuBarMenu devices;
+  devices.title = "Devices 1";
+  devices.pdk = true;
+  view.menus.push_back(devices);
+  view.divider = 1;
+  shell::add_tapeout_menu_item(view, shell::kSealRingLabel, shell::kSealRingScript);
+  shell::add_tapeout_menu_item(view, shell::kSealRingLabel, shell::kSealRingScript);
+  REQUIRE(view.menus.size() == 3);
+  CHECK(view.divider == 2);
+  const shell::MenuBarMenu& tapeout = view.menus[1];
+  CHECK(tapeout.title == "Tapeout");
+  CHECK(view.menus.back().title == "Devices 1");
+  REQUIRE(tapeout.items.size() == 1);
+  CHECK(tapeout.items[0].label == "Seal Ring…");
+  CHECK(tapeout.items[0].script == "hefesto::sealring_dialog");
+  // Another tapeout change's item joins the same menu.
+  shell::add_tapeout_menu_item(view, "Fill…", "hefesto::fill_dialog");
+  CHECK(view.menus.size() == 3);
+  CHECK(view.menus[1].items.size() == 2);
+}
+
+// Regression (review of round 3): a preview of an older edit that finished
+// after the current edit's overwrote it, and sync() then dropped it, so the
+// current preview never showed until the next edit.
+TEST_CASE("a late preview of an older edit never replaces the current one",
+          "[cap:tapeout-seal-ring][req:Seal Ring dialog]") {
+  shell::SealRingPreviewSlot slot;
+  sr::RingGeometry current;
+  current.outer = hefesto::db::Rect{0, 0, 200, 200};
+  sr::RingGeometry older;
+  older.outer = hefesto::db::Rect{0, 0, 100, 100};
+  slot.offer(2, current);
+  slot.offer(1, older);  // finished late
+  const auto taken = slot.take(2);
+  REQUIRE(taken.has_value());
+  CHECK(taken->outer == current.outer);
+  CHECK_FALSE(slot.take(2).has_value());  // handed over once
+  // A result for an older edit is not shown, and dropped.
+  slot.offer(3, older);
+  CHECK_FALSE(slot.take(4).has_value());
+  slot.offer(4, current);
+  CHECK(slot.take(4).has_value());
 }

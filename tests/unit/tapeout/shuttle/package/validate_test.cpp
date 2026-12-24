@@ -8,12 +8,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "hefesto/gds/stream/io.hpp"
 #include "hefesto/tapeout/shuttle/package/export.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/atomic_writer.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/read.hpp"
+#include "hefesto/tapeout/shuttle/ports/scripted_ports.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/validate.hpp"
 #include "package_fixture.hpp"
@@ -169,7 +173,33 @@ TEST_CASE("a gzip package GDS over 1 GiB is refused before it is read",
   CHECK(plain.value().all_layers().contains({1, 0}));
 }
 
-TEST_CASE("a wafer.space export validates; each structural rule is reported", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+TEST_CASE("a package GDS larger than the read block is scanned to its end",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+  // The plain-file scan reads 1 MiB blocks (D15); records straddle the block
+  // boundaries and the records after the first block are still seen.
+  const Scratch s;
+  RawGds gds;
+  gds.begin("a");
+  for (int i = 0; i < 60000; ++i) {  // 20 bytes each: 1.2 MB
+    gds.shape(1, 0);
+  }
+  gds.shape(7, 3).sref("b").end().begin("b").shape(2, 0).end();
+  const std::string bytes = gds.finish();
+  REQUIRE(bytes.size() > (std::size_t{1} << 20U));
+  write_file(s / "big.gds", bytes);
+  auto scan = shuttle::scan_gds_file(s / "big.gds");
+  REQUIRE(scan.ok());
+  CHECK(scan.value().all_layers() == std::set<std::pair<std::int32_t, std::int32_t>>{{1, 0}, {2, 0}, {7, 3}});
+  CHECK(scan.value().reference_count("b") == 1);
+  CHECK(scan.value().tops() == std::vector<std::string>{"a"});
+  // The whole-file read returns the same bytes.
+  const auto read = shuttle::read_whole_file(s / "big.gds");
+  REQUIRE(read.has_value());
+  CHECK(*read == bytes);
+  CHECK_FALSE(shuttle::read_whole_file(s / "absent.gds").has_value());
+}
+
+TEST_CASE("a wafer.space export validates; each structural rule is reported","[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const Scratch s;
   Session session;
   ws_chip(session, true);
@@ -200,7 +230,26 @@ TEST_CASE("a wafer.space export validates; each structural rule is reported", "[
   CHECK(codes_of(shuttle::validate_package(request.profile, s / "ws", cob)).contains("TAPEOUT-SHUTTLE-320"));
 }
 
-TEST_CASE("validate_package reports the top, the database unit and a malformed GDS", "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+TEST_CASE("the sign-off request carries the manifest's hash of the written layout",
+          "[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
+  // The layout is hashed once, by the package writer (D15 throughput); the
+  // sign-off request reuses that hash instead of hashing the bytes again.
+  const Scratch s;
+  Session session;
+  ws_chip(session, true);
+  auto request = ws_request(s / "ws");
+  request.option = "cob";
+  auto scripted = std::make_shared<shuttle::ScriptedSignoffPort>(shuttle::SignoffSummary{});
+  request.ports.signoff = scripted;
+  REQUIRE(shuttle::export_package(request, session.ed).ok());
+  REQUIRE(scripted->last_request().has_value());
+  const std::string sha = scripted->last_request()->gds_sha256;
+  REQUIRE(sha.size() == 64);
+  CHECK(read_file(s / "ws/MANIFEST.sha256").find(sha + "  chip_top.gds") != std::string::npos);
+  CHECK(sha == shuttle::sha256_hex(read_file(s / "ws/chip_top.gds")));
+}
+
+TEST_CASE("validate_package reports the top, the database unit and a malformed GDS","[cap:tapeout-shuttle-packages][req:Reproduced program prechecks]") {
   const Scratch s;
   Session session;
   ws_chip(session, false);

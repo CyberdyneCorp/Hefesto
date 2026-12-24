@@ -256,6 +256,21 @@ db::Coord ring_band_nm(const Recipe& recipe) noexcept {
   return 0;
 }
 
+std::optional<db::Coord> ring_cell_band_nm(const Recipe& recipe, std::string_view cell) {
+  // ihp-sg13g2 has two rings: the default PCell (`sealring`, task 6.4) and
+  // the Magic assembly (`sealring_complete`, -magic).
+  if (recipe.kind == Kind::ihp_side_corner && cell == ihp::kTop) {
+    return static_cast<db::Coord>(kIhpBand * 5);
+  }
+  if (recipe.kind == Kind::ihp_side_corner && cell == ihp::kPcellTop) {
+    return ihp::kPcellBandNm;
+  }
+  if (cell == recipe.top_cell) {
+    return ring_band_nm(recipe);
+  }
+  return std::nullopt;
+}
+
 double nm_per_unit(const editor::EditorState& editor) {
   // The metric unit suffixes' rule (cmd-coordinates-and-units "Unit
   // suffixes"): 10*s/e nm per internal unit with the CIF output style's
@@ -276,7 +291,10 @@ db::Coord inner_offset_nm(const Recipe& recipe, const RingRequest& request) {
     case Kind::sky130_quadrant:
       return kSky130BandNm;
     case Kind::ihp_side_corner:
-      return static_cast<db::Coord>(ihp::padframe_offset(request) * 5);
+      // The Magic assembly (-magic) puts the padframe at its own offset; the
+      // PCell die is the padframe plus 82.2 µm and 2·E (task 6.4).
+      return request.magic_assembly ? static_cast<db::Coord>(ihp::padframe_offset(request) * 5)
+                                    : ihp::kPcellFrameOffsetNm + static_cast<db::Coord>(request.separation.micro / 1000);
     case Kind::native_gf180:
       return recipe.ring_per_side_nm;
   }
@@ -287,7 +305,16 @@ diag::Outcome<GeneratedRing> generate_ring(const Recipe& recipe, const RingReque
                                            const editor::EditorState& editor, sky130::GenerationHost& host,
                                            const CancelToken& cancel) {
   if (recipe.kind == Kind::native_gf180) {
-    return gf180::generate_gf180(request, *editor.technology, host, cancel);
+    // The die from this recipe's band (a program profile may have set it).
+    RingRequest die = request;
+    die.outer = true;
+    die.width = outer_side(recipe, request, request.width);
+    die.height = outer_side(recipe, request, request.height);
+    return gf180::generate_gf180(die, *editor.technology, host, cancel);
+  }
+  if (recipe.kind == Kind::ihp_side_corner && !request.magic_assembly) {
+    // Q-TAPEOUT-13 Verified (task 6.4): the PCell geometry is the default.
+    return ihp::generate_ihp_pcell(request, editor.technology->name(), host, cancel);
   }
   const sky130::PdkPaths pdk = sky130::pdk_paths_for(*editor.technology);
   if (pdk.magic_dir.empty()) {
@@ -338,11 +365,12 @@ std::optional<SealRingInfo> find_seal_ring(const editor::EditorState& editor, co
   const std::vector<Recipe> recipes = recipes_for(*editor.technology);
   for (const auto& use : top.uses()) {
     for (const Recipe& recipe : recipes) {
-      if (use->def == nullptr || use->def->name() != recipe.top_cell) {
+      const std::optional<db::Coord> band_nm = use->def == nullptr ? std::nullopt : ring_cell_band_nm(recipe, use->def->name());
+      if (!band_nm) {
         continue;
       }
       const db::Rect outer = db::apply(use->transform, fixed_bbox(*use->def).value_or(use->def->bbox()));
-      const db::Coord band = units(ring_band_nm(recipe), nm_per_unit(editor));
+      const db::Coord band = units(*band_nm, nm_per_unit(editor));
       return SealRingInfo{recipe.name, use->id, outer, inset(outer, band)};
     }
   }

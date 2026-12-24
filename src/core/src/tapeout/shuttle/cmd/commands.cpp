@@ -210,7 +210,9 @@ diag::Outcome<ExportResult> run_export(ExportArgs& args, editor::EditorState& ed
   }
   args.request.profile = std::move(profile).value();
   args.request.project_dir = args.project;
-  args.request.ports = ports_in_use();
+  if (args.request.ports.signoff == nullptr) {
+    args.request.ports = ports_in_use();
+  }
   ensure_loaded(args.request, editor, load);
   auto result = export_package(args.request, editor);
   if (!result) {
@@ -237,6 +239,12 @@ cmd::CommandResult export_command(cmd::CommandContext& ctx, const std::vector<st
   std::vector<diag::Diagnostic> notes;
   const CellLoader load = [&ctx](std::string_view cell) { return load_with_command(ctx, cell); };
   parsed->request.subtree = gds::command_subtree_loader(ctx, *editor.value());
+  // The session's adapters (task 11.1); a test's ports win. The seal-ring
+  // port writes its rings to a folder of its own under the project's cache,
+  // removed when the export ends (never a fixed folder shared by users).
+  parsed->request.ports =
+      command_ports() ? *command_ports()
+                      : session_ports(ctx, *editor.value(), parsed->project / ".hefesto" / "cache" / "shuttle-sealring");
   auto result = run_export(*parsed, *editor.value(), load, notes);
   if (!result) {
     cmd::CommandResult failed = cmd::CommandResult::failure(result.error());
@@ -344,7 +352,10 @@ diag::Outcome<std::string> yaml_set(const std::string& text, const std::string& 
   if (!doc) {
     return doc.error();
   }
-  if (auto set = doc.value().set(dotted(key), value); !set) {
+  // Q-TAPEOUT-334: `true`/`false` and integers are written plain unless the
+  // value they replace is quoted, so `uses_vapwr` stays a boolean.
+  const yaml::Path path = dotted(key);
+  if (auto set = doc.value().set(path, yaml::typed_scalar(doc.value().get(path), value)); !set) {
     return set.error();
   }
   return yaml::write(doc.value());

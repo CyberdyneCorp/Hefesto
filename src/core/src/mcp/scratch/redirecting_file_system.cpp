@@ -111,6 +111,11 @@ diag::Outcome<std::string> RedirectingFileSystem::read_at_most(const Path& path,
   return base_.read_at_most(read_path(path), max_bytes);
 }
 
+diag::Outcome<std::size_t> RedirectingFileSystem::read_range(const Path& path, std::uint64_t offset,
+                                                             std::span<std::byte> out) {
+  return base_.read_range(read_path(path), offset, out);
+}
+
 platform::StreamRead RedirectingFileSystem::read_stream(const Path& path) {
   return base_.read_stream(read_path(path));
 }

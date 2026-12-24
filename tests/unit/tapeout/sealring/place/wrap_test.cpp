@@ -213,13 +213,15 @@ TEST_CASE("wrap an IHP chip at the padframe corner", "[cap:tapeout-seal-ring][re
   REQUIRE(sealed != nullptr);
   const db::CellUse* chip = use_of(*sealed, "chip");
   REQUIRE(chip != nullptr);
-  // ihp::padframe_offset: 2140 + u2i(10.8) / 2 = 3220 units of 5 nm = 16.1 µm (TAPEOUT-SEAL-17's offset).
-  CHECK(chip->transform == db::translation(nm_units(*c, 16100), nm_units(*c, 16100)));
+  // Round 3 (task 6.4): the default ring is IHP's PCell, its die the padframe plus 82.2 µm, so the chip
+  // sits at 41.1 µm (TAPEOUT-SEAL-17 keeps the Magic assembly's 16.1 µm through -magic).
+  CHECK(chip->transform == db::translation(nm_units(*c, 41100), nm_units(*c, 41100)));
   const auto found = place::find_seal_ring(c->editor, *sealed);
   REQUIRE(found.has_value());
   CHECK(found->recipe == "ihp-sg13g2");
-  // outer: iwidth + 4280 = u2i(300) + 2160 + 4280 = 66440 units (332.2 µm); u2i(400) -> 86440 (432.2 µm).
-  CHECK(found->outer == db::Rect{0, 0, nm_units(*c, 332200), nm_units(*c, 432200)});
+  CHECK(found->outer == db::Rect{0, 0, nm_units(*c, 382200), nm_units(*c, 482200)});
+  CHECK(found->inner == db::Rect{nm_units(*c, 36400), nm_units(*c, 36400), nm_units(*c, 382200 - 36400),
+                                 nm_units(*c, 482200 - 36400)});
 }
 
 TEST_CASE("Undo a forced wrap brings the old <top>_sealed back", "[cap:tapeout-seal-ring][req:Wrap chip for every recipe]") {

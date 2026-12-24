@@ -9,9 +9,9 @@
 //   fillgen run|clear|status|recipe|nofill ...
 //   density check|rules|report ...
 //
-// cmd::register_all_commands calls register_commands. `fillgen run` and
-// `fillgen clear` answer CORE-NOTIMPL-011 until the fill flows land
-// (tasks.md 5, 7.1); every other subcommand is implemented (round 2).
+// cmd::register_all_commands calls register_commands. Every subcommand is
+// implemented (`fillgen run` and `fillgen clear` since round 3, with the
+// fill flows of tasks.md 5 and 7).
 // hefesto-cli --density and --fill run `density check` and `fillgen run`
 // through the session's dispatcher (cli_density_words(), cli_fill_words())
 // and map the result with cli_status().
@@ -33,7 +33,7 @@ namespace hefesto::tapeout::fill {
 
 /// The synopses `help fillgen` and `help density` print.
 inline constexpr std::string_view kFillgenSynopsis =
-    "fillgen run [-recipe <id>] [-gds_layers x99|x28] [-keep] [-o <dir>] | clear | status | recipe list [<pdk>] | "
+    "fillgen run [<layout>] [-recipe <id>] [-gds_layers x99|x28] [-keep] [-o <dir>] | clear | status | recipe list [<pdk>] | "
     "recipe show <id> | nofill add|remove|list [<use>...]";
 inline constexpr std::string_view kDensitySynopsis =
     "density check [<layout>...] [-rules <id>] [-o <dir>] | rules [<pdk>|<rule-set>] [-json <file>] | "
@@ -65,8 +65,8 @@ struct CliDensityOptions {
 
 /// The command line --density runs: `density check <layout> [-rules <id>] [-o <dir>]`.
 [[nodiscard]] std::vector<std::string> cli_density_words(const CliDensityOptions& options);
-/// The command line --fill runs: `gds read <layout>` is done by the caller;
-/// `fillgen run [-recipe <id>] [-gds_layers ..] [-keep] [-o <dir>]`.
+/// The command line --fill runs: `fillgen run <layout> [-recipe <id>]
+/// [-gds_layers ..] [-keep] [-o <dir>]` (the layout is read by the command).
 [[nodiscard]] std::vector<std::string> cli_fill_words(const CliFillOptions& options);
 /// The exit status of a headless run: 0 when every blocking rule passes,
 /// 10 when a density rule fails or fill left a window below its minimum,

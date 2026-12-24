@@ -14,6 +14,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/export_files.cpp
   ${CMAKE_CURRENT_LIST_DIR}/fs/atomic_writer.cpp
   ${CMAKE_CURRENT_LIST_DIR}/fs/paths.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/fs/read.cpp
   ${CMAKE_CURRENT_LIST_DIR}/fs/target.cpp
   ${CMAKE_CURRENT_LIST_DIR}/validate/checks.cpp
   ${CMAKE_CURRENT_LIST_DIR}/validate/gds_scan.cpp

@@ -336,6 +336,16 @@ Compatibility: native
 - **WHEN** sign-off runs
 - **THEN** the seal ring item SHALL fail with a message that the program requires a seal ring
 
+#### Scenario: Seal ring found by the seal ring query
+- **GIVEN** a profile that requires a seal ring, and a sky130 layout whose top cell places `advSeal_6um_gen`
+- **WHEN** sign-off runs with the seal ring provider
+- **THEN** the seal ring item SHALL pass naming the recipe and the instance, with the ring's outer and inner rectangles as markers; a layout the query does not recognise SHALL be decided by the record rule (see Q-TAPEOUT-322)
+
+#### Scenario: Density by the density check
+- **GIVEN** a sky130 layout smaller than the 700 um density grid
+- **WHEN** sign-off runs with the density provider
+- **THEN** the density item SHALL be `not-run` with the density check's TAPEOUT-DENSITY-001, in both magic-compat modes; on a layout the check measures, the item SHALL pass or fail with the check's verdict and link the density reports as evidence (see Q-TAPEOUT-323)
+
 ### Requirement: LVS item
 The LVS item SHALL run Hefesto's built-in LVS (capability `lvs-command`). It compares the netlist extracted from the submitted layout against the user's reference netlist, using the PDK's setup file. The item SHALL pass only on a unique match. The profile decides whether LVS is blocking. It is blocking for Caravel and wafer.space. It is optional for Tiny Tapeout digital tiles, because the program verifies them in its own flow. Hefesto SHALL treat KLayout LVS decks like DRC decks: an external desktop item with report import.
 
@@ -351,6 +361,11 @@ Compatibility: native
 - **GIVEN** an `lvs -json` file that lists no compared pair
 - **WHEN** the LVS item reads it
 - **THEN** the item SHALL NOT pass; it passes only when every listed pair has equal device and net counts, no bad nets, bad elements or property errors and equal pin lists (see Q-TAPEOUT-193)
+
+#### Scenario: LVS file with device pin lists
+- **GIVEN** an `lvs -json` file that starts with the pin comparisons of the device classes (objects with only `pins`) and then the pair `buf` vs `buf` with a merged net
+- **WHEN** the LVS item reads it
+- **THEN** the device classes with equal pins SHALL carry no pair, and the item SHALL fail on the `buf` pair; a device class whose pins differ SHALL fail the item too (see Q-TAPEOUT-327)
 
 ### Requirement: Waivers
 A user MAY waive a failing item, or individual DRC markers, with a free-text reason. Waivers SHALL be stored in the project, keyed by item id, rule and marker geometry, and SHALL be shown in every report. A profile SHALL declare which items accept waivers. Items that the program's own precheck enforces SHALL NOT accept waivers toward `ready`. A waiver SHALL lapse when the waived marker no longer matches the input geometry.
@@ -480,6 +495,11 @@ Compatibility: native
 - **WHEN** the profile is loaded
 - **THEN** Hefesto SHALL refuse it with TAPEOUT-SIGNOFF-007 naming `checks[0].id`; the same id with a `program_name` SHALL load
 
+#### Scenario: Program profile by id
+- **GIVEN** the shuttle change's built-in program profile `tinytapeout-sky130A`, whose checks include `boundary-check` (not waivable) and the deck `klayout-feol`
+- **WHEN** `signoff run -profile tinytapeout-sky130A` runs
+- **THEN** the profile SHALL be read with the program profile reader and mapped to the checklist: `boundary-check` SHALL be the `boundary` item, not waivable; `klayout-feol` SHALL be the item `klayout:klayout-feol` with its deck and `-rd` variables; the program's `error` severity SHALL be blocking (see Q-TAPEOUT-320)
+
 ### Requirement: Results from other capabilities
 The density, fill, seal ring, LVS and electromigration items SHALL obtain their results through provider interfaces defined by the checklist, which the providing capabilities implement. When no provider is available:
 - the density item and the electromigration and IR-drop item SHALL be `not-run`, with the message that the check is not available in this build
@@ -567,6 +587,11 @@ Compatibility: native
 - **WHEN** its geometry moves by 5 nm and sign-off runs again
 - **THEN** the waiver SHALL be shown as lapsed, and the marker SHALL count as a failure
 
+#### Scenario: Lapsed waiver in the reports
+- **GIVEN** a marker waiver whose marker moved, and a second item whose failures are all covered by waivers
+- **WHEN** the reports are written
+- **THEN** `results.json` SHALL list each item's waivers with their state (`lapsed` for the first item, which stays `fail`), `results.md` SHALL list them in a Waivers table, `results.xml` SHALL name the lapsed waiver, and the covered item SHALL read `waived` while `results.json` keeps its `evaluated_result` (see Q-TAPEOUT-321)
+
 ### Requirement: Run folders and report details
 The run id SHALL be `<UTC yyyymmddThhmmssZ>-<first 12 hex digits of the input SHA-256>`, with `-2`, `-3` and so on appended on a clash. `signoff/latest.json` SHALL name the newest completed run. The run folder SHALL be created exclusively, so that two runs started in the same second never share one. Runs SHALL be kept until the user deletes them. Every report file SHALL be written through a temporary file and a rename. When a final report or `latest.json` cannot be written, the run SHALL be `incomplete` with reason `write-failed`; it SHALL NOT be `ready`.
 
@@ -597,6 +622,7 @@ Hefesto SHALL provide the command `signoff` with these subcommands:
 - `list`, `report <run-id>`, `delete <run-id>` and `profiles`
 - `waive <item> [-rule <rule>] [-marker <n>] -reason <text>` and `unwaive <waiver-id>`
 - `attach <item> <report.lyrdb>`
+- `panel`, which opens the desktop Sign-off panel; a host without one SHALL answer PLATFORM-UNSUPPORTED-001 (see Q-TAPEOUT-324)
 
 The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--out <dir>]`. It SHALL run headless and exit with:
 - 0 when the run is `ready`
@@ -647,6 +673,11 @@ Compatibility: native
 - **GIVEN** a run whose KLayout item imported a marker of rule `M2.b`, and the open layout has the checked top cell
 - **WHEN** the user selects the marker in the panel
 - **THEN** the canvas SHALL zoom to the marker and highlight it
+
+#### Scenario: Open the panel from the menu
+- **GIVEN** the desktop app
+- **WHEN** the user chooses Window > Sign-off, or the Sign-off row of the DRC panel
+- **THEN** `signoff panel` SHALL run and open the Sign-off panel; in `hefesto-cli` the same command SHALL fail with PLATFORM-UNSUPPORTED-001 (see Q-TAPEOUT-324)
 
 ### Requirement: Sign-off input safety and limits
 Every file and argument the checklist reads SHALL be checked against these limits, in both `magic-compat` modes:

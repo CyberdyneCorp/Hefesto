@@ -193,6 +193,14 @@ diag::Outcome<std::string> SandboxedFileSystem::read_at_most(const platform::Pat
   return base_.read_at_most(path, max_bytes);
 }
 
+diag::Outcome<std::size_t> SandboxedFileSystem::read_range(const platform::Path& path, std::uint64_t offset,
+                                                           std::span<std::byte> out) {
+  if (auto denied = refuse_read(path)) {
+    return *denied;
+  }
+  return base_.read_range(path, offset, out);
+}
+
 diag::Status SandboxedFileSystem::write_atomic(const platform::Path& path, std::string_view data) {
   if (auto denied = refuse("write", path, true)) {
     return *denied;

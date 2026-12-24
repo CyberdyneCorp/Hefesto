@@ -12,6 +12,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -58,6 +59,16 @@ class FileSystem {
   /// default reads the whole file and cuts it; LocalFileSystem never reads
   /// more than `max_bytes`.
   [[nodiscard]] virtual diag::Outcome<std::string> read_at_most(const Path& path, std::size_t max_bytes);
+  /// Up to `out.size()` bytes of the file from byte `offset` into `out`:
+  /// the count copied (fewer only at the end of the file, 0 at or past it),
+  /// with the errors of read(). Lets a reader stream a file of gigabytes
+  /// in bounded memory. The default reads the whole file and copies the
+  /// range, so a streaming reader first asks ranged_reads().
+  [[nodiscard]] virtual diag::Outcome<std::size_t> read_range(const Path& path, std::uint64_t offset,
+                                                              std::span<std::byte> out);
+  /// Whether read_range() reads only the range (LocalFileSystem,
+  /// MemoryFileSystem and the wrappers over them); false for the default.
+  [[nodiscard]] virtual bool ranged_reads() const noexcept { return false; }
   /// Replaces the file atomically: readers see the old or the new content,
   /// never a partial file. Parent directories must exist.
   [[nodiscard]] virtual diag::Status write_atomic(const Path& path, std::string_view data) = 0;
@@ -82,6 +93,12 @@ class FileSystem {
   /// create_directories(), exclusive only without concurrent writers;
   /// LocalFileSystem creates the last component with one mkdir.
   [[nodiscard]] virtual diag::Outcome<bool> create_directory_new(const Path& directory);
+  /// Creates a new folder `<parent>/<prefix><random>` (making `parent` as
+  /// needed) that no other caller or user made before, and returns its path.
+  /// LocalFileSystem makes it as mkdtemp(3) does: one exclusive mkdir with
+  /// mode 0700, so only the current user can open it. The default draws random names and
+  /// claims one with create_directory_new().
+  [[nodiscard]] virtual diag::Outcome<Path> create_private_directory(const Path& parent, std::string_view prefix);
   /// Renames, replacing `to` if it exists.
   [[nodiscard]] virtual diag::Status rename(const Path& from, const Path& to) = 0;
   /// Removes a file; removing a missing file succeeds.
@@ -106,6 +123,8 @@ class LocalFileSystem final : public FileSystem {
  public:
   diag::Outcome<std::string> read(const Path& path) override;
   diag::Outcome<std::string> read_at_most(const Path& path, std::size_t max_bytes) override;
+  diag::Outcome<std::size_t> read_range(const Path& path, std::uint64_t offset, std::span<std::byte> out) override;
+  [[nodiscard]] bool ranged_reads() const noexcept override { return true; }
   StreamRead read_stream(const Path& path) override;
   diag::Status write_atomic(const Path& path, std::string_view data) override;
   diag::Status write_atomic_stream(const Path& path, const ChunkProducer& produce) override;
@@ -115,6 +134,7 @@ class LocalFileSystem final : public FileSystem {
   diag::Outcome<std::vector<Path>> list(const Path& directory) override;
   diag::Status create_directories(const Path& directory) override;
   diag::Outcome<bool> create_directory_new(const Path& directory) override;
+  diag::Outcome<Path> create_private_directory(const Path& parent, std::string_view prefix) override;
   diag::Status rename(const Path& from, const Path& to) override;
   diag::Status remove(const Path& path) override;
   std::optional<std::filesystem::file_time_type> modified_time(const Path& path) override;
@@ -125,6 +145,8 @@ class LocalFileSystem final : public FileSystem {
 class MemoryFileSystem final : public FileSystem {
  public:
   diag::Outcome<std::string> read(const Path& path) override;
+  diag::Outcome<std::size_t> read_range(const Path& path, std::uint64_t offset, std::span<std::byte> out) override;
+  [[nodiscard]] bool ranged_reads() const noexcept override { return true; }
   StreamRead read_stream(const Path& path) override;
   diag::Status write_atomic(const Path& path, std::string_view data) override;
   diag::Status append(const Path& path, std::string_view data) override;

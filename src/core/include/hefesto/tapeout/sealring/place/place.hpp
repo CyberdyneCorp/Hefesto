@@ -13,6 +13,7 @@
 #pragma once
 
 #include <optional>
+#include <string_view>
 #include <string>
 
 #include "hefesto/db/geometry.hpp"
@@ -51,6 +52,11 @@ struct WrapResult {
 /// sky130 6 µm, ihp-sg13g2 10.7 µm (2140 units), gf180mcu 16 µm (the pinned
 /// reference's sealring_edge_width).
 [[nodiscard]] db::Coord ring_band_nm(const Recipe& recipe) noexcept;
+
+/// The band of a ring cell named `cell` of `recipe`, nullopt when the cell is not
+/// one of the recipe's rings (ihp-sg13g2: `sealring`, the default PCell ring, and
+/// `sealring_complete`, the `-magic` assembly).
+[[nodiscard]] std::optional<db::Coord> ring_cell_band_nm(const Recipe& recipe, std::string_view cell);
 
 /// Nanometres per internal unit of the session (its grid scale and the
 /// technology's first cifoutput style; 10 nm per lambda without one).

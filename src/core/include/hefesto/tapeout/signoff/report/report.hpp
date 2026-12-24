@@ -85,6 +85,12 @@ class RunFolder {
                                          const ChecklistProfile& profile, const WaiverEvaluation& waivers);
 
 /// results.json (schema 1; Q-TAPEOUT-66).
+/// The result the reports show for `item` (Q-TAPEOUT-321): `waived` when a
+/// failure or warning of a waivable item is covered by its waivers, else
+/// the evaluated result. results.json keeps the evaluated result as
+/// `evaluated_result`, which read_results_json reads back.
+[[nodiscard]] Result reported_result(const ItemResult& item, const WaiverEvaluation& waivers) noexcept;
+
 void write_results_json(const RunResult& run, const ChecklistProfile& profile, const WaiverEvaluation& waivers,
                         std::ostream& out);
 /// results.md: the `| Check | Result |` table in run order, then one

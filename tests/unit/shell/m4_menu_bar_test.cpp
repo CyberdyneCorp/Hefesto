@@ -401,8 +401,9 @@ TEST_CASE("the trusted sky130A startup puts its device menus on the menu bar",
   const MenuBarView view = session_menu_bar(s.editor, false);
   // M10 digital flow (Q-DIGITAL-33): the native Digital menu follows Magic's wrapper menus.
   CHECK(menu_titles(view) == std::vector<std::string>{"File", "Edit", "Cell", "Window", "Layers", "Drc", "Options",
-                                                 "Digital", "Agent", "Devices 1", "Devices 2"});
-  REQUIRE(view.divider == 9);  // M11 hook H4: the Agent menu after Digital
+                                                 "Digital", "Agent", "Tapeout", "Devices 1", "Devices 2"});
+  // M11 hook H4: the Agent menu after Digital; M13 tapeout (Q-TAPEOUT-304): Tapeout after Agent.
+  REQUIRE(view.divider == 10);
   const MenuBarMenu& devices1 = menu(view, "Devices 1");
   const MenuBarMenu& devices2 = menu(view, "Devices 2");
   CHECK(devices1.pdk);
@@ -464,6 +465,7 @@ TEST_CASE("declined sky130A scripts leave the bar without device menus",
   const MenuBarView view = session_menu_bar(s.editor, true);
   CHECK(view.divider == view.menus.size());
   CHECK(menu_titles(view) ==
-        std::vector<std::string>{"File", "Edit", "Cell", "Window", "Layers", "Drc", "Options", "Digital", "Agent"});
+        std::vector<std::string>{"File", "Edit", "Cell", "Window", "Layers", "Drc", "Options", "Digital", "Agent",
+                                 "Tapeout"});
   CHECK(s.editor.script.gencell.menus.menus.empty());  // the PDK script never ran
 }

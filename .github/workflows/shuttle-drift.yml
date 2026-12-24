@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+#
+# Shuttle program drift (openspec/changes/m13-tapeout-shuttle task 11.3; Q-TAPEOUT-21, -335). Weekly, the
+# programs' repositories at their heads (tt-support-tools, cf-precheck, gf180mcu-precheck, Open-Silicon-MPW)
+# are compared with the commits pinned in tools/golden/pins.toml [program_tools.*]: tile tables, pin-template
+# names, check lists, yaml_version, the info.json keys and the IP categories (tools/golden/shuttle_drift.py).
+# Informative: the job summary lists what changed for the re-verification of the built-in profiles (task 13.1);
+# a change does not fail the job, only a repository that cannot be read does. Program files are read as data;
+# no program code runs. It also runs when its own files change, so a change to it is checked on its branch.
+
+name: Shuttle drift
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/shuttle-drift.yml
+      - tools/golden/shuttle_drift.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: Program repositories against their pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Report
+        shell: bash
+        run: |
+          mkdir -p drift
+          python3 -I tools/golden/shuttle_drift.py --work "$RUNNER_TEMP/programs" --json drift/drift.json \
+            --summary "$GITHUB_STEP_SUMMARY" | tee drift/drift.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shuttle-drift
+          path: drift/
+          if-no-files-found: ignore
+          retention-days: 90

@@ -9,9 +9,6 @@
 #include "tapeout/shuttle/package/export_files.hpp"
 
 #include <algorithm>
-#include <charconv>
-#include <fstream>
-#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -20,6 +17,7 @@
 #include "hefesto/tapeout/shuttle/meta/tinytapeout/info_yaml.hpp"
 #include "hefesto/tapeout/shuttle/meta/yaml/yaml.hpp"
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
+#include "hefesto/tapeout/shuttle/package/fs/read.hpp"
 #include "hefesto/tapeout/shuttle/package/templates.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/validate.hpp"
 #include "hefesto/tapeout/shuttle/package/views/layout.hpp"
@@ -44,11 +42,7 @@ std::optional<std::string> read_regular(const fs::path& path) {
   if (path.empty() || !fs::is_regular_file(fs::symlink_status(path, ec)) || fs::file_size(path, ec) > kMaxCopyBytes) {
     return std::nullopt;
   }
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
-    return std::nullopt;
-  }
-  return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  return read_whole_file(path);
 }
 
 bool is_tt(const ProgramProfile& profile) {
@@ -96,19 +90,6 @@ yaml::Path split_key(std::string_view key) {
   return path;
 }
 
-/// A typed scalar for a value typed as text: integers and booleans plain.
-yaml::Scalar typed_scalar(std::string_view value) {
-  std::int64_t number = 0;
-  const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), number);
-  if (!value.empty() && ec == std::errc{} && end == value.data() + value.size()) {
-    return yaml::Scalar::of(number);
-  }
-  if (value == "true" || value == "false") {
-    return yaml::Scalar::of(value == "true");
-  }
-  return yaml::Scalar::string(value);
-}
-
 diag::Status set_if_changed(yaml::Document& doc, const yaml::Path& path, const yaml::Scalar& value) {
   const yaml::Node* node = doc.get(path);
   if (node != nullptr && node->kind == yaml::NodeKind::scalar) {
@@ -133,7 +114,8 @@ diag::Outcome<yaml::Document> tt_document(const ExportRequest& request, const st
     return doc.error();
   }
   for (const auto& [key, value] : request.metadata) {
-    if (auto set = set_if_changed(doc.value(), split_key(key), typed_scalar(value)); !set) {
+    const yaml::Path path = split_key(key);
+    if (auto set = set_if_changed(doc.value(), path, yaml::typed_scalar(doc.value().get(path), value)); !set) {
       return set.error();
     }
   }

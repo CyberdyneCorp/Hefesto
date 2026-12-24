@@ -9,6 +9,7 @@ The change `openspec/changes/m13-tapeout-fill` (capability `tapeout-fill-and-den
 | Entries raised during round 1 (Q-TAPEOUT-75..79, -120..124) | 10 |
 | Entries raised during round 2 (Q-TAPEOUT-235..238) | 4 |
 | Entries raised by the round-2 review fix (Q-TAPEOUT-247, -248) | 2 |
+| Entries raised during round 3 (Q-TAPEOUT-310..316) | 7 |
 | Personal items (not decided here) | 2 |
 
 **Status: approved 2026-12-02.** Every row was approved on 2026-12-02 with its recommended option, under the user's standing rule of 2026-12-02 ("follow the recommendation"); Q-TAPEOUT-46 also under the standing rule for crafted-input resource limits in both modes, with the recommended values. Each entry carries `Status: approved 2026-12-02 (...)` and a `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`, and the living spec `openspec/specs/tapeout-fill-and-density/spec.md` carries the answers (six requirements modified, five added at plan time).
@@ -72,6 +73,21 @@ Raised by the round-2 workstream (RECIPE 4.5, RULES, REPORT, COMMANDS) and appro
 | Q-TAPEOUT-248 | IHP deck results the native rules do not produce (DEN-07) | (a) follow the deck in both modes (`LBE.i`, `Slt.i_*`, window placement) once its source is read in CI | approved 2026-12-06 (standing rule) | R3 RULES; DEN-07 stays deferred naming the row | Density rule sets |
 
 Q-TAPEOUT-236's note was corrected by the review fix: a split tile's triangle is clipped exactly to each window (`AreaGrid::add_triangle`); before, each grid cell got half of the clipped rectangle, so only the total was right.
+
+## Rows raised during round 3
+
+Raised by the round-3 workstream (SKYFILL, GFFILL, FILLCELL, COMMANDS) and approved 2026-12-17 under the user's standing rule of 2026-12-02 (every proposed row with its recommended option; Q-TAPEOUT-311 and -315 under its magic-compat rule, Q-TAPEOUT-316 under the rule for resource limits in both modes). Q-TAPEOUT-315 is the only row whose behaviour is tested in each mode (the same in both). Each has its `- Resolution:` line in `docs/decisions/open-questions/TAPEOUT.md`.
+
+| Row | Topic | Approved option | Status | Implemented by | Spec requirement |
+|---|---|---|---|---|---|
+| Q-TAPEOUT-310 | `fillgen run <layout>` | (a) a named layout is read by the private sessions as the reference reads it, written where the reference writes, applied to the session's cell of that name; result `pass`/`fail`; `--fill` runs it | approved 2026-12-17 | R3 COMMANDS (`cmd/fillgen_command.cpp`, `cmd/commands.cpp`, `src/cli/app.cpp`) | Fill and density commands |
+| Q-TAPEOUT-311 | The magicrc step of `generate_fill_mag.py` | (a) both modes: the `.mag` flow runs the magicrc's `scalegrid 1 2` first, nothing else of it | approved 2026-12-17 (standing rule: ON copies the reference) | R3 SKYFILL (`sky130/tiled.cpp`); TAPEOUT-FILL-04 replays | sky130 tiled fill generation |
+| Q-TAPEOUT-312 | The seal ring as a fill obstruction | (a) the ring's band (outer less inner) obstructs every layer; the chip inside is filled | approved 2026-12-17 | R3 FILLCELL (`obstruct/obstruct.cpp`, `find_seal_ring` read only) | Fill blockage and protected regions |
+| Q-TAPEOUT-313 | Filling the session's layout | (a) the root hierarchy written as `.mag` into the tile store and filled as `generate_fill_mag.py` fills a saved layout; the cache folder is the layout's folder | approved 2026-12-17 | R3 SKYFILL (`sky130/export.cpp`, `sky130/tiled.cpp`) | In-process execution on every platform |
+| Q-TAPEOUT-314 | Fill shapes over a protected region | (a) remove every fill shape that overlaps the region, never clip | approved 2026-12-17 | R3 SKYFILL (`sky130/stream_edit.cpp`); GFFILL (`paint/painted.cpp`) | Fill blockage and protected regions |
+| Q-TAPEOUT-315 | Undo of HEFESTO_FILL_DIGEST with magic-compat ON | (a) recorded as an undo event of `apply()` and `fillgen clear` in both modes | approved 2026-12-17 (standing rule: ON copies the reference; Magic has no fill) | R3 FILLCELL (`cell/apply.cpp`) | Fill staleness |
+| Q-TAPEOUT-316 | Worker sessions of the sky130 fill | (a) at most 8 private sessions, never more than the tiles | approved 2026-12-17 (standing rule for resource limits) | R3 SKYFILL (`sky130/tiled.cpp`, `sky130/grid.cpp`) | In-process execution on every platform |
+| Q-TAPEOUT-317 | `fillgen run <layout>` on a cell open with unsaved edits | (a) both modes: the cell is filled from the session (as Q-TAPEOUT-313); the file is read only when the cell is absent or saved | approved 2026-12-21 (standing rule; raised by the PR review) | R3 review fix (`cmd/fillgen_command.cpp`) | Fill and density commands |
 
 ## Personal items (pending; never marked approved here)
 

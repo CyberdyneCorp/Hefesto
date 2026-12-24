@@ -47,6 +47,9 @@ class RedirectingFileSystem final : public platform::FileSystem {
 
   diag::Outcome<std::string> read(const platform::Path& path) override;
   diag::Outcome<std::string> read_at_most(const platform::Path& path, std::size_t max_bytes) override;
+  diag::Outcome<std::size_t> read_range(const platform::Path& path, std::uint64_t offset,
+                                        std::span<std::byte> out) override;
+  [[nodiscard]] bool ranged_reads() const noexcept override { return base_.ranged_reads(); }
   platform::StreamRead read_stream(const platform::Path& path) override;
   diag::Status write_atomic(const platform::Path& path, std::string_view data) override;
   diag::Status write_atomic_stream(const platform::Path& path, const platform::ChunkProducer& produce) override;
