@@ -18,7 +18,7 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-005", warning, "The .mag input contains ve
 HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-006", error, "Fill generation was cancelled; the previous fill is unchanged.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-007", warning, "A density window stays below the rule minimum after fill.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-008", info, "The fill is stale: the drawn geometry or the recipe changed since fill was generated.")
-HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-009", error, "A fill output file could not be written.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-009", error, "A fill output file could not be written, or a step of the private fill session failed.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-FILLGEN-010", warning, "gf180mcu diffusion or poly fill is enabled; its obstructions follow the reference and DRC flags the result.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-001", error, "The layout is smaller than the stepped density window (the reference's too-small text).")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-DENSITY-002", error, "Invalid density rule-set file (JSON, schema, unknown or missing field, type or range); the whole file is rejected.")

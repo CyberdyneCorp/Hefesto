@@ -196,11 +196,11 @@ Two behaviours of the reference are not reproduced, in either `magic-compat` mod
 - The reference decides "square" by comparing the argument strings, so `1000` and `1000.0` give two side cells (Q-TAPEOUT-34).
 - For a square frame, the reference computes `iheight` from `iwidth`, adding the separation a second time (Q-TAPEOUT-33). The golden capture confirmed that the reference ring is then open and taller than wide (TAPEOUT-SEAL-10), so Hefesto SHALL use `u2i(H) + separation` in both cases.
 
-Q-TAPEOUT-13 decides whether this assembly or IHP's KLayout PCell geometry is the default IHP ring.
+Q-TAPEOUT-13 decided, from the capture of TAPEOUT-SEAL-07, that IHP's KLayout `sealring` PCell geometry differs from this assembly, so the PCell geometry SHALL be the default IHP ring and this assembly SHALL be produced with `sealring generate ihp-sg13g2 … -magic`. The default ring SHALL be the PCell's shapes (sg13g2_pycell_lib `sealring_code.py`) for a die of W + 82.2 µm + 2·E by H + 82.2 µm + 2·E, so that its metal coincides with the assembly's, written as a GDS-backed vendor view named `sealring` with the PCell's two text labels; a chip wrapped by it SHALL sit at 41.1 µm + E (Q-TAPEOUT-302).
 
 Compatibility: exact
 
-(IHP ref: ihp-sg13g2/libs.tech/magic/generate_seal.py:96-200) (See Q-TAPEOUT-13, Q-TAPEOUT-32, Q-TAPEOUT-33, Q-TAPEOUT-34.)
+(IHP ref: ihp-sg13g2/libs.tech/magic/generate_seal.py:96-200; ihp-sg13g2/libs.tech/klayout/python/sg13g2_pycell_lib/ihp/sealring_code.py) (See Q-TAPEOUT-13, Q-TAPEOUT-32, Q-TAPEOUT-33, Q-TAPEOUT-34, Q-TAPEOUT-302.)
 
 #### Scenario: Non-square IHP frame
 - **WHEN** an IHP ring is requested for W = 1000, H = 1500, E = 0
@@ -210,17 +210,30 @@ Compatibility: exact
 - **WHEN** an IHP ring is requested for W = 1000 and H = 1000.0
 - **THEN** the frame SHALL be square, and `sealring_complete` SHALL use the single side cell `sealring_side`
 
+#### Scenario: Default IHP ring is the PCell
+- **WHEN** `sealring generate ihp-sg13g2 1917.8` runs, in either `magic-compat` mode
+- **THEN** it SHALL write `sealring.gds` and the vendor view `sealring.mag` of a 2000 µm × 2000 µm die whose geometry equals the KLayout PCell's (TAPEOUT-SEAL-07), needing no PDK script, and `-magic` SHALL write `sealring_complete` as above
+
 ### Requirement: Native gf180mcu seal ring
-For gf180mcu, Hefesto SHALL generate the seal ring natively. The generator takes the die width and height and produces the same layers and geometry as the PDK's KLayout `sealring.py` generator, which LibreLane runs as the `KLayout.SealRing` step. Conformance SHALL be shown by XOR with zero difference against reference GDS. The reference GDS is produced outside Hefesto and stored in the golden test set. The generated ring SHALL include the `GUARD_RING_MK` marker (167/5) over the ring, because the wafer.space precheck rejects a die without it. When used for wafer.space, the ring SHALL add 26 µm on each side of the user project area. The reference script, its path and its commit are pinned in the golden tooling (Q-TAPEOUT-37); outside a program profile the ring width is that script's default.
+For gf180mcu, Hefesto SHALL generate the seal ring natively. The generator takes the die width and height and produces the same layers and geometry as the PDK's KLayout `sealring.py` generator, which LibreLane runs as the `KLayout.SealRing` step. Conformance SHALL be shown by XOR with zero difference against reference GDS. The reference GDS is produced outside Hefesto and stored in the golden test set; a reference too large to commit is stored as its per-layer geometry digest, with the SHA-256 of the reference stream recorded (Q-TAPEOUT-300). The ring cell SHALL be a GDS-backed vendor view of Hefesto's own GDS stream of that geometry, with no paint, so that `gds write` copies the geometry verbatim (Q-TAPEOUT-301). The generated ring SHALL include the `GUARD_RING_MK` marker (167/5) over the ring, because the wafer.space precheck rejects a die without it. When used for wafer.space, the ring SHALL add 26 µm on each side of the user project area. The reference script, its path and its commit are pinned in the golden tooling (Q-TAPEOUT-37); outside a program profile the ring width is that script's default.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15; librelane ref: librelane/steps/klayout.py:898-1018; ws-precheck ref: scripts/klayout/check_size.py:8-16, scripts/klayout/check_size.py:64-73) (See Q-TAPEOUT-11, Q-TAPEOUT-37.)
+(Hefesto decision: docs/decisions/product.md#P-15; librelane ref: librelane/steps/klayout.py:898-1018; ws-precheck ref: scripts/klayout/check_size.py:8-16, scripts/klayout/check_size.py:64-73) (See Q-TAPEOUT-11, Q-TAPEOUT-37, Q-TAPEOUT-300, Q-TAPEOUT-301.)
 
 #### Scenario: wafer.space 1x1 die
 - **GIVEN** a gf180mcuD user project of 3880 µm × 5070 µm
 - **WHEN** the seal ring is generated for wafer.space
 - **THEN** the die SHALL be 3932 µm × 5122 µm, and layer 167/5 SHALL be non-empty
+
+#### Scenario: gf180mcu ring cell is a vendor view
+- **WHEN** `sealring generate gf180mcuD 100 100 -outer -dir r` runs, then `load r/sealring` and `gds write out`, in either `magic-compat` mode
+- **THEN** `r/sealring.mag` SHALL hold only `FIXED_BBOX`, `GDS_FILE sealring.gds`, `GDS_START` and `GDS_END`, and `out.gds` SHALL contain the structure body of `r/sealring.gds` byte for byte
+
+#### Scenario: Reference too large to commit
+- **GIVEN** the 40 MB reference stream of a 3932 µm × 5122 µm gf180mcuD ring
+- **WHEN** the golden capture stores it
+- **THEN** the expected output SHALL be its per-layer geometry digest, Hefesto's stream SHALL be compared through the same digest, and the stream's SHA-256 SHALL be recorded in the case's provenance
 
 ### Requirement: Seal ring input validation
 Requested dimensions SHALL be positive. After the recipe's ring width is added, they SHALL be multiples of the manufacturing grid. Otherwise Hefesto SHALL offer the nearest larger on-grid size. Each side SHALL be at least long enough for the recipe's corners and one slot pitch:
@@ -343,7 +356,14 @@ Invalid or off-grid sizes SHALL be shown next to their field with the nearest va
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-40.)
+(Hefesto decision: docs/decisions/product.md#P-15) (See Q-TAPEOUT-40, Q-TAPEOUT-304.)
+
+The "Tapeout" menu SHALL be a Hefesto menu: it SHALL be the last menu before the divider that precedes the PDK's toolkit menus (after "Digital" and "Agent"), so the toolkit menus stay after the divider.
+
+#### Scenario: Tapeout menu before the toolkit menus
+- **GIVEN** a window whose PDK startup added the toolkit menus "Devices 1" and "Devices 2"
+- **WHEN** the menu bar is built
+- **THEN** "Tapeout" SHALL directly follow "Agent", and the divider SHALL directly precede "Devices 1"
 
 #### Scenario: Preview follows the size
 - **GIVEN** the dialog is open for sky130A with W = H = 1000

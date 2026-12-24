@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -200,15 +201,21 @@ std::string_view item_kind(std::string_view id) noexcept {
   return id.starts_with("klayout:") ? std::string_view{"klayout"} : id;
 }
 
-diag::Outcome<InputIdentity> compute_input_identity(platform::FileSystem& files, const platform::Path& input) {
+namespace {
+
+diag::Diagnostic unreadable(const platform::Path& input, const diag::Diagnostic& error) {
+  return diag::make(run_codes::kInputUnreadable,
+                    "cannot read sign-off input " + input.generic_string() + ": " + error.text);
+}
+
+// The identity of a file read whole: a gzip input, or a file system
+// without ranged reads. For a .gds.gz the text is released as soon as the
+// inflater's copy is made, so one copy is held while inflating.
+diag::Outcome<InputIdentity> whole_file_identity(platform::FileSystem& files, const platform::Path& input) {
   auto bytes = files.read(input);
   if (!bytes.ok()) {
-    return diag::make(run_codes::kInputUnreadable,
-                      "cannot read sign-off input " + input.generic_string() + ": " + bytes.error().text);
+    return unreadable(input, bytes.error());
   }
-  // The whole file is read once (FileSystem has no streaming read yet; see
-  // tasks.md 4.1). For a .gds.gz the text is released as soon as the
-  // inflater's copy is made, so one copy is held while inflating.
   std::string data = std::move(bytes).value();
   InputIdentity identity;
   pdk::Sha256 hash;
@@ -226,6 +233,50 @@ diag::Outcome<InputIdentity> compute_input_identity(platform::FileSystem& files,
     identity.decompressed_sha256 = std::move(inner).value();
   }
   return identity;
+}
+
+// The identity of a plain file hashed in chunks through ranged reads, so a
+// 2 GiB input is never held whole (design D14); nullopt for a gzip file,
+// whose decompressed hash needs whole_file_identity.
+diag::Outcome<std::optional<InputIdentity>> streamed_identity(platform::FileSystem& files,
+                                                              const platform::Path& input) {
+  constexpr std::size_t kChunk = std::size_t{4} << 20;
+  std::vector<std::byte> chunk(kChunk);
+  pdk::Sha256 hash;
+  std::uint64_t offset = 0;
+  for (;;) {
+    auto got = files.read_range(input, offset, chunk);
+    if (!got.ok()) {
+      return unreadable(input, got.error());
+    }
+    if (offset == 0 && gds::is_gzip(std::span{chunk}.first(std::min<std::size_t>(got.value(), 2)))) {
+      return std::optional<InputIdentity>{};
+    }
+    if (got.value() == 0) {
+      break;
+    }
+    hash.update(std::string_view{reinterpret_cast<const char*>(chunk.data()), got.value()});  // NOLINT(*-reinterpret-cast)
+    offset += got.value();
+  }
+  InputIdentity identity;
+  identity.sha256 = hash.finish_hex();
+  identity.size = offset;
+  return std::optional<InputIdentity>{std::move(identity)};
+}
+
+}  // namespace
+
+diag::Outcome<InputIdentity> compute_input_identity(platform::FileSystem& files, const platform::Path& input) {
+  if (files.ranged_reads()) {
+    auto streamed = streamed_identity(files, input);
+    if (!streamed.ok()) {
+      return streamed.error();
+    }
+    if (streamed.value()) {
+      return std::move(*streamed.value());
+    }
+  }
+  return whole_file_identity(files, input);
 }
 
 RunKey make_run_key(const InputIdentity& identity, const RunRequest& request) {

@@ -9,10 +9,20 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <unistd.h>
 #include <string>
 
 #include "../round2_fixture.hpp"
+#include "hefesto/cmd/all_commands.hpp"
+#include "hefesto/cmd/dispatcher.hpp"
+#include "hefesto/cmd/registry.hpp"
+#include "hefesto/platform/services.hpp"
+#include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/providers/evaluators.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
 
@@ -204,4 +214,74 @@ TEST_CASE("register_builtin_providers registers the LVS command provider",
   REQUIRE(so::register_builtin_providers(registry).ok());
   CHECK(dynamic_cast<so::LvsCommandProvider*>(registry.lvs()) != nullptr);
   CHECK(so::netgen_setup_path("sky130A") == "libs.tech/netgen/sky130A_setup.tcl");
+}
+
+namespace {
+
+std::string read_text(const std::filesystem::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void check_buf_mismatch(const std::vector<so::LvsPairSummary>& pairs) {
+  REQUIRE(pairs.size() == 1);  // the device classes' pin lists carry no pair
+  CHECK(pairs.front().layout_cell == "buf");
+  CHECK(pairs.front().reference_cell == "buf");
+  CHECK_FALSE(pairs.front().unique_match);
+  const auto& problems = pairs.front().problems;
+  CHECK(std::find(problems.begin(), problems.end(), "nets differ") != problems.end());
+  CHECK(std::find(problems.begin(), problems.end(), "badnets listed") != problems.end());
+  so::ItemSpec spec;
+  spec.id = "lvs";
+  CHECK(so::lvs_outcome(pairs, spec).result == so::Result::fail);
+}
+
+}  // namespace
+
+// Round 3 (tasks.md 10.2; Q-TAPEOUT-327): netgen's JSON file, which the
+// lvs command writes in the same format, lists each device class's pin
+// comparison as an object with only `pins` before the circuit pairs. The
+// reader refused such a file ("no name pair"), so the LVS item of a real
+// run was not-run. TAPEOUT-SIGNOFF-14's captured netgen file and a real
+// `lvs -json` run of Hefesto on the case's netlists both classify as one
+// non-unique pair (the merged net), as the reference does.
+TEST_CASE("TAPEOUT-SIGNOFF-14 replay: the LVS JSON of netgen and of lvs give the one mismatching pair",
+          "[cap:tapeout-signoff-checklist][req:LVS item]") {
+  const std::filesystem::path base = std::filesystem::path{HEFESTO_SOURCE_DIR} / "tests/golden/TAPEOUT/TAPEOUT-SIGNOFF-14";
+  if (!std::filesystem::exists(base / "expected/buf.comp.json")) {
+    SKIP("TAPEOUT-SIGNOFF-14 not captured");
+  }
+  auto captured = so::read_lvs_json(read_text(base / "expected/buf.comp.json"));
+  REQUIRE(captured.ok());
+  check_buf_mismatch(captured.value());
+
+  // A device class whose pins differ is a problem of the run.
+  auto pins = so::read_lvs_json(R"([{"pins": [["1", "2"], ["1", "3"]]}])");
+  REQUIRE(pins.ok());
+  REQUIRE(pins.value().size() == 1);
+  CHECK(pins.value().front().problems == std::vector<std::string>{"pins differ"});
+
+  // The real lvs command on the case's netlists, with the pinned setup file when the PDK has it.
+  const std::filesystem::path out =
+      std::filesystem::temp_directory_path() / ("hefesto-signoff-lvs14-" + std::to_string(::getpid()));
+  std::filesystem::create_directories(out);
+  const std::filesystem::path setup = std::filesystem::path{HEFESTO_SOURCE_DIR} /
+                                      ".cache/pdks/ciel/sky130/versions/5740c4a81c42f9fe4af5ef2ee258a99151053d28/"
+                                      "sky130A/libs.tech/netgen/sky130A_setup.tcl";
+  platform::PortableServices services{platform::PortableOptions{{}, {}, false, true}};
+  hefesto::settings::ProjectSettings project;
+  hefesto::cmd::ScriptSession script{project};
+  hefesto::cmd::CommandRegistry registry;
+  REQUIRE(hefesto::cmd::register_all_commands(registry));
+  hefesto::cmd::Dispatcher dispatcher{registry, services.view(), project, script};
+  hefesto::cmd::Invocation inv;
+  inv.name = "lvs";
+  inv.args = {(base / "input/layout.spice").string() + " buf", (base / "input/schematic.spice").string() + " buf",
+              std::filesystem::exists(setup) ? setup.string() : std::string{}, (out / "comp.out").string(), "-json"};
+  (void)dispatcher.execute(inv);  // a mismatch fails the command; the JSON file decides
+  REQUIRE(std::filesystem::exists(out / "comp.json"));
+  auto ran = so::read_lvs_json(read_text(out / "comp.json"));
+  std::filesystem::remove_all(out);
+  REQUIRE(ran.ok());
+  check_buf_mismatch(ran.value());
 }

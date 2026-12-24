@@ -244,13 +244,18 @@ TEST_CASE("fillgen nofill marks uses on the root cell", "[cap:tapeout-fill-and-d
   CHECK(f.run("fillgen", {"nofill", "list"}).value.to_string().empty());
 }
 
-TEST_CASE("fillgen run checks its options before answering CORE-NOTIMPL-011", kCommands) {
+TEST_CASE("fillgen run checks its options and the session's recipe", kCommands) {
   CommandFixture f;
   CHECK(first_code(f.run("fillgen", {"run", "-gds_layers", "x77"})) == hefesto::diag::codes::kCmdUsage);
+  CHECK(first_code(f.run("fillgen", {"run", "a.gds", "b.gds"})) == hefesto::diag::codes::kCmdUsage);
+  CHECK(first_code(f.run("fillgen", {"clear", "a.gds"})) == hefesto::diag::codes::kCmdUsage);
+  // The fixture's PDK (ihp-sg13g2) fills with the native recipe, which answers CORE-NOTIMPL-011 until
+  // NATIVE (tasks.md 8) lands; an unknown recipe id is TAPEOUT-FILLGEN-001.
   CHECK(first_code(f.run("fillgen", {"run", "-gds_layers", "x28", "-keep"})) ==
         hefesto::diag::codes::kTapeoutNotImplemented);
+  CHECK(first_code(f.run("fillgen", {"run", "-recipe", "no-such-recipe"})) == fill::codes::kNoRecipe);
   CHECK(fill::cli_fill_words(fill::CliFillOptions{"chip.gds", std::nullopt, true, "x28", std::nullopt}) ==
-        std::vector<std::string>{"fillgen", "run", "-gds_layers", "x28", "-keep"});
+        std::vector<std::string>{"fillgen", "run", "chip.gds", "-gds_layers", "x28", "-keep"});
   CHECK(fill::cli_density_words(fill::CliDensityOptions{"chip.gds", "ihp-density", std::nullopt}) ==
         std::vector<std::string>{"density", "check", "chip.gds", "-rules", "ihp-density"});
 }

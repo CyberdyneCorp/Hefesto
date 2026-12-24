@@ -128,17 +128,16 @@ TEST_CASE("the full command set registers fillgen and density and keeps Magic's 
   CHECK(registry.find("density") != nullptr);
 }
 
-TEST_CASE("fillgen run and clear still answer CORE-NOTIMPL-011",
+TEST_CASE("fillgen run and clear no longer answer CORE-NOTIMPL-011",
           "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
-  // Round 2: status, recipe, nofill and every density subcommand are
-  // implemented (tests in cmd/commands_test.cpp); run and clear wait for the
-  // fill flows (tasks.md 5, 7.1).
+  // Round 3: run and clear are implemented with the fill flows (tasks.md 5,
+  // 7.1); without an editor session they report that, not CORE-NOTIMPL-011.
   cmd::CommandRegistry registry;
   REQUIRE(fill::register_commands(registry));
   for (const char* sub : {"run", "clear"}) {
     const auto result = run(registry, "fillgen", {sub});
     REQUIRE_FALSE(result.ok());
-    CHECK(result.diagnostics.front().code == kNotImplemented);
+    CHECK(result.diagnostics.front().code != kNotImplemented);
   }
   const auto bad = run(registry, "fillgen", {"bogus"});
   REQUIRE_FALSE(bad.ok());
@@ -151,15 +150,22 @@ TEST_CASE("fillgen run and clear still answer CORE-NOTIMPL-011",
 TEST_CASE("the fill API answers CORE-NOTIMPL-011 where unimplemented, else its documented errors",
           "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   fill::Recipe recipe;
-  for (const auto kind : {fill::RecipeKind::magic_tiled_style, fill::RecipeKind::magic_paint_style,
-                          fill::RecipeKind::native}) {
+  // Round 3: the tiled and paint flows are implemented (a request without a
+  // session is TAPEOUT-FILLGEN-001); the native flow waits for NATIVE.
+  for (const auto kind : {fill::RecipeKind::magic_tiled_style, fill::RecipeKind::magic_paint_style}) {
     recipe.kind = kind;
     fill::FillRequest request;
     request.recipe = &recipe;
     const auto result = fill::generate(request);
     REQUIRE_FALSE(result.ok());
-    CHECK(result.error().code == kNotImplemented);
+    CHECK(result.error().code == fill::codes::kNoRecipe);
   }
+  recipe.kind = fill::RecipeKind::native;
+  fill::FillRequest native;
+  native.recipe = &recipe;
+  const auto result = fill::generate(native);
+  REQUIRE_FALSE(result.ok());
+  CHECK(result.error().code == kNotImplemented);
   const auto no_recipe = fill::generate(fill::FillRequest{});
   REQUIRE_FALSE(no_recipe.ok());
   CHECK(no_recipe.error().code == fill::codes::kNoRecipe);

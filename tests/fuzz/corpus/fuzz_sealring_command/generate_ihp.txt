@@ -1,0 +1,7 @@
+generate
+ihp-sg13g2
+1000
+-separation
+5
+-dir
+/o

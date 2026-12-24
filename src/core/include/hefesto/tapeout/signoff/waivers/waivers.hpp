@@ -63,6 +63,18 @@ struct WaiverEvaluation {
   std::vector<std::string> refused;  // waiver ids on unwaivable items
   std::vector<std::string> active;   // waiver ids that match
   std::vector<std::string> lapsed_items;  // item ids with a lapsed waiver, in run order
+  /// Per item (run order), its waivers and their state (round 3, task
+  /// 12.2): what the reports list under each item, covered and lapsed alike.
+  struct ItemState {
+    std::string item;
+    std::vector<std::string> active;  // waiver ids that match
+    std::vector<std::string> lapsed;  // waiver ids that no longer match
+    friend bool operator==(const ItemState&, const ItemState&) = default;
+  };
+  std::vector<ItemState> items;
+
+  /// The waiver states of `item_id`, or nullptr when it has no waiver.
+  [[nodiscard]] const ItemState* item_state(std::string_view item_id) const noexcept;
 
   [[nodiscard]] bool covers(std::string_view item_id) const noexcept;
 };

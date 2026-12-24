@@ -5,8 +5,15 @@
 // HEFESTO_NOFILL on the parent cell holds the marked use ids, separated by
 // single spaces, sorted. Ids of uses that no longer exist are dropped when
 // the list is read; 65,536 entries and 1 MiB per value at most (Q-TAPEOUT-46,
-// TAPEOUT-FILLGEN-003). collect_obstructions() lands with the fill flows
-// (tasks.md 5, 7.3) and answers CORE-NOTIMPL-011 until then.
+// TAPEOUT-FILLGEN-003).
+// collect_obstructions() (round 3, tasks.md 7.3) gathers what obstructs
+// every fill layer: the bounding box of each "no fill over" use, the band of
+// the seal ring that tapeout-seal-ring recognises (find_seal_ring, read
+// only: the ring's outer rectangle less its inner one, as four rectangles;
+// the chip inside the ring is filled) and the caller's reserved regions.
+// The recipes' blockage layers are evaluated by each flow itself: the
+// wafflefill and metfill styles read them (fillblock, obsm*, obs*), and the
+// native flow reads its recipe's blockage layers (tasks.md 8).
 //
 // Owner: FILLCELL.
 
@@ -20,8 +27,9 @@
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/db/property.hpp"
+#include "hefesto/editor/editor_state.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
-#include "hefesto/tapeout/fill/not_implemented.hpp"
+#include "hefesto/tapeout/sealring/place/place.hpp"
 
 namespace hefesto::tapeout::fill {
 
@@ -51,8 +59,41 @@ std::string joined(const std::set<std::string>& ids) {
 
 }  // namespace
 
-diag::Outcome<Obstructions> collect_obstructions(const FillRequest& /*request*/) {
-  return not_implemented("fill obstructions");
+std::vector<db::Rect> ring_band(const db::Rect& outer, const db::Rect& inner) {
+  std::vector<db::Rect> band;
+  const auto add = [&](const db::Rect& r) {
+    if (r.x0 < r.x1 && r.y0 < r.y1) {
+      band.push_back(r);
+    }
+  };
+  add({outer.x0, outer.y0, outer.x1, inner.y0});  // bottom
+  add({outer.x0, inner.y1, outer.x1, outer.y1});  // top
+  add({outer.x0, inner.y0, inner.x0, inner.y1});  // left
+  add({inner.x1, inner.y0, outer.x1, inner.y1});  // right
+  return band;
+}
+
+diag::Outcome<Obstructions> collect_obstructions(const FillRequest& request) {
+  Obstructions out;
+  if (request.session == nullptr || request.top == nullptr) {
+    out.all_layers = request.reserved;
+    return out;
+  }
+  const db::CellDef& top = *request.top;
+  for (const std::string& id : nofill_uses(top)) {
+    if (const db::CellUse* use = db::find_use(top, id); use != nullptr) {
+      out.all_layers.push_back(use->bbox);
+    }
+  }
+  if (request.session->technology != nullptr) {
+    if (std::optional<sealring::place::SealRingInfo> ring = sealring::place::find_seal_ring(*request.session, top)) {
+      for (const db::Rect& r : ring_band(ring->outer, ring->inner)) {
+        out.all_layers.push_back(r);
+      }
+    }
+  }
+  out.all_layers.insert(out.all_layers.end(), request.reserved.begin(), request.reserved.end());
+  return out;
 }
 
 std::vector<std::string> nofill_uses(const db::CellDef& parent) {

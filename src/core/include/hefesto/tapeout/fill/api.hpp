@@ -11,8 +11,10 @@
 // Definitions: generate() dispatches in fill/api.cpp (SCAFFOLD); apply() and
 // status() are FILLCELL's (fill/cell/), check() is RULES' (fill/density/
 // check.cpp), and write_reports() is REPORT's (fill/report/).
-// Round 2 added fields to RuleResult and DensityReport (additive; the four
-// function signatures are unchanged).
+// Round 2 added fields to RuleResult and DensityReport, round 3 to
+// FillRequest (host, layout), FillCellPlan (painted shapes' types, the tile
+// abstracts of sky130) and FillResult (notes, output); all additive, the
+// four function signatures are unchanged.
 //
 // Owner: SCAFFOLD (declarations).
 
@@ -36,12 +38,17 @@ namespace hefesto::db {
 class CellDef;
 }
 
+namespace hefesto::cmd {
+class CommandRegistry;
+}
+
 namespace hefesto::editor {
 struct EditorState;
 }
 
 namespace hefesto::platform {
 class FileSystem;
+struct PlatformServices;
 }
 
 namespace hefesto::tapeout::fill {
@@ -60,7 +67,20 @@ struct RunControls {
 struct FillShape {
   std::string layer;   // the recipe's fill layer name
   db::Rect rect;
+  std::string type;    // the layout type apply() paints (magic-paint-style: the recipe's paint_type)
   friend bool operator==(const FillShape&, const FillShape&) = default;
+};
+
+/// One sky130 tile as apply() instances it: a read-only abstract whose
+/// geometry is the tile's structure in the written `.gds.gz`
+/// (FillCellPlan::gds_file), as the reference's final session holds it.
+struct PlannedTile {
+  std::string name;              // <top>_fill_pattern_<x>_<y>
+  db::Rect comment;              // the COMMENT box (after the clamp)
+  db::Rect fixed_bbox;           // FIXED_BBOX (unclipped)
+  std::uint64_t gds_start = 0;   // after the structure's STRNAME, in the uncompressed stream
+  std::uint64_t gds_end = 0;     // after its ENDSTR
+  friend bool operator==(const PlannedTile&, const PlannedTile&) = default;
 };
 
 /// What apply() writes: the fill cell and, for sky130, its tiles.
@@ -69,6 +89,8 @@ struct FillCellPlan {
   std::vector<FillShape> shapes;         // native and paint flows
   std::vector<std::string> tile_cells;   // sky130: <top>_fill_pattern_<x>_<y>, tile index order
   std::string recipe_id;
+  std::vector<PlannedTile> tiles;        // sky130: one per tile_cells entry, same order
+  std::string gds_file;                  // sky130: the written <top>_fill_pattern.gds.gz
 };
 
 /// A window that stays below its minimum after fill (TAPEOUT-FILLGEN-007).
@@ -85,18 +107,36 @@ struct FillStats {
   std::uint64_t shapes = 0;
 };
 
+/// What the sky130 flow needs to run the reference's steps in a private
+/// session of its own (design D6): the command registry and the platform
+/// services (files, PDK store, clock, ...). The paint and native flows do
+/// not use it.
+struct FillHost {
+  const cmd::CommandRegistry* registry = nullptr;
+  const platform::PlatformServices* services = nullptr;
+  bool magic_compat = true;
+};
+
 struct FillRequest {
   const editor::EditorState* session = nullptr;  // read only
   const db::CellDef* top = nullptr;
   const Recipe* recipe = nullptr;
   std::vector<db::Rect> reserved;                // shuttle-reserved regions (caller-provided)
   RunControls controls;
+  FillHost host;                                 // sky130 flow (round 3)
+  /// The layout file the sky130 flow reads, as generate_fill.py and
+  /// generate_fill_mag.py do (`fillgen run <layout>`, Q-TAPEOUT-310); empty:
+  /// the session's `top`, written to the flow's cache as `.mag` files and
+  /// read as generate_fill_mag.py reads them.
+  std::optional<std::filesystem::path> layout;
 };
 
 struct FillResult {
   FillCellPlan plan;
   std::vector<WindowShortfall> shortfalls;
   FillStats stats;
+  std::vector<diag::Diagnostic> notes;           // warnings of the run (-004, -005, -010), in order
+  std::optional<std::filesystem::path> output;   // sky130: the written <top>_fill_pattern.gds.gz
 };
 
 /// Generates fill for `request.recipe`, dispatching on its kind.

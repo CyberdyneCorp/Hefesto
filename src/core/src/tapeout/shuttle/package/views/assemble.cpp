@@ -171,8 +171,10 @@ diag::Outcome<PortSteps> plan_steps(const AssemblyRequest& request, const std::m
                                     const std::string& design_name, AssemblyResult& result) {
   const Requires& r = request.profile.requirements;
   PortSteps steps;
-  steps.seal = r.seal_ring && port_available(request.ports.seal_ring);
-  steps.fill = r.fill && port_available(request.ports.fill);
+  // A cell the layout already has passes the step even when the port could
+  // generate one: no second seal ring or fill cell (Q-TAPEOUT-332).
+  steps.seal = r.seal_ring && port_available(request.ports.seal_ring) && !any_match(r.seal_ring_cell, cells, design_name);
+  steps.fill = r.fill && port_available(request.ports.fill) && !any_match(r.fill_cell, cells, design_name);
   if (r.seal_ring && !steps.seal) {
     auto step = unavailable_step("seal ring", codes::kSealRingUnavailable, r.seal_ring_cell, request, cells,
                                  design_name, result.warnings);

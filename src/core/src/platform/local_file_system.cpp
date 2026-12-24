@@ -5,6 +5,10 @@
 #include <atomic>
 #include <cerrno>
 #include <cstdio>
+#include <cstring>
+#if !defined(_WIN32)
+#include <sys/stat.h>  // mkdir with a mode
+#endif
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -44,6 +48,17 @@ std::string process_tag() {
     return std::string{buffer};
   }();
   return tag;
+}
+
+constexpr int kPrivateDirectoryAttempts = 16;
+
+/// `<prefix><16 random hex digits>`: a private folder's name.
+std::string random_name(std::string_view prefix) {
+  std::random_device random;
+  const auto bits = (static_cast<unsigned long long>(random()) << 32U) ^ random();
+  char suffix[17];
+  std::snprintf(suffix, sizeof suffix, "%016llx", bits);
+  return std::string{prefix} + suffix;
 }
 
 Path temp_sibling(const Path& path) {
@@ -130,6 +145,17 @@ std::optional<diag::Diagnostic> open_regular(const Path& path, std::ifstream& in
   return std::nullopt;
 }
 
+// Copies [offset, offset + out.size()) of `text` into `out`.
+std::size_t copy_range(std::string_view text, std::uint64_t offset, std::span<std::byte> out) {
+  if (offset >= text.size()) {
+    return 0;
+  }
+  const std::size_t start = offset;  // LP64: no cast (GCC -Wuseless-cast)
+  const std::size_t count = std::min(out.size(), text.size() - start);
+  std::memcpy(out.data(), text.data() + start, count);
+  return count;
+}
+
 }  // namespace
 
 StreamRead FileSystem::read_stream(const Path& path) {
@@ -150,6 +176,14 @@ diag::Outcome<std::string> FileSystem::read_at_most(const Path& path, std::size_
   return text;
 }
 
+diag::Outcome<std::size_t> FileSystem::read_range(const Path& path, std::uint64_t offset, std::span<std::byte> out) {
+  auto text = read(path);
+  if (!text.ok()) {
+    return text.error();
+  }
+  return copy_range(text.value(), offset, out);
+}
+
 std::optional<fs::file_time_type> FileSystem::modified_time(const Path& /*path*/) {
   return std::nullopt;
 }
@@ -163,6 +197,36 @@ diag::Outcome<bool> FileSystem::create_directory_new(const Path& directory) {
     return made.error();
   }
   return true;
+}
+
+diag::Outcome<Path> FileSystem::create_private_directory(const Path& parent, std::string_view prefix) {
+  for (int attempt = 0; attempt < kPrivateDirectoryAttempts; ++attempt) {
+    Path candidate = parent / random_name(prefix);
+    auto made = create_directory_new(candidate);
+    if (!made.ok()) {
+      return made.error();
+    }
+    if (made.value()) {
+      return candidate;
+    }
+  }
+  return io_error(codes::kPlatformDirectory, "cannot create a new folder in", parent);
+}
+
+diag::Outcome<std::size_t> LocalFileSystem::read_range(const Path& path, std::uint64_t offset,
+                                                       std::span<std::byte> out) {
+  std::ifstream in;
+  if (auto error = open_regular(path, in)) {
+    return *error;
+  }
+  if (!in.seekg(static_cast<std::streamoff>(offset))) {
+    return std::size_t{0};  // past the end
+  }
+  in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
+  if (in.bad()) {
+    return io_error(codes::kPlatformRead, "cannot read", path);
+  }
+  return static_cast<std::size_t>(in.gcount());
 }
 
 diag::Outcome<std::string> LocalFileSystem::read_at_most(const Path& path, std::size_t max_bytes) {
@@ -313,6 +377,30 @@ diag::Outcome<bool> LocalFileSystem::create_directory_new(const Path& directory)
     return io_error(codes::kPlatformDirectory, "cannot create directory", directory, ec);
   }
   return made;
+}
+
+diag::Outcome<Path> LocalFileSystem::create_private_directory(const Path& parent, std::string_view prefix) {
+#if defined(_WIN32)
+  return FileSystem::create_private_directory(parent, prefix);
+#else
+  std::error_code ec;
+  fs::create_directories(parent, ec);
+  if (ec) {
+    return io_error(codes::kPlatformDirectory, "cannot create directory", parent, ec);
+  }
+  // As mkdtemp(3): one exclusive mkdir with mode 0700 per random name.
+  for (int attempt = 0; attempt < kPrivateDirectoryAttempts; ++attempt) {
+    Path candidate = parent / random_name(prefix);
+    if (::mkdir(candidate.c_str(), S_IRWXU) == 0) {
+      return candidate;
+    }
+    if (errno != EEXIST) {
+      return io_error(codes::kPlatformDirectory, "cannot create a private folder", candidate,
+                      std::error_code{errno, std::generic_category()});
+    }
+  }
+  return io_error(codes::kPlatformDirectory, "cannot create a new folder in", parent);
+#endif
 }
 
 diag::Status LocalFileSystem::rename(const Path& from, const Path& to) {

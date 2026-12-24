@@ -23,3 +23,7 @@ if(TARGET hefesto_platform_posix AND TARGET hefesto_platform_net)
     DISCOVERY_MODE PRE_TEST
     PROPERTIES LABELS network TIMEOUT 600)
 endif()
+
+# sha256_blocks_test.cpp compares the private block functions
+# (src/core/src/pdk/sha256_blocks.hpp).
+target_include_directories(hefesto_pdk_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/core/src")

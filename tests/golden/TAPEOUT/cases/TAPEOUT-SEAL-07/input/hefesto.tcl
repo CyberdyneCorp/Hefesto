@@ -3,5 +3,13 @@
 set ::recipes [sealring recipes]
 file mkdir sq rect
 sealring generate ihp-sg13g2 1917.8 -dir sq
+sealring generate ihp-sg13g2 917.8 2917.8 -dir rect
+load sq/sealring
+gds write sq/pcell
+load (UNNAMED)
+cellname delete sealring
+load rect/sealring
+gds write rect/pcell
+sealring generate ihp-sg13g2 1917.8 -magic -dir sq
 cd sq
 source ../input/post.tcl
