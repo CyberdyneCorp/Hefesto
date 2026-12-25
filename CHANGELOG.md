@@ -25,6 +25,12 @@ release notices.
 - **A degenerate read polygon gives up sooner.** A polygon whose diagonal edges split about once per unit stops after 2^22 + 16 n^2 edge visits (was 2^24 + 16 n^2) and is reported as `non-manhattan polygon.`, as before; real layouts stay far below the bound (security.md M5-S11).
 
 
+## Unreleased (M9 round 12, 2026-12-25)
+
+### Fixed
+
+- **Faster LVS on long flat chains.** The comparison's refinement re-checks only the vertices next to a class that changed and sums net keys only for classes that can still split, so a flat 25 000-inverter chain compares about 7.6 x faster (92 s to 11.5 s on an M3 Pro); results and reports are unchanged.
+
 ## Unreleased (M9 round 11, 2026-12-22)
 
 ### Added

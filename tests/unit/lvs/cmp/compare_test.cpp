@@ -9,8 +9,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "cmp_fixture.hpp"
 #include "hefesto/lvs/cmp/codes.hpp"
@@ -199,6 +203,60 @@ TEST_CASE("Colliding keys are split by the structural signature",
     const auto result = same.compare(options);
     CHECK(result.status == lvs::PairStatus::match);
     CHECK(result.matching.nets.size() == 7);
+  }
+}
+
+namespace {
+
+/// A chain of `stages` inverters from `a` to `y` (lvs-bench's `flat50k` in
+/// small). With `reversed`, the devices are listed backwards and the inner
+/// nets renamed; `swap` exchanges the outputs of two stages, which closes the
+/// stages between them into a ring that only refinement from the ends tells
+/// apart.
+std::string chain(int stages, bool reversed, std::pair<int, int> swap = {-1, -1}) {
+  const auto net = [&](int k) {
+    if (k == 0) {
+      return std::string{"a"};
+    }
+    return k == stages ? std::string{"y"} : (reversed ? "r" : "n") + std::to_string(k);
+  };
+  std::vector<std::string> lines;
+  for (int k = 0; k < stages; ++k) {
+    const int out = k == swap.first ? swap.second + 1 : (k == swap.second ? swap.first + 1 : k + 1);
+    lines.push_back("Mp" + std::to_string(k) + " " + net(out) + " " + net(k) + " vdd vdd pch W=2 L=0.15");
+    lines.push_back("Mn" + std::to_string(k) + " " + net(out) + " " + net(k) + " vss vss nch W=1 L=0.15");
+  }
+  if (reversed) {
+    std::reverse(lines.begin(), lines.end());
+  }
+  std::string text = ".subckt top a y vdd vss\n";
+  for (const auto& line : lines) {
+    text += line + "\n";
+  }
+  return text + ".ends\n";
+}
+
+}  // namespace
+
+TEST_CASE("A long chain refines one stage per round", "[cap:lvs-comparison-algorithm][req:Iterative refinement]") {
+  // M9 R12 (`flat50k`): a split only re-checks the signatures of the
+  // neighbours of the vertices that changed class. With every key forced to
+  // collide (key_mask 0) the signatures alone refine, so a stale vertex that
+  // were not checked would join a ring stage to a chain stage.
+  for (const bool compat : {true, false}) {
+    for (const std::uint64_t mask : {~std::uint64_t{0}, std::uint64_t{0}}) {
+      lvs::CompareOptions options;
+      options.netgen_compat = compat;
+      options.key_mask = mask;
+      Pair same{chain(40, false), chain(40, true)};
+      const auto result = same.compare(options);
+      CHECK(result.status == lvs::PairStatus::match);
+      CHECK(result.verify == 0);
+      CHECK(result.matching.nets.size() == 43);
+      CHECK(result.matching.devices.size() == 80);
+      Pair ring{chain(40, false), chain(40, true, {10, 25})};
+      CHECK(ring.compare(options).status == lvs::PairStatus::mismatch);
+    }
   }
 }
 
