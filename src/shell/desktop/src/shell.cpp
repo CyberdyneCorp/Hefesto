@@ -267,7 +267,11 @@ void run_startup(CoreSession& core, const app::StartupOptions& startup,
   // hefesto-files-and-pdks: environment and links through the session's
   // install host; the recent-projects list guards `pdk uninstall`.
   env.host = core.install_host();
-  env.recent_projects = platform::default_storage_dir() / "recent-projects.json";
+  const DesktopStorageFiles storage = desktop_storage_files();
+  env.recent_projects = platform::Path{storage.recent_projects};
+  // The user settings layer, as hefesto-cli loads it: registered flow
+  // installations and consents survive a restart (m10-digital-flow round 4).
+  env.user_preferences = platform::Path{storage.preferences};
   // M4: the window's Tcl console and manager procedures (SHELL-B).
   env.configure_interpreter = std::move(configure_interpreter);
   ReportSink sink(core.dispatcher());

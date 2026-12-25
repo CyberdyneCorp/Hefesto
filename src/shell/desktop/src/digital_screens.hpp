@@ -62,6 +62,8 @@ class DigitalScreens {
 
   /// A Digital menu window action (digital_menu.hpp); false for other scripts.
   bool choose(std::string_view script);
+  /// Flow Designs: selects a design by name (DigitalFlowScreens::select_design).
+  std::optional<std::string> select_flow_design(const std::string& name) { return flow_.select_design(name); }
   /// Once per frame: project open, the job host's poll, window closes.
   void sync();
   /// A job or a watched run is going (the main window keeps frames coming).

@@ -1126,3 +1126,24 @@ These rows record behaviour the four digital-flow specs left undecided. Each was
 - Recommendation: (3). It makes the switch back a restore (about 5 s for 1,000,000 uses, against about 27 s for the import on the same block on an M-series Mac, and about 0.1 s against 8 s for 100,000 uses), so the row keeps its target and statistic and passes by a wide margin; (1) weakens the gate and (2) would take hours under callgrind for a 10-minute read. The cost is memory: while the block is shown abstract the session keeps the full cell contents it held while full was shown (the switch to abstract no longer frees them); they are freed by the switch back, by an update or by closing the project.
 - Status: approved 2026-12-18 (user's standing rule: follow the recommendation; raised by the m10-digital-flow D18 rep-to-full gate fix)
 - Resolution: option (3); `src/core/src/digital/block/rep/held.cpp` (`hold_full`, `restore_full`), `BlockRecord::held_full`; spec scenario "Switching back to full restores the held cell" in `digital-flow-block-import`; tests in `tests/unit/digital/block/rep_test.cpp`. No measurement change: `bench/digital/gates.json` keeps `rep-to-full.seconds <= large-import.seconds`.
+
+### Q-DIGITAL-120: Selecting a flow design from a script
+- Kind: ambiguity
+- Finding: round 3 made each Digital window action a command of the same name (Q-DIGITAL-105), with no argument. The progress view opens only for a started run or when a design with a live run is selected in Flow Designs (re-attach at design open, Q-DIGITAL-23), so no script, and no desktop CI smoke run, could reach it (task 10.4 stayed open).
+- Options:
+  1. `hefesto::digital_flow_designs ?design?`: with a design name (a folder of the project that Flow Designs lists), the command selects it as a click on its row does; a live run of the design is re-attached and its progress view opens, and the result names the run. An unknown name fails with `CMD-USAGE-001`; the other window commands take no argument and fail with their usage when given one.
+  2. A separate command `hefesto::digital_select_design <name>`.
+  3. No scriptable selection: the progress view stays the user's manual check.
+- Recommendation: (1). It reuses the existing window command and the row-click path (the same re-attach code), adds no command name, and lets the Linux desktop legs render the progress view against the fake `librelane`; (2) duplicates the window command and (3) leaves task 10.4 without CI evidence.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (1); `select_argument` in `src/shell/desktop/src/digital_window.cpp`, `DigitalFlowScreens::select_design`; window smoke test "hefesto: the flow progress window opens for a running flow (x11|wayland)" in `tests/unit/digital/shell/CMakeLists.txt`.
+
+### Q-DIGITAL-121: User preferences in the desktop app
+- Kind: defect
+- Finding: the flow screens persist registered installations, consents and untested-version confirmations to the user preferences file (`<storage>/preferences.json`, capability `digital-flow-run` "Flow installation": stored in the user's application settings), and hefesto-cli loads that file into the user settings layer at startup, but the desktop app's startup did not: after a restart the desktop had no installation and asked for consent again.
+- Options:
+  1. The desktop startup loads the whole preferences file into the user settings layer, as hefesto-cli does (app-startup's built-in, user, project and session layers).
+  2. Load only the `flow-*` settings.
+- Recommendation: (1). One startup sequence for both front ends; the user layer is the documented place of per-user settings, and (2) would leave the other per-user settings (a chosen PDK root, the compat preferences) different between the CLI and the desktop.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (1); `desktop_storage_files()` (`src/shell/desktop/src/options.cpp`) and `env.user_preferences` in `src/shell/desktop/src/shell.cpp`; unit test "the desktop loads the preferences file the flow writes" (`tests/unit/shell/options_test.cpp`) and the progress window smoke test, which starts the desktop with an installation and a consent stored only in that file.
