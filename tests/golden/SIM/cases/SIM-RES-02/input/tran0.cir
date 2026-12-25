@@ -1,4 +1,4 @@
-* SIM-RES-02 deck tran0 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-RES-02 reference deck tran0: input/tran0.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 in 0 dc 1 ac 1

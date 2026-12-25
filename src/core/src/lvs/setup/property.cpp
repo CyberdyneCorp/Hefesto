@@ -175,6 +175,12 @@ cmd::CommandResult add(Runtime& runtime, const Resolved& cells, std::span<const 
         runtime.print("Device " + cell.name + " already has property named \"" + def.value().key + "\"");
         continue;
       }
+      // M9 R11 (row R11-LVS-6): netgen's class already holds a key
+      // its calls passed; netgen-compat ON says so, and the key still
+      // becomes a property of interest of the declared type.
+      if (runtime.context().netgen_compat && holds_call_key(cell, def.value().key)) {
+        runtime.print("Device " + cell.name + " already has property named \"" + def.value().key + "\"");
+      }
       cell.properties.push_back(def.value());
     }
   }
@@ -377,10 +383,18 @@ void delete_keys(Runtime& runtime, Cell& cell, std::span<const std::string> keys
   for (const auto& key : keys) {
     const auto removed =
         std::erase_if(cell.properties, [&key](const PropertyDef& def) { return names_equal(def.key, key, true); });
-    if (removed == 0) {
+    // M9 R11 (R11-LVS-6): with netgen-compat ON a key the class's calls
+    // passed is netgen's property, so its delete prints nothing.
+    const auto called = std::erase_if(cell.call_keys, [&key](const std::string& k) { return names_equal(k, key, true); });
+    if (removed == 0 && !(runtime.context().netgen_compat && called > 0)) {
       report_missing_property(runtime, cell, key);
     }
   }
+}
+
+bool holds_call_key(const Cell& cell, std::string_view key) {
+  return std::any_of(cell.call_keys.begin(), cell.call_keys.end(),
+                     [key](const std::string& k) { return names_equal(k, key, true); });
 }
 
 void report_missing_property(Runtime& runtime, const Cell& cell, std::string_view key) {

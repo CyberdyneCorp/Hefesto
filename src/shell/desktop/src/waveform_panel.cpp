@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 #include "screen_paint.hpp"
@@ -34,6 +35,12 @@ constexpr std::size_t kMaxTraceColors = 6;
 Rgba trace_color(const ThemeTokens& t, std::size_t index) {
   const std::array<Rgba, kMaxTraceColors> colors{t.accent, t.info, t.success, t.warning, t.danger, t.accent_soft};
   return colors[index % colors.size()];
+}
+
+// The y value as drawn: log10 on a log axis (nothing for y <= 0).
+double drawn_y(double y, bool log) {
+  if (!log) return y;
+  return y > 0.0 ? std::log10(y) : std::numeric_limits<double>::quiet_NaN();
 }
 
 // The y range of `values` (a flat trace gets a unit range around it).
@@ -112,6 +119,8 @@ void WaveformPanel::build_header() {
     plot_->invalidate();
   });
   add("Clear", "Remove the traces and the cross-probe highlights", [this] { if (actions_.clear) actions_.clear(); });
+  add("Run set", "Run-set table, corner states, Monte Carlo histogram, specifications and yield",
+      [this] { if (actions_.runset) actions_.runset(); });
   add("✕", "Close the waveforms", [this] { if (actions_.close) actions_.close(); });
   column_.add(header);
   notice_ = make_painted(ctx_, [this](ui::Painter& p, float, float h, const ThemeTokens& t) {
@@ -181,7 +190,15 @@ void WaveformPanel::paint_plot(ui::Painter& p, float w, float h, const ThemeToke
   plot_width_ = std::max(1.0F, w - 2.0F * kPlotPad);
   p.fill(kPlotPad, 0.0F, plot_width_, h - kAxisHeight, 4.0F, t.canvas);
   p.push_clip(kPlotPad, 0.0F, plot_width_, h - kAxisHeight);
-  for (std::size_t i = 0; i < viewer_.size(); ++i) paint_trace(p, i, w, h - kAxisHeight, t);
+  // M9 R11: one band per stacked panel, sharing the x axis.
+  const float band = (h - kAxisHeight) / static_cast<float>(viewer_.panels());
+  for (std::size_t k = 1; k < viewer_.panels(); ++k) {
+    p.line(kPlotPad, band * static_cast<float>(k), kPlotPad + plot_width_, band * static_cast<float>(k), 1.0F,
+           t.border);
+  }
+  for (std::size_t i = 0; i < viewer_.size(); ++i) {
+    paint_trace(p, i, band * static_cast<float>(viewer_.traces()[i].panel), band, t);
+  }
   paint_cursors(p, w, h - kAxisHeight, t);
   p.pop_clip();
   paint_axis(p, w, h, t);
@@ -191,15 +208,26 @@ void WaveformPanel::paint_plot(ui::Painter& p, float w, float h, const ThemeToke
   }
 }
 
-void WaveformPanel::paint_trace(ui::Painter& p, std::size_t index, float, float h, const ThemeTokens& t) const {
+void WaveformPanel::paint_trace(ui::Painter& p, std::size_t index, float y0, float h, const ThemeTokens& t) const {
   const WaveformTrace& trace = viewer_.traces()[index];
-  const std::vector<double> y = displayed(trace);
-  const auto [lo, hi] = y_range({y});
+  if (trace.missing) return;  // a placeholder: listed in the table only
+  const std::vector<double> shown = displayed(trace);
+  // On a log axis the samples <= 0 are left out (not drawn).
+  std::vector<double> xs;
+  std::vector<double> ys;
+  for (std::size_t i = 0; i < shown.size() && i < trace.x.size(); ++i) {
+    const double v = drawn_y(shown[i], viewer_.y_log());
+    if (!std::isnan(v)) {
+      xs.push_back(trace.x[i]);
+      ys.push_back(v);
+    }
+  }
+  const auto [lo, hi] = y_range({ys});
   const XRange& r = viewer_.range();
   const auto columns = static_cast<std::size_t>(plot_width_);
-  const TraceDrawing d = decimate(trace.x, y, r.lo, r.hi, columns);
+  const TraceDrawing d = decimate(xs, ys, r.lo, r.hi, columns);
   const auto px = [&](double x) { return kPlotPad + static_cast<float>((x - r.lo) / (r.hi - r.lo)) * plot_width_; };
-  const auto py = [&](double v) { return h - static_cast<float>((v - lo) / (hi - lo)) * h; };
+  const auto py = [&](double v) { return y0 + h - static_cast<float>((v - lo) / (hi - lo)) * h; };
   const bool selected = viewer_.selected() == index;
   const Rgba color = trace_color(t, index);
   const float thick = selected ? 2.5F : 1.5F;

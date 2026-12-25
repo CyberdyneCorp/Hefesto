@@ -213,12 +213,12 @@ TEST_CASE("A missing layout cell or schematic is an input error", "[cap:lvs-comm
   auto result = console.lvs({"-layout", "inv", "b.spice"});
   CHECK_FALSE(result.ok());
   CHECK(has_code(result, lvs::cmd_codes::kNetlist));
-  CHECK_FALSE(has_code(result, diag::codes::kM9NotImplemented));
+  CHECK_FALSE(has_code(result, "CORE-NOTIMPL-009"));
   CHECK(console.editor.lvs.headless_status == 2);
   result = console.lvs({"inv.sch", "b.spice"});
   CHECK_FALSE(result.ok());
   CHECK(has_code(result, lvs::cmd_codes::kNetlist));
-  CHECK_FALSE(has_code(result, diag::codes::kM9NotImplemented));
+  CHECK_FALSE(has_code(result, "CORE-NOTIMPL-009"));
 }
 
 TEST_CASE("A log name with nolog writes no log", "[cap:lvs-command][req:lvs command syntax]") {

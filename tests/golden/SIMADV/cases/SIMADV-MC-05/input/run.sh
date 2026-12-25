@@ -40,7 +40,7 @@ ngs() {
   echo "$label,$rc" >> out/exit.csv
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
-ngs mismatch mismatch 2120735756 'set ngbehavior=hsa'
-ngs process process 2120735756 'set ngbehavior=hsa'
-ngs both both 2120735756 'set ngbehavior=hsa'
+ngs mismatch mismatch 875784623 'set ngbehavior=hsa'
+ngs process process 875784623 'set ngbehavior=hsa'
+ngs both both 875784623 'set ngbehavior=hsa'
 exit 0

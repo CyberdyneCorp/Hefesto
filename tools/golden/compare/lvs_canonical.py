@@ -36,7 +36,9 @@ contents are compared as sets (multisets, so a duplicated line still counts):
    ``stdout.txt`` of the NG-* cases, whose ``Contents of circuit N:`` class lists netgen writes in its hash
    order, Q-LVS-2): a maximal run of lines that start with ``  Class: `` is sorted, and so is a maximal run
    of ``No property <p> found for device <d>`` lines (the setup's property messages, printed per cell in
-   netgen's hash order and by Hefesto in the cells' read order, ``lvs-setup-file``). Neither line occurs in
+   netgen's hash order and by Hefesto in the cells' read order, ``lvs-setup-file``). M9 R11: so is a
+   maximal run of ``Cell: <name> (instanced <k> times)`` lines (the ``cells`` query, compared as a set by
+   ``lvs-setup-file`` "Query and output commands available to setup files"). None of these lines occurs in
    ``comp.out``.
 
 The column position L of a section is taken from its header row (the ``|`` after ``Circuit 1: ...``), so
@@ -67,7 +69,8 @@ _PROPERTY_BLOCK = re.compile(r"^\S.* vs\. \S.*:$")
 _PROPERTY_END = ("Netlists ", "Circuits ", "Cell ", "Subcircuit ", "Final result", "Result", "NET mismatches",
                  "DEVICE mismatches")
 _MESSAGE = re.compile(r"^(Flatten|Merg|Remov)")
-_CONSOLE_RUN = (re.compile(r"^  Class: "), re.compile(r"^No property \S+ found for device "))
+_CONSOLE_RUN = (re.compile(r"^  Class: "), re.compile(r"^No property \S+ found for device "),
+                re.compile(r"^Cell: \S.* \(instanced \d+ times\)$"))
 _ABSENT = {"(no matching net)", "(no matching instance)", "(no matching element)", ""}
 
 

@@ -27,5 +27,7 @@ inline constexpr std::string_view kRunSet = "SIM-CMD-012";
 inline constexpr std::string_view kValue = "SIM-CMD-013";
 inline constexpr std::string_view kStore = "SIM-CMD-014";
 inline constexpr std::string_view kStoreWarning = "SIM-CMD-015";
+/// M9 R11 (R11-DEC-2): `sim opt` until M11 lands simulation-optimization-hooks.
+inline constexpr std::string_view kOptBeforeM11 = "SIM-CMD-016";
 
 }  // namespace hefesto::sim::cmd_codes

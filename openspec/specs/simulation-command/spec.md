@@ -82,6 +82,11 @@ Compatibility: native
 - **WHEN** `sim help` is executed
 - **THEN** the list SHALL include `corners`, `sweep`, `doe`, `runset`, `mc`, `meas`, `spec`, `stats` and `opt`, in table order
 
+#### Scenario: Optimisation options before M11
+- **GIVEN** a build before M11, which lands capability `simulation-optimization-hooks` (decision R11-DEC-2 of 2026-12-22)
+- **WHEN** `sim opt eval nominal wn=1` or any other `sim opt` call is executed, with magic-compat ON or OFF
+- **THEN** it SHALL fail with `SIM-CMD-016` `sim opt: not available before M11 (simulation-optimization-hooks)` and change nothing
+
 ### Requirement: Numeric argument syntax
 Numeric arguments SHALL accept:
 - a decimal or exponent float, for example `1e-9`

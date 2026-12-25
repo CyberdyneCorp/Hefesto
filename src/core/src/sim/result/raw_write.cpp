@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <ctime>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <system_error>
@@ -69,14 +70,15 @@ std::string header(const PlotView& plot, const RawWriteOptions& options, bool co
   if (!options.command.empty()) {
     out += "Command: " + options.command + "\n";
   }
-  out += "Plotname: " + std::string{plot.name} + "\n";
+  out += "Plotname: " + (options.ngspice_plot_names ? ngspice_plot_name(plot.name) : std::string{plot.name}) + "\n";
   out += std::string{"Flags: "} + (complex ? "complex" : "real") + "\n";
   out += "No. Variables: " + std::to_string(plot.vectors.size()) + "\n";
   out += "No. Points: " + std::to_string(points) + "\n";
   out += "Variables:\n";
   for (std::size_t i = 0; i < plot.vectors.size(); ++i) {
     const Vector& v = plot.vectors[i];
-    out += "\t" + std::to_string(i) + "\t" + display_name(v) + "\t" + (v.type.empty() ? "notype" : v.type) + "\n";
+    out += "\t" + std::to_string(i) + "\t" + display_name(v) + "\t" + (v.type.empty() ? "notype" : v.type);
+    out += i == 0 && options.scale_grid != 0 ? " grid=" + std::to_string(options.scale_grid) + "\n" : "\n";
   }
   return out;
 }
@@ -340,6 +342,127 @@ bool stream_plot(const PlotView& plot, const RawWriteOptions& options, const pla
 }
 
 }  // namespace
+
+std::string raw_title(std::string_view title_line, bool ngspice_form) {
+  if (!ngspice_form) {
+    const std::size_t at = title_line.find_first_not_of("* \t");
+    return at == std::string_view::npos ? std::string{} : std::string{title_line.substr(at)};
+  }
+  std::string out;
+  out.reserve(title_line.size());
+  bool quoted = false;
+  for (const char c : title_line) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (c == '"') {
+      quoted = !quoted;
+      out.push_back(' ');
+    } else if (byte < 0x20 || byte >= 0x7f) {
+      out.push_back(c == '\t' ? c : '_');
+    } else {
+      out.push_back(quoted || c < 'A' || c > 'Z' ? c : static_cast<char>(c - 'A' + 'a'));
+    }
+  }
+  return out;
+}
+
+namespace {
+
+struct PlotType {
+  std::string_view type;     // the abbreviation (`tran`)
+  std::string_view written;  // what ngspice writes for its first plot of that type
+};
+
+// The plot names of ngspice's analyses (spicelib/parser/inp2dot.c and, for
+// the two noise plots, spicelib/analysis/noisean.c).
+constexpr std::array<PlotType, 10> kPlotTypes{{{"op", "Operating Point"},
+                                               {"tran", "Transient Analysis"},
+                                               {"ac", "AC Analysis"},
+                                               {"dc", "DC transfer characteristic"},
+                                               {"tf", "Transfer Function"},
+                                               {"pz", "Pole-Zero Analysis"},
+                                               {"disto", "Distortion Analysis"},
+                                               {"sp", "SP Analysis"},
+                                               {"pss", "Periodic Steady State Analysis"},
+                                               {"noise", "Noise Spectral Density Curves"}}};
+
+}  // namespace
+
+std::string ngspice_plot_name(std::string_view name) {
+  const std::size_t digits = name.find_last_not_of("0123456789");
+  if (digits == std::string_view::npos || digits + 1 == name.size()) {
+    return std::string{name};
+  }
+  const std::string_view type = name.substr(0, digits + 1);
+  const std::string_view number = name.substr(digits + 1);
+  // A `.noise` analysis makes two plots, so noise1, noise3, ... are spectral
+  // density curves and noise2, noise4, ... integrated noise (review fix: a
+  // second analysis's noise3 and noise4 kept their names).
+  const bool even = ((number.back() - '0') % 2) == 0;
+  if (type == "noise" && even) {
+    return "Integrated Noise";
+  }
+  for (const PlotType& t : kPlotTypes) {
+    if (t.type == type) {
+      return std::string{t.written};
+    }
+  }
+  return std::string{name};
+}
+
+namespace {
+
+bool is_digit(char c) { return c >= '0' && c <= '9'; }
+
+// The number of the run of digits at `at` (saturating), `at` moved past it.
+std::uint64_t read_number(std::string_view s, std::size_t& at) {
+  constexpr std::uint64_t kCap = std::uint64_t{1} << 60U;
+  std::uint64_t n = 0;
+  for (; at < s.size() && is_digit(s[at]); ++at) {
+    n = n >= kCap ? kCap : n * 10 + static_cast<std::uint64_t>(s[at] - '0');
+  }
+  return n;
+}
+
+// The order of the characters at `i` and `j` (0 past the end) when they
+// decide it: an end, or two different characters not both digits.
+std::optional<int> character_order(std::string_view s, std::size_t i, std::string_view t, std::size_t j) {
+  const int a = i < s.size() ? static_cast<unsigned char>(s[i]) : 0;
+  const int b = j < t.size() ? static_cast<unsigned char>(t[j]) : 0;
+  if (a == 0 || b == 0 || (a != b && (!is_digit(s[i]) || !is_digit(t[j])))) {
+    return a - b;
+  }
+  return std::nullopt;
+}
+
+// ngspice's namecmp (frontend/vectors.c): < 0, 0 or > 0. ngspice returns 0
+// once `s` ends; here a name that ends first sorts first (a strict order).
+int name_compare(std::string_view s, std::string_view t) {
+  std::size_t i = 0;
+  std::size_t j = 0;
+  for (;;) {
+    while (i < s.size() && j < t.size() && s[i] == t[j] && !is_digit(s[i])) {
+      ++i;
+      ++j;
+    }
+    if (const auto order = character_order(s, i, t, j)) {
+      return *order;
+    }
+    const std::uint64_t x = read_number(s, i);
+    const std::uint64_t y = read_number(t, j);
+    if (x != y) {
+      return x < y ? -1 : 1;
+    }
+  }
+}
+
+}  // namespace
+
+void sort_ngspice_order(std::vector<Vector>& vectors) {
+  if (vectors.size() > 2) {
+    std::stable_sort(vectors.begin() + 1, vectors.end(),
+                     [](const Vector& a, const Vector& b) { return name_compare(a.name, b.name) < 0; });
+  }
+}
 
 std::string display_name(const Vector& vector) {
   constexpr std::string_view kBranch = "#branch";

@@ -169,4 +169,12 @@ struct NoFlattenHit {
 [[nodiscard]] std::vector<NoFlattenHit> noflatten_hits(const NetlistDb& db1, const NetlistDb& db2,
                                                        const RunOptions& options);
 
+/// M9 R11: netgen's description of cell `id` of `db`, each line ending in a
+/// line end: `Circuit: '<c>'`, `Circuit <c> contains <n> device
+/// instances.`, one `  Class:` line per class and `Circuit contains <k>
+/// nets[, and <p> disconnected pins].` (the text after `Contents of circuit
+/// N:  ` in the console's contents block, which the console's `describe`
+/// prints; NG-READ-03).
+[[nodiscard]] std::string describe_cell(const NetlistDb& db, CellId id, bool netgen_compat);
+
 }  // namespace hefesto::lvs

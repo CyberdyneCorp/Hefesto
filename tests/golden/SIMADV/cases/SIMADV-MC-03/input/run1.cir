@@ -1,4 +1,4 @@
-* SIMADV-MC-03 deck run1 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MC-03 reference deck run1: input/run1.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param p='agauss(0,1,1)'

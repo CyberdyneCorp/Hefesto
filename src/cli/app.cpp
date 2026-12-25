@@ -473,6 +473,30 @@ class Session {
         editor_.script.interp->has_command("reset")) {
       static_cast<void>(editor_.script.interp->evaluate("rename reset {}", cmd::Origin::internal));
     }
+    import_netgen_commands();
+  }
+
+  // --netgen (M9 R11): netgen's commands at the console's top level
+  // (lvs-command "netgen command namespace", D-34): each as
+  // `::netgen::<name>` and, except `format` and `global` (which Tcl's
+  // builtins keep qualified), unqualified in place of Magic's.
+  void import_netgen_commands() {
+    script::Interpreter* interp = editor_.script.interp.get();
+    if (interp == nullptr) {
+      return;
+    }
+    const auto qualified = lvs::qualified_only_commands();
+    for (const auto& name : lvs::console_command_names()) {
+      auto command = [this, name](const cmd::Invocation& invocation) {
+        lvs::ConsoleEnvironment environment{editor_.lvs, services_.files(), project_.compat.netgen_compat,
+                                            console_sink()};
+        return lvs::run_console_command(environment, name, invocation.args);
+      };
+      interp->define_command("::netgen::" + name, command);
+      if (std::find(qualified.begin(), qualified.end(), name) == qualified.end()) {
+        interp->define_command("::" + name, command);
+      }
+    }
   }
 
   // hefesto-files-and-pdks: the session's PdkStore resolves through the PDK

@@ -15,8 +15,8 @@
 # Add files to your subdirectory's sources.cmake; never edit this file.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/codes.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/not_implemented.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/codes.cpp)
+# sim::not_implemented (CORE-NOTIMPL-009) was removed in M9 round 11 (no caller left).
 
 foreach(_sim_sub IN ITEMS engine deck result probe cmd runset meas)
   include("${CMAKE_CURRENT_LIST_DIR}/${_sim_sub}/sources.cmake")

@@ -30,6 +30,7 @@ struct NameMap;  // netlist/name_map.hpp (MAPS)
 namespace hefesto::lvs {
 
 class RunHost;  // lvs/cmd/run_host.hpp (LVSFLOW, M9 R4)
+struct SetupState;  // lvs/setup/setup.hpp (LVSSETUP)
 
 struct Session {
   // LVSCMD: the last result per document (keyed by the layout cell or the
@@ -105,6 +106,23 @@ struct Session {
   /// session: NG-RED-03's second run reads c.spice as file 2, `Class top
   /// (2)`); a reused file keeps its number.
   FileNumber next_file = 0;
+  /// M9 R11: the global setup state of the console's top-level netgen
+  /// commands (`format` widths, `property parallel none`, the ignore list
+  /// of later reads, ...), created by the first such command.
+  std::shared_ptr<SetupState> console_setup;
+  /// M9 R11: the console's `log` command state (lvs-reports "Log and
+  /// console routing", `log` command): the declared file, whether it is
+  /// open and whether `put` echoes on the console.
+  struct ConsoleLog {
+    std::string file;
+    bool open = false;
+    bool echo = true;
+  };
+  ConsoleLog console_log;
+  /// M9 R11: with netgen-compat ON, the files (Session::loaded keys) of
+  /// circuit 1 and circuit 2 of the console's last `lvs`, which the later
+  /// top-level commands name as `-circuit1` and `-circuit2`.
+  std::vector<std::string> console_circuits;
 };
 
 }  // namespace hefesto::lvs

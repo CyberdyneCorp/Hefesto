@@ -94,6 +94,138 @@ diag::Diagnostic first_line(diag::Diagnostic d) {
   return d;
 }
 
+// The engine's two lines answering one of the `osdi <module>.osdi` commands
+// that job_load_options sends for the PDK descriptor's modules when the
+// engine was built without that module (the default engine build has none):
+// `Error: OSDI model '<m>' is not built into this app` and `Error: Library
+// <m>.osdi couldn't be loaded!`. A deck cannot send `osdi` itself (Q-SIM-9),
+// so these lines only answer that preload: they are logged and do not fail
+// the job; a deck that uses the module's model still fails on its unknown
+// model type (M9 R11 integration, row R11-SIM-8).
+bool is_missing_builtin_osdi(std::string_view line) noexcept {
+  return (line.starts_with("Error: OSDI model '") && line.ends_with("' is not built into this app")) ||
+         (line.starts_with("Error: Library ") && line.ends_with(".osdi couldn't be loaded!"));
+}
+
+// "Convergence failure": an error-stream line that fails the job. ngspice
+// starts most with `Error`, but a transient that stops on a too-small step
+// prints `doAnalyses: TRAN:  Timestep too small; ...` and then
+// `run simulation(s) aborted`, with no `Error` line (M9 R11, SIM-RES-03).
+bool is_failure_line(std::string_view line) noexcept {
+  return (line.starts_with("Error") && !is_missing_builtin_osdi(line)) ||
+         line.find("Timestep too small") != std::string_view::npos || line == "run simulation(s) aborted";
+}
+
+// A module name the engine may be given: letters, digits and `_` (a
+// descriptor from the PDK store could hold anything).
+bool is_module_name(std::string_view name) noexcept {
+  return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+  });
+}
+
+}  // namespace
+
+// M9 R11 (task 20.2; simulation-engine-embedding "OSDI compact models"; row
+// R11-SIM-8): the PDK initialisation commands, then, when the
+// descriptor names OSDI modules (sg13g2: the six its `.spiceinit` loads),
+// `set hefesto_osdi_static_only` and `osdi <module>.osdi` for each, which the
+// engine resolves to its built-in module by basename and never to a file. A
+// name other than letters, digits and `_` is left out (the deck then fails
+// on its unknown model).
+LoadOptions job_load_options(const ModelDescriptor& descriptor, std::uint32_t seed) {
+  LoadOptions out{engine_init_commands(descriptor), seed};
+  if (descriptor.osdi.empty()) {
+    return out;
+  }
+  out.init_commands.emplace_back("set hefesto_osdi_static_only");
+  for (const std::string& module : descriptor.osdi) {
+    if (is_module_name(module)) {
+      out.init_commands.push_back("osdi " + module + ".osdi");
+    }
+  }
+  return out;
+}
+
+namespace {
+
+// M9 R11 (VIEWS): the points a running job streams, appended on the
+// engine's thread and moved into JobRecord::live by poll(). `pending` has
+// one entry per vector streamed since the last reset, in first-streamed
+// order, holding the values not yet moved; `kept` counts every value kept
+// per vector since that reset (R10-SHELL-2's cap).
+class LiveBuffer {
+ public:
+  void add(std::string_view vector, double value) {
+    std::lock_guard lock{mutex_};
+    auto it = index_.find(vector);
+    if (it == index_.end()) {
+      it = index_.emplace(std::string{vector}, pending_.size()).first;
+      pending_.push_back(Vector{std::string{vector}, scale_type(vector, pending_.empty()), false, {}, {}});
+      kept_.push_back(0);
+    }
+    if (kept_[it->second] >= kMaxLivePoints) {
+      ++dropped_;
+      fresh_ = true;  // the count reaches LivePoints::dropped on the next drain
+      return;
+    }
+    ++kept_[it->second];
+    pending_[it->second].real.push_back(value);
+    fresh_ = true;
+  }
+
+  void reset() {
+    std::lock_guard lock{mutex_};
+    index_.clear();
+    pending_.clear();
+    kept_.clear();
+    reset_ = true;
+    fresh_ = true;
+  }
+
+  /// Moves what arrived since the last call into `live`; false when nothing did.
+  bool drain(LivePoints& live) {
+    std::lock_guard lock{mutex_};
+    if (!fresh_) {
+      return false;
+    }
+    if (reset_) {
+      live.vectors.clear();
+      ++live.resets;
+      reset_ = false;
+    }
+    for (std::size_t i = 0; i < pending_.size(); ++i) {
+      if (i == live.vectors.size()) {
+        live.vectors.push_back(Vector{pending_[i].name, pending_[i].type, false, {}, {}});
+      }
+      std::vector<double>& values = live.vectors[i].real;
+      values.insert(values.end(), pending_[i].real.begin(), pending_[i].real.end());
+      pending_[i].real.clear();
+    }
+    live.dropped += dropped_;
+    dropped_ = 0;
+    ++live.serial;
+    fresh_ = false;
+    return true;
+  }
+
+ private:
+  static std::string scale_type(std::string_view name, bool first) {
+    if (first && (name == "time" || name == "frequency")) {
+      return std::string{name};
+    }
+    return {};
+  }
+
+  std::mutex mutex_;
+  std::map<std::string, std::size_t, std::less<>> index_;
+  std::vector<Vector> pending_;
+  std::vector<std::size_t> kept_;
+  std::uint64_t dropped_ = 0;
+  bool reset_ = false;
+  bool fresh_ = false;
+};
+
 }  // namespace
 
 struct JobManager::Impl {
@@ -123,6 +255,8 @@ struct JobManager::Impl {
     /// M9 R3: values streamed through on_data by the job's run (the
     /// callback counts them on the engine's thread).
     std::shared_ptr<std::atomic<std::uint64_t>> streamed;
+    /// M9 R11 (VIEWS): the job's streamed points not yet in JobRecord::live.
+    std::shared_ptr<LiveBuffer> live;
     std::uint64_t over_budget = 0;       // the estimate that passed the budget; 0 = within it
     bool unused = false;                 // M9 R10: a pre-started engine that has run no job yet
     std::uint32_t jobs_run = 0;          // jobs the current engine has run (kJobsPerEngine)
@@ -245,6 +379,11 @@ struct JobManager::Impl {
       rec.started = now();
     } else if (state == JobState::completed || state == JobState::failed || state == JobState::cancelled) {
       rec.finished = now();
+      // M9 R11: the final vectors replace the streamed points.
+      if (!rec.live.vectors.empty()) {
+        rec.live.vectors = {};
+        ++rec.live.serial;
+      }
     }
   }
 
@@ -364,6 +503,7 @@ struct JobManager::Impl {
                                 std::function<void(std::span<const Vector>, std::size_t, double)> points = {}) {
     EventQueue* queue_ptr = &events;
     std::shared_ptr<std::atomic<std::uint64_t>> streamed = slots[s].streamed;
+    std::shared_ptr<LiveBuffer> live = slots[s].live;
     EngineCallbacks callbacks;
     callbacks.on_output = [queue_ptr, s, generation](std::string_view line) {
       queue_ptr->post(EngineEvent{s, generation, EngineEvent::Kind::output, std::string{line}, EngineState::idle});
@@ -379,8 +519,10 @@ struct JobManager::Impl {
       event.point = point;
       queue_ptr->post(std::move(event));
     };
-    callbacks.on_data = [queue_ptr, s, generation, streamed](std::string_view vector, double value) {
+    callbacks.on_vectors_reset = [live] { live->reset(); };
+    callbacks.on_data = [queue_ptr, s, generation, streamed, live](std::string_view vector, double value) {
       streamed->fetch_add(1, std::memory_order_relaxed);
+      live->add(vector, value);
       if (vector == "time") {  // the transient scale ("Progress reporting")
         EngineEvent event{s, generation, EngineEvent::Kind::scale, {}, EngineState::idle};
         event.point = value;
@@ -444,14 +586,16 @@ struct JobManager::Impl {
     slot.deferred.clear();
     slot.failed_while_loading = false;
     slot.streamed = std::make_shared<std::atomic<std::uint64_t>>(0);
+    slot.live = std::make_shared<LiveBuffer>();
     slot.over_budget = 0;
     slot.generation = ++generations;  // per job: late events of the last job are dropped
     rec.engine = slot.engine_number;
     set_state(rec, JobState::preparing);
     trackers[job] = ProgressTracker{analyses_of(decks[job].lines)};
     set_state(rec, JobState::loading);
-    // M9 R7: "PDK initialisation commands", `set ngbehavior=<v>` exactly once.
-    LoadOptions load_options{engine_init_commands(decks[job].descriptor), rec.options.seed};
+    // M9 R7: "PDK initialisation commands", `set ngbehavior=<v>` exactly once;
+    // M9 R11: then the descriptor's built-in OSDI modules (job_load_options).
+    LoadOptions load_options = job_load_options(decks[job].descriptor, rec.options.seed);
     std::vector<std::string> lines = std::move(decks[job].lines);
     decks[job] = PreparedDeck{};
     slot.loader = std::make_unique<Loader>();
@@ -604,7 +748,7 @@ struct JobManager::Impl {
 
   static void append_error_lines(JobRecord& rec, bool only_errors) {
     for (const std::string& line : rec.errors) {
-      if (!only_errors || line.starts_with("Error")) {
+      if (!only_errors || is_failure_line(line)) {
         rec.diagnostics.push_back(diag::make("SIM-ENGINE-032", line));
       }
     }
@@ -728,7 +872,7 @@ struct JobManager::Impl {
   void on_output(Slot& slot, std::string line, bool error) {
     JobRecord& rec = records[*slot.job];
     if (error) {
-      if (!rec.first_error && line.starts_with("Error")) {
+      if (!rec.first_error && is_failure_line(line)) {
         rec.first_error = line;
       }
       rec.errors.push_back(line);
@@ -821,6 +965,18 @@ struct JobManager::Impl {
       case EngineEvent::Kind::scale: on_progress(slot, event); break;
       default: on_output(slot, std::move(event.line), event.kind == EngineEvent::Kind::error); break;
     }
+  }
+
+  /// M9 R11 (VIEWS): moves each running job's streamed points into its
+  /// record, before the events that may end it. Returns the jobs updated.
+  std::size_t drain_live() {
+    std::size_t updated = 0;
+    for (Slot& slot : slots) {
+      if (slot.job && slot.live && slot.live->drain(records[*slot.job].live)) {
+        ++updated;
+      }
+    }
+    return updated;
   }
 
   std::size_t apply_events() {
@@ -952,7 +1108,8 @@ std::size_t JobManager::poll_for(std::chrono::milliseconds timeout) {
 std::size_t JobManager::poll() {
   std::size_t total = 0;
   for (std::size_t pass = 0; pass < kMaxPollPasses; ++pass) {
-    const std::size_t n = impl_->apply_events() + impl_->check_budgets() + impl_->start_jobs();
+    const std::size_t n =
+        impl_->drain_live() + impl_->apply_events() + impl_->check_budgets() + impl_->start_jobs();
     if (n == 0) {
       break;
     }

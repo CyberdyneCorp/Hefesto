@@ -41,9 +41,9 @@ ngs() {
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
 ng p0 p0
-ngs p1 p1 2120735756
-ngs p2 p2 1645304719
-ngs p3 p3 1959618190
+ngs p1 p1 875784623
+ngs p2 p2 2120735756
+ngs p3 p3 1645304719
 ng p4 p4
 ng p5 p5
 ng p6 p6

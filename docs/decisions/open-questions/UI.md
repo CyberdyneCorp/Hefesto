@@ -405,3 +405,13 @@ Behaviours no Q-row covered, raised by the waveforms workstream of M9 round 10 a
 ### R10-SHELL-2: streamed points per vector
 - Status: approved 2026-12-05 under the standing rule of 2026-11-25 for crafted-input limits (both modes, the recommended value; recorded at the round-10 integration).
 - Resolution: `shell::LiveTraces` keeps at most 4 000 000 streamed points per vector; further points are dropped and counted. Not wired until SIMENG keeps a running job's streamed points.
+
+## Round 11 rows (M9 Waveforms viewer commands, 2026-12-22)
+
+### R11-SHELL-1: crafted-input limits of `views.json`
+- Status: approved 2026-12-22 under the standing rule for crafted-input limits (both modes, the recommended value; recorded at the round-11 integration).
+- Resolution: a `views.json` is read up to 1 MiB; more than 64 panels or 1 024 traces, a malformed document or a field of the wrong type (also an axis scale that is not a string) is refused whole with `SIM-CMD-014`, and the viewer keeps its traces. `sim view panel add` beyond 64 panels and `trace add` of a 1 025th trace are refused with `SIM-CMD-001`, so a saved view always loads again (round-11 fix pass).
+
+### R11-SHELL-2: the viewer commands' panel, trace and cursor rules
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: behaviour no row covers, both modes; recorded at the round-11 integration). Options in `docs/decisions/m9-decision-table.md` "Rows of round 11 recorded at integration".
+- Resolution: (A): `sim view panel add <k>` inserts an empty panel at k (1 to panels + 1); `panel remove <k>` removes panel k and its traces, never the last panel (`SIM-CMD-001`); `trace add` returns the trace's legend and `-mode` applies to complex vectors only; `cursor a|b` returns `%.17g`, or an empty list when the cursor is not placed.

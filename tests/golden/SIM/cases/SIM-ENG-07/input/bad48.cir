@@ -1,4 +1,4 @@
-* SIM-ENG-07 deck bad48 (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-ENG-07 reference deck bad48: input/bad48.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 D1 a 0

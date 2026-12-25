@@ -1,8 +1,6 @@
-* SIMADV-CO-04 deck tb (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-CO-04 reference deck tb: input/tb.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_ss
-.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib" res_typ
 Vdd vdd 0 1.2
 Vin in 0 0
 Xr vdd out 0 rppd w=0.5e-6 l=2e-6

@@ -157,6 +157,14 @@ struct Cell {
   /// `cells` leaves them out of `instanced <k> times` (NG-READ-03: `res2`
   /// called before its .SUBCKT is `instanced 0 times`; R8-5).
   std::uint64_t calls_before_definition = 0;
+  /// Added in M9 R11: the keys of call or card parameters given to this
+  /// class after its definition that are not properties of interest (a
+  /// MOSFET card's `AS`, a defined subcircuit's undeclared `v`), first
+  /// spelling kept. netgen's class holds them as properties, so with
+  /// netgen-compat ON `property add` of such a key prints `Device <c>
+  /// already has property named "<k>"` and `property default`'s delete of
+  /// one prints no `No property` line (NG-PROP-06, NG-HIER-13, NG-SET-05).
+  std::vector<std::string> call_keys;
 
   /// The net named `net_name` under the cell's case sensitivity, or kNoNet.
   [[nodiscard]] NetId find_net(std::string_view net_name) const;

@@ -1,4 +1,4 @@
-* SIMADV-MC-08 deck n3_s2 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MC-08 reference deck n3_s2: input/n3_s2.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param p='agauss(0,1,1)'

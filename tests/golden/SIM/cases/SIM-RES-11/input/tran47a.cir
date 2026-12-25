@@ -1,4 +1,4 @@
-* SIM-RES-11 deck tran47a (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-RES-11 reference deck tran47a: input/tran47a.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 in 0 PULSE(0 1 0 1p 1p 1 2)

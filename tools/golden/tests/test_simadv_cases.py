@@ -68,16 +68,18 @@ class SimadvCasesTest(unittest.TestCase):
         block = simadv_cases.deferral_block(self.cases)
         self.assertEqual(sorted(re.findall(r'^\[(SIMADV-[A-Z]+-\d+)\]\ndeferred = "M14"', block, re.MULTILINE)),
                          ["SIMADV-MC-13", "SIMADV-SW-07"])
-        self.assertIn('deferred_outputs = { "ipados-values.csv" = "M14" }', block)
+        # M9 R11 integration: MC-04's captured values.csv still differs (LEFT), so its entry defers that output
+        # to M9 and its iPadOS leg to M14.
+        self.assertIn('[SIMADV-MC-04]\ndeferred = "M9"\ndeferred_outputs = { "ipados-values.csv" = "M14" }', block)
 
-    def test_replaying_cases_are_not_deferred(self):
+    def test_only_the_cases_left_are_deferred(self):
+        """M9 R11: a case is deferred only when it is an iPadOS case or leg, or LEFT names it."""
         block = simadv_cases.deferral_block(self.cases)
-        replaying = simadv_cases.REPLAYS + simadv_cases.ENGINE_REPLAYS
-        for case_id in replaying:
-            self.assertNotIn(f"[{case_id}]", block)
+        deferred = set(simadv_cases.M14_CASES) | set(simadv_cases.M14_LEGS) | set(simadv_cases.LEFT)
         for case in self.cases:
-            if case.id not in replaying:
-                self.assertIn(f"[{case.id}]", block)
+            self.assertEqual(f"[{case.id}]" in block, case.id in deferred, case.id)
+        for case_id in simadv_cases.REPLAYS + simadv_cases.ENGINE_REPLAYS:
+            self.assertNotIn(f"[{case_id}]", block)
 
     def test_engine_cases_require_the_engine(self):
         # replay.py skips requires_engine cases without --engine: the golden legs of ci.yml have no engine

@@ -32,7 +32,7 @@ if(_have_simd)
   list(APPEND _platform_sources worker_host_simd_test.cpp)
 endif()
 if(_have_simd AND HEFESTO_BUILD_NGSPICE)
-  list(APPEND _platform_sources worker_host_ngspice_test.cpp)
+  list(APPEND _platform_sources worker_host_ngspice_test.cpp worker_host_ngspice_native_test.cpp)
   if(HEFESTO_DEVELOPER_BUILD)
     list(APPEND _platform_sources worker_host_devhost_test.cpp)
   endif()
@@ -56,7 +56,13 @@ endif()
 if(_have_simd AND HEFESTO_BUILD_NGSPICE)
   add_dependencies(hefesto_platform_tests hefesto-ngspice-adapter)
   target_compile_definitions(hefesto_platform_tests PRIVATE
-    HEFESTO_NGSPICE_ADAPTER="$<TARGET_FILE:hefesto-ngspice-adapter>")
+    HEFESTO_NGSPICE_ADAPTER="$<TARGET_FILE:hefesto-ngspice-adapter>"
+    HEFESTO_NGSPICE_LIBRARY="$<TARGET_SONAME_FILE:ngspice-hefesto>"
+    HEFESTO_NGSPICE_MANIFEST="$<TARGET_PROPERTY:ngspice-hefesto,BINARY_DIR>/ngspice-manifest.json"
+    HEFESTO_NGSPICE_PIN="${PROJECT_SOURCE_DIR}/third_party/ngspice/pin.json")
+  # worker_host_ngspice_native_test.cpp (M9 R11): the manifest and pin are JSON.
+  add_dependencies(hefesto_platform_tests ngspice_hefesto_manifest)
+  target_link_libraries(hefesto_platform_tests PRIVATE nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
   if(HEFESTO_DEVELOPER_BUILD)
     target_link_libraries(hefesto_platform_tests PRIVATE hefesto_simd_devhost)
   endif()

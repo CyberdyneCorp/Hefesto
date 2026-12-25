@@ -1,4 +1,4 @@
-* SIMADV-MC-12 deck s1 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MC-12 reference deck s1: input/s1.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param rload='gauss(10k,0.05,3)'

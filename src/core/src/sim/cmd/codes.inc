@@ -26,3 +26,4 @@ HEFESTO_SIM_CODE("SIM-CMD-012", error, "No such run set, or a waited-for run set
 HEFESTO_SIM_CODE("SIM-CMD-013", error, "Bad keyword value of a sim option.")
 HEFESTO_SIM_CODE("SIM-CMD-014", error, "A file sim writes (deck or export) cannot be written.")
 HEFESTO_SIM_CODE("SIM-CMD-015", warning, "A finished job's results could not be stored.")
+HEFESTO_SIM_CODE("SIM-CMD-016", error, "sim opt is not available before M11 (simulation-optimization-hooks).")

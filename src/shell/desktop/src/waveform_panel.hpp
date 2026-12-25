@@ -6,9 +6,12 @@
 // simulation-ui-and-crossprobe; openspec/changes/m9-lvs-simulation design
 // D23, tasks.md 17.2, Waveforms half), cards over the canvas, top right:
 //
-//   Waveforms · <job>                      Probe  Mode  Fit  Clear  ✕
+//   Waveforms · <job>             Probe  Mode  Fit  Clear  Run set  ✕
 //   plot: traces (decimated per pixel column), x ticks with SI prefixes,
-//         cursor A (click) and B (secondary click), live traces dashed
+//         cursor A (click) and B (secondary click), live traces dashed;
+//         since M9 R11 one band per stacked panel (`sim view panel add`),
+//         the y axis linear or log (`sim view axis y log`) and placeholder
+//         traces (`missing: <vector> [<job>]`) listed in the table only
 //   readout: ΔX = …  1/ΔX = …
 //   trace table: Trace | A | B | ΔY; selecting a row cross-probes it
 //
@@ -42,6 +45,7 @@ struct WaveformPanelActions {
   std::function<void()> probe;                     // Probe: add the selected layout or schematic net
   std::function<void()> clear;                     // Clear: remove the traces and highlights
   std::function<void()> close;                     // ✕
+  std::function<void()> runset;                    // M9 R11: Run set (the run-set card)
 };
 
 class WaveformPanel {
@@ -59,7 +63,7 @@ class WaveformPanel {
   void build_table();
   void reset_rows();
   void paint_plot(ui::Painter& p, float w, float h, const ThemeTokens& t);
-  void paint_trace(ui::Painter& p, std::size_t index, float w, float h, const ThemeTokens& t) const;
+  void paint_trace(ui::Painter& p, std::size_t index, float y0, float h, const ThemeTokens& t) const;
   void paint_axis(ui::Painter& p, float w, float h, const ThemeTokens& t) const;
   void paint_cursors(ui::Painter& p, float w, float h, const ThemeTokens& t) const;
   void place_cursor(float x, bool b);

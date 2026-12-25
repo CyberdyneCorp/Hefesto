@@ -41,5 +41,7 @@ inline constexpr std::string_view kVerilogPlaceholder = "LVS-READ-026";
 inline constexpr std::string_view kVerilogSkipped = "LVS-READ-027";
 inline constexpr std::string_view kVerilogLimit = "LVS-READ-028";
 inline constexpr std::string_view kRecordSkipped = "LVS-READ-029";
+/// Added in M9 R11 (after LVS-READ-029).
+inline constexpr std::string_view kUndeclaredParameter = "LVS-READ-030";
 
 }  // namespace hefesto::lvs::read_codes

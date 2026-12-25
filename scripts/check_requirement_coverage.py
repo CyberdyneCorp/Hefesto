@@ -72,6 +72,10 @@ DEFERRED = {
     ("schematic-simulation-integration", "Schematic to layout cross-probing"): "M9",
     ("schematic-simulation-integration", "Schematic-driven LVS command"): "M9",
     ("schematic-simulation-integration", "Results interchange with xschem"): "M9",
+    # m9-lvs-simulation decision R11-DEC-1: the iPadOS embedding needs the iPadOS
+    # app target, which M14 (iPadOS port) builds; M9 ships the desktop worker host.
+    ("simulation-engine-embedding", "In-process execution on iPadOS"): "M14",
+    ("simulation-engine-embedding", "No runtime loading of executable code on iPadOS"): "M14",
 }
 
 REQUIREMENT_HEADING = re.compile(r"^### Requirement:\s*(.+?)\s*$")

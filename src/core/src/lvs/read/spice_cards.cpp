@@ -217,6 +217,24 @@ void add_placeholder_keys(Cell& placeholder, const PropertyRecord& parameters) {
   }
 }
 
+/// M9 R11: records the keys of `parameters` that `klass` does not hold as
+/// properties of interest (Cell::call_keys); returns them in order.
+std::vector<std::string> note_call_keys(Cell& klass, const PropertyRecord& parameters) {
+  std::vector<std::string> undeclared;
+  for (const auto& parameter : parameters) {
+    const auto same = [&parameter](std::string_view key) { return names_equal(key, parameter.key, true); };
+    if (std::any_of(klass.properties.begin(), klass.properties.end(),
+                    [&same](const PropertyDef& def) { return same(def.key); })) {
+      continue;
+    }
+    undeclared.push_back(parameter.key);
+    if (std::none_of(klass.call_keys.begin(), klass.call_keys.end(), same)) {
+      klass.call_keys.push_back(parameter.key);
+    }
+  }
+  return undeclared;
+}
+
 }  // namespace
 
 diag::Status SpiceReader::primitive(FileState& file, const Tokens& tokens) {
@@ -250,6 +268,7 @@ diag::Status SpiceReader::primitive(FileState& file, const Tokens& tokens) {
   for (const auto node : card->nodes) {
     instance.connections.push_back(cell(owner).net_named(node));
   }
+  static_cast<void>(note_call_keys(cell(*model_id), card->record));
   instance.properties.push_back(std::move(card->record));
   cell(owner).instances.push_back(std::move(instance));
   return diag::Done{};
@@ -332,6 +351,14 @@ diag::Status SpiceReader::add_call(FileState& file, const std::string& name, con
   }
   if (cell(*class_id).flags.placeholder) {
     add_placeholder_keys(cell(*class_id), parameters);
+  } else if (!is_primitive(cell(*class_id).device_class)) {
+    // M9 R11: a parameter the subcircuit's definition does not declare
+    // (NG-HIER-13, NG-READ-14; row R11-LVS-6), not counted.
+    for (const auto& key : note_call_keys(cell(*class_id), parameters)) {
+      note(file, codes::kUndeclaredParameter,
+           "Warning:  Property " + key + " passed to cell " + cell(*class_id).name +
+               " which does not define a default.");
+    }
   }
   const Cell& klass = cell(*class_id);
   const bool proxy_only = klass.ports.size() == 1 && klass.ports.front().proxy;

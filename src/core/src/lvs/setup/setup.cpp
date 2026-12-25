@@ -297,7 +297,10 @@ diag::Outcome<std::optional<std::string>> load(const Source& setup, SetupContext
       runtime.print_error("");
       return std::optional<std::string>{};
     }
-    return diag::make(setup_codes::kMissingFile, "Error:  Setup file " + setup.name + " does not exist.");
+    // netgen-compat ON: netgen prints the line between empty lines on
+    // stderr (NG-SET-02; row R11-LVS-3); OFF the line alone.
+    const std::string text = "Error:  Setup file " + setup.name + " does not exist.";
+    return diag::make(setup_codes::kMissingFile, context.netgen_compat ? "\n" + text + "\n" : text);
   }
   auto bytes = context.files->read_at_most(path, kMaxSetupFileBytes + 1);
   if (!bytes) {
@@ -315,6 +318,28 @@ void apply_default_setup(SetupContext& context, SetupState& state) {
   Runtime runtime(context, state);
   setup::apply_permute_groups(runtime, setup::PermuteGroups{true, true, true, false});
   setup::apply_property_default(runtime);
+}
+
+std::vector<std::string_view> setup_console_command_names() {
+  std::vector<std::string_view> names;
+  for (const auto& entry : kCommands) {
+    names.push_back(entry.name);
+  }
+  for (const std::string_view name : setup::diagnostic_command_names()) {
+    names.push_back(name);
+  }
+  return names;
+}
+
+cmd::CommandResult run_setup_console_command(SetupContext& context, SetupState& state, std::string_view name,
+                                       const std::vector<std::string>& words) {
+  Runtime runtime(context, state);
+  for (const auto& entry : kCommands) {
+    if (entry.name == name) {
+      return entry.handler(runtime, words);
+    }
+  }
+  return setup::diagnostic_command(runtime, name, words);
 }
 
 diag::Outcome<SetupState> evaluate_setup(const Source& setup, SetupContext& context) {

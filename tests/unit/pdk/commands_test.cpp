@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <string>
 
 #include "fakes.hpp"
 #include "hefesto/app/project_file.hpp"
@@ -17,7 +19,9 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/pdk/commands.hpp"
 #include "hefesto/pdk/diag_codes.hpp"
+#include "hefesto/platform/file_system.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/sim/deck/deck.hpp"
 #include "temp_dir.hpp"
 
 namespace cmd = hefesto::cmd;
@@ -269,6 +273,78 @@ TEST_CASE("uninstall is refused for a version pinned by a recent project unless 
   REQUIRE(s.run({"uninstall", "sky130", kHash, "-force"}).ok());
   CHECK_FALSE(fs::exists(s.root / "ciel/sky130/versions" / kHash));
   CHECK_FALSE(fs::exists(s.root / "sky130A"));
+}
+
+// M9 R11 (task 13.2 open item): `pdk import` checks the simulation
+// descriptor of each imported variant. Before, the store read no descriptor
+// at import and a pack whose descriptor ran `shell` was installed.
+TEST_CASE("Shell command in descriptor", "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  Session s;
+  REQUIRE(s.run({"install", "sky130A", kHash, "-lib", "sky130_fd_sc_hd", "-source", kBase, "-accept-license",
+                 "-accept-unverified"})
+              .ok());
+  const auto version = s.root / "ciel/sky130/versions" / kHash;
+  const auto descriptor = version / "sky130A" / std::string{hefesto::sim::kDescriptorFile};
+  fs::create_directories(descriptor.parent_path());
+  {
+    std::ofstream(descriptor) << R"({"initCommands": ["set ngbehavior=hsa", "shell rm -rf ~"]})";
+  }
+  fs::remove_all(s.root / "ciel/sky130/.hefesto-downloads");  // export rebuilds the assets from the install
+  const auto out = s.dir.path() / "packs";
+  const auto exported = s.run({"export", "sky130", kHash, "-to", out.string()});
+  REQUIRE(exported.ok());
+  REQUIRE(s.run({"uninstall", "sky130", kHash}).ok());
+  const auto imported = s.run({"import", exported.value.to_string(), "-accept-unverified", "-enable"});
+  REQUIRE_FALSE(imported.ok());
+  CHECK(imported.diagnostics.back().code == "SIM-DECK-026");
+  CHECK(imported.diagnostics.back().text == "PDK descriptor command not allowed: shell");
+  CHECK_FALSE(fs::exists(version));  // the refused version is not left installed
+  CHECK_FALSE(fs::exists(s.root / "sky130A"));
+}
+
+// Review fix: a refused re-import of a version that was installed before it
+// uninstalled that version.
+TEST_CASE("A refused re-import keeps the version installed before it",
+          "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  Session s;
+  REQUIRE(s.run({"install", "sky130A", kHash, "-lib", "sky130_fd_sc_hd", "-source", kBase, "-accept-license",
+                 "-accept-unverified"})
+              .ok());
+  const auto version = s.root / "ciel/sky130/versions" / kHash;
+  const auto descriptor = version / "sky130A" / std::string{hefesto::sim::kDescriptorFile};
+  fs::create_directories(descriptor.parent_path());
+  {
+    std::ofstream(descriptor) << R"({"initCommands": ["shell ls"]})";
+  }
+  fs::remove_all(s.root / "ciel/sky130/.hefesto-downloads");
+  const auto exported = s.run({"export", "sky130", kHash, "-to", (s.dir.path() / "packs").string()});
+  REQUIRE(exported.ok());
+  const auto imported = s.run({"import", exported.value.to_string(), "-accept-unverified"});
+  REQUIRE_FALSE(imported.ok());
+  CHECK(imported.diagnostics.back().code == "SIM-DECK-026");
+  CHECK(fs::exists(version / "sky130A"));  // installed before the import: kept
+}
+
+TEST_CASE("A PDK descriptor file is read when present and checked",
+          "[cap:simulation-netlist-preparation][req:PDK initialisation commands]") {
+  hefesto::test::TempDir dir;
+  hefesto::platform::LocalFileSystem files;
+  const auto variant = dir.path() / "sky130A";
+  CHECK(hefesto::sim::check_descriptor_file(files, variant).ok());  // no descriptor: nothing to check
+  const auto path = variant / std::string{hefesto::sim::kDescriptorFile};
+  fs::create_directories(path.parent_path());
+  const auto write = [&path](const std::string& text) { std::ofstream(path, std::ios::binary) << text; };
+  write(R"({"initCommands": ["set ngbehavior=hs", "unset x", "option scale=1"]})");
+  CHECK(hefesto::sim::check_descriptor_file(files, variant).ok());
+  write(R"({"initCommands": ["SHELL ls"]})");
+  CHECK(hefesto::sim::check_descriptor_file(files, variant).error().text == "PDK descriptor command not allowed: shell");
+  for (const std::string bad : {"[1]", "{\"initCommands\": 3}", "{\"initCommands\": [3]}", "not json"}) {
+    write(bad);
+    INFO(bad);
+    CHECK(hefesto::sim::check_descriptor_file(files, variant).error().code == "SIM-DECK-027");
+  }
+  write(std::string(hefesto::sim::kMaxDescriptorBytes + 1, ' '));
+  CHECK(hefesto::sim::check_descriptor_file(files, variant).error().text.ends_with("larger than 1048576 bytes"));
 }
 
 TEST_CASE("export and import through the command", "[cap:hefesto-pdk-manager][req:Headless and scripted operation]") {

@@ -24,6 +24,29 @@ release notices.
 - **Faster non-Manhattan reads.** Painting a triangle no longer allocates a work stack of its own, so CIF and GDS reads with many 45-degree shapes (and the mask rules that copy them) are faster; the result is unchanged.
 - **A degenerate read polygon gives up sooner.** A polygon whose diagonal edges split about once per unit stops after 2^22 + 16 n^2 edge visits (was 2^24 + 16 n^2) and is reported as `non-manhattan polygon.`, as before; real layouts stay far below the bound (security.md M5-S11).
 
+
+## Unreleased (M9 round 11, 2026-12-22)
+
+### Added
+
+- **netgen's top-level commands at the `hefesto-cli --netgen` console:** `readnet`, `readlib`, `cells`, `ports`, `property`, `permute`, `equate`, `ignore`, `model`, `global`, `convert`, `flatten`, `format`, `log`, `nodes`, `elements`, `instances`, `contents`, `describe`, `leaves`, `writenet`, `canonical` and `help` work on the session's netlists.
+- **Waveform viewer commands and views:** `sim view panel|trace|axis|fit` and `sim cursor a|b` drive the desktop viewer; the viewer's panels and traces are saved in `simulations/<testbench>/views.json`; a running job's points are drawn while it runs; the Run set card shows sweep, corner, Monte Carlo and yield results.
+- `pdk import` checks each variant's simulation descriptor (`libs.tech/hefesto/simulation.json`, new code `SIM-DECK-027`).
+- The IHP sg13g2 compact models (PSP103 and the others its decks use) are built into the Beta engine and loaded for each IHP job.
+
+### Changed
+
+- `sim export` writes ngspice's `Title:`, `Plotname:`, vector order and `grid=3`, so exported files equal ngspice's `write` output.
+- `sim opt` answers `SIM-CMD-016` (not available before M11); `CORE-NOTIMPL-009` is retired.
+- A simulation deck may not run `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` or `set unixcom`, or redirect output outside its job folder (`SIM-DECK-004`).
+
+### Fixed
+
+- A Monte Carlo process parameter that the deck also assigns itself now varies per sample (before, every sample ran the nominal value).
+- A transient that stops with ngspice's `Timestep too small` and `run simulation(s) aborted` lines now ends `failed`, not `completed`.
+- A SPICE netlist read that stops at binary input keeps what it read.
+- Cell-use index bins no longer overflow for cells about 2e9 units wide (found by `fuzz_def_reader`).
+
 ## Unreleased (M9 round 10: Beta exit, 2026-12-05)
 
 ### Added

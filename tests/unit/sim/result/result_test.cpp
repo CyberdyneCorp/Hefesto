@@ -86,6 +86,50 @@ TEST_CASE("ASCII raw of a two-point op-like plot", "[cap:simulation-analyses-and
         "\n");
 }
 
+// M9 R11 (rows R11-SIM-1, R11-SIM-2): the parts of a raw file that
+// ngspice's `write` fixes and Hefesto's `sim export` now copies.
+TEST_CASE("Raw title in both forms", "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  CHECK(sim::raw_title("* SIM-ENG-01 deck: input/DIV.cir", true) == "* sim-eng-01 deck: input/div.cir");
+  CHECK(sim::raw_title("* a \"Quoted Path\" B", true) == "* a  Quoted Path  b");
+  CHECK(sim::raw_title(std::string{"* x\x01y\xc3"}, true) == "* x_y_");
+  CHECK(sim::raw_title("* SIM-ENG-01 deck", false) == "SIM-ENG-01 deck");
+  CHECK(sim::raw_title("**", false).empty());
+}
+
+TEST_CASE("Plot names, vector order and scale grid as ngspice writes them",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  CHECK(sim::ngspice_plot_name("op1") == "Operating Point");
+  CHECK(sim::ngspice_plot_name("tran2") == "Transient Analysis");
+  CHECK(sim::ngspice_plot_name("ac1") == "AC Analysis");
+  CHECK(sim::ngspice_plot_name("dc1") == "DC transfer characteristic");
+  CHECK(sim::ngspice_plot_name("tf1") == "Transfer Function");
+  CHECK(sim::ngspice_plot_name("noise1") == "Noise Spectral Density Curves");
+  CHECK(sim::ngspice_plot_name("noise2") == "Integrated Noise");
+  // Review fix: a second noise analysis's plots kept their own names.
+  CHECK(sim::ngspice_plot_name("noise3") == "Noise Spectral Density Curves");
+  CHECK(sim::ngspice_plot_name("noise4") == "Integrated Noise");
+  CHECK(sim::ngspice_plot_name("noise10") == "Integrated Noise");
+  CHECK(sim::ngspice_plot_name("Transient Analysis") == "Transient Analysis");
+  CHECK(sim::ngspice_plot_name("tran") == "tran");
+  std::vector<sim::Vector> v{real("time", "time", {0}), real("v2#branch", "current", {0}), real("out", "voltage", {0}),
+                             real("n10", "voltage", {0}), real("n9", "voltage", {0}), real("b", "voltage", {0})};
+  sim::sort_ngspice_order(v);
+  std::vector<std::string> names;
+  for (const sim::Vector& x : v) {
+    names.push_back(x.name);
+  }
+  CHECK(names == std::vector<std::string>{"time", "b", "n9", "n10", "out", "v2#branch"});
+  sim::RawWriteOptions options;
+  options.binary = false;
+  options.date = "d";
+  options.ngspice_plot_names = true;
+  options.scale_grid = 3;
+  auto text = sim::render_raw({ac_plot()}, options);
+  REQUIRE(text.ok());
+  CHECK(text.value().find("Plotname: AC Analysis\n") != std::string::npos);
+  CHECK(text.value().find("\t0\tfrequency\tfrequency grid=3\n") != std::string::npos);
+}
+
 TEST_CASE("Binary raw data is little-endian and round-trips, complex plots too",
           "[cap:simulation-analyses-and-results][req:Raw file format]") {
   const auto text = sim::render_raw({dc_plot(), ac_plot()}, fixed(true));

@@ -255,6 +255,13 @@ target_sources(hefesto_shell_tests PRIVATE
   sim_simulate_test.cpp
   waveform_model_test.cpp
   waveform_probe_test.cpp)
+# M9 R11 viewer commands, views.json, live points and the run-set views
+# (openspec/changes/m9-lvs-simulation task 17.2, VIEWS).
+target_sources(hefesto_shell_tests PRIVATE
+  runset_view_test.cpp
+  waveform_commands_test.cpp
+  waveform_live_test.cpp
+  waveform_views_test.cpp)
 # M13 operations: the first-launch sheet and network gate, Settings > Privacy &
 # Updates, the New Project wizard and the menu items (openspec/changes/m13-operations
 # tasks 15.1-15.3, SHELL). The view models live in src/shell/desktop/src.

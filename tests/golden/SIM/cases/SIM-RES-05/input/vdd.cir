@@ -1,4 +1,4 @@
-* SIM-RES-05 deck vdd (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-RES-05 reference deck vdd: input/vdd.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 Vdd vdd 0 1.8
