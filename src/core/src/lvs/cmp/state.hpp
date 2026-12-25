@@ -78,6 +78,16 @@ struct Partition {
   std::vector<std::uint64_t> key;
   std::uint32_t boundary = 0;  // the first vertex of circuit 2
 
+  // Incremental signature check (M9 R12, `flat50k`). Invariant: the
+  // members of a class that are not `stale` have one signature. A vertex
+  // becomes stale when a neighbour changes class (`moved` of the other
+  // partition) and fresh when its class is split again.
+  std::vector<std::uint32_t> moved;  // changed class; not yet seen by the other partition
+  bool all_moved = true;             // every class index may have changed
+  std::vector<std::uint8_t> stale;   // per vertex
+  bool all_stale = true;
+  bool checked_with_exclusion = false;  // a neighbour class was left out at the last split
+
   /// (vertices of circuit 1, vertices of circuit 2) in class `c`.
   [[nodiscard]] std::pair<std::size_t, std::size_t> counts(std::size_t c) const;
   [[nodiscard]] bool legal(std::size_t c) const;
