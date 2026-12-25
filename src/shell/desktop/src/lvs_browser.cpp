@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <sstream>
 #include <utility>
 
 #include "hefesto/shell/lvs_probe.hpp"
@@ -85,6 +86,16 @@ LvsBrowserState lvs_browser_state(bool has_result, bool running, lvs::ChipState 
   if (running) return LvsBrowserState::running;
   if (!has_result) return LvsBrowserState::not_run;
   return chip == lvs::ChipState::stale ? LvsBrowserState::stale : LvsBrowserState::populated;
+}
+
+std::vector<std::string> lvs_log_lines(std::string_view comp_out, const std::vector<std::string>& evidence) {
+  std::vector<std::string> out;
+  std::istringstream in{std::string{comp_out}};
+  for (std::string line; std::getline(in, line);) out.push_back(line);
+  if (evidence.empty()) return out;
+  if (!out.empty()) out.emplace_back();
+  out.insert(out.end(), evidence.begin(), evidence.end());
+  return out;
 }
 
 std::optional<LvsBrowserNotice> lvs_browser_notice(LvsBrowserState state, std::string_view document) {

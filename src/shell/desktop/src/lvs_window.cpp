@@ -31,6 +31,8 @@
 #include <vector>
 
 #include "hefesto/schem/cmd/commands.hpp"
+#include "hefesto/shell/digital_export_core_service.hpp"
+#include "hefesto/shell/digital_export_model.hpp"
 #include "hefesto/shell/lvs_probe.hpp"
 #include "lvs_panel.hpp"
 #include "main_window.hpp"
@@ -111,12 +113,20 @@ void MainWindow::refresh_lvs_browser() {
     } else {
       lvs_panel_->browser().clear();
     }
+    lvs_panel_->set_evidence(result != nullptr ? lvs_signoff_evidence() : std::vector<std::string>{});
   }
   LvsPanelState state;
   state.document = shown;
   state.browser = lvs_browser_state(lvs_panel_->browser().has_result(), lvs_link_->busy(), lvs_link_->core_chip().state);
   state.probed = lvs_link_->probe_view().active;
   lvs_panel_->refresh(state, rows_changed);
+}
+
+std::vector<std::string> MainWindow::lvs_signoff_evidence() {
+  // The blocks placed in the edit cell: black-box LVS checks only their pins
+  // (digital-flow-mixed-signal "Sign-off evidence", Q-DIGITAL-84).
+  digital::CoreMacroExportService evidence{ctx_.editor(), ctx_.core.files(), {}};
+  return digital::lvs_evidence_lines(evidence, "");
 }
 
 void MainWindow::probe_lvs_row(std::size_t row) {
