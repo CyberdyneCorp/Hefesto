@@ -298,6 +298,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowMain.c (no split-tile handling), plow/TODO
 - Options: replicate whatever Magic does (requires golden capture) | refuse to plow areas with non-Manhattan geometry | treat diagonals by bounding tiles
 - Recommendation: capture golden cases first (LEG-PL-08); until then refuse with a clear message.
+- Plan recommendation (m12-plowing, 2026-12-25): verify with a conditional rule settled by LEG-PL-08. Until the capture, Hefesto refuses (the safe branch).
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: verify (conditional rule). If LEG-PL-08 shows Magic finishing with every triangle kept as a triangle of the same shape, moved as a unit, and identical in the three capture runs: replicate in both modes (the engine treats a split tile as Magic does, documented in "Plowing limitations" from the capture). Otherwise (a crash, a triangle lost, squared or reshaped, or runs that differ): fix in both modes (always-fixed class, data loss): a plow or straighten whose working area holds non-Manhattan paint fails with `PLOW-SPLIT-001` and changes nothing; LEG-PL-08 becomes a decided deviation. Until the capture is read, the refusal is implemented. Task 2.6 adds the `Verified` line.
 
 ### Q-LEGACY-51: Initial wiring type is not "none"
 - Kind: bug
@@ -781,6 +784,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowMain.c:1548, plow/PlowRules2.c:1089-1091, plow/PlowYank.c:462, database/DBcellname.c:2095, tiles/tile.h:171-172, utils/magic.h:81
 - Options: replicate (cells move only when move > 4 initially; paint never pushes unmoved cells) | fix (unset = "not moved": any positive move counts, paint pushes cells)
 - Recommendation: capture LEG-PL-20 first; if confirmed, fix (treat unset as 0) and record the deviation, since the behavior depends on host word size.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (judgement J1: Magic bugs that change plowed geometry are compat), confirmed by LEG-PL-20.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. With `magic-compat` ON Hefesto copies Magic on 64-bit hosts: an unset move compares as 4 when a cell edge is processed, and the find-cells and cell rules never queue a use whose move is unset. With it OFF an unset move means "not moved" (0): any positive move counts and paint pushes or drags unmoved cells. Branch point `plow::engine::unset_move` (design D6). If LEG-PL-20 does not show the truncation (a use moves by 4, or paint pushes an unmoved use), the spec is corrected to what Magic does and the row becomes replicate in both modes; task 2.6 adds the `Verified` line.
 
 ### Q-LEGACY-98: Box plow clamps edges to box width + 1
 - Kind: quirk
@@ -788,6 +794,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowMain.c:690-694, plow/PlowMain.c:751, plow/PlowQueue.c:170-180
 - Options: replicate | fix (clamp to box width)
 - Recommendation: replicate; it only matters when the layout already violates rules.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1). The intended clamp is the box width.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: the plow distance of a box plow is the box width plus 1, as Magic. OFF: it is the box width. Branch point `plow::engine::box_plow_distance`.
 
 ### Q-LEGACY-99: Boundary overshoot for edges left of the boundary
 - Kind: bug
@@ -795,6 +804,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowMain.c:1380-1385
 - Options: replicate | fix (`max(0, newx - boundary.xbot)` or "edges left of the boundary may not move")
 - Recommendation: capture a golden case (LEG-PL-19) before deciding; document the chosen semantics.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1). The tutorial (`doc/latexfiles/tut3.tex`: "subsequent plows will only affect the area inside this boundary") says material outside the boundary must not move, so the overshoot of an edge left of the boundary is its whole move.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: an edge left of the boundary records `max(newx, Bd.xbot) - x`, as Magic. OFF: it records `newx - x`. LEG-PL-19 confirms the ON value; task 2.6 adds the `Verified` line. Branch point `plow::engine::boundary_overshoot`.
 
 ### Q-LEGACY-100: Penumbra-only rules are applied in the umbra
 - Kind: quirk
@@ -802,6 +814,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowTech.c:536-547, plow/PlowRules3.c:218, plow/PlowMain.c:1700-1735
 - Options: replicate | fix (skip penumbra-only rules in the umbra)
 - Recommendation: replicate for geometric compatibility.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1). The flag's name and the inside-sliver rule's use of it state the intent.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: only the inside-sliver rule honours the penumbra-only flag, as Magic. OFF: the umbra width and umbra spacing rules (rules 2 and 3) also skip penumbra-only rules; the penumbra and sliver rules are unchanged. Branch point `plow::rules::umbra_rule_filter`.
 
 ### Q-LEGACY-101: touching_illegal spacing rule uses the wrong outline set
 - Kind: bug
@@ -809,6 +824,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowTech.c:380-395
 - Options: replicate | fix (use A for the forward rules)
 - Recommendation: replicate; compatibility of plowed geometry depends on it.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1).
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: the forward rules of `spacing A B d touching_illegal` get outline types `T(q) ∩ B`, as Magic. OFF: they get `T(q) ∩ A`. The `*plow techshow` dump (Q-LEGACY-59) shows the difference. Branch point `plow::tech::touching_illegal_outline`.
 
 ### Q-LEGACY-102: Inside-sliver rule searches original, not final, coordinates
 - Kind: quirk
@@ -816,6 +834,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowRules3.c:393-401
 - Options: replicate | fix (search using trail/lead coordinates)
 - Recommendation: replicate.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1). The search is named a final-area search in Magic's source.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: the search uses original tile coordinates, as Magic. OFF: it uses final coordinates (a tile qualifies when `[trail, lead] × [bottom, top]` overlaps `X × Y`, and the test is `trail(T') >= X.xbot`); the atomized area is unchanged. Branch point `plow::rules::inside_sliver_coords`.
 
 ### Q-LEGACY-103: Jog horizon extends to the horizon on a tile boundary
 - Kind: quirk
@@ -823,6 +844,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowMain.c:1205-1240
 - Options: replicate | fix (extend only to real jogs)
 - Recommendation: replicate.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1). The horizon exists to reach a real jog, so a walk stopped only by the horizon should not extend the edge.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: as Magic. OFF: an end of the edge is extended only when the walk stopped at a real jog of the LHS outline (a tile that does not continue the boundary); a walk stopped only by the horizon leaves that end unextended. Branch point `plow::engine::jog_horizon_end`.
 
 ### Q-LEGACY-104: Labels are not moved by straightening
 - Kind: quirk
@@ -830,6 +854,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowMain.c:332-436, plow/TODO
 - Options: replicate | fix (apply the plow label rule to straightened tiles)
 - Recommendation: fix (UI-visible defect with no data-format impact), recorded as a deviation.
+- Plan recommendation (m12-plowing, 2026-12-25): compat (J1), replacing the entry's "fix in both modes": label positions are saved in the `.mag`, so they are output values and ON keeps Magic's.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: compat. ON: straightening (the command and the pass after a plow) never moves labels, as Magic. OFF: labels on straightened tiles are moved by the plow's label rule ("Result write-back" step 3) and then re-attached by label adjustment. Branch point `plow::jogs::move_labels`.
 
 ### Q-LEGACY-105: Incremental loading may hide material from the plow
 - Kind: ambiguity
@@ -837,6 +864,9 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Evidence: plow/PlowYank.c:107-220, plow/PlowMain.c:1745-1790
 - Options: replicate the loading heuristics exactly | load the whole cell
 - Recommendation: load the whole cell, and use golden cases with distant material (LEG-PL-21) to detect any divergence.
+- Plan recommendation (m12-plowing, 2026-12-25): platform, with a conditional branch settled by the captures.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
+- Resolution: platform. Hefesto loads the whole edit cell (its bounding box grown by H) into the working planes, in both modes. If a capture (LEG-PL-21 or any other) shows Magic's lazy loading hiding material and so changing the result, the row becomes compat: ON emulates Magic's loading and growth rules (`plow::plane::magic_yank_policy`), OFF keeps the whole cell. Task 2.6 records what the captures show.
 
 ### Q-LEGACY-148: Route distances past int range in the maze engine
 - Kind: bug (crafted input)
@@ -882,3 +912,104 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Options: (a) move "Hierarchical node names" and "Node name preference order" to `simulation-ui-and-crossprobe` and remove `getnode` with the rest of `irsim-interface` | (b) keep `getnode` and move it too
 - Recommendation: (a): `getnode` is not implemented, so removing it breaks nothing; the naming that probes use is kept as specified.
 - Resolution: approved 2026-12-03 (user decision): (a). The two requirements move to `simulation-ui-and-crossprobe` (without the alias output and the `getnode` command wording); "Fast node names", "Abort names" and the `getnode` command are removed, and `getnode` fails with UI-SCOPE-001 (Q-LEGACY-151). The `sim::node_name` tests are retagged.
+
+Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m12-plowing` for plowing behaviour the spec leaves undecided or describes wrongly. Each was approved on 2026-12-25 with its recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); the input-limit row (Q-LEGACY-56) is also pre-approved with the recommended values. The decision table is `docs/decisions/m12-plowing-decision-table.md`.
+
+### Q-LEGACY-55: `plow selection` takes its direction in root coordinates
+- Kind: bug
+- Magic behavior: the box form of `plow` maps its direction from root to edit-cell orientation, but `plow selection DIR [AMOUNT]` and the box-to-point form pass the direction unmapped to the selection plow, which works in edit-cell coordinates. When the edit cell is rotated or mirrored in the root (editing a subcell in place), the selection is plowed in another direction than the one named, while the box is moved in the named root direction.
+- Evidence: plow/PlowCmd.c:139-147 (box plow: `GeoTransPos(&RootToEditTransform, dir)`), plow/PlowCmd.c:226-290 (selection: no transform), plow/PlowMain.c:448-470 (`plowSetTrans(direction)` on edit-cell geometry)
+- Options: (a) compat: ON copies Magic, OFF maps the direction to edit-cell orientation as the box plow does | (b) fix in both modes | (c) replicate
+- Recommendation: (a). The captured case LEG-PL-26 (a subcell rotated 90° and edited in place, `plow selection right 4`) confirms the ON behaviour.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: compat. ON: the selection plow's direction is used unmapped, as Magic. OFF: it is mapped from root to edit-cell orientation, as the box plow's is; the box still moves in the named root direction. Branch point `plow::cmd::selection_direction`. If LEG-PL-26 shows Magic mapping the direction, the row becomes replicate (no branch) and the `Verified` line says so.
+
+### Q-LEGACY-56: Plow input limits
+- Kind: bug (crafted input)
+- Magic behavior: `plow horizon N` stores any integer; the jog-horizon walk computes `ytop + N` and `ybot - N` in `int`, which overflows for N near 2^31 (undefined behaviour). `plow selection DIR AMOUNT` adds the amount and the halo to the loaded area in `int` with the same risk. Negative horizons are stored and act as 0.
+- Evidence: plow/PlowCmd.c:179-186, plow/PlowMain.c:1192-1196, plow/PlowMain.c:876-880
+- Options: (a) clamp the horizon to infinity (`2^30 - 4`) when larger, keep negative values (they act as 0, as Magic), and refuse a selection distance or box whose plowed area would leave the usable plane (`|coordinate| <= 2^30 - 4`) with `PLOW-LIMIT-001` and no change, in both modes | (b) saturate every sum in the engine | (c) replicate
+- Recommendation: (a). One check at the command boundary keeps the engine's arithmetic in range; (b) costs a check per edge.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; input limits are also pre-approved with the recommended values; planned by `openspec/changes/m12-plowing`)
+- Resolution: fix in both modes, option (a): a horizon above `2^30 - 4` is stored as infinity and printed as `Jog horizon set to infinity.`; a plow whose loaded or plowed area would leave the usable plane fails with `PLOW-LIMIT-001` (`plow: the plowed area would leave the usable coordinate range`) and changes nothing. Requirement "Plow input limits" (ADDED by the change).
+
+### Q-LEGACY-57: Plowing moves locked cell uses
+- Kind: bug
+- Magic behavior: a locked use "cannot be moved, copied, edited, rotated". Selection already skips locked uses, but the box plow's initial cell edges, the find-cells rule and the cell rule move any use, locked or not.
+- Evidence: database/database.h.in:496-499 (CU_LOCKED), select/selOps.c:245 and :1120 (selection skips locked uses), plow/ (no test of the flag)
+- Options: (a) compat: ON moves locked uses as Magic; OFF fails a plow that would move a locked use with `PLOW-LOCK-001` naming the use, and changes nothing | (b) compat with OFF treating a locked use's move as a boundary overshoot (the plow is reduced until no locked use moves) | (c) replicate
+- Recommendation: (a). The check is one test at write-back time and the outcome is plain; (b) would reuse the boundary loop but print a misleading "boundary" message or need a new one.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: compat, option (a). ON: locked uses move like others, as Magic (LEG-PL-27). OFF: if the result would move a locked use, the plow (or the selection plow) fails with `PLOW-LOCK-001` (`plow: the plow would move locked cell use <id>; nothing was changed`) and the layout is unchanged. Branch point `plow::engine::locked_use_check`. Requirement "Locked cell uses in plowing" (ADDED).
+
+### Q-LEGACY-58: Interrupting a plow or a straighten, and undo
+- Kind: platform
+- Magic behavior: an interrupt during a plow drains the edge queue without processing it and skips the write-back, so the layout is unchanged; the straightening pass after it is skipped. `straighten` (and the pass after a plow) never tests for an interrupt. A plow, with its straightening pass, is one undo event of the command.
+- Evidence: plow/PlowMain.c:567-568, :628, :769, :941; plow/PlowJogs.c (no interrupt test)
+- Options: (a) the session's interrupt flag is polled per popped edge and per straightening attempt; an interrupted plow or straighten changes nothing (the straightening pass of an interrupted plow does not run, and an interrupt during that pass keeps the plow and drops the pass), the command ends with `[Interrupted]`; a plow with its pass is one undo step; both modes | (b) as Magic: straighten not interruptible
+- Recommendation: (a). It only changes timing and what a user can stop, never a result that completes.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: platform, option (a), both modes. Requirement "Plow interruption and undo" (ADDED).
+
+### Q-LEGACY-59: The `*plow` wizard command
+- Kind: ambiguity
+- Magic behavior: `*plow` has 22 debugging subcommands (`techshow`, `shadow`, `outline`, `trail`, `split`, `random`, ...). `*plow techshow [file]` prints the derived width and spacing rule tables (`plowTechShow`), the only text dump of them. LEG-PL-10 needs that dump; Hefesto registers `*plow` as unavailable.
+- Evidence: plow/PlowTest.c:100-130, :246-261; plow/PlowTech.c:983-1045
+- Options: (a) implement `*plow techshow [file]` with Magic's exact text, keep every other subcommand unavailable (DB-CMD-008), both modes | (b) keep `*plow` unavailable and test the tables through unit tests only | (c) implement all subcommands
+- Recommendation: (a). The dump makes the rule derivation (the base of every plow result) comparable with Magic on scmos and the three PDKs at little cost; the other subcommands are tile-level debugging with no user value.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: option (a). "Plow diagnostics" is MODIFIED: `*plow techshow` is exact; LEG-PL-10 is re-authored to use it and LEG-PL-28..30 run it on sky130A, gf180mcuD and ihp-sg13g2. A file argument follows the file-write rules of other commands (iPadOS sandbox, plugin class `denied` for `*` commands).
+
+### Q-LEGACY-60: `Type ":plow help" for help.` after a wrong argument count
+- Kind: doc-mismatch
+- Magic behavior: every other `plow` error ends with `  Type "plow help" for help.`; the wrong-argument-count error alone prints `Type ":plow help" for help.` (a leftover of the old `:` command prefix). The spec omitted that line.
+- Evidence: plow/PlowCmd.c:168-173
+- Options: (a) compat: ON prints Magic's line, OFF prints `Type "plow help" for help.` | (b) replicate | (c) fix in both modes
+- Recommendation: (a), following the standing compat rule for text that scripts may match.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: compat, option (a). "plow command" is MODIFIED to list the line. Branch point `plow::cmd::help_hint`. LEG-PL-09 and LEG-PL-31 capture it.
+
+### Q-LEGACY-61: Rule reduction compares the rules' origin flags
+- Kind: quirk
+- Magic behavior: plow rules carry, besides the width and penumbra-only flags, three debugging flags naming their origin (`edge`, `edge4way`, the backward part of `edge4way`). The bin reduction deletes a rule only when the flags are equal, debugging flags included, so an `edge` rule and an equal `spacing` rule both stay. The spec said "equal flags" with only width and penumbra-only defined.
+- Evidence: plow/plowInt.h:197-202, plow/PlowTech.c:517, :533, :546, :609, :710-720, :1000-1015
+- Options: (a) replicate: the origin flags are part of a rule and of the equality test, in both modes | (b) compare only the width and penumbra-only flags
+- Recommendation: (a). Two rules that differ only in origin flags act identically, so the plowed geometry does not depend on the choice; (a) keeps the `*plow techshow` dump identical to Magic's.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: replicate in both modes. "Plowing rules derived from DRC" is MODIFIED to define the origin flags and their printing.
+
+### Q-LEGACY-62: Technologies whose `plowing` section lists nothing
+- Kind: ambiguity
+- Magic behavior: the pinned sky130A, gf180mcuD and ihp-sg13g2 technologies have an empty `plowing` section, so only contacts are fixed: plowing through a transistor stretches its gate, and no type drags or stays covered. Magic says nothing.
+- Evidence: plow/PlowTech.c:769-895; sky130A.tech, gf180mcuD.tech, ihp-sg13g2.tech `plowing` sections at the pins of `scripts/fetch_pdk.py`
+- Options: (a) use the technology as it is in both modes; with `magic-compat` OFF, the first plow or straighten of a session in such a technology prints one note, `plow: this technology's plowing section marks no type fixed, covered or drag; devices may be stretched` | (b) ship Hefesto overlays for the three PDKs that mark device types fixed, covered and drag | (c) as Magic, no note
+- Recommendation: (a). Plowing stays a function of the technology file, as in Magic, and OFF tells the user why a device stretched; (b) would make Hefesto results differ from Magic on PDKs and needs a per-PDK review of device types.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: option (a). The note (`PLOW-TECH-002`, a note, not an error) prints with `magic-compat` OFF only. Branch point `plow::cmd::empty_section_note`. `docs/guides/plowing.md` explains the limitation.
+
+### Q-LEGACY-63: Desktop entry points for plowing
+- Kind: ambiguity
+- Magic behavior: Magic's Tcl wrapper has no menu entry, button or default key binding for `plow` or `straighten`; users type the commands. The plow boundary is drawn as a dotted highlight.
+- Evidence: tcltk/wrapper.tcl (no plow entries), plow/PlowMain.c:189-330 (boundary highlight)
+- Options: (a) no new menu entries: the commands, macros the user binds, the boundary highlight and the MCP tool of Q-LEGACY-64 | (b) an Edit > Plow submenu (directions, selection, straighten, boundary, jogs) that runs the commands | (c) a Plow panel
+- Recommendation: (a). The wrapper menus mirror Magic's (`gui::wrapper_menus`), plowing is a lower-priority milestone, and (b) can be added later without changing the engine.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: option (a). The desktop draws the plow boundary highlight (`ui-feedback-and-highlights` registration order); no board or menu change.
+
+### Q-LEGACY-64: An MCP tool for plowing
+- Kind: ambiguity
+- Magic behavior: none (Hefesto feature). The M11 MCP server exposes curated tools (`paint`, `erase`, `route`, ...), not raw commands, so external agents cannot plow until a tool exists.
+- Evidence: `src/core/src/mcp/tools/catalogue/edit.cpp`, `run.cpp`; capability `agent-mcp-server`
+- Options: (a) one edit-class tool `plow` with `rect` (µm), `direction`, optional `layers`, optional `mode` (`box`, default, or `straighten`), running `box values <rect>; plow <direction> [<layers>]` or `straighten <direction>` and returning the changed area and any reduction message | (b) no tool in M12 | (c) also `plow selection` and the boundary
+- Recommendation: (a). It lets an agent open space or compact a region with one approved edit, the user's MCP goal; selection and boundary need state the agent cannot see well, so they stay out.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: option (a). `agent-mcp-server` gains the requirement "Plow tool" (ADDED by the change); golden MCP-TOOL-38 and -39 replay it.
+
+### Q-LEGACY-65: Plow performance targets
+- Kind: ambiguity
+- Magic behavior: none specified; roadmap M13 asks that batch runs be no slower than Magic.
+- Evidence: `docs/roadmap.md` M13 Performance; `hefesto-performance`
+- Options: (a) a `plow-bench` job in `perf.yml` on three workloads (LEG-PL-21's 40-wire chain plowed right, the tutorial cell tut3d compacted right, a 20-cell sky130_fd_sc_hd row compacted left), as the plot and maze-route gates do: on the Linux x86_64 runner each workload takes at most Magic 8.3.694's callgrind instruction count for the same commands, measured by subtraction (the script with the plow minus the same script without it); once Hefesto's count is recorded as the baseline, at most the baseline + 2 %; wall times reported for information | (b) no gate | (c) a wall-time gate against Magic on the runner
+- Recommendation: (a). It is the established gate of `hefesto-performance` ("Plot and maze-route throughput") and meets the roadmap's "no slower than Magic"; wall time on shared runners is too noisy to gate on.
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
+- Resolution: option (a). `hefesto-performance` gains "Plow throughput" (ADDED by the change).

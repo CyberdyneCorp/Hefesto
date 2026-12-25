@@ -460,7 +460,10 @@ Digital-flow exit table (design D20; "pending round 3 integration" rows are fill
 
 **Exit criteria**
 - The common exit criteria.
-- LEG-PL-01..25 pass, and UI-G-005's `plow` deferral is removed.
+- LEG-PL-01..36 pass (LEG-PL-26..36 added by the plan), and UI-G-005's `plow` deferral is removed.
+- The `plow-bench` gates of `hefesto-performance` "Plow throughput" are met, and the MCP `plow` tool replays MCP-TOOL-38 and -39.
+
+**Status (plan, 2026-12-25): planned.** OpenSpec change `openspec/changes/m12-plowing` plans the plowing workstream in four rounds (design D1): R1 the LEG-PL captures from Magic 8.3.694, the `plow` core area, the `plowing` section and the plow rule tables (`*plow techshow`), and the working planes and edge queue; R2 the search primitives, the 24 rules, edge processing, the jog horizon, the boundary loop, write-back and the `plow` command; R3 the selection plow, `straighten`, input limits, interruption, locked uses, the MCP `plow` tool and the property and fuzz tests; R4 `plow-bench` and the exit. Q-LEGACY-50 and -97..105 are resolved and Q-LEGACY-55..65 raised, all approved 2026-12-25 under the user's standing rule of 2026-12-02 (`docs/decisions/m12-plowing-decision-table.md`); Magic bugs that change plowed geometry are `compat` (ON copies Magic, OFF does the intended thing; design D6 lists the 13 branch points). No implementation has started.
 
 **Scope cut (user decision 2026-12-03, Q-LEGACY-149).** M12 was "Legacy tools". These capabilities were removed from scope, because no Hefesto feature needs them:
 

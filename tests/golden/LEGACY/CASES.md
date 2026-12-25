@@ -83,7 +83,7 @@ Retired 2026-12-03 (user decision, Q-LEGACY-149): the cases of the capabilities 
 | LEG-PL-07 | plow | jogged wire; `straighten left`; `plow straighten` then plow | `.mag` | Straightening |
 | LEG-PL-08 | plow | layout with 45° (split-tile) paint; plow across it | `.mag`, any errors | Plowing limitations (Q-LEGACY-50) |
 | LEG-PL-09 | plow | `plow no`, `plow bogus`, `plow horizon`, `plow jogs` | stdout/stderr | plow command |
-| LEG-PL-10 | plow | DRC dump of plow rule tables (`*plow` debug "showrules" if available) for scmos | text | Plowing rules derived from DRC |
+| LEG-PL-10 | plow | scmos; `*plow techshow rules.txt` (re-authored 2026-12-25, Q-LEGACY-59: the dump of the derived width and spacing rule tables) | `rules.txt` | Plowing rules derived from DRC (Q-LEGACY-61, -101); Plow diagnostics |
 | LEG-PL-11 | plow | metal1 A (0,0)-(3,10), B (5,0)-(8,10) (gap 2) and C (14,0)-(17,10); box (-2,0)-(5,10); `plow right` | `.mag` | Plow search rules (impact formula); Umbra rules |
 | LEG-PL-12 | plow | metal1 (10,0)-(18,20) (8 wide); box (5,0)-(20,20); `plow right` | `.mag` | Real width; Umbra rules |
 | LEG-PL-13 | plow | metal1 A (0,0)-(3,10), C (5,11)-(8,20); box (-2,0)-(10,10); `plow right` with horizon 0 and with `plow nojogs` | `.mag` ×2 | Penumbra rules; Sliver rules; Jog horizon extension |
@@ -99,6 +99,17 @@ Retired 2026-12-03 (user decision, Q-LEGACY-149): the cases of the capabilities 
 | LEG-PL-23 | plow | ndiff next to poly with an illegal-adjacency edge rule; plow ndiff right under poly | `.mag` | Illegal edge rules |
 | LEG-PL-24 | plow | Z-shaped and C-shaped metal1 jogs; `straighten left`, `straighten right`, `straighten up` | `.mag` ×3 | Straightening |
 | LEG-PL-25 | plow | same layout plowed `up`, `down`, `left`, `right` (non-symmetric rules: edge rule, touching_illegal spacing) | `.mag` ×4 | Working representation and final geometry; Plowing rules derived from DRC (Q-LEGACY-101) |
+| LEG-PL-26 | plow | subcell with a metal1 wire, placed rotated 90° in the root and edited in place; select the wire; `plow selection right 4` | `.mag` of the subcell, final box | Selection plow (Q-LEGACY-55, verify) |
+| LEG-PL-27 | plow | a use locked with `lock`, bbox (10,0)-(20,10); box (5,0)-(15,10); `plow right` | `.mag` | Locked cell uses in plowing (Q-LEGACY-57, ON) |
+| LEG-PL-28 | plow | sky130A (pinned set); `*plow techshow rules.txt` | `rules.txt` (SHA-256 if over 1 MiB) | Plowing rules derived from DRC; Plow diagnostics; Technologies without plowing types |
+| LEG-PL-29 | plow | gf180mcuD (pinned set); `*plow techshow rules.txt` | `rules.txt` (SHA-256 if over 1 MiB) | Plowing rules derived from DRC; Plow diagnostics |
+| LEG-PL-30 | plow | ihp-sg13g2 (pinned set); `*plow techshow rules.txt` | `rules.txt` (SHA-256 if over 1 MiB) | Plowing rules derived from DRC; Plow diagnostics |
+| LEG-PL-31 | plow | `plow`, `plow jogs 3`, `plow horizon 1 2`, `plow help extra`, `plow straighten x`, `plow horizon 2000000000`, `straighten`, `straighten bogus` | stdout, stderr | plow command (Q-LEGACY-60); Plow input limits (Q-LEGACY-56: decided deviation for the huge horizon); Straightening |
+| LEG-PL-32 | plow | Magic tutorial cell `tut3d` (`magic-doc` external); box from `findlabel "Plow here"`; `plow right metal2`, `plow right metal1`, `plow nojogs` then `plow right`, `plow jogs` then `plow up` (fresh load each) | `.mag` ×4 | plow command (layers argument); Box plow initial edges; Jog horizon extension |
+| LEG-PL-33 | plow | tutorial `tut3e`: select, `setpoint` at the label "point here", `plow selection`; `plow selection down 5`; tutorial `tut3f`: select the `tut3e` use and `plow selection` | `.mag` ×3, final box | Selection plow |
+| LEG-PL-34 | plow | tutorial `tut3g`: `plow straighten` then a plow, and `straighten` over the jogs; tutorial `tut3h`: `plow boundary` over "put boundary here", box over "put plow here", `plow up` (reduced) | `.mag` ×3, stdout, final box | Straightening (Q-LEGACY-104, ON); Plow boundary |
+| LEG-PL-35 | plow | LEG-PL-17's layout with `plow straighten`; `plow right`, `save a`, `undo`, `save b`, `redo`, `save c` | `.mag` ×3 | Plow interruption and undo (one undo step) |
+| LEG-PL-36 | plow | sky130A: 20 `sky130_fd_sc_hd` cells flattened into one row, plowed left across the row; `sky130_fd_sc_hd__inv_1` plowed right through its transistor | `.mag` ×2, DRC count after each | Technologies without plowing types (ON); Plowing limitations |
 | LEG-WR-01 | wiring-tool | metal1 (0,0)-(100,4); `wire type at 50 2` | stdout, box | Wire type selection |
 | LEG-WR-02 | wiring-tool | after 01: `wire horizontal to 80 2`, `wire vertical to 82 40`, `wire leg to 10 40` | `.mag`, box after each | Wire legs |
 | LEG-WR-03 | wiring-tool | after 02: `wire switch metal2 4`, `wire leg to 10 80` | `.mag` | Contact placement (wire switch, increment, decrement) |
