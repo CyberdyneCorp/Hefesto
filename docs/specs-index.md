@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2056 requirements, 4507 scenarios, 1595 open questions.
+**Totals:** 163 capabilities, 2056 requirements, 4507 scenarios, 1634 open questions.
 
 ## Hefesto product (native)
 
@@ -254,7 +254,7 @@ Open questions: [68](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES
 
 ## Reliability (EM / IR drop) (RELIABILITY)
 
-Open questions: [12](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
+Open questions: [29](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|

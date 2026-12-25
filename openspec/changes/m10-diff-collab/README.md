@@ -1,0 +1,12 @@
+# m10-diff-collab
+
+M10 collaboration and layout diff (decision P-8, capability `hefesto-collaboration-and-diff`): a structural diff of two versions of a layout (paint as geometric XOR per type, instances by id with rename detection, labels, ports, properties, elements, hidden metadata) at cell, hierarchy or flattened scope; the visual diff on the canvas with stepping through ordered regions and Show A / Show B from a read-only comparison session; a git diff driver and a three-way merge driver that merges per plane and keeps the file readable by Magic, with conflicts in a sidecar; read-only git on the desktop with repository-configured programs disabled; change-on-disk detection everywhere and iCloud conflict versions on Apple platforms. It also moves per-user window state out of `hefesto.project` and enables the digital flow's layout comparison (Q-DIGITAL-29).
+
+Golden cases (`tests/golden/COLLAB/`) are hand oracles plus CI captures from Magic 8.3.694: no-op save bytes, `xor` cross-checks of the paint diff, and Magic loading Hefesto's merged files.
+
+**Status: plan drafted 2026-12-25; decisions approved 2026-12-25.**
+- The 22 rows this plan raised (Q-COLLAB-1..22, `docs/decisions/open-questions/COLLAB.md`) were approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); `docs/decisions/m10-diff-collab-decision-table.md` lists them with their rounds.
+- The spec deltas (`hefesto-collaboration-and-diff`, `hefesto-settings`) are synced into the living specs at gate G0 (task 1.3).
+- Left with the user: the manual Linux and macOS runs, the two-device iCloud check and the M3 Pro benchmark.
+
+Round 1 (tasks sections 2, 3, 4, 10.1–10.3, 11.1, 13.1) starts after task 1.3.

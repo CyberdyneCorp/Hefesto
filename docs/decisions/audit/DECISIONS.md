@@ -411,6 +411,7 @@ Entries are ordered by priority, then by milestone.
 - **Options:** Eigen | Hefesto's own solver | KLU (LGPL, see D-28).
 - **Recommendation:** Eigen with fixed threading for determinism. Amend P-21 and add Eigen to `hefesto-licensing`.
 - **Priority:** blocks M10.
+- **Status:** resolved (approved 2026-12-25, user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-reliability`): Eigen 3.4.0, unmodified, built with `EIGEN_MPL2_ONLY` and `EIGEN_DONT_PARALLELIZE`, with a planned fallback to Hefesto's own simplicial Cholesky for any module that is not MPL-2.0 (Q-RELIABILITY-20); P-21 amended. The legal review of MPL-2.0 in the App Store build is not part of this approval and stays open (Q-RELIABILITY-21); the `hefesto-licensing` entry is added with that review.
 
 ### D-40: Axis convention for the 3D view
 

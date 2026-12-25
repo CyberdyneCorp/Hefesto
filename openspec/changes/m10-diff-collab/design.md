@@ -1,0 +1,272 @@
+# Design: M10 collaboration and layout diff (hefesto-collaboration-and-diff)
+
+> Drafted 2026-12-25 against origin/main 0619ebb52. Every decision this design cites was approved on 2026-12-25 with its recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"); see "Decisions this design depends on". The spec deltas under `specs/` carry the answers and are synced into the living specs at G0 (task 1.3).
+
+## Context
+
+See proposal.md for the motivation and what exists. The conventions of M0–M10 hold:
+- SPDX headers; Catch2 tags `[cap:<capability>][req:<exact requirement heading>]`.
+- Diagnostic codes `COLLAB-<GROUP>-NNN` in `docs/diagnostics/codes/collab.md` (D15).
+- Cognitive complexity at most 15 per function in the core and 8–12 in the shell view models (cognitive-complexity skill); the snapshot reader's record switch may go to 25. Irreducible functions are flagged in the pull request.
+- No UI, GPU, Raven or process headers in the core (`scripts/check_core_includes.py`); the core declares the git and file-version interfaces, `platform_posix` implements them.
+- Golden expected outputs that come from Magic are captured only in CI (`golden-capture.yml`, Magic 8.3.694 at fc5daa9e); Magic is never run locally.
+- Crashes, undefined behaviour and hangs are fixed in both `magic-compat` modes (X-2 tier 1).
+
+What is particular to this change:
+
+1. **Magic has no diff.** The capability is native. Two Magic behaviours still matter: the cell writer (what a no-op save produces, and the canonical per-type decomposition) and `xor` (a same-type XOR Magic computes, which cross-checks the paint diff). Both are captured from Magic in CI (D12).
+2. **One model for every side.** Files from git, files from sync, the edit state and layouts read from GDS all become cell-file text first and then one technology-free snapshot (Q-COLLAB-2). The git diff driver therefore needs no PDK; only the merge needs the technology, for planes (Q-COLLAB-14).
+3. **The merge must never lose paint or produce a file Magic reads differently.** The per-plane conflict rule (Q-COLLAB-9) and the canonical writer (Q-COLLAB-13) give that; a CI case loads every merged golden output in Magic (D12).
+4. **Git is the user's program, and a repository can name programs git runs.** The desktop runs git read-only with repository-configured programs disabled (Q-COLLAB-15).
+
+## Goals / Non-Goals
+
+**Goals:**
+- Every requirement of `hefesto-collaboration-and-diff` (six after the deltas) and the amended "Project files" of `hefesto-settings`, on Linux and macOS; the core (snapshot, diff, merge, file versions) on iPadOS, with view models tested.
+- A git diff driver and merge driver that work in a plain repository with `hefesto-cli` on the `PATH`.
+- The digital flow's layout comparison enabled (Q-DIGITAL-29).
+
+**Non-Goals:** see proposal.md "Non-goals".
+
+## Decisions
+
+### D1. Rounds and gates
+
+| Gate | Passes when | Unlocks |
+|---|---|---|
+| G0 decisions | Every row has a `Resolution:` line (done 2026-12-25); the spec deltas are synced into the living specs and `skip_specs: true` is set (task 1.3); `openspec validate --all --strict` passes. | every other task |
+| G1-MAGIC | COLLAB-SAVE-01..05, COLLAB-XOR-01..04 captured from Magic in CI and committed by the capture PR. | the replay checks of tasks 4.6 and 5.7 |
+| G2-LOAD | COLLAB-MLOAD-01..04 captured: Magic loads Hefesto's merged outputs (authored from the MERGE round's results). | the merge exit row |
+| Exit | D16 | the collaboration part of M10 |
+
+| Round | Core | Golden and tooling | Desktop, CLI, perf |
+|---|---|---|---|
+| R1 | SCAFFOLD (2); SNAPSHOT (3); DIFF (4) | GOLDEN authoring, G1-MAGIC captures (10.1–10.3); fuzz targets of R1 (13.1) | `diff` command and `hefesto-cli diff`, git diff driver (4.7, 4.8); DESIGN boards (11.1) |
+| R2 | MERGE (5); SETTINGS (7) | merge hand-oracle cases, the real-git CI case (10.4), G2-LOAD capture (10.5) | `hefesto-cli merge`, `git setup` (5.6, 5.8); SHELL compare and overlay (11.2–11.4) |
+| R3 | GIT (6); SYNC (8) | — | SHELL Changes panel, conflict resolver, change-on-disk prompt (11.5–11.7); digital layout comparison (9.1); PERF (12); fuzz runs (13.2); INTEGRATION (14) |
+
+R1 starts after G0. Tasks whose verification replays a Magic capture wait for its gate; their unit tests on hand-written cells do not.
+
+### D2. Licence boundary
+
+- **Magic** (UC Berkeley notice): nothing is ported. The snapshot reader follows the grammar of `cell-file-format`, which Hefesto already implements. Magic runs only in CI to capture references.
+- **git** (GPL-2.0): never linked, bundled or vendored; the desktop runs the user's installation as a separate process, and CI uses the git of the runner image. No libgit2.
+- **Apple file version API**: a platform framework, used through `platform_posix/apple/`; no notice needed.
+- **No new linked dependency.** JSON uses nlohmann/json (core dependency).
+
+### D3. Layout of the code, workstreams and ownership
+
+New core area `collab` (prefix `COLLAB-`):
+
+| Module | Path (`src/core/{include/hefesto,src}/collab/…`) | Owner |
+|---|---|---|
+| Snapshot model and cell-file reader, common grid | `snapshot/` | SNAPSHOT |
+| Region XOR, keyed comparisons, renames, scopes | `diff/` | DIFF |
+| Difference regions and their order | `regions/` | DIFF |
+| JSON report (schema 1) and text form | `report/` | DIFF |
+| Three-way merge, conflicts, sidecar, technology lookup | `merge/` | MERGE |
+| Git service interface, argument builder, output parsers | `git/` | GIT |
+| `diff` command, side specifiers | `cmd/` | DIFF |
+| File-versions interface | `platform/file_versions.hpp` (existing area, additive) | SYNC |
+| POSIX and Apple file versions | `src/platform_posix/src/file_versions_posix.cpp`, `src/platform_posix/apple/file_versions_apple.mm` | SYNC |
+| CLI `diff`, `merge`, `git setup` | `src/cli/collab_*.cpp` | DIFF, MERGE |
+| Desktop screens | `src/shell/desktop/src/collab_*.cpp` | SHELL |
+
+| Workstream (tasks.md section) | Requirements | Owns (may edit) |
+|---|---|---|
+| DECIDE (1) | — | `docs/decisions/open-questions/COLLAB.md`, `docs/decisions/m10-diff-collab-decision-table.md`, the living specs touched by the deltas |
+| SCAFFOLD (2) | — | the skeletons above, `docs/diagnostics/codes/collab.md`, the `CORE-NOTIMPL` row; additive lines in `src/core/CMakeLists.txt`, `diag/codes.cpp`, `diag/area_codes.hpp`, `cmd/all_commands.cpp`, `tests/unit/CMakeLists.txt` |
+| SNAPSHOT (3) | "Structural layout diff" (sides, units), "Diff and merge input limits" (reading) | `collab/snapshot/` |
+| DIFF (4) | "Structural layout diff", "Visual diff" (regions, order), "Git-friendly workflow" (diff driver) | `collab/{diff,regions,report,cmd}/`, `src/cli/collab_diff.cpp` |
+| MERGE (5) | "Git-friendly workflow" (merge helper, setup) | `collab/merge/`, `src/cli/collab_{merge,git_setup}.cpp` |
+| GIT (6) | "Git-friendly workflow" (desktop git) | `collab/git/`, the POSIX git runner in `src/platform_posix/` |
+| SETTINGS (7) | `hefesto-settings` "Project files" | `settings/project_settings.cpp` and its tests (named exception, signed off on the round PR) |
+| SYNC (8) | "Document sync" | `platform/file_versions.hpp`, the two implementations, hook C1 |
+| DIGITAL (9) | `digital-flow-results` "Comparing runs" (layout action) | the Compare tab's layout action in `digital_run_detail_model.cpp` (named exception) |
+| GOLDEN (10) | the COLLAB cases | `tests/golden/COLLAB/`, `tools/golden/authoring/collab_cases.py`, `tools/golden/compare/collab_json.py`, the COLLAB steps of `golden-capture.yml` |
+| DESIGN, SHELL (11) | "Visual diff", "Document sync" (screens) | `docs/design/mockups/Collab*.dc.html`, `docs/design/m10-diff-collab-ui-conformance.md`, `src/shell/desktop/src/collab_*.cpp`, menu entries in `menu_bar_model.cpp`, the overlay pass in `canvas_overlay.cpp` |
+| PERF (12) | "Diff and merge throughput" | `bench/collab/`, the `collab-bench` job of `perf.yml` |
+| FUZZ (13) | limits | `tests/fuzz/fuzz_collab_*.cpp` |
+| INTEGRATION (14) | exit | `docs/roadmap.md`, `CHANGELOG.md`, `README.md`, `docs/contributing/collab.md`, `docs/user/git.md` |
+
+**Hook C1 (cell save path).** Before a cell file is written, the save path asks `FileVersions::changed_since_load(path, stamp)`; a change refuses the write with `COLLAB-SYNC-001` and hands the choice to the shell. With no `FileVersions` service installed (the default in tests and in `hefesto-cli`), the hook does nothing, so existing save behaviour and every golden case are unchanged. The edit is one call in the save function, reviewed by the CELL owner on the round PR.
+
+Merge protocol for shared files: additive edits only, each in its own commit; the second change to merge rebases and keeps both sides (as m10-plot-route D1).
+
+### D4. Interfaces
+
+```cpp
+namespace hefesto::collab {
+struct Grid { std::int64_t num = 1, den = 1; };          // one unit = num/den lambda
+struct Region { std::vector<db::Rect> rects; };          // disjoint, canonical order
+struct UseRec { std::string id, child; Transform t; ArrayParams array; std::string path; std::int32_t ts; db::Rect box; bool locked; };
+struct LabelRec { /* text, type, rect, font, size, rotation, offset, just, sticky, port index, class, use */ };
+struct Snapshot {
+  std::string cell, tech; Grid grid; std::int32_t timestamp;
+  std::map<std::string, Region> paint;                   // by written type name
+  std::vector<UseRec> uses; std::vector<LabelRec> labels;
+  std::map<std::string, std::string> properties, elements;
+  bool truncated = false;
+};
+diag::Outcome<Snapshot> read_snapshot(std::string_view mag_text, const Limits&);
+diag::Outcome<std::string> write_cell_text(const db::CellDef&, const tech::Technology&);  // magic-compat ON writer, in memory
+struct DiffOptions { Scope scope = Scope::cell; bool metadata = false; };
+struct Report { /* per cell: paint, instances, labels, properties, elements, metadata, regions; truncated */ };
+Report diff(const Side& a, const Side& b, const DiffOptions&, const Limits&, CancelToken);
+struct MergeResult { std::string text; std::vector<Conflict> conflicts; };
+diag::Outcome<MergeResult> merge3(std::string_view base, std::string_view ours, std::string_view theirs,
+                                  const tech::Technology&, const Limits&);
+}
+namespace hefesto::platform {
+class FileVersions {   // installed by the shell; absent in hefesto-cli and tests
+ public:
+  virtual Stamp stamp(const Path&) = 0;
+  virtual bool changed_since_load(const Path&, const Stamp&) = 0;
+  virtual std::vector<ConflictVersion> unresolved_conflicts(const Path&) = 0;   // empty off Apple
+  virtual diag::Outcome<void> mark_resolved(const Path&, const ConflictVersion&) = 0;
+};
+}
+```
+
+A `Side` is a resolved side specifier: snapshot text plus a label for reports. Side resolution (loaded cell → writer text; `saved:` → file read; `git:` → GitService `show`) is in `collab/cmd/`, not in the diff engine.
+
+The `GitService` interface (`collab/git/git_service.hpp`) has `toplevel(path)`, `log(path, max)`, `show(rev, path)`, `version()`; its POSIX implementation runs the argument vectors of D9 through `platform::ProcessRunner`.
+
+### D5. Snapshot reader and common grid (SNAPSHOT)
+
+- The reader accepts the grammar of `cell-file-format` "Overall file grammar" and records what the snapshot needs; it does not build tile planes. Rectangles of one type section are collected and normalised into a disjoint canonical region (union, then maximal horizontal strips, sorted by bottom then left). `tri` records are kept as triangles: the region code handles split rectangles by their two halves (the same representation `xor` uses).
+- `magscale L0 L1` sets the side's grid to (L0, L1). For two sides the common grid is the coarsest grid on which both are exact: with each side's unit reduced to p/q lambda, the common unit is gcd(p_a, p_b) / lcm(q_a, q_b) lambda, and each side's coordinates are multiplied by its unit divided by the common unit (an integer). Every coordinate is multiplied into it with checked 64-bit arithmetic; an overflow is `COLLAB-SNAP-003`.
+- Format errors follow `cell-file-format` "Format errors and partial reads": a side Magic would read partially is read partially, with the same messages as diagnostics, and the report says so.
+- Limits of D13 are checked while reading.
+
+### D6. Diff engine, regions and report (DIFF)
+
+- **Paint.** For each type name in either side: removed = A \ B, added = B \ A, computed on the canonical regions by a sweep over strips (no tile plane). Areas are exact integers in the common grid.
+- **Keyed records.** Instances by id, then the rename pass of Q-COLLAB-4 over the unmatched ids (a unique match by (child, transform, array)); labels with the keys of Q-COLLAB-5, matched with multiplicity (the k-th equal key on one side matches the k-th on the other); properties and elements by name.
+- **Scopes.** `hier` walks both hierarchies breadth-first from the tops by child name, reading each child through the side's resolver (for `git:` sides, the child path relative to the parent's folder at the same revision); a child missing on one side is an added or removed cell. `flat` flattens with each use's transform and array into the top's grid, per type, then diffs paint only.
+- **Regions.** The union of all added and removed areas and changed-instance boxes, split into connected components (8-connectivity: touching edges and corners join), each with its box; ordered by box top descending, then box left ascending, then the component's first rectangle (a total order).
+- **JSON schema 1.** Keys in this order: `schema` (1), `scope`, `scale` ([num, den]), `a`, `b` (labels), `truncated`, `cells` (sorted by name) each with `name`, `status` (`same`, `changed`, `added`, `removed`), `paint` (sorted by type: `type`, `added`, `removed` as rectangle arrays `[l,b,r,t]`, `addedArea`, `removedArea`), `instances` (sorted by id: `id`, `change` (`added`, `removed`, `moved`, `transformed`, `array`, `renamed`), `from`, `to`), `labels`, `properties`, `elements`, `metadata` (only with `-metadata`), `regions` (`box`, member counts). Two-space indentation, LF, no trailing spaces; byte-identical for the same inputs on every platform.
+- **Text form.** One line per change, `<cell>: <category> <change> <detail>`, in the JSON order; the git driver prints a header `diff --hefesto a/<path> b/<path>` first. Empty output means no layout difference.
+- **Command.** `diff` runs in the background with progress and cancellation like other long commands; from Tcl it returns the report as a nested list in the JSON order.
+
+### D7. Merge (MERGE)
+
+1. Read base, ours and theirs as snapshots in one common grid (D5). A different `tech` line on any side: conflict `technology`, result = ours (Q-COLLAB-12).
+2. Find the technology (Q-COLLAB-14). None: conflict `no-technology`, result = ours.
+3. **Paint per plane.** For each plane P: for each side s, Δs(P) = ⋃ over P's types of (s \ base) ∪ (base \ s). Conflict region C(P) = Δours ∩ Δtheirs minus the area where ours and theirs agree on every type of P. Each connected component of C(P) with positive area is one conflict. Result per type t on P: base, with ours' changes applied everywhere in Δours, then theirs' changes applied in Δtheirs \ C(P). Stacked contacts are handled by their residues on each plane, as written.
+4. **Keyed records.** For each key: unchanged on both → base; changed on one → that side; changed identically → that value; otherwise conflict, result = ours. Metadata per Q-COLLAB-11.
+5. Build a cell in a scratch session of that technology from the result snapshot and write it with the cell writer, `magic-compat` ON (Q-COLLAB-13).
+6. Write the result over ours; on conflicts write `<ours path>.conflicts.json` (schema 1: `schema`, `cell`, `conflicts` each with `kind`, `plane` or `key`, `box`, `ours`, `theirs`, `base` records) and exit 1; else remove a stale sidecar and exit 0. Exit 2 for a usage or read error, with nothing written.
+
+The merge of `hefesto.project` and settings files stays git's text merge: they are line-oriented with stable key order.
+
+### D8. Settings split (SETTINGS)
+
+`ProjectSettings` gains `Workspace` (open documents, window layout) read from and written to `.hefesto/workspace.json` (sorted keys, two spaces, LF). Reading an old `hefesto.project` with those keys fills `Workspace` and marks the project dirty; the next project save writes both files without the keys in `hefesto.project`. `hefesto-cli` never writes `workspace.json`.
+
+### D9. Git invocation (GIT)
+
+Every call is `git -C <repo> -c core.fsmonitor=false -c core.hooksPath=<empty app-private dir> -c diff.external= -c core.pager=cat <sub> --no-textconv --no-ext-diff …` (the last two where the subcommand takes them), with environment `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `LC_ALL=C`, from the login environment of Q-DIGITAL-24's helper. Used subcommands: `rev-parse --show-toplevel`, `log --format=%H%x00%an%x00%aI%x00%s -n <max> -- <path>`, `show <rev>:<path>`, `cat-file -s`, `ls-files`, `version`. Output beyond 256 MiB or a run beyond 30 s is killed (`COLLAB-GIT-002`, `-003`). Version below 2.25: `COLLAB-GIT-001`. Git is optional: without it the Compare dialog hides the revision source.
+
+### D10. File versions and sync (SYNC)
+
+- **POSIX.** `stamp` = (size, mtime ns, SHA-256 of the content); `changed_since_load` compares size and mtime first and the hash only when they differ.
+- **Apple** (`file_versions_apple.mm`): the same stamp, plus `NSFileVersion unresolvedConflictVersionsOfItemAtURL:`, and reads and writes through `NSFileCoordinator`; `mark_resolved` sets `resolved = YES` and removes other versions only after the user's choice is saved. Built and unit-tested on macOS CI legs with a fake; the iCloud path is exercised manually (D16).
+- The shell checks on window focus and the save path checks before writing (hook C1). The resolver drives the two-way per-region choice: it computes the diff of the current version and the conflict version, applies the chosen regions to a copy of the current cell, and saves it.
+
+### D11. Desktop (DESIGN, SHELL)
+
+Boards first (`CollabCompare.dc.html`, `CollabConflicts.dc.html`), reviewed against `hefesto-design-system`, then:
+- **File > Compare With ▸** "Saved Version", "File…", "Git Revision…" (desktop, git present), "Conflict Version" (when the platform reports one).
+- **Compare overlay** on the canvas (styles of Q-COLLAB-18), a bottom strip with counts per category, "Previous" / "Next" (keys `[` and `]`), "Show A" / "Show B" (key `\`), "Close".
+- **Changes panel**: the report as a tree (cell, category, change), selecting a row zooms to it.
+- **Conflict resolver**: opened from the merge sidecar or a sync conflict; per conflict "Take ours" / "Take theirs"; "Save" writes the cell and removes the sidecar.
+- **Change-on-disk prompt**: "Reload", "Keep mine", "Compare".
+- Accessibility labels for each control; view models tested headless; iPadOS screens (swipe A/B) in M14 on the same view models.
+
+### D12. Golden-case plan (GOLDEN)
+
+`tests/golden/COLLAB/CASES.md` (new area; the product index lists it under the native specs):
+- **Magic captures in CI (G1-MAGIC).** COLLAB-SAVE-01..05: Magic loads and saves, unedited, five cells (sky130A `inv` from the M2 cases, a cell with arrays, one with labels and ports of every kind, one with properties and a `magscale` line, one with stacked contacts and `tri` records); the reference is the saved bytes. Hefesto must produce the same bytes and an empty `diff`. COLLAB-XOR-01..04: Magic flattens version A into a fresh cell and runs `xor` against version B for single-type changes (offset metal1, a removed via, a moved instance, a triangle); the reference is the `.mag` Magic writes. The comparator checks that the union of Hefesto's added and removed areas per type equals the area of Magic's XOR result (`collab_json` comparator, area mode).
+- **Magic loads merged files (G2-LOAD).** COLLAB-MLOAD-01..04: the merge results of COLLAB-MRG-01..04, loaded in Magic with `drc catchup`, `drc count total` and `extract all`; the capture is Magic's console and the `.ext` files. The check: no read error, and DRC and extraction equal to the same layout built directly.
+- **Hand oracles (no Magic).** COLLAB-DIFF-01..12 (every spec scenario, renames, labels with multiplicity, properties, elements, scopes, metadata, truncation), COLLAB-MRG-01..10 (disjoint paint, same-plane conflict, touching edits, keyed conflicts, timestamps, technology mismatch, no technology, `magscale` sides), COLLAB-GIT-01..03 (a CI job with the runner's git: `git setup`, then `git diff` through the driver and `git merge` through the merge driver on a scripted three-commit history; the fsmonitor scenario).
+- Captures run only in `golden-capture.yml`; nothing is run against Magic locally.
+
+### D13. Limits
+
+As specified in "Diff and merge input limits" (Q-COLLAB-21), in `collab::Limits`, each with a code (`COLLAB-LIMIT-001..007`). The cell-io-safety limits come from the existing reader constants.
+
+### D14. Threading and cancellation
+
+`diff` and `merge3` take a cancel token checked per type and per cell. `hier` reads children sequentially (deterministic order); the per-type XORs may run on the task executor with results gathered in type-name order, so output is identical for any thread count. Git calls and file-version checks run off the UI thread in the shell's job host.
+
+### D15. Diagnostic codes
+
+`COLLAB-SNAP-001..` (read errors, grid overflow), `COLLAB-DIFF-001..` (side not found, scope errors), `COLLAB-MERGE-001..` (technology mismatch, no technology, write failure), `COLLAB-GIT-001..` (version, timeout, output limit, not a repository), `COLLAB-SYNC-001..` (changed on disk, conflict version unreadable), `COLLAB-LIMIT-001..007`. Each listed in `docs/diagnostics/codes/collab.md` with severity and text; unlanded paths answer the next free `CORE-NOTIMPL` code (015 on main at plan time; SCAFFOLD re-checks), retired at exit.
+
+### D16. Exit list
+
+| Item | Evidence |
+|---|---|
+| Coverage of `hefesto-collaboration-and-diff` (6 requirements) and `hefesto-settings` "Project files" | `check_requirement_coverage.py --capability hefesto-collaboration-and-diff --classes exact,behavioral,native` |
+| COLLAB goldens replay on Linux x86_64, Linux aarch64, macOS arm64; G1-MAGIC and G2-LOAD captured | CI run ids |
+| Real-git CI case green | CI run id |
+| Fuzz targets 10 minutes each, no finding | fuzz-nightly run id |
+| `collab-bench` gate on the runner; M3 Pro numbers | perf run id; the user's M3 Pro run |
+| No `CORE-NOTIMPL` path of this change left; row retired | grep |
+| Digital layout comparison enabled; DF test updated | CI run id |
+| Desktop screens, board conformance, design review | `docs/design/m10-diff-collab-ui-conformance.md`; the review sign-off (delegable) |
+| Manual runs on Linux and macOS; the two-device iCloud sync check | the user's items |
+| `openspec validate --all --strict`; roadmap, CHANGELOG, README | CI |
+
+## Area contracts
+
+- `collab/snapshot` never touches the database or a technology.
+- `collab/diff` depends on `snapshot` and `regions` only; `collab/merge` additionally on `tech` (planes) and the cell writer.
+- `collab/git` defines an interface; no process header in the core.
+- The shell owns windows, prompts and the job host; view models hold no Raven types.
+
+## Risks / Trade-offs
+
+- **Tech-free paint per written type name.** Two files that alias the same type under different names (a technology alias renamed between revisions) diff as two types. Rare; the `flat` scope and the merge, which use the technology, are not affected. Recorded in the user page.
+- **Per-plane conflicts are conservative.** Two edits of different types on one plane that overlap but would have been fine conflict; the user picks a side. Losing paint silently would be worse.
+- **The merge rewrites the whole cell.** Sections nobody changed come out identical when the base was written canonically; a hand-edited base is normalised, which shows as a one-time text change.
+- **iCloud cannot be tested in CI.** The Apple implementation is tested through a fake; the real two-device test is a manual item.
+- **Git output parsing.** Only `log` with an explicit NUL-separated format is parsed; `show` output is the file bytes.
+
+## Migration Plan
+
+Additive. Old projects keep working; their window state moves to `.hefesto/workspace.json` at the first save (D8). The drivers are opt-in through `hefesto-cli git setup`. No cell file format change.
+
+## Open Questions
+
+None for the plan: Q-COLLAB-1..22 are approved. Rounds record new rows as Q-COLLAB-23 onward. Items that are not decisions and stay with the user: the manual Linux and macOS runs, the two-device iCloud check and the M3 Pro benchmark (D16).
+
+## Decisions this design depends on
+
+All approved 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation), recorded in `docs/decisions/open-questions/COLLAB.md`:
+
+| Row | Option recorded |
+|---|---|
+| Q-COLLAB-1 | scopes `cell` (default), `hier`, `flat` |
+| Q-COLLAB-2 | one technology-free snapshot from cell-file text; other sides written first |
+| Q-COLLAB-3 | common grid from the `magscale` lines |
+| Q-COLLAB-4 | key by id, unique-match rename detection |
+| Q-COLLAB-5 | ports by (text, index), labels by (text, type, rect) with multiplicity |
+| Q-COLLAB-6 | hidden `metadata` category |
+| Q-COLLAB-7 | JSON schema 1 and a text form |
+| Q-COLLAB-8 | `diff` command; `hefesto-cli diff`, `merge`, `git setup` |
+| Q-COLLAB-9 | per-plane positive-area overlap conflicts |
+| Q-COLLAB-10 | loadable result, `.conflicts.json` sidecar, exit 1 |
+| Q-COLLAB-11 | metadata never conflicts; larger timestamps win |
+| Q-COLLAB-12 | different technology: no merge; different scale: common grid |
+| Q-COLLAB-13 | write with the cell writer, `magic-compat` ON |
+| Q-COLLAB-14 | technology from `hefesto.project`, else PDK store, else `--tech` |
+| Q-COLLAB-15 | read-only git with repository programs disabled |
+| Q-COLLAB-16 | `hefesto-cli git setup [--global]`, idempotent, opt-in |
+| Q-COLLAB-17 | per-user state to `.hefesto/workspace.json` |
+| Q-COLLAB-18 | hatched token styles; regions in reading order |
+| Q-COLLAB-19 | read-only comparison session; Show A / Show B |
+| Q-COLLAB-20 | change-on-disk detection everywhere; Apple conflict versions; two-way resolution |
+| Q-COLLAB-21 | the limits table (input-limit row) |
+| Q-COLLAB-22 | 2 s diff, 5 s merge at 10^6 rectangles on the M3 Pro |

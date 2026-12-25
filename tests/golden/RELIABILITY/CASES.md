@@ -59,3 +59,23 @@ Abbreviations:
 | REL-VIS-07 | reliability-visualization | Review note on a violation; rerun EM | note shown for the matching key | Review notes |
 | REL-VIS-08 | reliability-visualization | "Show current" for R17 from a `cosim` run; "show in schematic" with no schematic | trace added with lines at the value and the limit; message `No schematic net for VDD` | Cross-probing |
 | REL-VIS-09 | reliability-visualization | iPadOS simulator long press on a red via | menu items as specified | Touch and platform parity |
+
+Rows added by `openspec/changes/m10-reliability` (2026-12-25; design D15). Magic and the reference ngspice are run only in CI (`golden-capture.yml`); Magic references come from Magic 8.3.694 at fc5daa9e. INV-CHAIN is also authored on gf180mcuD and sky130A (Q-RELIABILITY-26), with the same structure and the PDK's own supply voltage.
+
+| ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
+|---|---|---|---|---|
+| REL-EMR-10 | reliability-em-rules | sg13g2, a wire item of the resistor-terminal type whose parent is metal2, w = 1.0 µm, 1.5 mA avg | limit 2 mA from `JMAXM2`; `pass` 0.75 | Resistor-terminal and fill types |
+| REL-EMR-11 | reliability-em-rules | gf180mcuD cell with metal2 fill beside a VDD strap; `emcheck -supplies` | no item for the fill; unchecked count unchanged | Resistor-terminal and fill types |
+| REL-IR-15 | reliability-ir-drop | INV-CHAIN on sky130A, sg13g2 and gf180mcuD, reference ngspice `.tran` with the vectors each bundled device-current map names (CI capture) | every mapped vector present; signs as the map documents | Load current sources (device-current map) |
+| REL-IR-16 | reliability-ir-drop | INV-CHAIN sg13g2, `irdrop -source cosim -prepare -job <j>`; the prepared deck run by the reference ngspice (CI capture) | DUT netlist with `VDD.g<k>`/`VSS.g<k>` `R` cards; node voltages; maximum drop | Load current sources (co-simulation preparation) |
+| REL-IR-17 | reliability-ir-drop | INV-CHAIN on gf180mcuD and sky130A, `sim` static and dynamic (currents from the CI capture) | `irdrop-nodes.csv`, `irdrop-devices.csv`, `geometry.csv`, `run.json` | Static analysis; Dynamic analysis; Reliability run storage |
+| REL-IR-18 | reliability-ir-drop | sky130A VPWR strap of two abutting metal1 tiles with a via stack to metal2; Magic `extresist all`, `simplify off`, `extout on` (CI capture) | resistor count, values, widths and cut counts against the `.res.ext`; recorded rectangles; Hefesto's own `extresist` output unchanged | Power-grid network extraction |
+| REL-IR-19 | reliability-ir-drop | two IR runs of `core` started in the same UTC second; then `core` edited and saved; Hefesto restarted | ids `…-irdrop` and `…-irdrop-2`; the first run reported stale after the restart | Reliability run storage |
+| REL-IR-20 | reliability-ir-drop | current table with 1 000 001 rows; rule file over 1 MiB | limit diagnostics naming the input and the limit; nothing applied | Reliability input limits |
+| REL-EM-14 | reliability-em-check | INV-CHAIN sg13g2: `emcheck -supplies` from REL-IR-07, then `emcheck -net clk` with the REL-IR-16 job present | `em-items.csv`; `clk` source `cosim` (not `approximate`) | Branch current sources; The emcheck command |
+| REL-EM-15 | reliability-em-check | INV-CHAIN gf180mcuD at 110 °C | `em-items.csv` with `peakdir`/`bi` rows | Limit comparison; EM report file |
+| REL-EM-16 | reliability-em-check | INV-CHAIN sky130A, no rule file | every item `unchecked`; `REL-EMR-020` | The emcheck command; No bundled rules for sky130 |
+| REL-VIS-10 | reliability-visualization | REL-EM-14's run newest and not stale; 3D view "Electromigration" `em.ratio` and 2D `em.ratio` | identical per-item values and range; legend names the run | Overlay datasets; 3D overlays |
+| REL-VIS-11 | reliability-visualization | horizontal metal1 resistor (0,0)–(10,2) µm between nodes with drops 10 and 14 mV | halves coloured for 10 and 14 mV | Overlay datasets (node region) |
+| REL-VIS-12 | reliability-visualization | newest IR run stale after an edit; 3D view "IR drop" | notice naming the run and "stale"; no colouring | Overlay datasets |
+| REL-VIS-13 | reliability-visualization | Reliability menu with and without a run of the edit cell | dataset items enabled or disabled; heat map shown with the run id | Desktop reliability entry points |
