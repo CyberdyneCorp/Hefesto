@@ -1,8 +1,6 @@
-* SIMADV-MC-06 deck s1 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MC-06 reference deck s1: input/s1.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.include "/work/input/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice"
-.lib "/work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" statistical
 .param sw_stat_global=1 sw_stat_mismatch=1
 Vdd vdd 0 3.3
 Vin in 0 1.65

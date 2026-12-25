@@ -21,9 +21,25 @@
 //     paint under the box (sim::probe_vectors, named on the selected paint's
 //     type) or, in the Schematic tab, of `schematic probe -selection`.
 //
+// M9 R11 (VIEWS, task 17.2):
+//   - the viewer hook (sim::Session::viewer): `sim view`, `sim cursor` and
+//     `sim probe -selection` act on this window's viewer
+//     (waveform_commands.hpp); cleared when the window goes;
+//   - live points: each frame polls the job manager while a job is active
+//     (poll_sim_jobs) and redraws a running job's traces from its
+//     JobRecord::live at most 10 times per second (LiveTraces::due); the
+//     viewer subscribes to the engine's per-point data while it is shown;
+//   - the Run set card (runset_panel.hpp over runset_view.hpp);
+//   - views.json of the current testbench (waveform_views.hpp): restored
+//     when the testbench becomes current, written when the viewer changes;
+//   - after an --input script, the places of the LVS chip and the Simulate
+//     button (CI capture).
+//
 // Owner: SHELL (M9 R10).
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
 #include <sstream>
 #include <variant>
 #include <string>
@@ -31,8 +47,13 @@
 #include <vector>
 
 #include "hefesto/schem/cmd/commands.hpp"
+#include "hefesto/shell/runset_view.hpp"
 #include "hefesto/shell/sim_simulate.hpp"
+#include "hefesto/shell/waveform_commands.hpp"
 #include "hefesto/shell/waveform_probe.hpp"
+#include "hefesto/shell/waveform_views.hpp"
+#include "hefesto/sim/cmd/commands.hpp"
+#include "hefesto/sim/cmd/testbench_state.hpp"
 #include "main_window.hpp"
 #include "screen_paint.hpp"
 #include "side_panels.hpp"
@@ -57,6 +78,29 @@ std::vector<std::string> result_words(const cmd::Value& value) {
   return out;
 }
 
+bool running(const sim::JobRecord& record) {
+  const sim::JobState s = record.job.state;
+  return s == sim::JobState::running || s == sim::JobState::paused || s == sim::JobState::loading;
+}
+
+/// A running job's streamed points once it has some, else its result.
+const std::vector<sim::Vector>& shown_vectors(const sim::JobRecord& record) {
+  if (running(record) && !record.live.vectors.empty()) return record.live.vectors;
+  return sim::result_vectors(record);
+}
+
+const sim::Testbench* current_testbench(const sim::Session& session) {
+  for (const sim::Testbench& tb : session.testbenches) {
+    if (sim::extras_of(tb).current) return &tb;
+  }
+  return nullptr;
+}
+
+std::string latest_shown_job(const sim::Session& session) {
+  if (const auto id = latest_job(session)) return *id;
+  return latest_stored_job(session).value_or(std::string{});
+}
+
 }  // namespace
 
 void MainWindow::build_waveforms() {
@@ -66,6 +110,7 @@ void MainWindow::build_waveforms() {
   actions.probe = [this] { probe_waveform_net(); };
   actions.clear = [this] { clear_waveforms(); };
   actions.close = [this] { show_waveforms(false); };
+  actions.runset = [this] { show_runset_panel(!runset_visible_); };
   waveform_panel_ = std::make_unique<WaveformPanel>(ctx_, *waveform_viewer_, std::move(actions));
   canvas_->add_overlay(waveform_panel_->widget());
   waveform_panel_->widget().place_top_right(static_cast<float>(kCanvasInset), static_cast<float>(kRulerSize + 52));
@@ -81,6 +126,22 @@ void MainWindow::build_waveforms() {
   canvas_->add_overlay(testbench_panel_->widget());
   testbench_panel_->widget().place_top_right(static_cast<float>(kCanvasInset), static_cast<float>(kRulerSize + 52));
   testbench_panel_->widget().set_visible(false);
+  runset_panel_ = std::make_unique<RunSetPanel>(ctx_, [this] { show_runset_panel(false); });
+  canvas_->add_overlay(runset_panel_->widget());
+  runset_panel_->widget().place_top_right(static_cast<float>(kCanvasInset) + 648.0F, static_cast<float>(kRulerSize + 52));
+  runset_panel_->widget().set_visible(false);
+  ViewerHookParts hook;
+  hook.viewer = waveform_viewer_.get();
+  hook.jobs = session_viewer_jobs(ctx_.editor().sim, waveform_cache_);
+  hook.probe_selection = [this] { return probe_selection_vectors(); };
+  hook.changed = [this] {
+    // A viewer command shows the viewer; the newest job stays the one
+    // shown, so the next refresh does not replace the command's traces.
+    if (waveform_job_.empty()) waveform_job_ = latest_shown_job(ctx_.editor().sim);
+    waveforms_visible_ = true;
+    waveform_panel_->widget().set_visible(true);
+  };
+  ctx_.editor().sim.viewer = viewer_hook(std::move(hook));
   sim_highlight_ = std::make_unique<LvsLayoutHighlight>();
   (void)ctx_.editor().highlights.add_client(std::string{kSimProbeClient}, sim_highlight_->client());
   hefesto::ui::state(ctx_.editor()).update_handlers.emplace_back([this](editor::EditorState&) {
@@ -132,6 +193,15 @@ void MainWindow::show_testbench_panel(bool on) {
 void MainWindow::show_waveforms(bool on) {
   if (!waveform_panel_) return;
   waveforms_visible_ = on;
+  // M9 R11: the engine streams per-point data while a viewer is shown.
+  if (on != waveform_subscribed_) {
+    if (on) {
+      sim::subscribe_live_data(ctx_.editor().sim);
+    } else {
+      sim::unsubscribe_live_data(ctx_.editor().sim);
+    }
+    waveform_subscribed_ = on;
+  }
   if (on && testbench_visible_) show_testbench_panel(false);
   waveform_panel_->widget().set_visible(on);
   if (on) refresh_waveforms();
@@ -163,19 +233,26 @@ void MainWindow::load_latest_job() {
     return;
   }
   const sim::JobRecord* record = session.jobs.record(*id);
-  const bool running = record->job.state == sim::JobState::running || record->job.state == sim::JobState::paused;
-  const std::vector<sim::Vector>& vectors = sim::result_vectors(*record);
+  const bool live = running(*record);
+  const std::vector<sim::Vector>& vectors = shown_vectors(*record);
   if (*id == waveform_job_) {
-    if (waveform_viewer_->update_job(*id, vectors, !running) > 0) waveform_notice_ = running ? "Running" : "";
-    return;
+    if (waveform_viewer_->update_job(*id, vectors, !live) > 0) waveform_notice_ = live ? "Running" : "";
+    // M9 R11: a trace the final vectors do not name (streamed under another
+    // name) would stay live: reload the job's traces from its result.
+    const auto& traces = waveform_viewer_->traces();
+    const bool stale = !live && std::any_of(traces.begin(), traces.end(), [&](const WaveformTrace& t) {
+      return t.job == *id && t.live;
+    });
+    if (!stale) return;
   }
   waveform_job_ = *id;
+  waveform_live_.reset();
   waveform_viewer_->clear();
-  waveform_notice_ = running ? "Running: live traces" : "";
+  waveform_notice_ = live ? "Running: live traces" : "";
   for (std::size_t i = 1; i < vectors.size() && waveform_viewer_->size() < kAutoTraces; ++i) {
     (void)waveform_viewer_->add(*id, record->options.corner, vectors, vectors[i].name);
   }
-  (void)waveform_viewer_->update_job(*id, vectors, !running);
+  (void)waveform_viewer_->update_job(*id, vectors, !live);
 }
 
 void MainWindow::refresh_waveforms() {
@@ -185,6 +262,8 @@ void MainWindow::refresh_waveforms() {
     const bool schematic_open = schem::active_document(ctx_.editor().schem) != nullptr;
     testbench_panel_->refresh(testbench_panel_view(ctx_.editor().sim, schematic_open));
   }
+  sync_waveform_views();
+  if (runset_visible_) runset_panel_->refresh(runset_view(ctx_.editor().sim));
   if (!waveforms_visible_) return;
   const std::string notice = waveform_job_.empty() ? "No simulation results: Simulate runs the testbench"
                                                    : waveform_notice_;
@@ -230,22 +309,26 @@ void MainWindow::add_probed_vectors(const std::vector<std::string>& vectors) {
   refresh_waveforms();
 }
 
-void MainWindow::probe_waveform_net() {
+// M9 R11: also `sim probe -selection` (the viewer hook): the vector names
+// added, or why none was.
+diag::Outcome<std::vector<std::string>> MainWindow::probe_selection_vectors() {
   editor::EditorState& ed = ctx_.editor();
   if (waveform_job_.empty()) {
-    set_message(StatusKind::warning, "Probe: no simulation results (Simulate runs the testbench)");
-    return;
+    return diag::make("SIM-CMD-006", "Probe: no simulation results (Simulate runs the testbench)");
   }
   if (schematic_tab_) {
     const cmd::CommandResult r = run_script_action(std::string{kSchematicProbeLine});
-    if (r.ok()) add_probed_vectors(result_words(r.value));
-    return;
+    if (!r.ok()) {
+      return r.diagnostics.empty() ? diag::make("SIM-CMD-006", "Probe: no schematic net selected") : r.diagnostics.front();
+    }
+    std::vector<std::string> names = result_words(r.value);
+    add_probed_vectors(names);
+    return names;
   }
   const sim::JobRecord* record = ed.sim.jobs.record(waveform_job_);
   const view::LayoutWindow* win = ed.windows.current();
   if (record == nullptr || win == nullptr || win->root() == nullptr || !ed.box || ed.technology == nullptr) {
-    set_message(StatusKind::warning, "Probe: put the box on the net's paint in the layout window");
-    return;
+    return diag::make("SIM-CMD-006", "Probe: put the box on the net's paint in the layout window");
   }
   const db::Point centre{(ed.box->x0 + ed.box->x1) / 2, (ed.box->y0 + ed.box->y1) / 2};
   const db::CellDef* selection = ed.selection.def();
@@ -254,13 +337,17 @@ void MainWindow::probe_waveform_net() {
   naming.technology = ed.technology.get();
   naming.magic_compat = ed.drc.compat_settings().magic_compat;
   const auto found = sim::probe_vectors(record->job, layout_probe_target(*win->root(), *ed.box, std::move(type), naming));
-  if (!found.ok()) {
-    waveform_notice_ = found.error().text;
-    set_message(StatusKind::warning, found.error().text);
-    refresh_waveforms();
-    return;
-  }
+  if (!found.ok()) return found.error();
   add_probed_vectors(found.value().vectors);
+  return found.value().vectors;
+}
+
+void MainWindow::probe_waveform_net() {
+  const auto probed = probe_selection_vectors();
+  if (probed.ok()) return;
+  waveform_notice_ = probed.error().text;
+  set_message(StatusKind::warning, probed.error().text);
+  refresh_waveforms();
 }
 
 void MainWindow::clear_waveforms() {
@@ -272,6 +359,86 @@ void MainWindow::clear_waveforms() {
   }
   waveform_notice_.clear();
   refresh_waveforms();
+}
+
+// ---- M9 R11 (VIEWS) ------------------------------------------------------------------------
+
+void MainWindow::teardown_waveforms() {
+  sim::Session& session = ctx_.editor().sim;
+  session.viewer = {};  // the hook points into this window
+  if (waveform_subscribed_) sim::unsubscribe_live_data(session);
+  waveform_subscribed_ = false;
+}
+
+// Each frame while a job loads or runs: applies the engine's events (the
+// running job's live points among them), stores the jobs that ended, and
+// redraws the shown job's traces at most 10 times per second.
+void MainWindow::poll_sim_jobs() {
+  if (in_command_ || !waveform_panel_) return;
+  sim::Session& session = ctx_.editor().sim;
+  if (session.jobs.active() == 0 && session.jobs.loading() == 0) return;
+  (void)session.jobs.poll();
+  sim::store_finished_jobs(session);
+  window_.request_redraw();  // keep frames coming while the job runs
+  const std::optional<sim::JobId> id = latest_job(session);
+  const sim::JobRecord* record = id ? session.jobs.record(*id) : nullptr;
+  if (record == nullptr) return;
+  if (running(*record) && !waveform_live_.due(record->live, LiveTraces::Clock::now())) return;
+  refresh_waveforms();
+}
+
+void MainWindow::show_runset_panel(bool on) {
+  if (!runset_panel_) return;
+  runset_visible_ = on;
+  if (on) runset_panel_->refresh(runset_view(ctx_.editor().sim));
+  runset_panel_->widget().set_visible(on);
+  window_.request_redraw();
+}
+
+// views.json of the current testbench: restored when it becomes current,
+// written whenever the viewer's state differs from the file.
+void MainWindow::sync_waveform_views() {
+  sim::Session& session = ctx_.editor().sim;
+  const sim::Testbench* tb = current_testbench(session);
+  if (tb == nullptr) {
+    waveform_testbench_.clear();
+    return;
+  }
+  platform::FileSystem& files = ctx_.core.files();
+  if (tb->name != waveform_testbench_) {
+    waveform_testbench_ = tb->name;
+    waveform_saved_.clear();
+    const auto loaded = load_view_state(files, tb->name);
+    if (!loaded.ok()) set_message(StatusKind::warning, loaded.error().text);
+    if (loaded.ok() && loaded.value()) {
+      (void)restore_view_state(*waveform_viewer_, *loaded.value(), session_viewer_jobs(session, waveform_cache_));
+      waveform_saved_ = view_state_json(*loaded.value());
+      waveform_job_ = latest_shown_job(session);
+      return;
+    }
+  }
+  const ViewState state = capture_view_state(*waveform_viewer_);
+  const std::string text = view_state_json(state);
+  if (text == waveform_saved_ || (waveform_saved_.empty() && state == ViewState{})) return;
+  if (const auto saved = save_view_state(files, tb->name, state); !saved.ok()) {
+    set_message(StatusKind::warning, saved.error().text);
+  }
+  waveform_saved_ = text;  // not retried after a failed write
+}
+
+// After an --input script: "hefesto: lvs chip at X Y W H" and "hefesto:
+// simulate button at X Y W H" (window points) when shown, so a capture
+// script can click them.
+void MainWindow::report_sim_controls() const {
+  const auto report = [](const char* name, const ui::Painted* widget) {
+    const ui::Rect r = widget != nullptr ? widget->rect() : ui::Rect{};
+    if (r.width <= 0.0F) return;  // hidden at narrow widths
+    std::printf("hefesto: %s at %.0f %.0f %.0f %.0f\n", name, static_cast<double>(r.x), static_cast<double>(r.y),
+                static_cast<double>(r.width), static_cast<double>(r.height));
+  };
+  report("lvs chip", lvs_chip_);
+  report("simulate button", simulate_button_);
+  std::fflush(stdout);
 }
 
 }  // namespace hefesto::shell

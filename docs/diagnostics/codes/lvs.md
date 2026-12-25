@@ -22,10 +22,11 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/lvs/report/codes.inc` | `LVS-REPORT-*` | LVSREP |
 | `src/core/src/lvs/cmd/codes.inc` | `LVS-CMD-*` | LVSCMD |
 
-The M9 scaffold (tasks.md 4.1, 4.2) declared no code. While M9 is in
+The M9 scaffold (tasks.md 4.1, 4.2) declared no code. While M9 was in
 progress, a command or function the scaffold declared before its workstream
-implemented it fails with the core code `CORE-NOTIMPL-009`
-([../codes.md](../codes.md)); INTEGRATION retires it at M9 exit.
+implemented it failed with the core code `CORE-NOTIMPL-009`
+([../codes.md](../codes.md)). That code is retired (M9 round 11): no lvs
+path reports it, and `lvs::not_implemented` is removed.
 
 Each resource cap of design D18 (include depth, logical line, name length,
 hierarchy depth, devices per run, setup evaluation) gets its own code from
@@ -34,9 +35,9 @@ the workstream that enforces it.
 ## LVSREAD
 
 Codes of the netlist database and the readers (`lvs/net/`, `lvs/read/`;
-capability lvs-netlist-input). M9 round 1 implements SPICE and CDL; the
-Verilog, `.sim` and `.ext` readers (tasks.md 6.3) still fail with
-`CORE-NOTIMPL-009`. Constants: `hefesto/lvs/net/codes.hpp`,
+capability lvs-netlist-input). M9 round 1 implemented SPICE and CDL; the
+Verilog, `.sim` and `.ext` readers (tasks.md 6.3) no longer fail with the
+retired `CORE-NOTIMPL-009`. Constants: `hefesto/lvs/net/codes.hpp`,
 `hefesto/lvs/read/codes.hpp`.
 
 - **Errors stop the read** and are the error of `lvs::read_netlist` (the
@@ -308,6 +309,7 @@ fails when the two disagree.
 | `LVS-READ-027` | warning | A Verilog statement is skipped: a syntax error, an unsupported construct, an undefined macro or a port the module does not have. |
 | `LVS-READ-028` | error | A Verilog limit is exceeded (bus width 1048576 bits, 16777216 elaborated bits or 65536 generate-loop iterations per read, 1048576 generate-loop tokens per read beyond 64 per elaborated bit or instance, 65536 tokens taken inside generate loops per read, nesting depth 64, macro expansion bytes); the read stops. |
 | `LVS-READ-029` | warning | A `.sim` or `.ext` record is malformed or names an unknown use; the record is skipped. |
+| `LVS-READ-030` | warning | A call to a defined subcircuit passes a parameter its definition does not declare (`Warning:  Property <k> passed to cell <c> which does not define a default.`); not counted as a reader warning. |
 | `LVS-REDUCE-001` | warning | A permutable pair of a class names a pin the class does not have (`Class <c> does not have pin <p>.`); no permutation of that class is applied. |
 | `LVS-REPORT-001` | error | A `format` column width is not between 1 and 4096 (Q-LVS-16). |
 | `LVS-SETUP-001` | warning | A setup-file command failed (`Error <setupfile>:<line> (ignoring), <message>`); evaluation continues with the next command, and `Warning:  There were errors reading the setup file` follows at the end. |

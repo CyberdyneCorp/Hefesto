@@ -51,12 +51,13 @@ lvs::Source spice(std::string_view text) {
 
 }  // namespace
 
-TEST_CASE("CORE-NOTIMPL-009 and the lvs code area are declared",
+TEST_CASE("CORE-NOTIMPL-009 is retired and the lvs code area is declared",
           "[cap:hefesto-diagnostics][req:Structured diagnostic records]") {
+  // M9 R11: the row stays (never reused) and reads "Retired in M9".
   const auto code = diag::find_code(kNotImplemented);
   REQUIRE(code.has_value());
   CHECK(code->severity == diag::Severity::error);
-  CHECK(diag::codes::kM9NotImplemented == kNotImplemented);
+  CHECK(code->summary.starts_with("Retired in M9, never reused. Was: "));
   const auto area = diag::find_code_area("lvs");
   REQUIRE(area.has_value());
   CHECK(area->prefix == "LVS");

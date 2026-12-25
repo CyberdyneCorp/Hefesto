@@ -456,3 +456,26 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 ### R10-PERF-3: the saved vectors of `sim-bench`'s 1 000-run decks (Q-SIM-28)
 - Status: approved 2026-12-06 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and measurements in `docs/decisions/m9-decision-table.md` "Round 10".
 - Resolution: (A): the 1 000-point sweep and the Monte Carlo deck of `sim-bench` save only `v(n500)` in Hefesto and in ngspice; `rc1000` keeps every node. The host's in-memory retention of every point (`-keep none` included) is an open item for SIMADV.
+
+### R11-DEC-1: the iPadOS-only `simulation-engine-embedding` requirements deferred to M14
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation). Question, options and tests in `docs/decisions/m9-decision-table.md` "Round 11".
+- Resolution: (A): "In-process execution on iPadOS" and "No runtime loading of executable code on iPadOS" are deferred to M14 in `scripts/check_requirement_coverage.py`; the four other native requirements are covered by `tests/unit/platform/worker_host_ngspice_native_test.cpp`. No behaviour change; both compat modes.
+
+### R11-DEC-2: `sim opt` answers `SIM-CMD-016` until M11; `CORE-NOTIMPL-009` retired
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation). Question and options in `docs/decisions/m9-decision-table.md` "Round 11".
+- Resolution: (B): every `sim opt` call fails with `SIM-CMD-016` `sim opt: not available before M11 (simulation-optimization-hooks)` in both compat modes; `CORE-NOTIMPL-009` is retired ("Retired in M9, never reused"), and `lvs::not_implemented`, `sim::not_implemented` and `kM9NotImplemented` are removed. Spec: `simulation-command` "Subcommand table", scenario "Optimisation options before M11".
+
+### R11-SIM-1 to R11-SIM-8: raw export, Monte Carlo, decided golden deviations, PDK descriptor and OSDI loading (round 11)
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; R11-SIM-6's 1 MiB limit under the standing rule for crafted-input limits; recorded at the round-11 integration). Question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of round 11 recorded at integration". R11-SIM-8 was raised as `R11-SIM-V1`.
+- Resolution: (A) for each. R11-SIM-1: `sim export` writes `Title:` from the job deck's first line; `magic-compat` ON copies ngspice's form (leading `*`, lower case, `"` as a space, other unprintable bytes as `_`), OFF the line without its `*` and blanks. R11-SIM-2: `Plotname:` is ngspice's analysis name, the vectors follow ngspice's name order and a geometric frequency scale gets ` grid=3`, in both modes. R11-SIM-3: a process statistical parameter replaces the deck's own top-level `.param` in place (two such assignments: `SIM-RUNSET-005`). R11-SIM-4: SIM-ENG-02's stray-`.spiceinit` rows are a decided deviation. R11-SIM-5: decks Hefesto refuses before the engine runs (SIM-CMD-04, SIM-ENG-06, SIM-NET-08, SIM-NET-11) are decided deviations on `messages.txt` and `exit.csv`. R11-SIM-6: the PDK descriptor is `<variant>/libs.tech/hefesto/simulation.json` (`initCommands`), checked by `pdk import` (`SIM-DECK-026`, `SIM-DECK-027`, 1 MiB in both modes; a version installed before a refused re-import is kept); the file is checked only, and jobs send the bundled descriptor's commands (round-11 fix pass). R11-SIM-7: lines that only `ngspice -b` prints are decided deviations (SIM-RES-02, -03, -09). R11-SIM-8: jobs send `set hefesto_osdi_static_only` and `osdi <module>.osdi` per descriptor module after the PDK initialisation commands.
+
+### Withdrawn: Q-SIM-34 to Q-SIM-36 (duplicates of R11-SIM-4, -5 and -7)
+- Status: withdrawn 2026-12-22 at the round-11 fix pass. The round-11 integration recorded R11-SIM-4, R11-SIM-5 and R11-SIM-7 a second time as Q-SIM-34, Q-SIM-35 and Q-SIM-36, only because the golden deviation test accepted Q-style headings. The test now accepts the `R<n>-` rows, `tests/golden/deviations.toml` names R11-SIM-4, -5 and -7, and the three numbers are not reused. The decisions are unchanged; their text is in `docs/decisions/m9-decision-table.md` "Rows of round 11 recorded at integration".
+
+### R11-SIM-9: the error-stream lines that fail a job
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: behaviour no row covers, both modes; recorded at the round-11 fix pass). Question, options and tests in `docs/decisions/m9-decision-table.md` "Rows of the round-11 fix pass".
+- Resolution: (A): a job fails on an error-stream line that starts with `Error`, contains `Timestep too small`, or is `run simulation(s) aborted`; the two missing-OSDI preload answers of R11-SIM-8 do not fail it. Both modes.
+
+### R11-SEC-1: indirect ways to a shell in a control section (R10-SEC-5 hardening)
+- Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 fix pass). Details and tests in `docs/decisions/m9-decision-table.md` "Rows of the round-11 fix pass".
+- Resolution: (A): `SIM-DECK-004` also refuses `set`/`setcs` lines that assign `unixcom` in any position (or a `$`-made name), control lines with a backquote, `alias`, and `$` command words. Both modes.

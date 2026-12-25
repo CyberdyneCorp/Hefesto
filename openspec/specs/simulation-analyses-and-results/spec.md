@@ -54,9 +54,9 @@ A job SHALL pass through these states in this order: `queued` → `preparing` (n
 - `failed` (with a diagnostic)
 - `cancelled` (with a partial result)
 
-A job in `running` MAY move to `paused` and back. A job that fails in `preparing` SHALL never reach the engine. A job SHALL be `completed` only if every analysis in it produced a plot and ngspice reported no error-stream line that starts with `Error`. An error-stream line starting with `Warning` SHALL be kept in the job log and SHALL NOT fail the job.
+A job in `running` MAY move to `paused` and back. A job that fails in `preparing` SHALL never reach the engine. A job SHALL be `completed` only if every analysis in it produced a plot and ngspice reported no failure line on its error stream. A failure line is a line that starts with `Error`, a line that contains `Timestep too small`, or the line `run simulation(s) aborted` (ngspice stops a transient on a too-small step with `doAnalyses: TRAN:  Timestep too small; ...` and `run simulation(s) aborted`, and prints no `Error` line; row R11-SIM-9). The two answers of an engine without a built-in OSDI module to its preload, `Error: OSDI model '<m>' is not built into this app` and `Error: Library <m>.osdi couldn't be loaded!`, SHALL NOT be failure lines: they are kept in the job log, and a deck that uses that model still fails on its unknown model type (row R11-SIM-8; capability `simulation-engine-embedding`, Requirement "OSDI compact models"). An error-stream line starting with `Warning` SHALL be kept in the job log and SHALL NOT fail the job. Both `magic-compat` modes.
 
-**Job log limit.** A job SHALL keep at most 64 MiB of log text in memory. The limit SHALL be a setting that can be lowered and never raised above twice the default. A line that would pass the limit SHALL NOT be kept; the job SHALL count such lines and report the count with the job. A dropped line SHALL still count for the job's outcome: an error-stream line starting with `Error` fails the job and appears in its diagnostic even when it is not kept in the log (Q-SIM-25, amendment of 2026-11-27).
+**Job log limit.** A job SHALL keep at most 64 MiB of log text in memory. The limit SHALL be a setting that can be lowered and never raised above twice the default. A line that would pass the limit SHALL NOT be kept; the job SHALL count such lines and report the count with the job. A dropped line SHALL still count for the job's outcome: a failure line fails the job and appears in its diagnostic even when it is not kept in the log (Q-SIM-25, amendment of 2026-11-27; failure lines as amended by row R11-SIM-9).
 
 Compatibility: native
 
@@ -73,9 +73,14 @@ Compatibility: native
 - **THEN** the job SHALL be `failed` with a diagnostic saying that the run produced no plot
 
 #### Scenario: Convergence failure
-- **GIVEN** a deck whose transient analysis ends with `Error: Timestep too small`
+- **GIVEN** a deck whose transient analysis stops with the error-stream lines `doAnalyses: TRAN:  Timestep too small; time = 1.2e-09: trouble with node out` and `run simulation(s) aborted`, and no line that starts with `Error`
 - **WHEN** the job ends
-- **THEN** its state SHALL be `failed`, its diagnostic SHALL include that line, and any data computed before the error SHALL be kept as a partial result
+- **THEN** its state SHALL be `failed`, its diagnostic SHALL include both lines, and any data computed before the error SHALL be kept as a partial result (row R11-SIM-9)
+
+#### Scenario: Missing built-in OSDI module
+- **GIVEN** an sg13g2 resistor deck run by an engine built without the module `psp103`, whose preload answers `Error: OSDI model 'psp103' is not built into this app` and `Error: Library psp103.osdi couldn't be loaded!`
+- **WHEN** the job ends
+- **THEN** both lines SHALL be in the job log and the job SHALL be `completed` (row R11-SIM-8)
 
 #### Scenario: Job log capped in memory
 - **GIVEN** a run whose output stream produces more than 64 MiB of text, followed by one error-stream line starting with `Error`
@@ -254,6 +259,7 @@ Rules for writing:
 - Flags SHALL be `real` if every vector of the plot is real, otherwise `complex`. In a complex plot, real vectors SHALL be written with imaginary part 0.0.
 - Variable names SHALL be the display names: `v(<node>)`, `i(<src>)`, others as reported.
 - ASCII values SHALL use C `%.15e`.
+- A file written by `sim export` (rows R11-SIM-1 and R11-SIM-2, M9 R11) SHALL hold the plot as ngspice's `write` gives it: `Title:` from the first line of the job's stored deck, with `magic-compat` ON as ngspice writes it (the leading `*` kept, ASCII letters in lower case, a double quote written as a space with the text between quotes kept, any other byte that is not printable written as `_`), with `magic-compat` OFF without its leading `*` and blanks as above (the job id for an imported job, which has no stored deck); `Plotname:` the name of ngspice's analysis for a plot named by its type (`op` `Operating Point`, `tran` `Transient Analysis`, `ac` `AC Analysis`, `dc` `DC transfer characteristic`, `tf` `Transfer Function`, `noise1` `Noise Spectral Density Curves`, `noise2` `Integrated Noise`, `pz` `Pole-Zero Analysis`, `disto` `Distortion Analysis`, `sp` `SP Analysis`, `pss` `Periodic Steady State Analysis`); the vectors after the scale sorted by name with runs of digits compared as numbers; and ` grid=3` after the type of a `frequency` scale of at least three points in geometric progression (ngspice's logarithmic scale of an `ac` or `noise` sweep by `dec` or `oct`). The stored `result.raw` keeps the job id as its title and the plot's type name.
 
 Rules for reading:
 - Hefesto SHALL accept the header lines in any order up to `Variables:`, and ignore header lines it does not know.
@@ -268,6 +274,12 @@ Compatibility: native
 - **GIVEN** a real plot `dc1` with scale `v(in)` = [0, 1] and `v(out)` = [0, 0.5]
 - **WHEN** it is exported as ASCII raw
 - **THEN** the data section SHALL be `Values:`, then ` 0\t0.000000000000000e+00`, `\t0.000000000000000e+00`, an empty line, ` 1\t1.000000000000000e+00`, `\t5.000000000000000e-01`, and an empty line
+
+#### Scenario: Exported raw file as ngspice writes it
+- **GIVEN** a completed transient job of the raw deck whose first line is `* My "Q" Deck`, with vectors `time`, `out` and `in`
+- **WHEN** `sim export <job> out.raw -format rawascii` runs with `magic-compat` ON
+- **THEN** the file SHALL start with `Title: * my  Q  deck`, hold `Plotname: Transient Analysis`, and list `time`, `v(in)`, `v(out)` in that order
+- **AND** with `magic-compat` OFF its first line SHALL be `Title: My "Q" Deck`
 
 #### Scenario: Round trip through ngspice
 - **GIVEN** a `result.raw` written by Hefesto

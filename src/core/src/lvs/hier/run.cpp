@@ -48,6 +48,10 @@ PairStatus status_of_unique(int unique) noexcept {
 }
 
 namespace hier_detail {
+
+/// netgen's description of a cell (lvs::describe_cell; M9 R11).
+std::string describe_text(const NetlistDb& db, CellId id, bool netgen_compat);
+
 namespace {
 
 using Classes = std::vector<std::pair<std::string, std::string>>;
@@ -124,8 +128,14 @@ std::string right_aligned(std::uint64_t n, std::size_t width) {
 /// console routing", scenario "Contents block text"; the column widths and
 /// the disconnected-pin count are the NG-* captures', M9 R10).
 std::string contents(const NetlistDb& db, CellId id, int circuit, bool netgen_compat) {
+  return "Contents of circuit " + std::to_string(circuit) + ":  " + describe_text(db, id, netgen_compat);
+}
+
+}  // namespace
+
+std::string describe_text(const NetlistDb& db, CellId id, bool netgen_compat) {
   const Cell& cell = db.cells[id];
-  std::string text = "Contents of circuit " + std::to_string(circuit) + ":  Circuit: '" + cell.name + "'\n";
+  std::string text = "Circuit: '" + cell.name + "'\n";
   text += "Circuit " + cell.name + " contains " + std::to_string(cell.instances.size()) + " device instances.\n";
   for (const auto& entry : class_counts(db, id)) {
     text += "  Class: " + padded(entry.name, 21) + " instances: " + right_aligned(entry.count, 3) + "\n";
@@ -142,6 +152,8 @@ std::string contents(const NetlistDb& db, CellId id, int circuit, bool netgen_co
   }
   return text + ".\n";
 }
+
+namespace {
 
 /// The two counts of a pair once reduced: `Circuit 1 contains <a> <what>,`
 /// then circuit 2's, and ` *** MISMATCH ***` when they differ.
@@ -358,6 +370,42 @@ void PairRun::decide_flattening() {
   report_.black_boxed = true;
 }
 
+/// netgen-compat ON (M9 R11, NG-REP-01; row R11-LVS-8): the pin
+/// pairs of the `-list` result in netgen's order, by the order in which
+/// circuit 1's instances first reach each pin's net (ports whose net no
+/// instance reaches keep their order after them); each pair stays paired.
+void netgen_pin_order(const Cell& cell, std::vector<std::string>& pins1, std::vector<std::string>& pins2) {
+  if (pins1.size() != cell.ports.size() || pins2.size() != pins1.size()) {
+    return;
+  }
+  std::vector<std::size_t> first_use(cell.nets.size() + 1, SIZE_MAX);
+  std::size_t next = 0;
+  for (const auto& instance : cell.instances) {
+    for (const NetId net : instance.connections) {
+      if (net != kNoNet && net < first_use.size() && first_use[net] == SIZE_MAX) {
+        first_use[net] = next++;
+      }
+    }
+  }
+  std::vector<std::size_t> order(pins1.size());
+  for (std::size_t i = 0; i < order.size(); ++i) {
+    order[i] = i;
+  }
+  const auto rank = [&](std::size_t i) {
+    const NetId net = cell.ports[i].net;
+    return net != kNoNet && net < first_use.size() ? first_use[net] : SIZE_MAX;
+  };
+  std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rank(a) < rank(b); });
+  std::vector<std::string> sorted1;
+  std::vector<std::string> sorted2;
+  for (const std::size_t i : order) {
+    sorted1.push_back(pins1[i]);
+    sorted2.push_back(pins2[i]);
+  }
+  pins1 = std::move(sorted1);
+  pins2 = std::move(sorted2);
+}
+
 void PairRun::pins(const Comparison& comparison) {
   const bool black_box = equivalent_ && unique_ == -1;
   if (!(top_ || (equivalent_ && unique_ != 0) || report_.black_boxed)) {
@@ -383,6 +431,9 @@ void PairRun::pins(const Comparison& comparison) {
     state_.result.output.push_back(std::move(text));
   }
   if (result.result != 2) {
+    if (state_.options.netgen_compat) {
+      netgen_pin_order(first(), result.pins1, result.pins2);
+    }
     report_.pins = std::make_pair(result.pins1, result.pins2);
   }
   if (result.result >= 0) {
@@ -821,6 +872,10 @@ LvsResult run_lvs_in_place(Circuit& first, Circuit& second, const SetupState& /*
     result.diagnostics.push_back(diag::make(hier_codes::kCancelled, "LVS run cancelled."));
   }
   return result;
+}
+
+std::string describe_cell(const NetlistDb& db, CellId id, bool netgen_compat) {
+  return hier_detail::describe_text(db, id, netgen_compat);
 }
 
 }  // namespace hefesto::lvs

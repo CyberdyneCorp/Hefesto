@@ -146,14 +146,15 @@ clean). Renders kept outside the repository (session scratchpad). No PNG in `doc
 | Tick labels, cursors, ΔX, 1/ΔX, ΔY | `si_label`, `WaveformViewer::readout` | model: "Tick labels", "Period readout" |
 | Complex display | `ComplexMode`, `displayed`, Mode button | model: "Complex display modes" |
 | Decimated rendering | `decimate` (min/max per pixel column), drawn by `WaveformPanel::paint_trace` | model: "Glitch remains visible", "Few samples are drawn as they are" |
-| Live traces | `WaveformViewer::update_job(…, final)`, `LiveTraces` (≤ 10 updates/s, `kMaxLivePoints`) | model: "Live then final"; the job manager does not keep a running job's streamed points yet (open item for SIMENG), so a running job shows its partial vectors only |
+| Live traces | `WaveformViewer::update_job(…, final)`, `LiveTraces` (≤ 10 updates/s); since M9 R11 from `sim::JobRecord::live` (≤ 4 000 000 points per vector, R10-SHELL-2), polled each frame while a job is active (`poll_sim_jobs`) | model: "Live then final", "A running transient is drawn from its streamed points, then from its stored vectors", engine "A running job's streamed points are kept before it ends", "Streamed points beyond the limit", "vectors_reset voids the streamed points kept so far"; no capture of a running job (no engine on the desktop legs) |
 | Trace → layout net | `trace_layout_highlight` (sim::trace_highlight + the LVS probe's connectivity search), client `sim-probe` | model: "Trace to layout", "Current trace has no layout net", "A window rooted at another cell highlights nothing" |
 | Trace → schematic net | `trace_schematic_lines` → `schematic hilight net <name>` (top level of the shown document) | model (code path); nets below the top level are not highlighted yet |
 | Layout probe → trace (selected paint's type) | `layout_probe_target` + `selected_paint_type` → `sim::probe_vectors` | model: "The layout probe names the node on the selected paint's type" |
 | Schematic probe → trace | `schematic probe -selection` (SCHEM's command) → `add_probed_vectors` | code path; capture pending |
-| Viewer actions as commands (`sim view`, `sim cursor`, `sim probe -selection`) | not yet: SIMCMD's `viewer_cmd` answers "requires a layout or waveform window" | gap: open item for SIMCMD (attach hook) |
-| Stacked panels, pan/zoom input, iPad gestures | one panel; Fit and `WaveformViewer::zoom` | later |
-| Run-set, corner, Monte Carlo and yield views | — | todo: wait for SIMMEAS statistics (task 15.4) |
+| Viewer actions as commands (`sim view`, `sim cursor`, `sim probe -selection`) | M9 R11: `sim::Session::viewer` set by the window (`viewer_hook`, `waveform_commands.hpp`); headless keeps the window error | model: `waveform_commands_test.cpp` (both paths); seen in a capture (below) |
+| Stacked panels, pan/zoom input, iPad gestures | M9 R11: panels as bands of the plot sharing the x axis (`sim view panel add`, `remove`), y axis lin/log; pan/zoom input and iPad gestures not yet | stacked panels: model and capture; input: later |
+| Viewer state persistence | M9 R11: `simulations/<tb>/views.json` (`waveform_views.hpp`), restored when a testbench becomes current, written on change; placeholders `missing: <vector> [<job>]` | model: "Deleted job", "A viewer's state is saved to views.json and restored", "Oversized views file" |
+| Run-set, corner, Monte Carlo and yield views | M9 R11: Run set button → `RunSetPanel` (`runset_panel.cpp`) over `runset_view` (`sim::evaluate_run_set`, `run_set_matrix`, `histogram`, `wilson_yield`): point table with state shapes, corner verdicts, histogram with limit lines, spec rows and the yield line | model: `runset_view_test.cpp` (sweep, corners, Monte Carlo); no capture (a run set needs an engine) |
 
 ## Waveforms screenshots
 
@@ -174,3 +175,29 @@ testbench panel (hidden in the 1440 px top bar's narrow-width group, no engine o
 
 The CI capture step for `waveforms-<leg>.ppm` and `lvs-browser-<leg>.ppm` needs an edit of `.github/workflows/ci.yml`
 (owned by beta-exit): open item with the exact step in the round-10 report.
+
+## Views, live points and LVS-browser capture (task 17.2, M9 R11)
+
+CI capture step (M9 R11, `ci.yml` desktop legs, not gating): "Capture the LVS browser, a layout cross-probe, the Simulate
+panel and the viewer commands" uploads `lvs-browser-captures-<leg>` with `lvs-browser-<leg>.ppm` (EX-026's `ex` in the
+exttest technology against the netlist Hefesto's `ext2spice lvs` writes for it, `lvs probe net 1 d`, a click on the
+chip), `simulate-<leg>.ppm` (a click on the Simulate button; its panel, or the disabled tooltip without an engine) and
+`views-<leg>.ppm` (`sim import`, `sim view panel add 2`, `sim view trace add $j tran1 v(out) -panel 2`, `sim cursor a 1n`).
+
+GUI check of 2026-12-22 by the user (delegated; checked: the macos-debug build of branch `m9-round11-views` on this Mac,
+the app's own `--capture` frame buffer at 1920 x 1000 requested (the window is limited to the 1728-point screen), no
+screen capture, the scripted pointer of `--input` only; dark and light themes):
+- LVS browser: `lvs -layout ex ex_ref.spice setup.tcl` matched (`Netlists match uniquely.`); the chip showed `● LVS match`,
+  a click on it opened the card `LVS · ex` with `● clean · 1 pair`, Pairs and comp.out tabs and the row `ex vs ex ● match
+  1/1 devices · 4/…`; `lvs probe net 1 d` outlined the net's place on the highlight layer (the exttest technology has no
+  display styles, so the canvas shows the outline only). Matches the board's browser card.
+- Viewer commands: two stacked bands sharing the x axis (ticks `0 400p 800p 1.2n 1.6n 2n`, unit `s`), `v(out)` drawn in
+  the second band, cursor A at `1n` (`A 1n s`, the table's A column `1.8 V`), the Run set button in the header. In the
+  light theme the plot stays dark over the light card, as before.
+- Not seen here: the Simulate panel (at 1728 points the top bar hides the group that holds the Simulate button; the CI
+  capture at 1920 x 1000 under Xvfb shows it), the run-set card and a running job's live traces (no engine on this Mac),
+  and a simulation cross-probe on a layout (needs a simulated layout job).
+Captures kept in the session scratchpad (`r11views/gui/*.png`). Deltas, none asked as board changes: the divider between
+bands uses the border token, which is light in the light theme over the dark plot.
+
+CI: `ci.yml` run 51069746960 (branch `m9-round11-views`, every job green); artifact `lvs-browser-captures-linux-x64-gcc-latest` (job 157722100180) shows the LVS browser card with `ex vs ex ● match` and the probed net's outline, and the Simulate panel with the row `tb_capture` and Run / Run corners (the Simulate button is shown at 1920 points).

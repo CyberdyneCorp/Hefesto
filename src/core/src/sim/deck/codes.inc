@@ -41,3 +41,4 @@ HEFESTO_SIM_CODE("SIM-DECK-023", error, "A deck file reference names an environm
 HEFESTO_SIM_CODE("SIM-DECK-024", warning, "A file reference of a schematic deck resolves nowhere and is commented out.")
 HEFESTO_SIM_CODE("SIM-DECK-025", error, "No bundled model descriptor for the PDK.")
 HEFESTO_SIM_CODE("SIM-DECK-026", error, "A PDK descriptor command other than set, unset or option.")
+HEFESTO_SIM_CODE("SIM-DECK-027", error, "A PDK simulation descriptor file is malformed or larger than 1 MiB.")

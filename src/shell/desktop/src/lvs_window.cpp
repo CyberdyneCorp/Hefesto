@@ -60,6 +60,7 @@ void MainWindow::build_lvs_chip(ui::Box& row) {
   chip->set_tooltip("LVS status of the shown layout (the lvs command); stale after an edit. Opens the LVS results");
   chip->on_click([this](float, float) { show_lvs_browser(!lvs_visible_); });
   row.add_centered(*chip);
+  lvs_chip_ = chip.get();  // M9 R11: its place for scripted captures (report_sim_controls)
   painted_.push_back(std::move(chip));
 }
 

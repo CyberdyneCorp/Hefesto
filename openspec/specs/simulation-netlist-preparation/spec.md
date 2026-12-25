@@ -403,7 +403,7 @@ Compatibility: native
 - **THEN** preparation SHALL fail with `SIM-DECK-001` `File not found: /proj/nope.spice (raw deck:2)` (row R7-SIMCORE-8, approved 2026-12-02; the same in both `magic-compat` modes)
 
 ### Requirement: PDK initialisation commands
-Before each deck is loaded, the engine adapter SHALL send the initialisation commands of the PDK descriptor in use, in descriptor order. These SHALL be followed by `set ngbehavior=<value>` exactly once: the descriptor's value, or `hsa` if the descriptor has none. A raw deck with no PDK SHALL get `set ngbehavior=hsa`. Because the compatibility mode is re-read every time a circuit is parsed, these commands apply to the next `ngSpice_Circ` call. Descriptor commands SHALL be limited to `set`, `unset` and `option`; any other command in a descriptor SHALL be rejected when the PDK is imported.
+Before each deck is loaded, the engine adapter SHALL send the initialisation commands of the PDK descriptor in use, in descriptor order. These SHALL be followed by `set ngbehavior=<value>` exactly once: the descriptor's value, or `hsa` if the descriptor has none. A raw deck with no PDK SHALL get `set ngbehavior=hsa`. Because the compatibility mode is re-read every time a circuit is parsed, these commands apply to the next `ngSpice_Circ` call. Descriptor commands SHALL be limited to `set`, `unset` and `option`; any other command in a descriptor SHALL be rejected when the PDK is imported. A PDK version MAY ship descriptor commands as `<variant>/libs.tech/hefesto/simulation.json`, a JSON object whose optional `initCommands` is an array of strings (row R11-SIM-6, M9 R11). `pdk import` SHALL check that file of each imported variant; on a refused command or a malformed file (`PDK descriptor <path> is malformed: <reason>`, also for a file larger than 1 MiB, a crafted-input limit in both modes) the import SHALL fail, and the imported version SHALL be removed again unless it was installed before the import. The file is checked only: jobs SHALL send the initialisation commands of the descriptor that Hefesto bundles for the PDK (`ModelDescriptor`), not the shipped file's (row R11-SIM-6, as amended at the round-11 fix pass).
 
 Compatibility: native
 
@@ -417,6 +417,11 @@ Compatibility: native
 #### Scenario: Shell command in descriptor
 - **WHEN** a PDK descriptor containing the init command `shell rm -rf ~` is imported
 - **THEN** the import SHALL fail with `PDK descriptor command not allowed: shell`
+
+#### Scenario: Refused re-import of an installed version
+- **GIVEN** sky130 version `<h>` is installed, and a pack of `<h>` whose `sky130A/libs.tech/hefesto/simulation.json` holds `shell ls`
+- **WHEN** the pack is imported
+- **THEN** the import SHALL fail with `PDK descriptor command not allowed: shell` and version `<h>` SHALL stay installed (row R11-SIM-6)
 
 ### Requirement: Corners
 A corner SHALL be a named tuple of:
@@ -446,7 +451,8 @@ Before passing a deck to ngspice, Hefesto SHALL check it and reject it with a sp
 - A `.subckt` is missing its `.ends`, or a `.ends` has no matching `.subckt`.
 - An instance calls a subcircuit or model that is undefined after includes are resolved. Model names defined only inside PDK libraries are exempt from this check.
 - A file reference does not resolve (Requirement "Model library resolution").
-- A `.control` … `.endc` section contains `shell`, `cd`, `codemodel`, `osdi`, `pre_osdi`, `load`, `source`, `write`, `wrdata` or `quit`. Each SHALL be rejected with `Control command '<cmd>' is not allowed in simulation decks`.
+- A `.control` … `.endc` section contains `shell`, `cd`, `codemodel`, `osdi`, `pre_osdi`, `load`, `source`, `write`, `wrdata`, `quit`, `edit`, `aspice`, `rspice`, `gnuplot`, `hardcopy` or `set unixcom` (also `set unixcom=<value>`), in any letter case. Each SHALL be rejected with `Control command '<cmd>' is not allowed in simulation decks` (`<cmd>` in lower case; `set unixcom` for the last). (R10-SEC-5, approved 2026-12-05, adds the commands after `quit`.) `set unixcom` SHALL be found among all the variables of a `set` or `setcs` line (`set foo unixcom`, `set a=1 unixcom`; a value after `=`, also a `( ... )` list, is not a variable name), also quoted or as a name holding `$`. A `.control` line that is not a comment SHALL also be rejected when it holds a backquote (`<cmd>` is `` ` ``), when its command is `alias`, or when its command word holds `$` (`<cmd>` is that word), because ngspice runs a backquoted word through the shell, an alias can name a forbidden command, and a `$` command word is substituted before it runs (row R11-SEC-1, both modes).
+- A `.control` line holds an output redirection (`>`, `>>`, `>&`, `>>&`, outside quotes, also written against a word) whose target is outside the job folder: empty, absolute, starting with `~`, holding a `$` variable or a drive letter, or with a `..` part. It SHALL be rejected with `Output redirection '<redirection> <target>' outside the job folder is not allowed in simulation decks` (R10-SEC-5). A relative target inside the job folder is kept.
 
 Other `.control` sections in imported netlists and raw decks SHALL be removed, with the warning `Removed .control section (lines <a>-<b>)`, unless the testbench setting `allowControl` is on. `allowControl` defaults to off. Even when it is on, the forbidden commands above remain rejected.
 
@@ -464,6 +470,16 @@ Compatibility: native
 - **GIVEN** an imported netlist with `.control`, `shell ls`, `.endc`
 - **WHEN** the deck is prepared with `allowControl` on
 - **THEN** preparation SHALL fail with `Control command 'shell' is not allowed in simulation decks`
+
+#### Scenario: Process-starting commands and redirection outside the job folder
+- **GIVEN** raw decks whose `.control` sections hold `ASpice deck.cir`, `SET UnixCom`, `print v(a) >> /tmp/x.txt` and `print v(a) > out.txt`
+- **WHEN** each deck is prepared, with `allowControl` on or off
+- **THEN** the first SHALL fail with `Control command 'aspice' is not allowed in simulation decks`, the second with `Control command 'set unixcom' is not allowed in simulation decks`, the third with `Output redirection '>> /tmp/x.txt' outside the job folder is not allowed in simulation decks`, and the fourth SHALL be prepared (row R10-SEC-5)
+
+#### Scenario: Indirect shell commands
+- **GIVEN** raw decks whose `.control` sections hold `set a=1 unixcom`, `setcs unixcom`, ``echo `rm -rf ~` ``, `alias x shell` and `set a = unixcom`
+- **WHEN** each deck is prepared, with `allowControl` on or off
+- **THEN** the first two SHALL fail with `Control command 'set unixcom' is not allowed in simulation decks`, the third with ``Control command '`' is not allowed in simulation decks``, the fourth with `Control command 'alias' is not allowed in simulation decks`, and the fifth SHALL be prepared (row R11-SEC-1)
 
 #### Scenario: xschem testbench write and quit
 - **GIVEN** a schematic-source deck whose `.control` block contains `run`, `write tb.raw`, `quit`

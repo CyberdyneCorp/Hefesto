@@ -120,10 +120,12 @@ TEST_CASE("a single warning is singular", "[cap:lvs-netlist-input][req:SPICE lex
 
 TEST_CASE("binary input stops the read", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
-  const auto read = r.read(std::string{"R1 a b 1k\n\x89PNG\x01\x02\xff\xfe\xfd x\n"});
-  REQUIRE_FALSE(read.ok());
-  CHECK(read.error().code == codes::kBinary);
-  CHECK(read.error().text == "Input file \"in.spice\" appears to be binary. . . bailing out");
+  // M9 R11 (regression): the read ends at the binary card and keeps what it
+  // read before it (R6-1, NG-NAME-04); it failed and kept nothing.
+  const auto read = r.read(std::string{".subckt top a b\nR1 a b 1k\n\x89PNG\x01\x02\xff\xfe\xfd x\nR2 a b 2k\n.ends\n"});
+  REQUIRE(read.ok());
+  CHECK(r.texts(codes::kBinary) == Names{"Input file \"in.spice\" appears to be binary. . . bailing out"});
+  CHECK(r.cell("top").instances.size() == 1);
   // An unknown card's first token is binary when it is shorter than four
   // times its count of non-ASCII bytes; a longer one is not.
   Reading longer;
@@ -152,9 +154,8 @@ void binary_test_reads_unknown_cards_only(bool compat) {
   for (const std::string& text : {std::string{"R1 a b 1k\n\xE9\xE9t a b\n"}, std::string{".\xE9\xE9 a b\n"}}) {
     Reading unknown;
     unknown.options.netgen_compat = compat;
-    const auto read = unknown.read(text);
-    REQUIRE_FALSE(read.ok());
-    CHECK(read.error().code == codes::kBinary);
+    REQUIRE(unknown.read(text).ok());  // M9 R11: the read ends there and keeps the file
+    CHECK(unknown.texts(codes::kBinary).size() == 1);
   }
   // An unknown card whose first token is mostly ASCII is ignored.
   Reading ascii;

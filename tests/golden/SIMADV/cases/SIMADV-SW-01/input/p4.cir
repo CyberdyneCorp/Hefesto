@@ -1,4 +1,4 @@
-* SIMADV-SW-01 deck p4 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-SW-01 reference deck p4: input/p4.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param r2=3000

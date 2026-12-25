@@ -450,4 +450,35 @@ TEST_CASE("sim pdk selects the descriptor whose model lines the deck gets",
   CHECK(std::get<hefesto::cmd::Value::List>(c.sim({"deck"}).value.data()).size() == 5);
 }
 
+// M9 R11 (rows R11-SIM-1, R11-SIM-2): `sim export` writes the raw
+// file ngspice's `write` gives: the deck's title line (ngspice's case folding
+// with magic-compat ON, the spec's form OFF), ngspice's plot name and its
+// vector order. Before, Title: held the job id and Plotname: `tran1`.
+TEST_CASE("sim export writes the title and plot name ngspice writes, magic-compat ON",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  Console c;
+  c.file("deck.cir", "* My \"Q\" Deck\nV1 in 0 1\nR1 in out 1k\n.tran 1n 3n\n.end\n");
+  c.ok({"testbench", "new", "tb"});
+  c.ok({"dut", "none", "deck.cir"});
+  const std::string job = c.ok({"run", "-wait"});
+  c.ok({"export", job, "out.raw", "-format", "rawascii"});
+  const std::string raw = c.read("out.raw");
+  CHECK(raw.starts_with("Title: * my  Q  deck\n"));
+  CHECK(raw.find("Plotname: Transient Analysis\n") != std::string::npos);
+}
+
+TEST_CASE("sim export writes the title without its leading star, magic-compat OFF",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  Console c;
+  c.project.compat.magic_compat = false;
+  c.file("deck.cir", "* My \"Q\" Deck\nV1 in 0 1\nR1 in out 1k\n.op\n.end\n");
+  c.ok({"testbench", "new", "tb"});
+  c.ok({"dut", "none", "deck.cir"});
+  const std::string job = c.ok({"run", "-wait"});
+  c.ok({"export", job, "out.raw", "-format", "raw"});
+  const std::string raw = c.read("out.raw");
+  CHECK(raw.starts_with("Title: My \"Q\" Deck\n"));
+  CHECK(raw.find("Plotname: Operating Point\n") != std::string::npos);
+}
+
 }  // namespace

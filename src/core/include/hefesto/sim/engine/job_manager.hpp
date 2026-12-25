@@ -88,6 +88,17 @@
 // copied: read them with result_vectors(), which also gives the vectors of
 // a job that did not complete (JobRecord::vectors).
 //
+// Added in M9 R11 (VIEWS, task 17.2; additive): JobRecord::live, the points
+// a running job streams through EngineCallbacks::on_data, kept per vector so
+// the waveform viewer draws a running transient (simulation-ui-and-crossprobe
+// "Live waveforms during a run"). The engine's thread appends them to a
+// buffer of the job; poll() moves them into the record before it applies the
+// engine's events. At most kMaxLivePoints points per vector are kept, later
+// ones are counted in LivePoints::dropped (R10-SHELL-2). An engine's
+// vectors_reset (EngineCallbacks::on_vectors_reset) voids the points kept.
+// They are freed when the job reaches a final state: its final vectors
+// replace them (result_vectors()).
+//
 // Owner: SIMENG.
 
 #pragma once
@@ -198,6 +209,30 @@ inline constexpr std::size_t kMaxPollPasses = 4;
 /// stops starting replacements; prestart() starts again.
 inline constexpr std::uint32_t kMaxWarmFailures = 3;
 
+/// Added in M9 R11 (VIEWS; R10-SHELL-2, crafted-input limit): streamed
+/// points kept per vector of a running job; later points are dropped and
+/// counted.
+inline constexpr std::size_t kMaxLivePoints = 4'000'000;
+
+/// Added in M9 R11 (VIEWS): the streamed points of a running job.
+struct LivePoints {
+  /// One vector per name, in the order first streamed (the scale first, as
+  /// ngspice sends it); real values. The scale's type is `time` when it is
+  /// named `time`, `frequency` when named `frequency`, else empty.
+  std::vector<Vector> vectors;
+  std::uint64_t dropped = 0;  // points past kMaxLivePoints of their vector
+  std::uint64_t resets = 0;   // vectors_reset events applied (each voids the points kept)
+  /// Changes whenever points are added or voided: a viewer redraws on a change.
+  std::uint64_t serial = 0;
+};
+
+/// Added in M9 R11 (task 20.2): what a job's load sends before its deck:
+/// engine_init_commands(descriptor), then, when the descriptor names OSDI
+/// modules, `set hefesto_osdi_static_only` and `osdi <module>.osdi` per
+/// module (the engine's built-in modules, resolved by basename; a name other
+/// than letters, digits and `_` is left out), and `seed`.
+[[nodiscard]] LoadOptions job_load_options(const ModelDescriptor& descriptor, std::uint32_t seed);
+
 /// Added in M9 R1: what the manager keeps of one job.
 struct JobRecord {
   Job job;
@@ -224,6 +259,9 @@ struct JobRecord {
   /// (a job cancelled while queued never started).
   std::optional<std::chrono::system_clock::time_point> started;
   std::optional<std::chrono::system_clock::time_point> finished;
+  /// M9 R11 (VIEWS): the points streamed so far while the job loads, runs
+  /// or is paused; emptied when it reaches a final state.
+  LivePoints live;
 };
 
 /// Added in M9 R10 (sim-bench): a job's final vectors, Job::vectors once it

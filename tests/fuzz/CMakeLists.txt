@@ -224,3 +224,15 @@ if(NOT HEFESTO_BUILD_FUZZ AND IS_DIRECTORY "${PROJECT_SOURCE_DIR}/tests/golden/A
     set_tests_properties(fuzz-seeds.${target}.mcp-proto PROPERTIES LABELS "unit;fuzz-seeds" TIMEOUT 120)
   endforeach()
 endif()
+
+# Regression of fuzz-nightly run 51047844726 (M9 round 11): fuzz_tcl_sandbox
+# runs each script with the sandbox root as the working directory and must
+# restore the starting one, or libFuzzer cannot write a relative corpus path
+# (fuzz-nightly.yml passes `fuzz-corpora/<target>`). Replayed here with a
+# relative corpus path: without the restore the second seed cannot be read.
+if(NOT HEFESTO_BUILD_FUZZ AND TARGET fuzz_tcl_sandbox)
+  add_test(NAME fuzz-seeds.fuzz_tcl_sandbox.relative-corpus
+           COMMAND fuzz_tcl_sandbox "corpus/fuzz_tcl_sandbox"
+           WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  set_tests_properties(fuzz-seeds.fuzz_tcl_sandbox.relative-corpus PROPERTIES LABELS "unit;fuzz-seeds" TIMEOUT 120)
+endif()

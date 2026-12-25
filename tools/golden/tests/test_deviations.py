@@ -18,7 +18,7 @@ ENTRY = '[X-1]\ndecisions = ["Q-TECH-25"]\noutputs = ["stdout.txt"]\nreason = "r
 
 
 def decision_headings() -> set[str]:
-    pattern = re.compile(r"^##+ ((?:[A-Z]+-)+\d+)\b", re.MULTILINE)
+    pattern = re.compile(r"^##+ ((?:[A-Z][A-Z0-9]*-)+\d+)\b", re.MULTILINE)  # Q-SIM-9, R11-SIM-4
     found = set()
     for md in (REPO / "docs" / "decisions").rglob("*.md"):
         found.update(pattern.findall(md.read_text(encoding="utf-8")))

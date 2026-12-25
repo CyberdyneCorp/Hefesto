@@ -418,6 +418,8 @@ TEST_CASE("cells list -all -circuit1 lists cells and primitives", "[cap:lvs-setu
   CHECK(logged(state, "VSS"));
   CHECK(logged(state, "Cell inv contains 4 ports."));
   CHECK(logged(state, "nfet 1"));
-  CHECK(logged(state, "Cell inv (subcircuit): 4 ports, 4 nets (0 global), 2 instances"));
+  // M9 R11: netgen's description text (the console's contents block; NG-READ-03).
+  CHECK(logged(state, "Circuit inv contains 2 device instances."));
+  CHECK(logged(state, "Circuit contains 4 nets."));
   CHECK(state.errors == 1);
 }

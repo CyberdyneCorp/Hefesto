@@ -1,4 +1,4 @@
-* SIM-ENG-12 deck osdi (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-ENG-12 reference deck osdi: input/osdi.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 a 0 1

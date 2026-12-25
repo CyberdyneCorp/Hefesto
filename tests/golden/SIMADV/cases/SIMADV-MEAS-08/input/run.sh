@@ -41,8 +41,8 @@ ngs() {
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
 ng p0 p0 'set ngbehavior=hsa'
-ngs p1 p1 2120735756 'set ngbehavior=hsa'
-ngs p2 p2 1645304719 'set ngbehavior=hsa'
-ngs p3 p3 1959618190 'set ngbehavior=hsa'
+ngs p1 p1 875784623 'set ngbehavior=hsa'
+ngs p2 p2 2120735756 'set ngbehavior=hsa'
+ngs p3 p3 1645304719 'set ngbehavior=hsa'
 ng p4 p4 'set ngbehavior=hsa'
 exit 0

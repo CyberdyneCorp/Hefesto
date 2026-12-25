@@ -19,8 +19,12 @@ namespace hefesto::sim::deck {
 
 namespace {
 
-constexpr std::array<std::string_view, 10> kForbidden = {"shell", "cd",     "codemodel", "osdi",   "pre_osdi",
-                                                         "load",  "source", "write",     "wrdata", "quit"};
+// Q-SIM-9's list, then R10-SEC-5's (approved 2026-12-05): ngspice's other
+// commands that start a process or write a file. `set unixcom` is checked
+// by forbidden_set, output redirections by outside_redirection.
+constexpr std::array<std::string_view, 15> kForbidden = {
+    "shell",  "cd",   "codemodel", "osdi",   "pre_osdi", "load",    "source",  "write",
+    "wrdata", "quit", "edit",      "aspice", "rspice",   "gnuplot", "hardcopy"};
 constexpr std::array<std::string_view, 10> kAnalysisCards = {".op", ".dc", ".ac",  ".tran", ".noise",
                                                              ".tf", ".pz", ".sp", ".pss",  ".disto"};
 
@@ -304,12 +308,169 @@ std::size_t control_end(const std::vector<std::string>& lines, std::size_t from)
   return lines.size() - 1;
 }
 
-std::optional<std::string> forbidden_command(const std::vector<std::string>& lines, std::size_t from,
-                                             std::size_t to) {
+// The variable names that a `set` or `setcs` line assigns: ngspice takes
+// `set [word [= value]] ...`, with `=` also written against a word. A value
+// is skipped, a list value `( a b )` up to its `)`.
+std::size_t skip_value(const std::vector<std::string>& words, std::size_t at) {
+  if (at >= words.size() || words[at].front() != '(') {
+    return at;
+  }
+  while (at < words.size() && words[at].back() != ')') {
+    ++at;
+  }
+  return at;
+}
+
+std::vector<std::string> set_names(std::string_view rest) {
+  std::string spaced;
+  for (const char c : rest) {
+    spaced += c == '=' ? std::string{" = "} : std::string(1, c);
+  }
+  std::vector<std::string> words;
+  for (std::size_t at = spaced.find_first_not_of(" \t\r"); at != std::string::npos;
+       at = spaced.find_first_not_of(" \t\r", at)) {
+    const std::size_t end = std::min(spaced.find_first_of(" \t\r", at), spaced.size());
+    words.push_back(spaced.substr(at, end - at));
+    at = end;
+  }
+  std::vector<std::string> names;
+  for (std::size_t i = 0; i < words.size(); ++i) {
+    if (words[i] == "=") {
+      i = skip_value(words, i + 1);
+      continue;
+    }
+    names.push_back(ascii_lower(words[i]));
+  }
+  return names;
+}
+
+// A variable name that is, or may become, `unixcom`: the name itself, in
+// quotes, or one made by `$` substitution.
+bool unixcom_name(std::string name) {
+  std::erase_if(name, [](char c) { return c == '"' || c == '\''; });
+  return name == "unixcom" || name.find('$') != std::string::npos;
+}
+
+// `set unixcom` (R10-SEC-5): ngspice then runs every unknown command
+// through the shell. Matches `set unixcom`, `set unixcom=1`, `set unixcom
+// = 1`, `set a=1 unixcom` and the same with `setcs`, in any case (review
+// fix: only the first word after `set` was checked, and `setcs` not at all).
+bool forbidden_set(std::string_view line, std::string_view command) {
+  if (command != "set" && command != "setcs") {
+    return false;
+  }
+  const std::size_t start = line.find_first_not_of(" \t") + command.size();
+  const std::vector<std::string> names = set_names(line.substr(std::min(start, line.size())));
+  return std::any_of(names.begin(), names.end(), unixcom_name);
+}
+
+// Review fix (R11-SEC-1): ngspice runs a backquoted word through the shell
+// (`popen`), an alias can name a forbidden command, and a `$` command word
+// is substituted before it runs. The command that is refused, or nullopt.
+std::optional<std::string> forbidden_indirection(std::string_view line, const std::string& command) {
+  if (is_blank_or_comment(line)) {
+    return std::nullopt;
+  }
+  if (line.find('`') != std::string_view::npos) {
+    return std::string{"`"};
+  }
+  if (command == "alias" || command.find('$') != std::string::npos) {
+    return command;
+  }
+  return std::nullopt;
+}
+
+// The words of a control line outside quotes, with `>`, `>>`, `>&` and
+// `>>&` split off as words of their own (ngspice's command parser takes
+// them as output redirection, also when written against a word).
+// The quote in force after `c`: an opening `"` or `'`, or none after the
+// closing one.
+char quote_after(char quote, char c) {
+  if (quote == 0) {
+    return c == '"' || c == '\'' ? c : char{0};
+  }
+  return c == quote ? char{0} : quote;
+}
+
+std::vector<std::string> control_words(std::string_view line) {
+  std::vector<std::string> words{std::string{}};
+  char quote = 0;
+  for (std::size_t i = 0; i < line.size(); ++i) {
+    const char c = line[i];
+    if (quote != 0 || (c != ' ' && c != '\t' && c != '>')) {
+      quote = quote_after(quote, c);
+      words.back().push_back(c);
+      continue;
+    }
+    if (!words.back().empty()) {
+      words.emplace_back();
+    }
+    if (c == '>') {
+      const std::size_t end = std::min(line.find_first_not_of(">&", i), line.size());
+      words.back() = std::string{line.substr(i, end - i)};
+      i = end - 1;
+      words.emplace_back();
+    }
+  }
+  if (words.back().empty()) {
+    words.pop_back();
+  }
+  return words;
+}
+
+// A redirection target outside the job folder (the engine's working
+// folder): empty, absolute, from the home folder, from a variable, or with
+// a `..` part.
+bool outside_job_folder(std::string_view target) {
+  if (target.size() >= 2 && (target.front() == '"' || target.front() == '\'') && target.back() == target.front()) {
+    target = target.substr(1, target.size() - 2);
+  }
+  if (target.empty() || target.front() == '/' || target.front() == '\\' || target.front() == '~' ||
+      target.find('$') != std::string_view::npos || (target.size() > 1 && target[1] == ':')) {
+    return true;
+  }
+  std::size_t start = 0;
+  for (std::size_t end = target.find_first_of("/\\"); end != std::string_view::npos;
+       start = end + 1, end = target.find_first_of("/\\", start)) {
+    if (target.substr(start, end - start) == "..") {
+      return true;
+    }
+  }
+  return target.substr(start) == "..";
+}
+
+// The first output redirection of a control line whose target is outside
+// the job folder (R10-SEC-5).
+std::optional<std::string> outside_redirection(std::string_view line) {
+  const std::vector<std::string> words = control_words(line);
+  for (std::size_t i = 0; i < words.size(); ++i) {
+    if (words[i].front() != '>') {
+      continue;
+    }
+    const std::string target = i + 1 < words.size() ? words[i + 1] : std::string{};
+    if (outside_job_folder(target)) {
+      return target.empty() ? words[i] : words[i] + " " + target;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<diag::Diagnostic> forbidden_command(const std::vector<std::string>& lines, std::size_t from,
+                                                  std::size_t to) {
   for (std::size_t i = from + 1; i < to; ++i) {
     const std::string command = card_of(lines[i]);
     if (std::find(kForbidden.begin(), kForbidden.end(), command) != kForbidden.end()) {
-      return command;
+      return diag::make("SIM-DECK-004", "Control command '" + command + "' is not allowed in simulation decks");
+    }
+    if (forbidden_set(lines[i], command)) {
+      return diag::make("SIM-DECK-004", "Control command 'set unixcom' is not allowed in simulation decks");
+    }
+    if (const auto indirect = forbidden_indirection(lines[i], command)) {
+      return diag::make("SIM-DECK-004", "Control command '" + *indirect + "' is not allowed in simulation decks");
+    }
+    if (const auto redirection = outside_redirection(lines[i])) {
+      return diag::make("SIM-DECK-004", "Output redirection '" + *redirection +
+                                            "' outside the job folder is not allowed in simulation decks");
     }
   }
   return std::nullopt;
@@ -450,8 +611,8 @@ diag::Status sanitise(std::vector<std::string>& lines, bool allow_control, std::
       continue;
     }
     const std::size_t end = control_end(lines, i);
-    if (const auto command = forbidden_command(lines, i, end)) {
-      return diag::make("SIM-DECK-004", "Control command '" + *command + "' is not allowed in simulation decks");
+    if (auto refused = forbidden_command(lines, i, end)) {
+      return std::move(*refused);
     }
     if (allow_control) {
       for (std::size_t j = i; j <= end; ++j) {

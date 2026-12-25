@@ -1,4 +1,4 @@
-* SIMADV-SW-04 deck vdd2 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-SW-04 reference deck vdd2: input/vdd2.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param vdd=1.8

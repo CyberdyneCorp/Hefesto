@@ -24,6 +24,13 @@
 //   - LiveTraces: the streamed points of a running job, published at most
 //     10 times per second, replaced by the stored vectors when the job ends.
 //
+// Added in M9 R11 (VIEWS, task 17.2): stacked panels (a trace's `panel`;
+// add_panel, remove_panel, move_trace), the y axis mode (set_y_log), and
+// placeholders of traces whose job or vector no longer exists (add_missing,
+// legend `missing: <vector> [<job>]`, Requirement "Viewer state
+// persistence"); the `sim view` and `sim cursor` commands drive them
+// (waveform_commands.hpp).
+//
 // Toolkit-free and unit-tested (tests/unit/shell/waveform_model_test.cpp);
 // the Raven card that draws it is waveform_panel.hpp.
 //
@@ -41,6 +48,7 @@
 #include <vector>
 
 #include "hefesto/sim/engine/engine.hpp"
+#include "hefesto/sim/engine/job_manager.hpp"
 
 namespace hefesto::shell {
 
@@ -73,9 +81,19 @@ struct WaveformTrace {
   ComplexMode mode = ComplexMode::db;
   bool unwrap = false;  // phase mode: unwrap the phase
   bool live = false;    // streamed points of a running job (dashed swatch)
+  // Added in M9 R11 (VIEWS):
+  std::size_t panel = 0;  // the stacked panel (0 = the top one)
+  std::string plot;       // the plot name (`tran1`, `ac1`, ...), as views.json records it
+  bool missing = false;   // a placeholder: its job or vector no longer exists (no samples)
 
   [[nodiscard]] bool complex() const noexcept { return !im.empty(); }
 };
+
+/// Added in M9 R11 (VIEWS): the plot name of a job's vectors, by its scale
+/// vector's name as `sim` names them: `tran1` (`time`), `ac1` or `noise1`
+/// (`frequency`), else `dc1` (a sweep) or `op1` (one point); empty for no
+/// vectors.
+[[nodiscard]] std::string plot_name_of(const std::vector<sim::Vector>& vectors);
 
 /// The trace values in the trace's display mode (the real part of a real
 /// vector; a complex vector by its mode).
@@ -156,6 +174,23 @@ class WaveformViewer {
   void remove(std::size_t index);
   void clear();
 
+  /// Added in M9 R11 (VIEWS): stacked panels sharing the x axis; at least
+  /// one. add_panel inserts an empty panel at `at` (0 .. panels()), moving
+  /// the panels from there down; remove_panel removes panel `at` and its
+  /// traces (refused for the last panel). false when refused or out of range.
+  [[nodiscard]] std::size_t panels() const noexcept { return panels_; }
+  bool add_panel(std::size_t at);
+  bool remove_panel(std::size_t at);
+  /// Moves trace `index` to `panel` (false out of range).
+  bool move_trace(std::size_t index, std::size_t panel);
+  /// The placeholder of a trace that cannot be restored: legend `missing:
+  /// <vector> [<job>]`, no samples. Returns its index.
+  std::size_t add_missing(const std::string& job, const std::string& plot, const std::string& vector,
+                          std::size_t panel);
+  /// The y axis mode (linear by default); values <= 0 are not drawn on a log axis.
+  void set_y_log(bool log) noexcept { y_log_ = log; }
+  [[nodiscard]] bool y_log() const noexcept { return y_log_; }
+
   [[nodiscard]] const std::vector<WaveformTrace>& traces() const noexcept { return traces_; }
   [[nodiscard]] std::size_t size() const noexcept { return traces_.size(); }
   /// The legend text of trace `index` (see the file comment).
@@ -195,6 +230,8 @@ class WaveformViewer {
   [[nodiscard]] bool several_jobs() const;
 
   std::vector<WaveformTrace> traces_;
+  std::size_t panels_ = 1;
+  bool y_log_ = false;
   std::string scale_type_;
   XRange range_;
   std::optional<double> cursor_a_;
@@ -207,6 +244,10 @@ class WaveformViewer {
 /// sends them (the scale vector first in each step); take() returns them as
 /// vectors at most once per kLivePeriod, so the viewer updates at most 10
 /// times per second.
+///
+/// Since M9 R11 the job manager keeps a running job's points itself
+/// (sim::JobRecord::live, bounded by sim::kMaxLivePoints); the window reads
+/// them through due(), the same 10-per-second throttle.
 class LiveTraces {
  public:
   using Clock = std::chrono::steady_clock;
@@ -223,7 +264,15 @@ class LiveTraces {
   [[nodiscard]] std::optional<std::vector<sim::Vector>> take(Clock::time_point now);
   [[nodiscard]] std::size_t dropped() const noexcept { return dropped_; }
 
+  /// Added in M9 R11: true when `live` (a running job's JobRecord::live)
+  /// changed since the last true answer and kLivePeriod has passed since it
+  /// (or on the first call): the viewer redraws the job's traces from
+  /// `live.vectors`. reset() forgets the job (another job is shown).
+  [[nodiscard]] bool due(const sim::LivePoints& live, Clock::time_point now);
+  void reset();
+
  private:
+  std::optional<std::uint64_t> serial_;  // of the LivePoints last answered
   std::vector<sim::Vector> vectors_;
   std::map<std::string, std::size_t, std::less<>> index_;
   std::optional<Clock::time_point> last_;

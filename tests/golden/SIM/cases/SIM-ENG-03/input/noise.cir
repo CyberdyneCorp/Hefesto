@@ -1,4 +1,4 @@
-* SIM-ENG-03 deck noise (Hefesto-authored, tools/golden/authoring/sim_cases.py)
+* SIM-ENG-03 reference deck noise: input/noise.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 V1 n 0 dc 0 trnoise(10m 1n 0 0)

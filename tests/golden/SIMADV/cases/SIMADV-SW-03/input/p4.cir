@@ -1,7 +1,6 @@
-* SIMADV-SW-03 deck p4 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-SW-03 reference deck p4: input/p4.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
 .temp 27
 Vdd vdd 0 1.8
 Vin in 0 pulse(0 1.8 0.5n 100p 100p 1.5n 4n)

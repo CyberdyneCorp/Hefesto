@@ -1,4 +1,4 @@
-* SIMADV-MC-10 deck tb (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-MC-10 reference deck tb: input/tb.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param p='agauss(0,1,1)'

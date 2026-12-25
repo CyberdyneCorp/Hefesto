@@ -58,6 +58,10 @@ struct EngineCallbacks {
   /// for live display and progress only; stored results come from
   /// vectors() ("Final vector retrieval"). Unset: the stream is not sent.
   std::function<void(std::string_view vector, double value)> on_data;
+  /// Added in M9 R11 (VIEWS): the worker voided the vectors it streamed
+  /// since the last complete set (protocol 2 `vectors_reset`: the run's plot
+  /// is not the one streamed). The job manager voids the job's live points.
+  std::function<void()> on_vectors_reset;
   /// Added for Q-SIM-40: while a run lasts, the vectors received so far
   /// (borrowed for the call; only this callback's thread changes them)
   /// once every one of them holds `points` points, at most once per round

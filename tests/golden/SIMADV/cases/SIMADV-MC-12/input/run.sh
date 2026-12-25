@@ -41,5 +41,5 @@ ngs() {
   grep '^CSV ' "/work/runs/$label.log" | sed 's/^CSV //' >> out/values.csv
 }
 ng nom nom
-ngs s1 s1 2120735756
+ngs s1 s1 875784623
 exit 0

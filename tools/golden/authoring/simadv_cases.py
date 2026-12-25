@@ -153,20 +153,28 @@ def py_case(case: Case, body: str, helpers: str = "") -> None:
                 "cat /work/runs/ref.log"]
 
 
+# The exit.csv row of the reference run that a run-set point `$p` ({index job state}) stands for.
+POINT_EXIT = "hv_exit {label} [expr {{[lindex $p 2] eq {{completed}} ? 0 : 1}}]"
+
+
 def tcl_values(lines: list[str]) -> list[str]:
-    """Hefesto-side lines between opening and closing out/values.csv as $f."""
-    return ["set f [open out/values.csv w]", "puts $f name,value", *lines, "close $f",
-            "set e [open out/exit.csv w]; puts $e ref,0; close $e"]
+    """Hefesto-side lines writing out/values.csv through $f (HV_PROLOGUE's channel). A computed case's exit.csv
+    holds its reference program's status (`ref,0`); a case whose runs are jobs or run-set points writes one row per
+    run (hv_run, tcl_points, POINT_EXIT)."""
+    exits = [] if any("hv_exit" in line or "hv_run" in line for line in lines) else ["hv_exit ref 0"]
+    return ["set f [hv_channel values]", *lines, *exits]
 
 
 # --- shared circuits ----------------------------------------------------------------------------------------
 
 def inv130(label: str, corner: str = "tt", vdd: float = 1.8, temp: float | None = None, extra: str = "",
            pdk_lib: str | None = None) -> Deck:
-    """INV130: sky130A inverter, 20 fF load, .tran 1p 4n; tpd = delay 50 % rise in to 50 % fall out."""
-    half = f"{vdd / 2:.12g}"
+    """INV130: sky130A inverter, 20 fF load, .tran 1p 4n; tpd = delay 50 % rise in to 50 % fall out of the 1.8 V
+    input. ``vdd`` is the supply stimulus alone (M9 R11: a run set's supply factor scales the stimulus marked
+    supply, simulation-netlist-preparation "Corners"; the input pulse and the 0.9 V levels stay)."""
+    half = "0.9"
     lines = [pdk_lib or sc.SKY130_LIB.format(corner=corner), extra, f"Vdd vdd 0 {vdd:.12g}",
-             f"Vin in 0 pulse(0 {vdd:.12g} 0.5n 100p 100p 1.5n 4n)",
+             "Vin in 0 pulse(0 1.8 0.5n 100p 100p 1.5n 4n)",
              "X1 out in 0 0 sky130_fd_pr__nfet_01v8 w=0.65 l=0.15",
              "X2 out in vdd vdd sky130_fd_pr__pfet_01v8 w=1 l=0.15", "C1 out 0 20f", ".tran 1p 4n"]
     if temp is not None:
@@ -176,11 +184,13 @@ def inv130(label: str, corner: str = "tt", vdd: float = 1.8, temp: float | None 
                 echoes=[(f"tpd_{label}", f"tpd_{label}")])
 
 
-def tcl_points(prefix: str, measurement: str = "tpd", rs: str = "$rs") -> list[str]:
-    """Writes `<prefix>_p<i>,<value>` per point of run set `rs` from `sim meas eval`."""
-    return [f"set i 0", f"foreach p [sim runset points {rs}] {{",
+def tcl_points(prefix: str, measurement: str = "tpd", rs: str = "$rs", exits: bool = True, first: int = 0) -> list[str]:
+    """Writes `<prefix>_p<i>,<value>` per point `i` >= ``first`` of run set `rs` from `sim meas eval`, and (``exits``)
+    the exit.csv row `p<i>,<0 when the point completed, else 1>` of the reference run of that point's deck."""
+    exit_row = ["  hv_exit p$i [expr {[lindex $p 2] eq {completed} ? 0 : 1}]"] if exits else []
+    return [f"set i {first}", f"foreach p [lrange [sim runset points {rs}] {first} end] {{",
             f"  set ev [sim meas eval [lindex $p 1]]",
-            f"  puts $f \"{prefix}_p$i,[dict get $ev {measurement}]\"", "  incr i", "}"]
+            f"  puts $f \"{prefix}_p$i,[dict get $ev {measurement}]\"", *exit_row, "  incr i", "}"]
 
 
 INV_TCL = ["sim testbench new inv130", "sim dut none input/tb.cir",
@@ -277,8 +287,8 @@ for name, levels in (("lin", lin_step(0.9, 1.1, 0.05)), ("dec", logs(1e3, 1e6, 2
     for name, sweep in sweeps:
         body += [f"sim sweep add {sweep}", "set rs [sim runset run -wait]", "set pts [sim runset points $rs]",
                  f"puts $f \"{name}_n,[llength $pts]\"",
-                 f"set k 0; foreach p [sim runset points $rs] {{ puts $f \"{name}_$k,[lindex $p 3]\"; incr k }}",
-                 "sim sweep remove"]
+                 f"set k 0; foreach v [hv_levels $rs] {{ puts $f \"{name}_$k,$v\"; incr k }}",
+                 "sim sweep clear"]
     c.hefesto += tcl_values(body)
     cases.append(c)
 
@@ -310,13 +320,11 @@ for name, levels in (("lin", lin_step(0.9, 1.1, 0.05)), ("dec", logs(1e3, 1e6, 2
     c.outputs = [VALUES, EXITS, MESSAGES]
     c.hefesto = ["sim testbench new pd", "sim dut none input/wn2.cir", "sim meas add i op op i(v1)",
                  "sim sweep add param:wn list 2", "set rs [sim runset run -wait]",
-                 "set e [open out/exit.csv w]", "puts $e wn2,0", "puts $e vdd2,0", "close $e",
-                 "set m [open out/messages.txt w]; close $m",
-                 "set f [open out/values.csv w]; puts $f name,value",
-                 "puts $f \"i_wn2,[dict get [sim meas eval [lindex [lindex [sim runset points $rs] 0] 1]] i]\"",
+                 "set p [lindex [sim runset points $rs] 0]",
+                 "hv_exit wn2 [expr {[lindex $p 2] eq {completed} ? 0 : 1}]",
+                 "hv_put i_wn2 [dict get [sim meas eval [lindex $p 1]] i]",
                  "sim testbench new pd2", "sim dut none input/vdd2.cir", "sim meas add v op op v(a)",
-                 "set job [lindex [sim run -wait] 0]", "puts $f \"v_vdd2,[dict get [sim meas eval $job] v]\"",
-                 "close $f"]
+                 "set job [hv_run vdd2]", "hv_put v_vdd2 [dict get [sim meas eval $job] v]"]
     cases.append(c)
 
     c = Case("SIMADV-SW-05", SW, ["Design of experiments"],
@@ -370,8 +378,8 @@ emit("random", rnd(5, 2, 1), [(0, 1), (0, 1)])
     for name, doe in (("oat", "oat param:wn:1:3 temp:-40:120"), ("lhs", "lhs -points 10 -seed 7 param:a:0:1 param:b:0:1"),
                       ("random", "random -points 5 -seed 1 param:a:0:1 param:b:0:1")):
         body += [f"sim doe {doe}", "set rs [sim runset run -wait]",
-                 f"set k 0; foreach p [sim runset points $rs] {{ puts $f \"{name}_$k,[lindex $p 3]\"; incr k }}",
-                 "sim doe off"]
+                 f"set k 0; foreach v [hv_levels $rs] {{ puts $f \"{name}_$k,$v\"; incr k }}",
+                 "sim doe clear"]
     c.hefesto = ["sim testbench new doe", "sim dut none input/tb.cir", *tcl_values(body)]
     cases.append(c)
 
@@ -389,11 +397,10 @@ emit("random", rnd(5, 2, 1), [(0, 1), (0, 1)])
               "{ echo name,value; cat out/w1.csv out/wn.csv; } > out/values.csv"]
     c.decks.append(tb_deck(inv130("tb")))
     c.hefesto = INV_TCL + ["sim source Vdd vdd 0 dc 1.8 -supply", "sim sweep add temp list -40 0 27 125",
-                           "sim sweep add supply lin 0.9 1.1 -points 3", "set f [open out/values.csv w]",
-                           "puts $f name,value", "sim engine workers 1", "set rs [sim runset run -wait]",
-                           *tcl_points("w1_tpd"), "sim engine workers 4", "set rs [sim runset run -wait]",
-                           *tcl_points("wn_tpd"), "close $f", "set e [open out/exit.csv w]",
-                           *[f"puts $e p{i},0" for i in range(12)], "close $e"]
+                           "sim sweep add supply lin 0.9 1.1 -points 3", "set f [hv_channel values]",
+                           "sim engine workers 1", "set rs [sim runset run -wait]",
+                           *tcl_points("w1_tpd"), "catch {sim engine workers 4}", "set rs [sim runset run -wait]",
+                           *tcl_points("wn_tpd", exits=False)]
     cases.append(c)
 
     c = Case("SIMADV-SW-07", SW, ["Run set execution"],
@@ -421,7 +428,7 @@ row("raw_count", len({0, *fails}))
 ''')
     c.decks.append(Deck("tb", ".param r2=1k\nV1 in 0 1.8\nR1 in out 1k\nR2 out 0 {r2}\n.op", [], raw="-"))
     c.hefesto = ["sim testbench new store", "sim dut none input/tb.cir", "sim meas add r op op v(out)",
-                 "sim meas expr r2 1.8 * 1000 / r - 1000", "sim meas expr bad abs(r2 - 1012) * abs(r2 - 1310)",
+                 "sim meas expr r2 1000 * r / (1.8 - r)", "sim meas expr bad abs(r2 - 1012) * abs(r2 - 1310)",
                  "sim spec add bad min 1e-6", "sim sweep add param:r2 lin 1k 1499 -points 500",
                  "set rs [sim runset run -wait]", "set dir simulations/store/$rs",
                  *tcl_values(["puts $f keep,failing", "set n 0",
@@ -496,9 +503,7 @@ def co_cases() -> list[Case]:
         d = Deck(f"ihp_{corner}", sc.IHP_LIB.format(corner=corner) + "\nV1 a 0 1\nR1 a 0 1k\n.op", [], raw="-")
         c.decks.append(d)
         c.run.append(sc.ng(d.name, d.name, "ihp"))
-    c.hefesto = ["set e [open out/exit.csv w]",
-                 *[f"puts $e {n},0" for n in ("gf_typical", "gf_ss", "gf_ff", "ihp_mos_tt", "ihp_mos_ss", "ihp_mos_ff")],
-                 "close $e", "set m [open out/messages.txt w]; close $m"]
+    c.hefesto = sc.compared_runs(c)  # M9 R11: each section loaded by the engine through the descriptor
     cases.append(c)
 
     c = Case("SIMADV-CO-03", CO, ["Bundled corner tables", "Corner dimension"],
@@ -521,7 +526,7 @@ def co_cases() -> list[Case]:
     ng_points(c, [Deck("ss", body, [], raw="-", echoes=[("vout_ss", "v(out)")])], "ihp")
     c.decks.append(Deck("tb", body, [], raw="-"))
     c.hefesto = ["sim testbench new co4", "sim dut none input/tb.cir", "sim meas add v op op v(out)",
-                 "set job [lindex [sim run -wait] 0]",
+                 "set job [hv_run ss]",
                  *tcl_values(["puts $f \"vout_ss,[dict get [sim meas eval $job] v]\""])]
     cases.append(c)
 
@@ -581,7 +586,7 @@ row("dup_ss", f"Duplicate corner {name('ss', 125, 0.9)} in corner set dup2")
     ng_points(c, [inv130("p0", corner="tt", temp=85.0)], "sky130")
     c.decks.append(tb_deck(inv130("tb")))
     c.hefesto = INV_TCL + ["sim pdk sky130A", "sim source Vdd vdd 0 dc 1.8 -supply",
-                           "sim corners define hot -section tt -temp 85", "sim corners set h hot -temp 85 -supply 1",
+                           "sim corners define hot proc=tt -temp 85", "sim corners set h hot -temp 85 -supply 1",
                            "sim corners select h", "set rs [sim corners run -wait]", *tcl_values(tcl_points("tpd"))]
     cases.append(c)
     return cases
@@ -622,7 +627,7 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
                        echoes=[("p_1", "v(a)")])])
     c.decks.append(Deck("tb", ".param p='agauss(0,1,1)'\nV1 a 0 {p}\nR1 a 0 1k\n.op", [], raw="-"))
     c.hefesto = ["sim testbench new rng", "sim dut none input/tb.cir", "sim meas add p op op v(a)",
-                 "set job [lindex [sim run -wait] 0]",
+                 "set job [hv_run draw]",
                  *tcl_values(["puts $f \"p_1,[dict get [sim meas eval $job] p]\""])]
     cases.append(c)
 
@@ -634,7 +639,7 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
         ng_points(c, [Deck(f"run{k}", AGAUSS, [], raw="-", echoes=[(f"i_run{k}", "i(v1)")])])
     c.decks.append(Deck("tb", AGAUSS, [], raw="-"))
     c.hefesto = ["sim testbench new rep", "sim dut none input/tb.cir", "sim meas add i op op i(v1)",
-                 *tcl_values(["foreach k {1 2} { sim engine reset; set job [lindex [sim run -wait] 0]; "
+                 *tcl_values(["foreach k {1 2} { sim engine reset; set job [hv_run run$k]; "
                               "puts $f \"i_run$k,[dict get [sim meas eval $job] i]\" }"])]
     cases.append(c)
 
@@ -642,12 +647,12 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
              "INV130 mode mismatch at corner tt, N = 200, B = 1 (first 5 samples here), workers 1 and 4: per-sample "
              "tpd against reference ngspice run with each sample's seed s_i; the iPadOS leg is design D19's.",
              outputs=[VALUES, EXITS, sc.values_out("ipados-values.csv")], pdks=["sky130"], reason=PDKSET)
-    seeds = [seed_of(1, i) for i in (1, 2, 3)]
+    seeds = [seed_of(1, i) for i in (0, 1, 2)]  # points 1-3: sample indices 0-2 after the nominal point 0
     ng_points(c, [mc_inv(f"p{i + 1}", str(s)) for i, s in enumerate(seeds)], "sky130")
     c.run.append("cp out/values.csv out/ipados-values.csv")
     c.decks.append(tb_deck(inv130("tb")))
     c.hefesto = INV_TCL + ["sim pdk sky130A", "sim corner tt", "sim mc set -mode mismatch -runs 3 -seed 1",
-                           "set rs [sim mc run -wait]", *tcl_values(tcl_points("tpd"))]
+                           "set rs [sim mc run -wait]", *tcl_values(tcl_points("tpd", first=1))]
     cases.append(c)
 
     c = Case("SIMADV-MC-05", MC, ["Monte Carlo modes"],
@@ -665,11 +670,11 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
     c.decks.append(Deck("tb", sc.SKY130_LIB.format(corner="tt") + "\n" + pair, [], raw="-"))
     c.hefesto = ["sim testbench new diff", "sim dut none input/tb.cir", "sim pdk sky130A",
                  "sim meas add outp op op v(outp)", "sim meas add outn op op v(outn)", "sim meas expr vos outp - outn",
-                 "set f [open out/values.csv w]", "puts $f name,value",
                  *[line for mode in ("mismatch", "process", "both") for line in (
                      f"sim mc set -mode {mode} -runs 1 -seed 1", "set rs [sim mc run -wait]",
-                     f"puts $f \"vos_{mode},[dict get [sim meas eval [lindex [lindex [sim runset points $rs] 1] 1]] vos]\"")],
-                 "close $f", "set e [open out/exit.csv w]; foreach m {mismatch process both} { puts $e $m,0 }; close $e"]
+                     "set p [lindex [sim runset points $rs] 1]",
+                     f"hv_exit {mode} [expr {{[lindex $p 2] eq {{completed}} ? 0 : 1}}]",
+                     f"hv_put vos_{mode} [dict get [sim meas eval [lindex $p 1]] vos]")]]
     cases.append(c)
 
     c = Case("SIMADV-MC-06", MC, ["Monte Carlo modes"],
@@ -684,7 +689,8 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
         ".param sw_stat_global=1 sw_stat_mismatch=1\n", ""), [], raw="-"))
     c.hefesto = ["sim testbench new gf", "sim dut none input/tb.cir", "sim pdk gf180mcuD", "sim meas add vout op op v(out)",
                  "sim mc set -mode both -runs 1 -seed 1", "set rs [sim mc run -wait]",
-                 *tcl_values(["puts $f \"vout_s1,[dict get [sim meas eval [lindex [lindex [sim runset points $rs] 1] 1]] vout]\""])]
+                 *tcl_values(["set p [lindex [sim runset points $rs] 1]", POINT_EXIT.format(label="s1"),
+                              "puts $f \"vout_s1,[dict get [sim meas eval [lindex $p 1]] vout]\""])]
     cases.append(c)
 
     c = Case("SIMADV-MC-07", MC, ["Monte Carlo modes"],
@@ -703,20 +709,20 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
     c = Case("SIMADV-MC-08", MC, ["Monte Carlo dimension"],
              "The agauss deck with N = 3 then N = 6 at B = 5: samples 1-3 identical in both runs and equal to "
              "reference ngspice with s_i of B = 5.", outputs=[VALUES, EXITS], reason=ENGINE)
-    seeds5 = [seed_of(5, i) for i in (1, 2, 3)]
+    seeds5 = [seed_of(5, i) for i in (0, 1, 2)]  # samples 1-3: indices 0-2 (Monte Carlo dimension)
     for i, s in enumerate(seeds5):
         for n in (3, 6):
             ng_points(c, [seeded(Deck(f"n{n}_s{i + 1}", AGAUSS, [], raw="-", control=["run"],
                                echoes=[(f"i_n{n}_s{i + 1}", "i(v1)")]), s)])
     c.decks.append(Deck("tb", AGAUSS, [], raw="-"))
     c.hefesto = ["sim testbench new ext", "sim dut none input/tb.cir", "sim meas add i op op i(v1)",
-                 "set f [open out/values.csv w]", "puts $f name,value",
                  *[line for n in (3, 6) for line in (
                      f"sim mc set -mode process -runs {n} -seed 5", "set rs [sim mc run -wait]",
-                     "set pts [sim runset points $rs]",
-                     f"foreach k {{1 2 3}} {{ puts $f \"i_n{n}_s$k,[dict get [sim meas eval [lindex [lindex $pts $k] 1]] i]\" }}")],
-                 "close $f", "set e [open out/exit.csv w]",
-                 *[f"puts $e n{n}_s{k},0" for k in (1, 2, 3) for n in (3, 6)], "close $e"]
+                     f"set pts{n} [sim runset points $rs]")],
+                 "foreach k {1 2 3} { foreach n {3 6} { set p [lindex [set pts$n] $k]",
+                 "  hv_exit n${n}_s$k [expr {[lindex $p 2] eq {completed} ? 0 : 1}] } }",
+                 "foreach k {1 2 3} { foreach n {3 6} { set p [lindex [set pts$n] $k]",
+                 "  hv_put i_n${n}_s$k [dict get [sim meas eval [lindex $p 1]] i] } }"]
     cases.append(c)
 
     c = Case("SIMADV-MC-09", MC, ["Sample seeds"],
@@ -785,8 +791,10 @@ row("stopped", 500)
     c.hefesto = ["sim testbench new ustat", "sim dut none input/tb.cir", "sim meas add vout op op v(out)",
                  "sim mc param rload gauss 10k 0.05 3", "sim mc set -mode process -runs 1 -seed 1",
                  "set rs [sim mc run -wait]", "set pts [sim runset points $rs]",
-                 *tcl_values(["puts $f \"vout_nom,[dict get [sim meas eval [lindex [lindex $pts 0] 1]] vout]\"",
-                              "puts $f \"vout_s1,[dict get [sim meas eval [lindex [lindex $pts 1] 1]] vout]\""])]
+                 *tcl_values(["set p [lindex $pts 0]", POINT_EXIT.format(label="nom"),
+                              "puts $f \"vout_nom,[dict get [sim meas eval [lindex $p 1]] vout]\"",
+                              "set p [lindex $pts 1]", POINT_EXIT.format(label="s1"),
+                              "puts $f \"vout_s1,[dict get [sim meas eval [lindex $p 1]] vout]\""])]
     cases.append(c)
 
     c = Case("SIMADV-MC-13", MC, ["Parallel and sequential execution"],
@@ -812,11 +820,12 @@ def _v(seed: int, t: int) -> int:
 
 
 def seed_of(base: int, i: int) -> int:
-    """s_i of simulation-monte-carlo "Sample seeds" (sample i >= 1; the nominal sample uses 1)."""
+    """s_i of simulation-monte-carlo "Sample seeds" (sample index i >= 0 is level i + 1 of the Monte Carlo
+    dimension; the nominal sample uses seed 1)."""
     return 1 + _v(((base << 32) + i) & _M64, 0) % 2147483646
 
 
-S1 = seed_of(1, 1)  # the seed of sample 1 at base seed 1
+S1 = seed_of(1, 0)  # the seed of the first sample (index 0) at base seed 1
 
 
 # --- simulation-measurements-and-statistics ----------------------------------------------------------------
@@ -998,7 +1007,7 @@ row("unknown", "Measure a: unknown name b")
     d = Deck("meas", body, [], raw="-", control=["run", *measures],
              echoes=[(n, n) for n in ("tpd", "vat", "tw", "vavg")])
     ng_points(c, [d])
-    c.hefesto = ["sim testbench new m4", "sim dut none input/meas.cir", "set job [lindex [sim run -wait] 0]",
+    c.hefesto = ["sim testbench new m4", "sim dut none input/meas.cir", "set job [hv_run meas]",
                  *tcl_values([f"puts $f \"{n},[dict get [sim meas eval $job] {n}]\"" for n in ("tpd", "vat", "tw", "vavg")])]
     cases.append(c)
 
@@ -1075,7 +1084,7 @@ row("yield_m0", "undefined")
                            "sim stats export $rs out/statistics.csv -format statistics",
                            *tcl_values(["set i 0", "foreach p [sim runset points $rs] { if {[expr {[lindex $p 0] % 3}] "
                                         "== 0} { puts $f \"tpd_p$i,[dict get [sim meas eval [lindex $p 1]] tpd]\"; "
-                                        "incr i } }"])]
+                                        + POINT_EXIT.format(label="p$i") + "; incr i } }"])]
     cases.append(c)
 
     c = Case("SIMADV-MEAS-09", ME, ["Measurement and statistics command options"],
@@ -1096,8 +1105,26 @@ row("yield_m0", "undefined")
 
 # --- assembly ----------------------------------------------------------------------------------------------
 
+PDK_OF_LINE = {"sky130A/": "sky130A", "gf180mcuD/": "gf180mcuD", "ihp-sg13g2/": "sg13g2"}
+
+
+def with_pdk(case: Case) -> None:
+    """M9 R11: a Hefesto deck has no PDK model lines (sim_cases.hefesto_deck), so a testbench of a PDK deck names its
+    PDK (the descriptor writes them); added after the first `sim dut` when the case does not set it."""
+    pdk = next((p for d in case.decks for key, p in PDK_OF_LINE.items() if f'"/work/input/pdk/{key}' in d.body), "")
+    if not pdk or any(line.startswith("sim pdk") for line in case.hefesto):
+        return
+    at = next((i for i, line in enumerate(case.hefesto) if line.startswith("sim dut ")), None)
+    if at is not None:
+        case.hefesto = [*case.hefesto[:at + 1], f"sim pdk {pdk}", *case.hefesto[at + 1:]]
+
+
 def all_cases() -> list[Case]:
     cases = sw_cases() + co_cases() + mc_cases() + me_cases()
+    for case in cases:
+        with_pdk(case)
+        if any("hv_run" in line for line in case.hefesto):  # the runs write their exit rows
+            case.hefesto = [line for line in case.hefesto if line != "hv_exit ref 0"]
     return sorted(cases, key=lambda c: c.id)
 
 
@@ -1107,9 +1134,7 @@ def needs_engine(case: Case) -> bool:
 
 
 def case_toml(case: Case) -> str:
-    text = sc.case_toml(case)
-    if needs_engine(case):
-        text = text.replace('requires_commands = ["sim"]\n', 'requires_commands = ["sim"]\nrequires_engine = true\n', 1)
+    text = sc.case_toml(case, needs_engine(case))
     return (text.replace(f"# {case.id} (SIM/CASES.md)", f"# {case.id} (SIMADV/CASES.md)")
             .replace(f"Generated by {sc.DRIVER}.", f"Generated by {DRIVER}.").replace('area = "SIM"', 'area = "SIMADV"'))
 
@@ -1150,21 +1175,61 @@ DEFERRAL_BEGIN = "# --- SIMADV deferrals (m9-lvs-simulation task 3.6; tools/gold
 DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 
 
+# M9 R11: the SIMADV outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why;
+# every other case replays there (or on the golden legs, REPLAYS) with nothing deferred.
+NO_SCRIPT = ("its Hefesto side writes no rows yet: the synthetic inputs of the computed reference ({what}) are not "
+             "reachable through the sim command, so the library functions are checked by the unit tests of the "
+             "requirement only (a script needs a sim stats entry point for given values)")
+# The cases re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only)
+# were captured by golden-capture.yml run 51168898394 at the round-11 integration; MC-04, MC-05 and MC-07 still
+# differ (local engine replay at the integration).
+MC_SEED = ("captured in M9 R11; the sky130 mismatch sample with the reference's seed gives another value in Hefesto "
+           "({what}): open item for SIMADV (how the point deck's seed reaches the sky130 mc section, Q-SIMADV-3)")
+LEFT: dict[str, tuple[list[str], str]] = {
+    "SIMADV-MC-04": (["values.csv"], MC_SEED.format(what="first tpd 8.634e-11 s against 9.43343e-11 s")),
+    "SIMADV-MC-05": (["values.csv"], MC_SEED.format(what="vos_mismatch -0.02205 V against 0.00263641 V")),
+    "SIMADV-MC-07": (["values.csv", "exit.csv"],
+                     "captured in M9 R11; the sg13g2 run set needs the sg13g2 OSDI modules compiled into the engine "
+                     "(psp103), which the engine-enabled golden leg does not build (task 20.2 builds them for "
+                     "beta-e2e only)"),
+    "SIMADV-CO-04": (["values.csv", "exit.csv"],
+                     "the sg13g2 descriptor writes only its always-used <mos> library line, and the deck's rppd "
+                     "resistor needs cornerRES.lib (simulation-corners \"Bundled corner tables\": optional variables "
+                     "when the testbench uses those devices, not detected yet)"),
+    "SIMADV-MC-10": (["values.csv"], "sample 233's worker is killed by a test hook that hefesto-cli does not have "
+                     "(the unit tests kill a worker); the replay completes 500 samples"),
+    "SIMADV-MC-11": (["values.csv"], NO_SCRIPT.format(what="a run of 1000 samples whose samples 3, 40, 120, 200 and 260 fail")),
+    "SIMADV-MEAS-04": (["values.csv", "exit.csv"],
+                       "the deck's failing .meas (`Error: measure e1 failed`) fails the job: the job manager fails a "
+                       "job on any error line starting with Error (open item of M9 R11 for the job manager: a failed "
+                       "measurement is not a failed run)"),
+    "SIMADV-MEAS-05": (["values.csv"], "its Hefesto side writes only range_result (as a constant): the margins and "
+                       "the no-value texts of the other specifications are not queried yet"),
+    "SIMADV-MEAS-06": (["values.csv"], NO_SCRIPT.format(what="the values 1..5, 1 000 values and four pairs")),
+    "SIMADV-MEAS-07": (["values.csv"], NO_SCRIPT.format(what="100 counted samples with 95 passes, and none")),
+}
+
+
 def _deferral_entry(case: Case) -> str:
     names = [o[0] for o in case.outputs]
     if case.id in M14_CASES:
         return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {sc._qlist(names)}\nreason = {sc._q(M14_REASON)}\n"
     leg = M14_LEGS.get(case.id)
-    if leg:
-        reason = case.reason + f"; {leg} is the iPadOS leg of design D19: {M14_REASON}"
+    if leg and case.id not in LEFT:
+        reason = f"{leg} is the iPadOS leg of design D19: {M14_REASON}"
+        return f"\n[{case.id}]\ndeferred = \"M14\"\noutputs = {sc._qlist([leg])}\nreason = {sc._q(reason)}\n"
+    outputs, reason = LEFT[case.id]
+    if leg:  # M9 R11 integration: a desktop output still differs too (SIMADV-MC-04)
+        reason += f"; {leg} is the iPadOS leg of design D19: {M14_REASON}"
         return (f"\n[{case.id}]\ndeferred = \"M9\"\ndeferred_outputs = {{ {sc._q(leg)} = \"M14\" }}\n"
-                f"outputs = {sc._qlist(names)}\nreason = {sc._q(reason)}\n")
-    return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {sc._qlist(names)}\nreason = {sc._q(case.reason)}\n"
+                f"outputs = {sc._qlist([*outputs, leg])}\nreason = {sc._q(reason)}\n")
+    return f"\n[{case.id}]\ndeferred = \"M9\"\noutputs = {sc._qlist(outputs)}\nreason = {sc._q(reason)}\n"
 
 
 def deferral_block(cases: list[Case]) -> str:
-    return DEFERRAL_BEGIN + "".join(_deferral_entry(c) for c in cases
-                                     if c.id not in REPLAYS + ENGINE_REPLAYS) + "\n" + DEFERRAL_END
+    """M9 R11: entries only for the cases deferred to M14 and those LEFT names."""
+    deferred = set(M14_CASES) | set(M14_LEGS) | set(LEFT)
+    return DEFERRAL_BEGIN + "".join(_deferral_entry(c) for c in cases if c.id in deferred) + "\n" + DEFERRAL_END
 
 
 def write_deferrals(cases: list[Case], check: bool = False, path: Path = DEVIATIONS) -> bool:

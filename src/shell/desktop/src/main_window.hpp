@@ -44,6 +44,7 @@
 
 #include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -53,6 +54,7 @@
 #include <vector>
 
 #include "hefesto/cmd/prompt.hpp"
+#include "hefesto/diag/outcome.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/shell/editing_models.hpp"
 #include "hefesto/shell/command_bar_model.hpp"
@@ -85,6 +87,7 @@
 #include "hefesto/shell/mask_job_host.hpp"
 #include "hefesto/shell/lvs_status.hpp"
 #include "lvs_panel.hpp"
+#include "runset_panel.hpp"
 #include "waveform_panel.hpp"
 #include "hefesto/shell/extract_button.hpp"
 #include "hefesto/shell/file_picker_host.hpp"
@@ -208,6 +211,16 @@ class MainWindow {
   void add_probed_vectors(const std::vector<std::string>& vectors);
   void clear_waveforms();
   TopButton add_simulate_button(ui::Box& row, std::string_view label);
+  /// M9 R11 (VIEWS, waveform_window.cpp, task 17.2): the viewer hook of
+  /// `sim view`, `sim cursor` and `sim probe -selection`, a running job's
+  /// live points polled each frame, the run-set card, views.json, and the
+  /// places of the LVS chip and the Simulate button for scripted captures.
+  void teardown_waveforms();
+  void poll_sim_jobs();
+  void show_runset_panel(bool on);
+  void sync_waveform_views();
+  [[nodiscard]] diag::Outcome<std::vector<std::string>> probe_selection_vectors();
+  void report_sim_controls() const;
   /// M7 (task 16.1, m7_window.cpp): the top bar's Extract button, driven by
   /// extract_button_view; a click runs `extract all` as a typed line.
   TopButton add_extract_button(ui::Box& row, std::string_view label);
@@ -562,6 +575,18 @@ class MainWindow {
   std::string waveform_job_;     // the job whose traces the viewer shows
   std::string waveform_notice_;  // the card's line under the title
   std::vector<sim::Vector> waveform_stored_;  // the vectors of a stored job shown (no manager record)
+  // M9 R11 (VIEWS, waveform_window.cpp): live points, the run-set card,
+  // the testbench whose views.json the viewer shows, and stored jobs read
+  // by `sim view trace add`.
+  LiveTraces waveform_live_;
+  bool waveform_subscribed_ = false;
+  std::unique_ptr<RunSetPanel> runset_panel_;
+  bool runset_visible_ = false;
+  ui::Painted* lvs_chip_ = nullptr;  // the top bar's LVS chip (lvs_window.cpp)
+  std::string waveform_testbench_;
+  std::string waveform_saved_;  // the views.json text last written or read
+  std::shared_ptr<std::map<std::string, std::vector<sim::Vector>>> waveform_cache_ =
+      std::make_shared<std::map<std::string, std::vector<sim::Vector>>>();
   std::unique_ptr<TclConsole> tcl_console_;
   std::unique_ptr<ConsolePanel> console_panel_;
   std::unique_ptr<ManagerPanels> managers_;

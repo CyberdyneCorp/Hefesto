@@ -1,4 +1,4 @@
-* SIMADV-SW-04 deck wn2 (Hefesto-authored, tools/golden/authoring/simadv_cases.py)
+* SIMADV-SW-04 reference deck wn2: input/wn2.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
 .param wn=2 ln=0.15
