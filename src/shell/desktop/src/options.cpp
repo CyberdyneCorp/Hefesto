@@ -12,6 +12,7 @@
 
 #include "hefesto/app/startup.hpp"
 #include "hefesto/diag/format.hpp"
+#include "hefesto/platform/session_log.hpp"
 #include "hefesto/shell/input_script.hpp"
 
 namespace hefesto::shell {
@@ -216,6 +217,11 @@ std::string startup_option_error(const diag::Diagnostic& error) {
     text += usage;
   }
   return text;
+}
+
+DesktopStorageFiles desktop_storage_files() {
+  const platform::Path storage = platform::default_storage_dir();
+  return {(storage / "preferences.json").string(), (storage / "recent-projects.json").string()};
 }
 
 }  // namespace hefesto::shell

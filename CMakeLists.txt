@@ -125,7 +125,7 @@ if(NOT HEFESTO_IS_IOS)
   include(GNUInstallDirs)
   install(TARGETS hefesto-cli hefesto-extcheck RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 else()
-  add_subdirectory(tests/ios)  # link probe: the core links on iPadOS
+  add_subdirectory(tests/ios)  # link probe: the core links on iPadOS; the simulator probes
 endif()
 
 if(HEFESTO_BUILD_DESKTOP)

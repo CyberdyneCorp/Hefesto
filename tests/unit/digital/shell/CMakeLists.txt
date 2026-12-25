@@ -43,7 +43,7 @@ endif()
 # names as the menu's scripts, Q-DIGITAL-105) and renders frames; the --input
 # script prints the run status, which names the last window opened. With no
 # flow design selected, Run… opens Flow Designs; the progress view needs a
-# started run and is not reached here (task 10.4 note). Labels and
+# started run and is reached by the R4 test below. Labels and
 # option as the other window smoke tests (desktop-window-x11 / -wayland,
 # HEFESTO_TEST_DESKTOP_WINDOW), so the Linux desktop CI legs run them.
 if(TARGET hefesto AND HEFESTO_TEST_DESKTOP_WINDOW)
@@ -56,6 +56,39 @@ if(TARGET hefesto AND HEFESTO_TEST_DESKTOP_WINDOW)
       LABELS "desktop-window;desktop-window-${_system}"
       ENVIRONMENT "RAVEN_WINDOW_SYSTEM=${_system}"
       PASS_REGULAR_EXPRESSION "run status .*Export Macro window opened"
+      TIMEOUT 120)
+  endforeach()
+endif()
+
+# R4 (task 10.4): the progress view on the desktop. A set-up test builds a
+# design, a PDK store and the user preferences the desktop loads at startup
+# (the fake librelane registered by hefesto-cli and the consent of an earlier
+# session: progress_smoke_setup.py); the app then starts a run with `flow run`
+# and selects the design in Flow Designs through the window command's design
+# argument (Q-DIGITAL-120), which re-attaches the live run and opens its
+# progress view, as a click on the design's row does. The fake runs 20 steps
+# of 0.5 s; the run status names the run whose progress window opened.
+find_package(Python3 3.11 COMPONENTS Interpreter QUIET)
+if(TARGET hefesto AND TARGET hefesto-cli AND HEFESTO_TEST_DESKTOP_WINDOW AND Python3_FOUND)
+  foreach(_system x11 wayland)
+    set(_out "${CMAKE_CURRENT_BINARY_DIR}/progress-smoke-${_system}")
+    add_test(NAME "hefesto: progress smoke set-up (${_system})"
+             COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/progress_smoke_setup.py"
+                     "${PROJECT_SOURCE_DIR}" "${_out}" $<TARGET_FILE:hefesto-cli>)
+    set_tests_properties("hefesto: progress smoke set-up (${_system})" PROPERTIES
+      FIXTURES_SETUP "digital_progress_${_system}"
+      LABELS "desktop-window;desktop-window-${_system}")
+    add_test(NAME "hefesto: the flow progress window opens for a running flow (${_system})"
+             COMMAND hefesto --rects 100
+                     --run "flow run ${_out}/project/spm -tag SMOKE; hefesto::digital_flow_designs spm"
+                     --input "wait 200"
+                     --capture "${_out}/progress.ppm" --capture-frames 6 --no-vsync
+             WORKING_DIRECTORY "${_out}/project")
+    set_tests_properties("hefesto: the flow progress window opens for a running flow (${_system})" PROPERTIES
+      FIXTURES_REQUIRED "digital_progress_${_system}"
+      LABELS "desktop-window;desktop-window-${_system}"
+      ENVIRONMENT "RAVEN_WINDOW_SYSTEM=${_system};HOME=${_out}/home;XDG_STATE_HOME=${_out}/state;PDK_ROOT=${_out}/pdks"
+      PASS_REGULAR_EXPRESSION "run status .*progress window opened for run SMOKE"
       TIMEOUT 120)
   endforeach()
 endif()

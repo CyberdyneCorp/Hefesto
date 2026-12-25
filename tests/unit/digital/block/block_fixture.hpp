@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 
+#include "block_tech.hpp"
 #include "digital_fixture.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/digital/block/import/import.hpp"
@@ -25,64 +26,6 @@
 #include "hefesto/tech/loader.hpp"
 
 namespace hefesto::digital::test {
-
-inline constexpr std::string_view kBlockTech = R"(tech
-  format 35
-  sky130A
-end
-version
-  version 1.0.471
-end
-planes
-  active,a
-  metal1,m1
-  metal2,m2
-end
-types
-  active polysilicon,poly
-  metal1 metal1,m1
-  metal2 metal2,m2
-end
-contact
-end
-styles
-  styletype mos
-  metal1 20
-  metal2 21
-end
-compose
-end
-connect
-  m1 m1
-  m2 m2
-end
-cifoutput
-style gds
-  scalefactor 10 nanometers
-  gridlimit 5
-  layer M1 m1
-  calma 68 20
-  layer M2 m2
-  calma 69 20
-end
-cifinput
-style gds
-  scalefactor 10 nanometers
-  layer m1 M1
-  labels M1
-  calma M1 68 20
-  layer m1 M1PIN
-  labels M1PIN port
-  calma M1PIN 68 16
-  calma M1PIN 68 5
-  layer m2 M2
-  calma M2 69 20
-end
-drc
-end
-extract
-end
-)";
 
 inline std::shared_ptr<const tech::Technology> block_technology(std::string_view text = kBlockTech) {
   platform::MemoryFileSystem fs;

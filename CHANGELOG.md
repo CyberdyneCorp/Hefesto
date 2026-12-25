@@ -4,6 +4,20 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10: digital flow, round 4)
+
+### Added
+
+- **`hefesto::digital_flow_designs <design>` selects a design.** With a design name the Flow Designs window opens with that design selected, as a click on its row does: a live run of the design is re-attached and its progress window opens, and the result names the run. An unknown name fails with `CMD-USAGE-001`; the other Digital window commands take no argument (Q-DIGITAL-120).
+
+### Fixed
+
+- **The desktop app remembers flow installations and consents.** The desktop startup did not load the user preferences file, so LibreLane installations registered in an earlier session were missing and every design asked for consent again after a restart. It now loads the file into the user settings layer as `hefesto-cli` does (Q-DIGITAL-121).
+
+### Changed
+
+- **The nightly fuzz shards may run 240 minutes** (was 150): the fuzz build alone now takes about 80 minutes, and seven of sixteen shards were cancelled with a target still running. Every target still runs 10 minutes.
+
 ## Unreleased (M11: MCP server for external agents, round 3)
 
 ### Added

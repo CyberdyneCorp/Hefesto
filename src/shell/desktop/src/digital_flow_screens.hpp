@@ -68,6 +68,11 @@ class DigitalFlowScreens {
 
   /// A flow or results window action (digital_menu.hpp); false for other scripts.
   bool choose(std::string_view script);
+  /// Selects the flow design `name` in Flow Designs (opened if needed) as a
+  /// click on its row does: a live run of the design is re-attached and its
+  /// progress view opens (Q-DIGITAL-23). nullopt when no design has that
+  /// name; else the re-attached run's tag, "" when none was re-attached.
+  std::optional<std::string> select_design(const std::string& name);
   /// Once per frame: the job hosts, the watcher, window closes.
   void sync();
   /// A job or a watched run is going: the main window keeps frames coming.

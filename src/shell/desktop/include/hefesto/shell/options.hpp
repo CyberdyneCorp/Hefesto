@@ -133,4 +133,16 @@ struct ParseResult {
 /// diagnostic's text already ends with it (printed once).
 [[nodiscard]] std::string startup_option_error(const diag::Diagnostic& error);
 
+/// The per-user files of the desktop startup, in platform::default_storage_dir()
+/// as for hefesto-cli: the user preferences, loaded into the user settings
+/// layer at startup (the digital flow persists its registered installations,
+/// consents and untested-version confirmations there; capability
+/// digital-flow-run "Flow installation", "Consent and isolation"), and the
+/// recent-projects list.
+struct DesktopStorageFiles {
+  std::string preferences;
+  std::string recent_projects;
+};
+[[nodiscard]] DesktopStorageFiles desktop_storage_files();
+
 }  // namespace hefesto::shell

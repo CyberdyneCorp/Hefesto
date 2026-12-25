@@ -333,15 +333,24 @@ void DigitalFlowScreens::build_config_editor(Win& w, ui::Box& column) {
 
 void DigitalFlowScreens::design_chosen(int row) {
   const auto rows = designs_model_.rows();
-  const auto i = row_index(row, rows.size());
-  if (!i) return;
-  designs_model_.select(rows[*i].name);
+  if (const auto i = row_index(row, rows.size())) (void)select_design(rows[*i].name);
+}
+
+std::optional<std::string> DigitalFlowScreens::select_design(const std::string& name) {
+  if (!designs_) open_designs();
+  const auto rows = designs_model_.rows();
+  const bool known = std::any_of(rows.begin(), rows.end(), [&](const FlowDesignRow& r) { return r.name == name; });
+  if (!known) return std::nullopt;
+  designs_model_.select(name);
+  std::string reattached;
   // Re-attach at design open (Q-DIGITAL-23): a live run of the design shows its progress.
   if (const auto dir = selected_design_dir(); dir && !progress_model_.active() && progress_model_.reattach(*dir)) {
-    print_("Re-attached to the running flow of " + rows[*i].name + ".", false);
+    print_("Re-attached to the running flow of " + name + ".", false);
     open_progress();
+    reattached = progress_model_.run()->tag;
   }
   refresh_designs();
+  return reattached;
 }
 
 void DigitalFlowScreens::config_key_chosen(int row) {

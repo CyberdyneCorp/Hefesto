@@ -1263,6 +1263,27 @@ jobs:
         if: matrix.ipados
         run: cmake --build build/ipados --target hefesto_ios_link_probe --config Debug -- CODE_SIGNING_ALLOWED=NO
 
+      # m10-digital-flow design D20 "iPadOS core paths (stored block load, stored run browse)": the probe
+      # (tests/ios/digital_probe.cpp) is built for the iOS simulator and run there with simctl spawn, so the
+      # core sees the iOS build's platform. It exits non-zero when a check fails.
+      - name: Run the digital-flow core paths on the iPadOS simulator
+        if: matrix.ipados
+        shell: bash
+        run: |
+          env -u CC -u CXX -u CMAKE_C_COMPILER_LAUNCHER -u CMAKE_CXX_COMPILER_LAUNCHER cmake --preset ipados-simulator
+          cmake --build build/ipados-simulator --target hefesto_ios_digital_probe --config Debug -- CODE_SIGNING_ALLOWED=NO
+          app=$(find build/ipados-simulator -type d -name HefestoDigitalProbe.app | head -n 1)
+          test -n "$app"
+          device=$(python3 scripts/pick_ios_simulator.py)
+          echo "simulator: $device"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          status=0
+          xcrun simctl spawn "$device" "$app/HefestoDigitalProbe" "$PWD/tests/unit/digital/data" \
+            "$RUNNER_TEMP/ipad-digital-probe" || status=$?
+          xcrun simctl shutdown "$device" || true
+          exit "$status"
+
       # Golden outputs of this leg, compared against the reference leg in the determinism job.
       - name: Replay golden cases into golden-out/
         shell: bash
