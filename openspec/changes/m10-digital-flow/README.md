@@ -23,4 +23,5 @@ Round 1 (tasks sections 2, 3, 4, 5, 6.1–6.3, 7 and 14.1) may start.
 
 **Status (2026-12-25): round 4 in its pull request (branch `m10-digital-round4`).**
 - Landed: the progress view's desktop smoke run (task 10.4; Q-DIGITAL-120: `hefesto::digital_flow_designs <design>` selects a design and re-attaches its live run), the desktop app loading the user preferences at startup (defect Q-DIGITAL-121: installations and consents were forgotten at restart), the iPadOS simulator probe and its CI step (D20 "iPadOS core paths"), the delegated review of hook H7 (no change), fuzz-nightly's 240-minute shard limit.
-- Open: a green fuzz-nightly run of the nine D17 targets (dispatched on the round branch; task 14.4), the LVS panel evidence line (task 13.4; `lvs_panel.cpp` is M9's file and M9 round 12 is in progress), and the user's items (GUI comparisons against the boards, manual runs on Linux and macOS, M3 Pro numbers, archive approval).
+- Also met: task 14.4, a green fuzz-nightly dispatch of the nine D17 targets (51814259523, 601 s each, no finding).
+- Open: the LVS panel evidence line (task 13.4; `lvs_panel.cpp` is M9's file and M9 round 12 is in progress), and the user's items (GUI comparisons against the boards, manual runs on Linux and macOS, M3 Pro numbers, archive approval).
