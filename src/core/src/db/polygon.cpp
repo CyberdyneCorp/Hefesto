@@ -307,13 +307,17 @@ void split_diagonal(Path& path, int p, bool clockwise, std::vector<PolygonPiece>
 // alone leaves O(n^3) work. The number of splits depends on the geometry,
 // not only on n: a 9-point rounded corner of gf180mcu_fd_io needs 262
 // splits and about 88 000 visits (MASK-RT-gf180mcu_fd_io-f01). The budget
-// is a fixed 2^24 visits, about 190 times that, plus 16 n^2 for long paths
+// is a fixed 2^22 visits, about 48 times that, plus 16 n^2 for long paths
 // (an ordinary path splits about once per diagonal edge, at most n splits
 // over at most 3n edges), so the work stays quadratic, as the strip
 // decomposition after it (M5-S5). Past the budget the path stays
 // non-Manhattan, which the caller reports as for any non-Manhattan path.
+// The fixed part was 2^24 until M5-S11: a path that spends all of it also
+// leaves thousands of triangles for the read to paint, and that 3-vertex
+// path added to a CIF seed that was already slow took the fuzzer's read
+// past its 10 s.
 std::uint64_t work_budget(std::size_t vertices) noexcept {
-  constexpr std::uint64_t kMinBudget = std::uint64_t{1} << 24;
+  constexpr std::uint64_t kMinBudget = std::uint64_t{1} << 22;
   constexpr std::uint64_t kSaturate = std::uint64_t{1} << 28;  // n^2 * 16 stays below 2^64
   const std::uint64_t n = std::min<std::uint64_t>(vertices, kSaturate);
   return kMinBudget + 16 * n * n;

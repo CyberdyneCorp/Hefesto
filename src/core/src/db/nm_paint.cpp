@@ -16,6 +16,7 @@
 #include <deque>
 #include <iterator>
 #include <list>
+#include <memory_resource>
 #include <optional>
 
 #include "db/tile_plane.hpp"
@@ -394,6 +395,8 @@ Coord crossing(std::int64_t ref, std::int64_t den, int dir, bool magic_compat) n
 
 enum class Res : std::uint8_t { left, diag, right, skip };
 
+using RectList = std::pmr::list<Rect>;
+
 // One level of DBNMPaintPlane0: a sub-area whose own corner-to-corner
 // diagonal is painted, the rectangles enumerated over it, and the next one
 // to process.
@@ -401,13 +404,33 @@ struct PaintFrame {
   Rect area;
   std::int64_t height = 0;
   std::int64_t width = 0;
-  std::list<Rect> rects;
-  std::list<Rect>::iterator next;
+  RectList rects;
+  RectList::iterator next;
 
-  explicit PaintFrame(const Rect& a) : area(a), height(a.height()), width(a.width()) {}
+  PaintFrame(const Rect& a, std::pmr::memory_resource* nodes)
+      : area(a), height(a.height()), width(a.width()), rects(nodes) {}
 
   [[nodiscard]] Rect clip(const Rect& r) const noexcept {
     return Rect{std::max(r.x0, area.x0), std::max(r.y0, area.y0), std::min(r.x1, area.x1), std::min(r.y1, area.y1)};
+  }
+};
+
+// The frame stack and rectangle nodes of this thread's triangle paints,
+// kept from one paint to the next (security.md M5-S11). A read paints a
+// triangle into its planes for every split tile a mask operator copies
+// (tens of thousands of them over a few KiB of crafted CIF), most of them
+// over a single tile; a frame stack and list nodes of their own cost every
+// such paint a handful of heap allocations, a large share of its cost under
+// the fuzzer's sanitizers. The pool keeps the nodes the largest paint of
+// the thread needed. A paint never starts another one (NMPainter paints
+// rectangles only), so one set per thread suffices.
+struct PaintScratch {
+  std::pmr::unsynchronized_pool_resource nodes;  // declared first: outlives the frames' lists
+  std::deque<PaintFrame> frames;
+
+  static PaintScratch& of_thread() {
+    thread_local PaintScratch scratch;
+    return scratch;
   }
 };
 
@@ -440,6 +463,9 @@ struct PaintFrame {
 // `steps` (read paints) stops the paint once it has spent them and fills
 // the rest of the triangle's area as a rectangle (Q-MODEL-38).
 class NMPainter {
+  PaintScratch& scratch_ = PaintScratch::of_thread();
+  std::deque<PaintFrame>& frames_ = scratch_.frames;
+
  public:
   NMPainter(TilePlane& plane, Body exact, const ResultRow& row, bool magic_compat, NMBudget& budget)
       : plane_(plane),
@@ -461,6 +487,7 @@ class NMPainter {
     if (budget_.steps != NMBudget::kUnlimitedSteps) {
       counting.emplace(plane_);
     }
+    frames_.clear();  // a paint left by an exception
     enter(area);
     while (!frames_.empty()) {
       if (plane_.stitch_steps() - start_steps_ >= budget_.steps) {
@@ -481,7 +508,7 @@ class NMPainter {
  private:
   // The start of one DBNMPaintPlane0 call on `area`.
   void enter(const Rect& area) {
-    PaintFrame& f = frames_.emplace_back(area);
+    PaintFrame& f = frames_.emplace_back(area, &scratch_.nodes);
     Fracturer(plane_, area, row_).run();
     search_area(plane_, area, tech::TypeMask::all(), [&](Tile* t, Body dinfo) {
       if (!(is_split(t->body) && (dinfo & kSideBit) != 0)) {
@@ -536,7 +563,7 @@ class NMPainter {
 
   // Quartering of a triangle over the opposite diagonal (Q-MODEL-4).
   bool quarter(PaintFrame& f) {
-    std::list<Rect>& rects = f.rects;
+    RectList& rects = f.rects;
     Rect& lr = rects.front();
     if (f.width == 1 || f.height == 1) {
       paint_plane(plane_, lr, row_);
@@ -560,7 +587,7 @@ class NMPainter {
     return f.area.y0 + crossing(f.height * dx, f.width, d_.dir, compat_);
   }
 
-  Res split_left(PaintFrame& f, std::list<Rect>::iterator it) {
+  Res split_left(PaintFrame& f, RectList::iterator it) {
     Rect& lr = *it;
     const Rect& a = f.area;
     const Coord xc = x_at(f, d_.dir != 0 ? std::int64_t{lr.y1} - a.y1 : std::int64_t{lr.y0} - a.y0);
@@ -575,7 +602,7 @@ class NMPainter {
     return Res::diag;
   }
 
-  Res split_right(PaintFrame& f, std::list<Rect>::iterator it) {
+  Res split_right(PaintFrame& f, RectList::iterator it) {
     Rect& lr = *it;
     const Rect& a = f.area;
     const Coord xc = x_at(f, d_.dir != 0 ? std::int64_t{lr.y0} - a.y1 : std::int64_t{lr.y1} - a.y0);
@@ -592,7 +619,7 @@ class NMPainter {
 
   [[nodiscard]] Res side_res() const noexcept { return d_.side != 0 ? Res::right : Res::left; }
 
-  Res split_top(PaintFrame& f, std::list<Rect>::iterator it) {
+  Res split_top(PaintFrame& f, RectList::iterator it) {
     Rect& lr = *it;
     const Rect& a = f.area;
     const Coord yc = y_at(f, d_.dir != 0 ? std::int64_t{lr.x0} - a.x1 : std::int64_t{lr.x1} - a.x0);
@@ -607,7 +634,7 @@ class NMPainter {
     return Res::diag;
   }
 
-  Res split_bottom(PaintFrame& f, std::list<Rect>::iterator it) {
+  Res split_bottom(PaintFrame& f, RectList::iterator it) {
     Rect& lr = *it;
     const Rect& a = f.area;
     const Coord yc = y_at(f, d_.dir != 0 ? std::int64_t{lr.x1} - a.x1 : std::int64_t{lr.x0} - a.x0);
@@ -635,7 +662,7 @@ class NMPainter {
   // One rectangle of frame `f`; a rectangle still on the diagonal starts a
   // child frame (Magic's recursive call), which run() drains before `f`
   // resumes.
-  void process(PaintFrame& f, std::list<Rect>::iterator it) {
+  void process(PaintFrame& f, RectList::iterator it) {
     *it = f.clip(*it);
     Res res = Res::diag;
     for (auto step : {&NMPainter::split_left, &NMPainter::split_right, &NMPainter::split_top,
@@ -658,7 +685,6 @@ class NMPainter {
   DiagInfo d_;
   NMBudget& budget_;
   const std::uint64_t start_steps_;  // the plane's stitch steps when the paint started
-  std::deque<PaintFrame> frames_;
   bool off_grid_ = false;  // DBNMPaintPlane0's result, OR-ed over every level
 };
 

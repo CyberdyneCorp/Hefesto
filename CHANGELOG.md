@@ -19,6 +19,12 @@ release notices.
 
 - **`CORE-NOTIMPL-013` is retired.** No MCP path reports it any more; its row in `docs/diagnostics/codes.md` stays and reads "Retired in M11, never reused".
 
+### Fixed
+
+- **Faster non-Manhattan reads.** Painting a triangle no longer allocates a work stack of its own, so CIF and GDS reads with many 45-degree shapes (and the mask rules that copy them) are faster; the result is unchanged.
+- **A degenerate read polygon gives up sooner.** A polygon whose diagonal edges split about once per unit stops after 2^22 + 16 n^2 edge visits (was 2^24 + 16 n^2) and is reported as `non-manhattan polygon.`, as before; real layouts stay far below the bound (security.md M5-S11).
+
+
 ## Unreleased (M9 round 11, 2026-12-22)
 
 ### Added

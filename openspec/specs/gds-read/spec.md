@@ -370,7 +370,7 @@ The corner is chosen from the polygon's orientation. With the edge oriented as i
 
 A boundary that has at least one non-Manhattan edge SHALL be called *non-Manhattan* for the `polygon subcells` option.
 
-The decomposition of one path SHALL stop after 2^24 + 16 n^2 edge visits for n vertices, in both `magic-compat` settings (Q-MASK-416, resolution: fix). The path then stays non-Manhattan and is reported as `non-manhattan polygon.`. Magic has no bound, and nearly parallel steep edges make its read run without end; real layouts stay far below the budget.
+The decomposition of one path SHALL stop after 2^22 + 16 n^2 edge visits for n vertices, in both `magic-compat` settings (Q-MASK-416, resolution: fix; the fixed part was 2^24 until security.md M5-S11). The path then stays non-Manhattan and is reported as `non-manhattan polygon.`. Magic has no bound, and nearly parallel steep edges make its read run without end; real layouts stay far below the budget.
 
 (Magic ref: cif/CIFrdutils.c:1052-1188, cif/CIFrdutils.c:747-1050, calma/CalmaRdpt.c:1145-1245)
 
