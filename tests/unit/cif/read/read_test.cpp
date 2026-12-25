@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -317,4 +318,41 @@ TEST_CASE("nearly parallel 45-degree polygons and a 45-degree wire read as befor
   CHECK(tiles.size() == 605);
   CHECK(split == 327);
   CHECK(digest.finish_hex() == "5bef829ef86d168b9fb21ce90f352abf48cf1fd20258627db3cfea41d4524eea");
+}
+
+// Regression (fuzz_cif_reader timeout on PR #215, CI run 51685648031,
+// security.md M5-S11): a one-byte mutation of the M5-S10 seed turned one
+// triangle into a path whose diagonal splits about once per unit. Its
+// decomposition spent the whole fixed work budget (2^24 visits then) and
+// split off thousands of triangles for the read to paint and its mask
+// rules to copy. With the fixed part at 2^22 the path stops sooner, is
+// still reported as non-Manhattan, and the triangle painter's per-thread
+// scratch leaves no state behind: a second read of the same text gives
+// the same tiles.
+TEST_CASE("security fix M5-S11: a degenerate triangle reads in bounded work",
+          "[cap:mask-input-styles][req:Polygon to region conversion]") {
+  const std::string text =
+      "DS 1 1 1;\n9 degen;\nL CMF;\nP 2009750 885030 20009379 50270 2027990 885030;\n"
+      "P 0 0 4000 0 0 4000;\nP 30 4000 4030 0 4030 4000;\nDF;\nC 1;\nE\n";
+  std::vector<std::vector<TileText>> reads;
+  for (int i = 0; i < 2; ++i) {
+    Fixture f;
+    db::CellDef& top = f.cell("top");
+    f.ed.edit_cell = &top;
+    const auto start = std::chrono::steady_clock::now();
+    const cmd::CommandResult r = read(f, text);
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
+    REQUIRE(r.ok());
+    CHECK(any_ends_with(texts(r), "non-manhattan polygon."));
+    CHECK(elapsed.count() < 10.0);  // the CI fuzz job's -timeout
+    const db::CellDef* degen = f.ed.cells.find("degen");
+    REQUIRE(degen != nullptr);
+    reads.push_back(tiles_of(f, *degen, "metal1"));
+  }
+  REQUIRE(reads[0].size() == reads[1].size());
+  CHECK_FALSE(reads[0].empty());
+  for (std::size_t i = 0; i < reads[0].size(); ++i) {
+    CHECK(reads[0][i].area == reads[1][i].area);
+    CHECK(reads[0][i].split == reads[1][i].split);
+  }
 }

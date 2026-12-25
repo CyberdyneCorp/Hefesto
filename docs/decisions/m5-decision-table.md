@@ -183,7 +183,7 @@ Every row is approved (2026-11-13, or on the date the row gives for later entrie
 | Q-MASK-413 | `cif unfracture` needs a dummy argument (= D-20) | **compat** | ON: third word only queries, with a warning; OFF: third word sets the switch |
 | Q-MASK-414 | Progress reporting and event blocking during interaction processing | **platform** | progress callback, cancellation without partial output, snapshot isolation |
 | Q-MASK-415 | `cif unfracture` merge area (2026-11-14) | **compat** | ON: CIFGen's internal-unit search area on the mask-unit plane, as Magic; OFF: the whole generated layer |
-| Q-MASK-416 | GDS and CIF input bounds Magic does not have (2026-11-16) | **fix** | read-polygon work budget 2^24 + 16 n^2, 64-level use-index sub-binning cap (Magic segfaults), gzip inflate cap; both modes |
+| Q-MASK-416 | GDS and CIF input bounds Magic does not have (2026-11-16) | **fix** | read-polygon work budget 2^24 + 16 n^2 (fixed part 2^22 since the 2026-12-24 amendment, M5-S11), 64-level use-index sub-binning cap (Magic segfaults), gzip inflate cap; both modes |
 | Q-MASK-419 | `expand` and `unexpand` act below unexpanded instances and use dbExpandFunc's surround test (2026-11-17, round 7) | **compat** | ON: Magic's DBExpandAll/dbExpandFunc; OFF: the documented `cmd-hierarchy` rules, every array element under the box considered |
 
 ### Technology file
