@@ -67,7 +67,10 @@ TEST_CASE("Runaway loop", "[cap:plugin-security-and-platforms][req:Script plugin
   REQUIRE_FALSE(r.ok());
   CHECK(first_text(r).find("plugin time limit exceeded") != std::string::npos);
   CHECK(r.diagnostics.front().code == scr::kTimeLimit);
-  CHECK(elapsed >= std::chrono::seconds{10});
+  // The limit runs on Tcl's clock (Tcl_GetTime, the wall clock) and this test measures with steady_clock;
+  // a host that slews its wall clock (time sync on the project's Mac runner) saw the limit stop at
+  // 9.999998917 s of steady time, so the lower bound allows clock skew, as the 1 s case below does.
+  CHECK(elapsed >= std::chrono::milliseconds{9900});
   CHECK(elapsed < std::chrono::seconds{30});
   // The host stays responsive, and so does the plugin.
   CHECK(fx.session.run("hello::ping").value.to_string() == "pong");
