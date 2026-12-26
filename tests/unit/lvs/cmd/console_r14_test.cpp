@@ -173,3 +173,36 @@ TEST_CASE("R14-LVS-4: comp.json holds the compared values of a series-merged pai
     CHECK(json.value().find("\"1000") == std::string::npos);
   }
 }
+
+TEST_CASE("A second lvs pairs a kept matched cell with a newly read one (NG-HIER-06)",
+          "[cap:lvs-hierarchy][req:Compare queue construction]") {
+  // Regression (M9 R14): a cell the first run matched (netgen-compat ON, the
+  // console's kept databases, Session::loaded) was never paired again, so the
+  // second run flattened the newly read file's `sub` as unmatched.
+  Console console{true};
+  const std::string text = ".subckt sub a b\nR1 a b 1k\n.ends\n.subckt top a b\nX1 a b sub\n.ends\n";
+  console.file("a.spice", text);
+  console.file("b.spice", text);
+  console.file("c.spice", text);
+  REQUIRE(console.lvs({"a.spice top", "b.spice top", "", "comp.out"}).ok());
+  REQUIRE(console.lvs({"a.spice top", "c.spice top", "", "comp.out"}).ok());
+  const auto log = console.services.files().read("comp.out");
+  REQUIRE(log.ok());
+  CHECK(log.value().find("Flattening unmatched subcell") == std::string::npos);
+  CHECK(log.value().find("Device classes sub and sub are equivalent.") != std::string::npos);
+}
+
+TEST_CASE("A second lvs on the same kept databases does not compare a matched pair again (NG-RED-05)",
+          "[cap:lvs-hierarchy][req:Compare queue construction]") {
+  Console console{true};
+  const std::string text = ".subckt sub a b\nR1 a b 1k\n.ends\n.subckt top a b\nX1 a b sub\n.ends\n";
+  console.file("a.spice", text);
+  console.file("b.spice", text);
+  REQUIRE(console.lvs({"a.spice top", "b.spice top", "", "comp.out"}).ok());
+  REQUIRE(console.lvs({"a.spice top", "b.spice top", "", "comp.out"}).ok());
+  const auto log = console.services.files().read("comp.out");
+  REQUIRE(log.ok());
+  CHECK(log.value().find("Flattening unmatched subcell") == std::string::npos);
+  CHECK(log.value().find("Device classes sub and sub are equivalent.") == std::string::npos);
+  CHECK(log.value().find("Device classes top and top are equivalent.") != std::string::npos);
+}

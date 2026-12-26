@@ -900,8 +900,8 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed 
 
 [NG-HIER-06]
 deferred = "M9"
-outputs = ["stdout.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: a second lvs in the same session: the setup now sees every file of netgen's session database (M9 R11), but the second run's result still differs: the second run's black-box pair adc (circuit 1's reused empty adc against circuit 2's adc with a resistor) is not compared as netgen compares it (lvs/hier black boxes); comp.out: comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)"
+outputs = ["comp.out"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); comp.out: the second run compares circuit 1's reused empty adc (read with -blackbox in the first run) against circuit 2's adc with a resistor; Hefesto logs 'Circuit 1 cell adc is a black box; will not flatten Circuit 2' before the pair, netgen does not (which cell of a reused database netgen treats as a black box; lvs/hier black boxes)"
 
 [NG-HIER-07]
 decisions = ["Q-LVS-28"]

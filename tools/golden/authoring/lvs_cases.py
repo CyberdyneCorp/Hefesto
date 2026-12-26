@@ -1285,8 +1285,6 @@ STDOUT_DEFERRED: dict[str, str] = {
     **{cid: FOLLOWS_COMP for cid in ("NG-HIER-12", "NG-PIN-04", "NG-PIN-09", "NG-SET-09")},
     "NG-HIER-04": "the final result of both runs follows the comp.out difference (pin table of a pair that is not "
                   "equivalent, COMP_DEFERRED)",
-    "NG-HIER-06": SECOND_RUN + ": the second run's black-box pair adc (circuit 1's reused empty adc against circuit "
-                  "2's adc with a resistor) is not compared as netgen compares it (lvs/hier black boxes)",
     # M9 R11 integration: NG-READ-05 and NG-READ-07's 'Cell:' lines (netgen's hash order) compare as a set in
     # lvs-canonical, as lvs-setup-file states, so their stdout replays.
 }
@@ -1304,7 +1302,11 @@ TWO_RUNS = ("comp.out is the second lvs run's, on the databases the first run le
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
-    "NG-HIER-06": (("comp.out",), TWO_RUNS),
+    # M9 R14: the second run pairs the kept databases' cells again (queue fix), so NG-HIER-06's stdout replays.
+    "NG-HIER-06": (("comp.out",), "the second run compares circuit 1's reused empty adc (read with -blackbox in "
+                   "the first run) against circuit 2's adc with a resistor; Hefesto logs 'Circuit 1 cell adc is a "
+                   "black box; will not flatten Circuit 2' before the pair, netgen does not (which cell of a reused "
+                   "database netgen treats as a black box; lvs/hier black boxes)"),
     "NG-PIN-04": (("comp.out",), "pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD "
                   "with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier "
                   "pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"),
