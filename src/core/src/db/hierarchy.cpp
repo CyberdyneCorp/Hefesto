@@ -456,11 +456,26 @@ std::string array_element_name(const CellUse& use, std::int32_t x, std::int32_t 
   return use.id + "[" + std::to_string(y) + "," + std::to_string(x) + "]";
 }
 
+namespace {
+
+/// sep * (index - lo), or sep * (lo - index) for a range counting down from
+/// lo to hi, held to the plane's coordinate range. |sep| <= 2^31 and the
+/// index distance is below 2^32, so the 64-bit product cannot overflow.
+Coord element_step_offset(Coord sep, std::int32_t lo, std::int32_t hi, std::int32_t index) noexcept {
+  const std::int64_t steps = lo > hi ? std::int64_t{lo} - index : std::int64_t{index} - lo;
+  return static_cast<Coord>(std::clamp<std::int64_t>(std::int64_t{sep} * steps, kMinusInfinity, kInfinity));
+}
+
+}  // namespace
+
+Point element_offset(const ArrayInfo& array, std::int32_t x, std::int32_t y) noexcept {
+  return Point{element_step_offset(array.xsep, array.xlo, array.xhi, x),
+               element_step_offset(array.ysep, array.ylo, array.yhi, y)};
+}
+
 Transform element_transform(const CellUse& use, std::int32_t x, std::int32_t y) {
-  const ArrayInfo& a = use.array;
-  const Coord xsep = a.xlo > a.xhi ? -a.xsep : a.xsep;
-  const Coord ysep = a.ylo > a.yhi ? -a.ysep : a.ysep;
-  return compose(use.transform, translation(xsep * (x - a.xlo), ysep * (y - a.ylo)));
+  const Point offset = element_offset(use.array, x, y);
+  return compose(use.transform, translation(offset.x, offset.y));
 }
 
 void make_array(CellUse& use, const Transform& root_to_child, const ArrayInfo& root_array) {

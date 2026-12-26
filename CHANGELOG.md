@@ -58,6 +58,7 @@ release notices.
 
 - **Faster non-Manhattan reads.** Painting a triangle no longer allocates a work stack of its own, so CIF and GDS reads with many 45-degree shapes (and the mask rules that copy them) are faster; the result is unchanged.
 - **A degenerate read polygon gives up sooner.** A polygon whose diagonal edges split about once per unit stops after 2^22 + 16 n^2 edge visits (was 2^24 + 16 n^2) and is reported as `non-manhattan polygon.`, as before; real layouts stay far below the bound (security.md M5-S11).
+- **Huge cell arrays no longer overflow.** An array read from a file whose step times its element count is past the plane's edge (for example an OASIS or GDS array of three million elements 3000 units apart) used to wrap its element offsets when an edit marked it for DRC or when it was drawn; the offsets now stop at the plane's edge (±1073741820). Arrays that fit on the plane are unchanged (security.md M5-S12).
 
 
 ## Unreleased (M9 round 13, 2026-12-25)

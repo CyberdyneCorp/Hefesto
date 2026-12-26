@@ -75,7 +75,16 @@ std::size_t make_use_ids_unique(CellDef& parent, bool magic_compat = true);
 /// "Array element naming": the name of element (x, y), e.g. "X1[2,0]".
 [[nodiscard]] std::string array_element_name(const CellUse& use, std::int32_t x, std::int32_t y);
 
-/// "Arrays": the transform from the child of element (x, y) to the parent.
+/// "Arrays": the offset of element (x, y) from the array's first element
+/// (xlo, ylo), in child coordinates: xsep and ysep per index step, counted
+/// from lo towards hi (DBComputeArrayArea, GeoTransTranslate's offset).
+/// Indices and steps come from files, so the product is computed in 64 bits
+/// and held to [kMinusInfinity, kInfinity]; an offset inside that range is
+/// the plain product (security.md M5-S12).
+[[nodiscard]] Point element_offset(const ArrayInfo& array, std::int32_t x, std::int32_t y) noexcept;
+
+/// "Arrays": the transform from the child of element (x, y) to the parent
+/// (the use's transform after element_offset).
 [[nodiscard]] Transform element_transform(const CellUse& use, std::int32_t x, std::int32_t y);
 
 /// DBMakeArray: sets the array of `use` from root-coordinate parameters

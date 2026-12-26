@@ -110,6 +110,28 @@ TEST_CASE("Marking: arrays, windows, internal cells and no area", "[cap:drc-engi
     drc::check_this(s.ed, leaf, db::Rect{0, 0, 10, 10});
     CHECK(drc::test::checks(top) == std::vector<ErrorTile>{{{-1, -1, 51, 41}, tech::kCheckPaint}});
   }
+  SECTION("security fix M5-S12: an array whose last element is past the plane is marked without overflow") {
+    // fuzz_oasis_reader (nightly run 51708722142): ysep * (yhi - ylo)
+    // overflowed 32 bits in DBComputeArrayArea (UBSan). The moved area
+    // stops at -kInfinity; grown by the halo it is past the usable plane,
+    // so its paint is refused as any paint there is (Q-MODEL-24) and the
+    // parent is enqueued for a full check.
+    db::ArrayInfo a;
+    a.yhi = 3022905;
+    a.ysep = -3000;
+    s.place(top, leaf, db::kIdentity, a);
+    drc::check_this(s.ed, leaf, db::Rect{0, 0, 10, 10});
+    CHECK(drc::test::checks(top).empty());
+    CHECK(s.ed.drc.pending.contains(top));
+  }
+  SECTION("an array reaching far down but inside the plane marks every element image") {
+    db::ArrayInfo a;
+    a.yhi = 300000;
+    a.ysep = -3000;  // last element at y = -9 x 10^8, inside the plane
+    s.place(top, leaf, db::kIdentity, a);
+    drc::check_this(s.ed, leaf, db::Rect{0, 0, 10, 10});
+    CHECK(drc::test::checks(top) == std::vector<ErrorTile>{{{-1, -900000001, 11, 11}, tech::kCheckPaint}});
+  }
   SECTION("without an area only the cell is enqueued") {
     s.place(top, leaf, db::kIdentity);
     const auto before = s.ed.drc.worker->generation();
