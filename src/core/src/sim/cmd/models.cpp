@@ -12,6 +12,9 @@
 //     `.lib .../sm141064.ngspice <mos>`;
 //   - ihp-sg13g2 (sg13g2): `.lib .../libs.tech/ngspice/models/cornerMOSlv.lib <mos>`
 //     (the OSDI modules are built into the worker, NGBUILD 5.2).
+// M9 R14 (R14-SIM-3): an optional variable's `.lib` line (gf180mcu's `<res>`,
+// sg13g2's `<res>`, `<cap>`, ...) when the prepared deck names a device its
+// section defines (optional_model_lines_at).
 // The section word is the corner's word of each always-used variable. The
 // lines are written only when their files exist under one of the PDK roots,
 // so a deck never names a library the PDK store does not hold; the root found
@@ -44,6 +47,15 @@ std::vector<std::string> descriptor_model_lines(platform::FileSystem& files, std
     }
   }
   return {};
+}
+
+std::vector<OptionalModelLine> descriptor_optional_lines(platform::FileSystem& files, std::string_view pdk,
+                                                         std::string_view corner, const std::string& store) {
+  const auto descriptor = ModelDescriptor::load(pdk);
+  if (!descriptor.ok() || store.empty()) {
+    return {};
+  }
+  return optional_model_lines_at(descriptor.value(), files, store, corner);
 }
 
 }  // namespace hefesto::sim::cmdimpl

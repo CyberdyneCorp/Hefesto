@@ -525,7 +525,9 @@ def co_cases() -> list[Case]:
             "XM1 out in 0 0 sg13_lv_nmos w=1e-6 l=0.13e-6\n.op")
     ng_points(c, [Deck("ss", body, [], raw="-", echoes=[("vout_ss", "v(out)")])], "ihp")
     c.decks.append(Deck("tb", body, [], raw="-"))
-    c.hefesto = ["sim testbench new co4", "sim dut none input/tb.cir", "sim meas add v op op v(out)",
+    # M9 R14: the corner the reference loads (mos_ss); cornerRES.lib comes with the rppd device (R14-SIM-3).
+    c.hefesto = ["sim testbench new co4", "sim dut none input/tb.cir", "sim pdk sg13g2", "sim corner ss",
+                 "sim meas add v op op v(out)",
                  "set job [hv_run ss]",
                  *tcl_values(["puts $f \"vout_ss,[dict get [sim meas eval $job] v]\""])]
     cases.append(c)

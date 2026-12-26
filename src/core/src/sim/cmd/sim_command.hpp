@@ -218,6 +218,12 @@ struct Options {
                                                               const std::vector<std::string>& roots,
                                                               std::string& store);
 
+/// Added in M9 R14 (R14-SIM-3): the optional variables' lines of the bundled
+/// descriptor of `pdk` at `corner` in the PDK root `store` (models.cpp).
+[[nodiscard]] std::vector<OptionalModelLine> descriptor_optional_lines(platform::FileSystem& files,
+                                                                       std::string_view pdk, std::string_view corner,
+                                                                       const std::string& store);
+
 /// Persistence (persist.cpp): `simulations/<name>/testbench.json`.
 [[nodiscard]] std::string testbench_json(const Testbench& tb);
 [[nodiscard]] diag::Status save_testbench(platform::FileSystem& files, const Testbench& tb);
