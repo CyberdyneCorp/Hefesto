@@ -355,7 +355,15 @@ class PinMatcher {
   void pair(std::size_t i, std::size_t j) {
     partner_[i] = static_cast<int>(j);
     used2_[j] = true;
-    rows_[i] = PinRow{db1_.cells[c1_].ports[i].name, db2_.cells[c2_].ports[j].name};
+    rows_[i] = PinRow{db1_.cells[c1_].ports[i].name, shown_second(db2_.cells[c2_].ports[j].name)};
+  }
+
+  /// A paired circuit-2 pin's name in its row: with netgen-compat ON without
+  /// its trailing `!` (R15-LVS-4; NG-PIN-04 pairs `VDD` with `VDD!` and
+  /// shows `VDD` | `VDD`), OFF as it is.
+  [[nodiscard]] std::string shown_second(const std::string& name) const {
+    const bool strip = in_.netgen_compat && name.size() > 1 && name.ends_with('!');
+    return strip ? name.substr(0, name.size() - 1) : name;
   }
 
   /// Whether rule 2 may pair a port without both being disconnected:
@@ -449,6 +457,7 @@ class PinMatcher {
   [[nodiscard]] std::vector<NetId> partners_of_second(const Cell& b) const;
   void unpaired_first(std::vector<bool>& drop1);
   void reorder(const std::vector<std::size_t>& appended, const std::vector<bool>& drop1);
+  void drop_pinless_instances(const std::vector<bool>& drop1);
   [[nodiscard]] std::vector<std::size_t> new_order(const std::vector<std::size_t>& appended,
                                                    const std::vector<bool>& drop1);
   void port_connection_errors();
@@ -539,9 +548,10 @@ void PinMatcher::unpaired_second(std::vector<std::size_t>& appended, std::vector
     }
     // A disconnected port is listed and removed (reorder() leaves it out);
     // it alters the pin list only on the top pair (NG-PIN-03; row
-    // R6-23).
+    // R6-23), and with netgen-compat ON not on a top pair of cells without
+    // devices either (R15-LVS-4, NG-PIN-04).
     list(PinRow{"(no matching pin)", b.ports[j].name});
-    out_.result = in_.top ? 0 : out_.result;
+    out_.result = in_.top && !twice ? 0 : out_.result;
   }
 }
 
@@ -589,9 +599,24 @@ std::vector<std::size_t> PinMatcher::new_order(const std::vector<std::size_t>& a
   return order;
 }
 
+/// R15-LVS-5 (netgen-compat ON): when pin matching removed every port of
+/// circuit 1's cell, its instances are left without pins and are removed
+/// from their parents (NG-SET-09: `top` then holds `XY_inv` only, and the
+/// pre-match flattens circuit 2's `blk2`). OFF keeps them.
+void PinMatcher::drop_pinless_instances(const std::vector<bool>& drop1) {
+  const bool dropped = std::find(drop1.begin(), drop1.end(), true) != drop1.end();
+  if (!in_.netgen_compat || !dropped || !db1_.cells[c1_].ports.empty()) {
+    return;
+  }
+  for (auto& parent : db1_.cells) {
+    std::erase_if(parent.instances, [this](const Instance& instance) { return instance.cell == c1_; });
+  }
+}
+
 void PinMatcher::reorder(const std::vector<std::size_t>& appended, const std::vector<bool>& drop1) {
   const auto order = new_order(appended, drop1);
   remove_ports(db1_, c1_, drop1);
+  drop_pinless_instances(drop1);
   // Apply `order` to circuit 2's ports and to the pins of its instances;
   // the circuit-2 ports it leaves out (emptied by flattening, or the proxy
   // of a port-less cell) are dropped.

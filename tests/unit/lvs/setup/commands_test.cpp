@@ -207,8 +207,11 @@ void ignore_bad_keyword(bool compat) {
   Pair pair;
   const auto state = pair.ok("ignore bogus nfet\nignore nfet\n", compat);
   CHECK(logged_error(state, "Error setup.tcl:1 (ignoring), bad option \"bogus\": must be class or shorted"));
-  CHECK(logged_error(state,
-                     "Error setup.tcl:2 (ignoring), wrong # args: should be \"ignore class|shorted <valid_cellname>\""));
+  // R15-LVS-6: netgen-compat ON names the form as netgen does (NG-SET-10).
+  CHECK(logged_error(state, compat ? "Error setup.tcl:2 (ignoring), wrong # args: should be \"ignore [class] "
+                                     "valid_cellname\""
+                                   : "Error setup.tcl:2 (ignoring), wrong # args: should be \"ignore class|shorted "
+                                     "<valid_cellname>\""));
   CHECK(pair.cell(1, "inv").instances.size() == 2);
 }
 

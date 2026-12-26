@@ -379,7 +379,7 @@ Compatibility: exact
 
 **`shorted`.** Existing instances whose pins all connect to one net SHALL be removed, and later shorted instances SHALL be dropped.
 
-A wildcard file with assigned circuits SHALL apply to both circuits. Fewer than 3 words SHALL report a wrong-argument-count error, even though the help text suggests the keyword is optional. In netgen, a first word that is neither keyword leaves the type undefined; Hefesto SHALL report an error instead (see Q-LVS-22).
+A wildcard file with assigned circuits SHALL apply to both circuits. Fewer than 3 words SHALL report a wrong-argument-count error, even though the help text suggests the keyword is optional; with `netgen-compat` ON its usage text SHALL be netgen's `ignore [class] valid_cellname`, with it OFF `ignore class|shorted <valid_cellname>` (R15-LVS-6, NG-SET-10). In netgen, a first word that is neither keyword leaves the type undefined; Hefesto SHALL report an error instead (see Q-LVS-22).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:2871-2916, base/netcmp.c:7216-7240, base/objlist.c:484-600)
 
@@ -390,7 +390,7 @@ Compatibility: exact
 #### Scenario: ignore commands do not crash
 - **GIVEN** a setup file with `ignore class "-circuit1 fill_2"`, `ignore shorted "-circuit1 decap"`, `ignore shorted "-circuit2 decap"` and `ignore decap`
 - **WHEN** `lvs` evaluates it, with `netgen-compat` ON or OFF
-- **THEN** the run SHALL complete without a crash (netgen 1.5.327 exits with signal 11 on this setup file, NG-SET-10; crash fixes apply in both modes, R3-9)
+- **THEN** the run SHALL complete without a crash (netgen 1.5.327 exits with signal 11 on this setup file, on its line `ignore shorted "-circuit1 decap"`, golden-capture run 51986905993; crash fixes apply in both modes, R3-9; NG-SET-10 keeps the other three lines, R15-LVS-6)
 
 ### Requirement: model command
 `model <valid_cellname> <class>` SHALL set the class of a cell. `<class>` SHALL use unique-prefix matching against `undefined nmos pmos pnp npn resistor capacitor diode inductor module blackbox xline moscap mosfet bjt subcircuit copy`.

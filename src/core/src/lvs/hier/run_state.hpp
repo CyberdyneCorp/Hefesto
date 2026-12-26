@@ -41,6 +41,10 @@ struct RunState {
   /// continued as black boxes.
   std::vector<bool> listed1;
   std::vector<bool> listed2;
+  /// M9 R15 (R15-LVS-3): the cells an earlier run on the same (kept)
+  /// databases matched, as the run found them before its queue was built.
+  std::vector<bool> kept1;
+  std::vector<bool> kept2;
   /// Set when a crafted-input limit ends the run (LVS-HIER-006); the run is
   /// then an input error.
   std::optional<diag::Diagnostic> stop;
@@ -88,6 +92,9 @@ bool prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top);
 /// and the comparison is built at its initial partition (nullptr when the
 /// run was halted).
 std::unique_ptr<Comparison> prepare_compared_pair(RunState& state, CellId cell1, CellId cell2);
+
+/// Per cell of `db`: whether an earlier run matched it (CellFlags::matched).
+[[nodiscard]] std::vector<bool> matched_cells(const NetlistDb& db);
 
 /// Step 4: flattens the unmatched subcircuit instances of `cell`.
 void flatten_unmatched(RunState& state, bool first, CellId cell);

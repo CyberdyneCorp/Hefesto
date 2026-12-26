@@ -200,7 +200,8 @@ def set_cases() -> list[Case]:
                   "equate classes \"-circuit1 blk\" {p q} \"-circuit2 blk2\" {y x}")},
              lvs_outputs=True),
         Case("NG-SET-10", cap, ["ignore command"],
-             "ignore class on fill cells and ignore shorted on a decap tied to one net; the device counts.",
+             "ignore class on fill cells, ignore shorted naming circuit 2's decap, and the one-word form; the "
+             "device counts.",
              [lvs("input/layout.spice top", "input/schem.spice top", "input/setup.tcl")],
              {"layout.spice": "* layout with fill\n.subckt fill_2 VPWR VGND\n.ends\n.subckt decap a b\nC1 a b 1p\n.ends\n"
                               ".subckt top a y vdd vss\nR1 a y 1k\nX1 vdd vss fill_2\nX2 vdd vss fill_2\n"
@@ -209,12 +210,12 @@ def set_cases() -> list[Case]:
                              ".subckt top a y vdd vss\nR1 a y 1k\n.ends\n",
               # `ignore <unknown keyword>` (Q-LVS-22's uninitialised option index) and `ignore shorted {* decap}`
               # are left out: netgen 1.5.327 exited 139 on them (runs 46050777576, 46054592794).
-              "setup.tcl": inline_setup("ignore class \"-circuit1 fill_2\"", "ignore shorted \"-circuit1 decap\"",
-                                        "ignore shorted \"-circuit2 decap\"", "ignore decap")},
-             lvs_outputs=True,
-             capture_blocked="netgen 1.5.327 exits 139 (segmentation fault) on this case's ignore commands in three "
-                             "captures (runs 46050777576, 46054592794, 46058187767); Hefesto's ignore is covered by "
-                             "tests/unit/lvs/setup/commands_test.cpp until the LVS spec team narrows the input"),
+              # M9 R15 (row R15-LVS-6): the probe capture of each line on its own (golden-capture run 51986905993)
+              # showed that `ignore shorted "-circuit1 decap"`, which removes circuit 1's shorted X3, is the
+              # line netgen crashes on (exit 139, alone and with the others); the case keeps the other three.
+              "setup.tcl": inline_setup("ignore class \"-circuit1 fill_2\"", "ignore shorted \"-circuit2 decap\"",
+                                        "ignore decap")},
+             lvs_outputs=True),
         Case("NG-SET-11", cap, ["model command"],
              "model x resistor on 2- and 3-port cells, a wrong port count, model x copy and the model blackbox "
              "query; the model results and the errors.",
@@ -1282,9 +1283,8 @@ FOLLOWS_COMP = "the final result follows the comp.out difference of this case (C
 # quote rule (R14-LVS-9; NG-READ-14) replay; NG-READ-06, -10 and NG-SET-06 are decided (COMP_DECIDED).
 STDOUT_DEFERRED: dict[str, str] = {
     "NG-PROP-05": SECOND_RUN + "; " + FOLLOWS_COMP,
-    **{cid: FOLLOWS_COMP for cid in ("NG-HIER-12", "NG-PIN-04", "NG-PIN-09", "NG-SET-09")},
-    "NG-HIER-04": "the final result of both runs follows the comp.out difference (pin table of a pair that is not "
-                  "equivalent, COMP_DEFERRED)",
+    # M9 R15: NG-PIN-04 (R15-LVS-4) and NG-SET-09 (R15-LVS-5) replay; NG-HIER-04 and -12 are decided (R15-LVS-2).
+    "NG-PIN-09": FOLLOWS_COMP,
     # M9 R11 integration: NG-READ-05 and NG-READ-07's 'Cell:' lines (netgen's hash order) compare as a set in
     # lvs-canonical, as lvs-setup-file states, so their stdout replays.
 }
@@ -1301,31 +1301,22 @@ TWO_RUNS = ("comp.out is the second lvs run's, on the databases the first run le
             "pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
-    "NG-HIER-04": (("comp.out",), TWO_RUNS),
-    # M9 R14: the second run pairs the kept databases' cells again (queue fix), so NG-HIER-06's stdout replays.
-    "NG-HIER-06": (("comp.out",), "the second run compares circuit 1's reused empty adc (read with -blackbox in "
-                   "the first run) against circuit 2's adc with a resistor; Hefesto logs 'Circuit 1 cell adc is a "
-                   "black box; will not flatten Circuit 2' before the pair, netgen does not (which cell of a reused "
-                   "database netgen treats as a black box; lvs/hier black boxes)"),
-    "NG-PIN-04": (("comp.out",), "pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD "
-                  "with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier "
-                  "pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"),
+    # M9 R15: NG-HIER-06 (R15-LVS-3), NG-HIER-11 (R15-LVS-1), NG-PIN-04 (R15-LVS-4) and NG-SET-09 (R15-LVS-5)
+    # replay; NG-HIER-04 and -12 are decided (R15-LVS-2).
     "NG-PIN-08": (("comp.out",), "netgen does not log 'Resolving symmetries by pin name.' for the sub pair, "
-                  "the comparison does (lvs/cmp symmetry resolution, LVSCORE)"),
+                  "where the mirror case NG-PIN-09 does: netgen's property-value stage splits the symmetric "
+                  "resistor class when the unconnected net is circuit 2's and not when it is circuit 1's; the two "
+                  "captures do not settle the pin-connection flags of unmerged devices (lvs/cmp symmetry "
+                  "resolution, lvs/prop; M9 R15)"),
     "NG-PIN-09": (("comp.out",), "netgen reports the dangling pin of circuit 1's r:2 as a property error "
-                  "('Parallelized instances disagree on pin connections.' on an unmerged device; lvs/prop, "
-                  "LVSCORE)"),
-    "NG-HIER-11": (("comp.out",), "netgen lists the nets B, Y and VDD as one mismatch class; the comparison "
-                   "refines them into three classes after the pmos class turns illegal (lvs/cmp refinement next to "
-                   "illegal classes, decision table R6-15; LVSCORE)"),
-    "NG-HIER-12": (("comp.out",), "as NG-HIER-11: netgen lists the nets B, Y and VDD as one mismatch class, the "
-                   "comparison refines them into three (decision table R6-15), so the pin table, which pairs the "
-                   "nets of a class in order (R13-LVS-3), pairs them by name"),
-    "NG-PROP-05": (("comp.out",), TWO_RUNS),
+                  "('Parallelized instances disagree on pin connections.' on an unmerged device), where the mirror "
+                  "case NG-PIN-08 reports none; the two captures do not settle the pin-connection flags of unmerged "
+                  "devices (lvs/prop; M9 R15)"),
+    "NG-PROP-05": (("comp.out",), TWO_RUNS + "; netgen's second run sees circuit 1's merged device as one "
+                   "record with the first run's combined W (2u, no '2->1' in the summary), where Hefesto keeps "
+                   "the two parallel records and combines them again under the second run's setup (M9 R15)"),
     # M9 R10: NG-RED-04 and -08 replay (R6-5 (A) ON, the verification-time parallel fold; capture run
     # 47605805010), NG-RED-07 through lvs-canonical:value-tolerance=1.0 (R10-BETA-2).
-    "NG-SET-09": (("comp.out",), "the setup side matches (R6-12) and the unmatched-pin rows are listed twice "
-                  "(R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"),
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
 }
 # Outputs that differ from netgen by decision: (decisions, outputs, reason).
@@ -1373,6 +1364,16 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "NG-SET-06": (("R14-LVS-10",), ("stdout.txt",),
                   "the 'property <c>' list is in netgen's hash order inside one Tcl result line; Hefesto lists the "
                   "properties in definition order (Q-LVS-2; decision row R14-LVS-10, both modes)"),
+    # M9 R15 (row R15-LVS-2, approved 2026-12-26 under the standing rule).
+    "NG-HIER-04": (("R15-LVS-2",), ("stdout.txt", "comp.out"),
+                   "the second run's top pair is not equivalent and its pin table pairs the nets B, Y and VDD of the "
+                   "one mismatch class in netgen's order inside the class (Y-B, VDD-Y, B-VDD: 'Cell pin lists ... "
+                   "altered to match.', 'Top level cell failed pin matching.'); Hefesto pairs a class's nets in "
+                   "vertex order (R13-LVS-3), so B-B, Y-Y, VDD-VDD and 'Netlists do not match.' (decision row "
+                   "R15-LVS-2, both modes; netgen's order follows its hash values, Q-LVS-4)"),
+    "NG-HIER-12": (("R15-LVS-2",), ("stdout.txt", "comp.out"),
+                   "as NG-HIER-04: the pin table pairs the nets B, Y and VDD of the mismatch class in netgen's order "
+                   "inside the class, Hefesto in vertex order (decision row R15-LVS-2, both modes)"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),

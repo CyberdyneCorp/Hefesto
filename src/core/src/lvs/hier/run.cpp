@@ -884,6 +884,8 @@ LvsResult run_lvs_in_place(Circuit& first, Circuit& second, const SetupState& /*
   state.prohibited2 = hier_detail::prohibited_cells(second.db, options, options.prohibited2);
   state.listed1 = hier_detail::listed_cells(first.db, options, options.prohibited1, state.prohibited1);
   state.listed2 = hier_detail::listed_cells(second.db, options, options.prohibited2, state.prohibited2);
+  state.kept1 = hier_detail::matched_cells(first.db);
+  state.kept2 = hier_detail::matched_cells(second.db);
   const auto queue = build_compare_queue(
       QueueInput{&first.db, t.top1, t.depth1, &second.db, t.top2, t.depth2, state.identity()});
   for (const auto& [c1, c2] : queue) {

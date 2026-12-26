@@ -137,7 +137,7 @@ Differences from the table above:
 
 **Decided:** NG-SET-13 (`format 0`, Q-LVS-16; R3-10 e) and NG-REP-04 (names written literally, Q-LVS-12; valid JSON, Q-LVS-13).
 
-NG-SET-10 stays capture-blocked (NG-CMD-01: captured in M9 R9).
+NG-SET-10 stays capture-blocked (NG-CMD-01: captured in M9 R9). M9 R15: re-authored and no longer capture-blocked (see "Re-authored in M9 R15" below).
 
 ## Added in M9 R6 (LVSFLOW, LVS implementation team)
 
@@ -216,3 +216,7 @@ Written from the specs only by `lvs_cases.py` (`r10_cases()`, provenance `hefest
 ## Console replay (M9 R10, LVS implementation team)
 
 `stdout.txt` of every NG case compares through `lvs-canonical` (`tools/golden/compare/lvs_canonical.py` rule 6): the console's `Contents of circuit N:` class lists and the setup's `No property` lines are in netgen's hash order, which Q-LVS-2 does not copy, so those runs compare as sets and every other line byte for byte. The cases whose stdout still differs are listed with their reason in `lvs_cases.py` `STDOUT_DEFERRED`.
+
+## Re-authored in M9 R15 (LVS implementation team)
+
+NG-SET-10: `golden-capture.yml` run 51986905993 captured each `ignore` line of the case on its own (probe cases on branch `m9-round15-lvs-probe`, not committed): netgen 1.5.327 exits 139 on `ignore shorted "-circuit1 decap"` (which removes circuit 1's shorted `X3 vss vss decap`), alone, with the other lines and as `ignore shorted decap`; `ignore class "-circuit1 fill_2"`, `ignore shorted "-circuit2 decap"` and the one-word `ignore decap` complete. The case keeps those three lines (decision row R15-LVS-6) and is captured by the PR's `golden-capture.yml` run.

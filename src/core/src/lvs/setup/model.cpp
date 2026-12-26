@@ -204,7 +204,10 @@ cmd::CommandResult model_command(Runtime& runtime, const Words& words) {
 cmd::CommandResult ignore_command(Runtime& runtime, const Words& words) {
   static constexpr std::array<std::string_view, 2> kKinds{"class", "shorted"};
   if (words.size() != 2) {
-    return wrong_args("ignore class|shorted <valid_cellname>");
+    // R15-LVS-6: netgen-compat ON names the form as netgen 1.5.327 does
+    // (NG-SET-10's `ignore decap`).
+    return wrong_args(runtime.context().netgen_compat ? "ignore [class] valid_cellname"
+                                                      : "ignore class|shorted <valid_cellname>");
   }
   const auto kind = match_keyword(words[0], kKinds);
   if (!kind) {
