@@ -1273,8 +1273,7 @@ DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "SIM-RES-11": (("R11-SIM-7", "R13-SIM-4"), ("trunc.raw", "values.csv", "messages.txt", "exit.csv")),
     "SIM-RUN-03": (("R11-SIM-7",), ("exit.csv",)),
 }
-for _id in ("SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
-            "SIM-UI-05", "SIM-UI-06"):
+for _id in ("SIM-NET-04", "SIM-NET-12"):
     LEFT[_id] = ([], LAYOUT_LEFT)  # every output (outputs filled from the case)
 # M9 R14: SIM-NET-02's three DUT texts replay (hv_dut); magic.txt is Magic's session (row R14-SIM-4).
 MAGIC_SESSION = ("magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and "
@@ -1283,12 +1282,19 @@ MAGIC_SESSION = ("magic.txt is the reference's Magic session that wrote the DUT 
 LEFT["SIM-NET-02"] = (["magic.txt"], MAGIC_SESSION)
 DECIDED["SIM-NET-02"] = (("R14-SIM-4",), ("magic.txt",))
 # SIM-NET-01's DUT texts before and after the edit replay too; its testbench run stays deferred.
-LAYOUT_RUN = ("tran.raw, values.csv and exit.csv come from a reference testbench deck that is not Hefesto's "
+LAYOUT_RUN = (" come from a reference testbench deck that is not Hefesto's "
               "composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, "
               "which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's "
               "composed deck and re-captured (tasks 13.4, 14.2)")
-LEFT["SIM-NET-01"] = (["magic.txt", "tran.raw", "values.csv", "exit.csv"], MAGIC_SESSION + "; " + LAYOUT_RUN)
-DECIDED["SIM-NET-01"] = (("R14-SIM-4",), ("magic.txt",))
+# M9 R14: the cases whose DUT text replays (SIM-NET-01, DUT_TEXT): magic.txt decided, the testbench run deferred.
+for _id, _run in (("SIM-NET-01", ["tran.raw", "values.csv", "exit.csv"]),
+                  ("SIM-NET-03", ["tran.raw", "vectors.txt", "exit.csv"]),
+                  ("SIM-RES-06", ["default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]),
+                  ("SIM-UI-04", ["names.txt", "exit.csv"]),
+                  ("SIM-UI-05", ["op.raw", "values.csv", "exit.csv"]),
+                  ("SIM-UI-06", ["rc.raw", "values.csv", "exit.csv"])):
+    LEFT[_id] = (["magic.txt", *_run], MAGIC_SESSION + "; " + ", ".join(_run) + LAYOUT_RUN)
+    DECIDED[_id] = (("R14-SIM-4",), ("magic.txt",))
 
 
 PDK_NAMES = {"sky130": "sky130A", "gf180": "gf180mcuD", "ihp": "sg13g2"}
@@ -1331,11 +1337,27 @@ def compared_runs(case: Case) -> list[str]:
     return lines
 
 
+# M9 R14: layout DUT cases whose Hefesto side also writes the DUT text of its first `sim dut layout` (cell, file).
+DUT_TEXT = {"SIM-NET-03": ("buf", "buf.spice"), "SIM-RES-06": ("buf", "buf.spice"), "SIM-UI-04": ("buf", "buf.spice"),
+            "SIM-UI-05": ("inv", "inv.spice"), "SIM-UI-06": ("inv", "inv-rc.spice")}
+
+
+def with_dut_text(case: Case) -> None:
+    """Loads the tech and the cell from input/ first and writes the DUT text right after the first `sim dut layout`."""
+    cell, target = DUT_TEXT[case.id]
+    at = next(i for i, line in enumerate(case.hefesto) if line.startswith("sim dut layout "))
+    deck = f"out/dut-{target}"
+    case.hefesto = [*LAYOUT_SETUP.format(cell=cell).splitlines(), *HV_DUT.splitlines(), *case.hefesto[:at + 1],
+                    f"sim deck write {deck}", f"hv_dut {deck} out/{target}", *case.hefesto[at + 1:]]
+
+
 def all_cases() -> list[Case]:
     cases = eng_cases() + net_cases() + res_cases() + ui_cases() + cmd_cases()
     for case in cases:
         if not any("hv_" in line for line in case.hefesto):
             case.hefesto = [*case.hefesto, *compared_runs(case)]
+        if case.id in DUT_TEXT:
+            with_dut_text(case)
     return sorted(cases, key=lambda c: c.id)
 
 

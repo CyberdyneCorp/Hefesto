@@ -1134,7 +1134,7 @@ decisions = ["R14-SIM-4"]
 deferred = "M9"
 deferred_outputs = { "tran.raw" = "M9", "values.csv" = "M9", "exit.csv" = "M9" }
 outputs = ["magic.txt", "tran.raw", "values.csv", "exit.csv"]
-reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; tran.raw, values.csv and exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
+reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; tran.raw, values.csv, exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
 
 [SIM-NET-02]
 decisions = ["R14-SIM-4"]
@@ -1142,9 +1142,11 @@ outputs = ["magic.txt"]
 reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4"
 
 [SIM-NET-03]
+decisions = ["R14-SIM-4"]
 deferred = "M9"
-outputs = ["buf.spice", "magic.txt", "tran.raw", "vectors.txt", "exit.csv"]
-reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
+deferred_outputs = { "tran.raw" = "M9", "vectors.txt" = "M9", "exit.csv" = "M9" }
+outputs = ["magic.txt", "tran.raw", "vectors.txt", "exit.csv"]
+reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; tran.raw, vectors.txt, exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
 
 [SIM-NET-04]
 deferred = "M9"
@@ -1182,9 +1184,11 @@ outputs = ["messages.txt"]
 reason = "ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7 (the job's failed state matches since the M9 R11 integration)"
 
 [SIM-RES-06]
+decisions = ["R14-SIM-4"]
 deferred = "M9"
-outputs = ["buf.spice", "magic.txt", "default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]
-reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
+deferred_outputs = { "default.raw" = "M9", "all.raw" = "M9", "currents.raw" = "M9", "list.raw" = "M9", "exit.csv" = "M9" }
+outputs = ["magic.txt", "default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]
+reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; default.raw, all.raw, currents.raw, list.raw, exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
 
 [SIM-RES-09]
 decisions = ["R11-SIM-7"]
@@ -1207,19 +1211,25 @@ outputs = ["values.csv"]
 reason = "the column maximum of a 1 000 000-point trace needs the waveform viewer's rendering (task 17.2, views workstream)"
 
 [SIM-UI-04]
+decisions = ["R14-SIM-4"]
 deferred = "M9"
-outputs = ["buf.spice", "magic.txt", "names.txt", "exit.csv"]
-reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
+deferred_outputs = { "names.txt" = "M9", "exit.csv" = "M9" }
+outputs = ["magic.txt", "names.txt", "exit.csv"]
+reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; names.txt, exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
 
 [SIM-UI-05]
+decisions = ["R14-SIM-4"]
 deferred = "M9"
-outputs = ["inv.spice", "magic.txt", "op.raw", "values.csv", "exit.csv"]
-reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
+deferred_outputs = { "op.raw" = "M9", "values.csv" = "M9", "exit.csv" = "M9" }
+outputs = ["magic.txt", "op.raw", "values.csv", "exit.csv"]
+reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; op.raw, values.csv, exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
 
 [SIM-UI-06]
+decisions = ["R14-SIM-4"]
 deferred = "M9"
-outputs = ["inv-rc.spice", "magic.txt", "rc.raw", "values.csv", "exit.csv"]
-reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
+deferred_outputs = { "rc.raw" = "M9", "values.csv" = "M9", "exit.csv" = "M9" }
+outputs = ["magic.txt", "rc.raw", "values.csv", "exit.csv"]
+reason = "magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its DUT text is compared directly: row R14-SIM-4; rc.raw, values.csv, exit.csv come from a reference testbench deck that is not Hefesto's composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's composed deck and re-captured (tasks 13.4, 14.2)"
 
 # --- END SIM deferrals ---
 

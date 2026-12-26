@@ -54,8 +54,19 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
+addpath input
+tech load input/restest -noprompt
+drc off
+load inv
+proc hv_dut {deck file} {
+  set f [open $deck]; set lines [split [read $f] \n]; close $f
+  set end [lsearch -glob $lines {Xdut *}]
+  set out [open $file w]; puts -nonewline $out [join [lrange $lines 1 [expr {$end - 1}]] \n]\n; close $out
+}
 sim testbench new ui06
 sim dut layout inv -parasitics rc
+sim deck write out/dut-inv-rc.spice
+hv_dut out/dut-inv-rc.spice out/inv-rc.spice
 sim bind in in
 sim bind out out
 sim bind GND! 0
