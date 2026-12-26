@@ -1730,6 +1730,9 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
     # M9 R13 (task 16.2): the Hefesto side runs the deck through the embedded engine (replay on the engine leg,
     # requires_engine); the raw file, stdout, stderr and the exit status replay.
     **{case_id: (["R13-SIM-5"], ["ngspice.txt"], NGSPICE_CONSOLE_REASON) for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09")},
+    # M9 R15 (task 16.1, row R15-SIM-5): SCHEM-SIM-01 simulates dc_lv_nmos.sch on the engine leg; its raw file, stdout,
+    # stderr and exit status replay (ci.yml engine-boundary-release), its ngspice.txt is decided as -08's.
+    "SCHEM-SIM-01": (["R13-SIM-5", "R15-SIM-5"], ["ngspice.txt"], NGSPICE_CONSOLE_REASON),
     "SCHEM-LVS-01": (["Q-SCHEM-82"], ["stdout.txt", "stderr.txt"],
                      "schematic-driven LVS replays (layout.spice and inv_1.spice match); stdout.txt and stderr.txt "
                      "are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which "
@@ -1775,12 +1778,6 @@ M8_REASON = "hefesto-cli has no schematic reader, netlister or schematic/xschem 
 # Replayed cases whose other outputs still differ: case id -> (milestone, outputs, reason).
 REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
     # m9 task 3.9: the deck still replays (SCHEM-NL-07 checks it too); the results do not until task 16.2.
-    "SCHEM-SIM-01": ("M9", ["dc_lv_nmos.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"],
-                     "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice "
-                     "models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on "
-                     "it (stdout.txt); since M9 R15 the Hefesto side simulates the schematic (sim dut schematic, "
-                     "the sg13g2 OSDI modules of the engine leg) and runs the same queries; dc_lv_nmos.spice stays "
-                     "compared"),
     # M9 R10 (task 16.3): SCHEM-LVS-01's lvs.out is compared with lvs-canonical (Q-LVS-2: pin rows compare as a
     # set), so the order of the top pair's final pin table no longer differs; stdout.txt and stderr.txt stay
     # decided (Q-SCHEM-82, DECIDED).

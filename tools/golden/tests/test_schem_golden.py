@@ -216,13 +216,14 @@ class AuthoredCasesTest(unittest.TestCase):
                 self.assertFalse(any(line.startswith("deferred") for line in entry))
 
     def test_replayed_deck_of_a_later_case_has_no_entry(self):
-        # SCHEM-SIM-01's deck replays; since m9 task 3.9 its simulation results (the raw file, the xschem raw
-        # queries) are captured too and stay deferred to M9 (REPLAYED_OPEN), the deck is not listed.
+        # SCHEM-SIM-01's deck replays; since M9 R15 its simulation results (the raw file, the xschem raw queries)
+        # replay on the engine leg (requires_engine) and only ngspice.txt is decided (R13-SIM-5, R15-SIM-5).
         sim01 = next(s for s in self.specs if s.id == "SCHEM-SIM-01")
         self.assertIn("SCHEM-SIM-01", schem_cases.REPLAYED)
+        self.assertTrue(sim01.requires_engine)
         entry = schem_cases.deviation_entry(sim01)
-        self.assertIn('deferred = "M9"', entry)
-        self.assertFalse(any("dc_lv_nmos.spice" in line for line in entry if line.startswith("outputs")))
+        self.assertIn('outputs = ["ngspice.txt"]', entry)
+        self.assertFalse(any(line.startswith("deferred") for line in entry))
 
     def test_replayed_cases_keep_their_open_outputs(self):
         # NL-14: stderr.txt is decided (Q-SCHEM-60) and stdout.txt too (Q-SCHEM-74, approved 2026-11-29: the
@@ -313,6 +314,15 @@ class ReplaySideTest(unittest.TestCase):
             self.assertEqual(self.replay.with_container_work(text, work), b"/work/pdk/sky130A/x.lib /work/out")
             (work / "pdk").mkdir()
             self.assertEqual(self.replay.with_container_work(text, work), b"/pdk/sky130A/x.lib /work/out")
+
+    def test_lower_case_work_folder_written_as_the_capture_mount(self):
+        # Regression (M9 R15): a raw file's Title: is the deck's first line in lower case, so SCHEM-SIM-01's
+        # `** sch_path: <work>/pdk/...` kept the replay folder `replay-schem-sim-01-...` unmasked.
+        with tempfile.TemporaryDirectory(prefix="replay-SCHEM-SIM-01-") as tmp:
+            work = Path(tmp)
+            (work / "pdk").mkdir()
+            text = f"Title: ** sch_path: {str(work).lower()}/pdk/ihp-sg13g2/x.sch".encode()
+            self.assertEqual(self.replay.with_container_work(text, work), b"Title: ** sch_path: /pdk/ihp-sg13g2/x.sch")
 
 
 class ContainerfileTest(unittest.TestCase):

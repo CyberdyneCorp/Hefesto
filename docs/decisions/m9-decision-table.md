@@ -1930,3 +1930,9 @@ Recorded by the simulation workstream of M9 round 15 (branch `m9-round15-sim`), 
 - Resolution: (A), in both modes: `sim export` writes a current vector whose name does not start with `i(` and does not end in `#branch` as `i(<name>)`, as ngspice's `write` does for the device currents `savecurrents` saves (`@m.xdut.xinv_0.m1000[ib]` is written `i(@m.xdut.xinv_0.m1000[ib])`; golden-capture run 51965832702, SIM-RES-06 `currents.raw`, SIM-UI-06 `rc.raw`). Before, R13-SIM-3 wrapped only voltages and `#branch` currents, so those raw files differed from ngspice's. `sim vectors` keeps the stored name. Spec: `simulation-analyses-and-results` "Raw file format". Test: "Exported raw names wrap a device current in i()" (`tests/unit/sim/result/result_test.cpp`).
 - Options: (A) as above; (B) leave the stored name (the exported file is not what ngspice writes).
 - Recommendation: (A): the requirement already says the names are written as ngspice's `write` gives them.
+
+#### R15-SIM-5: SCHEM-SIM-01's `ngspice.txt`
+- Status: approved 2026-12-26 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): SCHEM-SIM-01 now simulates `dc_lv_nmos.sch` through the embedded engine on the engine leg (task 16.1); its `ngspice.txt` is the reference's `ngspice -b` console and is decided as SCHEM-SIM-08's and -09's are under R13-SIM-5. Its raw file, `stdout.txt` (the `xschem raw` queries), `stderr.txt` and exit status are compared (`ci.yml` engine-boundary-release run 51971466240: stdout, stderr and the exit status matched; the raw file's `Title:` kept the replay folder in lower case, which `replay.py` now writes as `/pdk` too).
+- Options: (A) decided deviation on `ngspice.txt`; (B) keep the case deferred.
+- Recommendation: (A).
