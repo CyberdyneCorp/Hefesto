@@ -676,3 +676,14 @@ TEST_CASE("Same run on another day", "[cap:simulation-analyses-and-results][req:
   const std::string one{"\x00\x00\x00\x00\x00\x00\xf0\x3f", 8};
   CHECK(a.value().find(one, data) != std::string::npos);
 }
+
+// Regression (M9 R15, row R15-SIM-4): a device current that `savecurrents`
+// saves was exported as `@m.xdut.m1000[ib]`; ngspice's `write` gives
+// `i(@m.xdut.m1000[ib])` (SIM-RES-06, SIM-UI-04, SIM-UI-06).
+TEST_CASE("Exported raw names wrap a device current in i()", "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  CHECK(sim::ngspice_write_name(sim::Vector{"@m.xdut.M1000[ib]", "current", false, {}, {}}) == "i(@m.xdut.m1000[ib])");
+  CHECK(sim::ngspice_write_name(sim::Vector{"vdd#branch", "current", false, {}, {}}) == "i(vdd)");
+  CHECK(sim::ngspice_write_name(sim::Vector{"i(vin)", "current", false, {}, {}}) == "i(vin)");
+  CHECK(sim::ngspice_write_name(sim::Vector{"out", "voltage", false, {}, {}}) == "v(out)");
+  CHECK(sim::ngspice_write_name(sim::Vector{"time", "time", false, {}, {}}) == "time");
+}

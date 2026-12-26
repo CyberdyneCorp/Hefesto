@@ -54,13 +54,25 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
+addpath input
+tech load input/restest -noprompt
+drc off
+load inv
 sim testbench new net12
-sim dut layout inv
+proc hv_dut {deck file} {
+  set f [open $deck]; set lines [split [read $f] \n]; close $f
+  set end [lsearch -glob $lines {Xdut *}]
+  set out [open $file w]; puts -nonewline $out [join [lrange $lines 1 [expr {$end - 1}]] \n]\n; close $out
+}
+sim dut layout inv -parasitics c
 sim analysis add op
-set a [lindex [sim run -wait] 0]
+sim deck write out/deck-before.spice
+hv_dut out/deck-before.spice out/inv-before.spice
+set a [hv_run before]
+extract all
 box 0 30 4 34
 paint metal1
-set b [lindex [sim run -wait] 0]
-set c [lindex [sim run -regenerate -wait] 0]
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
+sim deck write out/deck-after.spice
+hv_dut out/deck-after.spice out/inv-after.spice
+set b [hv_run after]
 hv_close

@@ -56,6 +56,8 @@ proc hv_close {} {
 }
 sim testbench new crash
 sim dut none input/tb.cir
+catch {sim engine workers 4}
+sim engine kill 234
 sim mc set -mode process -runs 500 -seed 1 -failed exclude
 catch {sim mc run -wait} r
 set f [hv_channel values]

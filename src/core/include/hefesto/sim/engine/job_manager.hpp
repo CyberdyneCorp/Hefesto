@@ -352,6 +352,16 @@ class JobManager {
   /// reset replaces the worker). Refused with SIM-ENGINE-040 while a job
   /// loads, runs or is paused.
   [[nodiscard]] diag::Status reset_engines();
+  /// Added in M9 R15 (row R15-SIM-2, `sim engine kill`): arms a one-shot
+  /// worker kill. The next job started for run-set point `point` (its
+  /// JobOptions::run_set_point ends in `-p<point>`) has its worker killed
+  /// (Engine::kill_worker) after its deck loads and before it runs, so the
+  /// job fails with `simulation engine terminated` (SIM-ENGINE-030) and the
+  /// slot gets a new engine for its next job; the kill is then disarmed.
+  /// nullopt disarms.
+  void arm_worker_kill(std::optional<std::size_t> point) noexcept;
+  /// Added in M9 R15: the armed point, or nullopt.
+  [[nodiscard]] std::optional<std::size_t> armed_worker_kill() const noexcept;
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
 

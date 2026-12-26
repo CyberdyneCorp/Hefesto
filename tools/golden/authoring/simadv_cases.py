@@ -754,7 +754,10 @@ row("failed", 1)
 row("failed_index", 233)
 ''')
     c.decks.append(Deck("tb", AGAUSS, [], raw="-"))
-    c.hefesto = ["sim testbench new crash", "sim dut none input/tb.cir",
+    # M9 R15 (row R15-SIM-2): `sim engine kill 234` kills the worker that loads point 234 (sample 233; point 0 is
+    # the nominal sample) before its run, on 4 workers.
+    c.hefesto = ["sim testbench new crash", "sim dut none input/tb.cir", "catch {sim engine workers 4}",
+                 "sim engine kill 234",
                  "sim mc set -mode process -runs 500 -seed 1 -failed exclude", "catch {sim mc run -wait} r",
                  *tcl_values(["set c 0; set x 0; set idx {}",
                               "foreach p [sim runset points [lindex [sim runset list] end]] { if {[lindex $p 2] eq "
@@ -1211,10 +1214,8 @@ DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 # re-authored in M9 R14 (mismatch at section tt_mm) and match since their re-capture (golden-capture run
 # 51924457845); MC-07 and CO-04 replay since M9 R14 (sg13g2 OSDI on the
 # engine leg, ci.yml run 51926412456; R14-SIM-3).
-LEFT: dict[str, tuple[list[str], str]] = {
-    "SIMADV-MC-10": (["values.csv"], "sample 233's worker is killed by a test hook that hefesto-cli does not have "
-                     "(the unit tests kill a worker); the replay completes 500 samples"),
-}
+# MC-10 kills sample 233's worker with `sim engine kill` since M9 R15 (row R15-SIM-2).
+LEFT: dict[str, tuple[list[str], str]] = {}
 
 
 def _deferral_entry(case: Case) -> str:

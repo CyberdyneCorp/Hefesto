@@ -67,7 +67,7 @@ The `sim` options SHALL be:
 | `view` | `view panel add\|remove <k>` \| `view trace add\|remove <job> <plot> <vector> [-panel <k>] [-mode <m>]` \| `view axis x\|y lin\|log` \| `view fit` | Viewer state. |
 | `cursor` | `cursor a\|b [<x>]` | Set or return a cursor position. |
 | `annotate` | `annotate on [<job> [<x>]]\|off` | Operating-point labels. |
-| `engine` | `engine` \| `engine workers [<n>]` \| `engine reset` | Engine information and control. |
+| `engine` | `engine` \| `engine workers [<n>]` \| `engine reset` \| `engine kill [<point>\|off]` | Engine information and control. |
 | `help` | `help` | Usage list. |
 
 Compatibility: native
@@ -146,6 +146,8 @@ Compatibility: native
 
 `sim engine workers <n>` SHALL set the desktop worker count, `1 ≤ n ≤ physical cores`. On iPadOS, any `n` other than 1 SHALL fail with `sim engine workers: only 1 engine is available on this platform`. `sim engine reset` SHALL be refused while a job is running, and SHALL otherwise reinitialise every engine instance as in Requirement "Cancellation and fault states" of capability `simulation-engine-embedding`.
 
+As implemented (M9 R15; row R15-SIM-2, transcribed from the decision row and left to the spec team for review): `sim engine kill <point>` arms a one-shot worker kill, a fault-injection hook for crash-containment tests. The next job started for run-set point `<point>` (a whole number of at least 0; the point index of `sim runset points`, so Monte Carlo sample `k` of a run set with a nominal sample is point `k + 1`) has its worker process killed (SIGKILL) after its deck loads and before its run starts; the job then fails with `simulation engine terminated` as after a crash (capability `simulation-engine-embedding`, Requirement "Crash containment on desktop"), its worker gets a new engine for its next job, and the kill is disarmed. `sim engine kill` returns the armed point, or an empty string; `sim engine kill off` disarms it. On iPadOS, `sim engine kill <point>` SHALL fail with `sim engine kill: the engine has no worker process on this platform`. The same in both modes of `magic-compat`.
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-7)
@@ -157,6 +159,11 @@ Compatibility: native
 #### Scenario: Worker count on iPad
 - **WHEN** `sim engine workers 4` is executed on iPad
 - **THEN** it SHALL fail with `sim engine workers: only 1 engine is available on this platform`
+
+#### Scenario: A killed worker fails only its point
+- **GIVEN** a Monte Carlo run set of 500 samples with a nominal sample on 4 workers
+- **WHEN** `sim engine kill 234` is executed and the run set is run
+- **THEN** sample 233 (point 234) SHALL be `failed` with `simulation engine terminated`, the other 500 points SHALL be `completed`, and `sim engine kill` SHALL then return an empty string (row R15-SIM-2)
 
 ### Requirement: Testbench persistence
 A testbench SHALL be saved in the project as `simulations/<testbench>/testbench.json`. It SHALL record:

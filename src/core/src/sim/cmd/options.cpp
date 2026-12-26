@@ -78,7 +78,7 @@ constexpr std::array<OptionRow, 38> kOptions{{
              "view axis x|y lin|log | view fit"},
     {"cursor", "cursor a|b [<x>]"},
     {"annotate", "annotate on [<job> [<x>]]|off"},
-    {"engine", "engine | engine workers [<n>] | engine reset"},
+    {"engine", "engine | engine workers [<n>] | engine reset | engine kill [<point>|off]"},
     {"help", "help"},
 }};
 

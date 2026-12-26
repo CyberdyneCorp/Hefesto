@@ -19,6 +19,16 @@ release notices.
 - Flattening no longer adds a subcircuit's unconnected internal nets to the parent's net count.
 - Pre-match flattening of a subcircuit present in one circuit only now counts only the child classes present in both circuits, so an extra decap cell in the layout is flattened as netgen does.
 
+## Unreleased (M9 round 15 (SIM), 2026-12-26)
+
+### Added
+
+- **`sim engine kill <point>`** arms a one-shot worker kill for crash-containment tests: the worker that loads the given run-set point (Monte Carlo sample `k` is point `k + 1` when the run set has a nominal sample) is killed before the point runs, the point fails with `simulation engine terminated`, and the run set goes on with a new worker. `sim engine kill` returns the armed point and `sim engine kill off` disarms it. An engine without a worker process refuses with `SIM-ENGINE-041`.
+
+### Fixed
+
+- **Exported raw files name device currents as ngspice does.** A current that `savecurrents` saves (`@m.xdut.m1000[ib]`) is now written `i(@m.xdut.m1000[ib])` by `sim export`, as ngspice's `write` gives it; before, the name was written bare.
+
 ## Unreleased (M9 round 14 (SIM), 2026-12-26)
 
 ### Added

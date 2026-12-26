@@ -13,7 +13,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -293,6 +296,34 @@ Result engine_workers(Call& call) {
   if (auto status = jobs.set_user_limit(static_cast<std::uint32_t>(v)); !status.ok()) {
     return Call::fail(status.error());
   }
+  return Result::success();
+}
+
+// M9 R15 (row R15-SIM-2): `engine kill` returns the armed run-set point
+// (empty when none), `engine kill <point>` arms the one-shot worker kill of
+// JobManager::arm_worker_kill and `engine kill off` disarms it.
+Result engine_kill(Call& call) {
+  JobManager& jobs = call.jobs();
+  if (call.args.size() == 1) {
+    const std::optional<std::size_t> armed = jobs.armed_worker_kill();
+    return Result::success(armed ? cmd::Value{static_cast<std::int64_t>(*armed)} : cmd::Value{""});
+  }
+  if (call.args[1] == "off") {
+    jobs.arm_worker_kill(std::nullopt);
+    return Result::success();
+  }
+  auto n = parse_sim_number(call.args[1]);
+  if (!n.ok()) {
+    return Call::fail(n.error());
+  }
+  const double v = n.value();
+  if (v != std::floor(v) || v < 0.0 || v > static_cast<double>(std::numeric_limits<std::uint32_t>::max())) {
+    return Call::fail(cmd_codes::kEngine, "sim engine kill: the point must be a whole number of at least 0");
+  }
+  if (kIpad) {
+    return Call::fail(cmd_codes::kEngine, "sim engine kill: the engine has no worker process on this platform");
+  }
+  jobs.arm_worker_kill(static_cast<std::size_t>(v));
   return Result::success();
 }
 
@@ -597,12 +628,15 @@ Result engine_cmd(Call& call) {
   if (a.empty()) {
     return engine_info(call);
   }
-  const auto k = Call::keyword(a[0], {"workers", "reset"});
-  if (!k || (*k == 0 && a.size() > 2) || (*k == 1 && a.size() != 1)) {
+  const auto k = Call::keyword(a[0], {"workers", "reset", "kill"});
+  if (!k || a.size() > (*k == 1 ? 1U : 2U)) {
     return call.usage();
   }
   if (*k == 0) {
     return engine_workers(call);
+  }
+  if (*k == 2) {
+    return engine_kill(call);
   }
   auto status = call.jobs().reset_engines();
   return status.ok() ? Result::success() : Call::fail(status.error());
