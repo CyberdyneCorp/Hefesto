@@ -1253,12 +1253,12 @@ reason = "the sg13g2 descriptor writes only its always-used <mos> library line, 
 deferred = "M9"
 deferred_outputs = { "ipados-values.csv" = "M14" }
 outputs = ["values.csv", "ipados-values.csv"]
-reason = "captured in M9 R11; the sky130 mismatch sample with the reference's seed gives another value in Hefesto (first tpd 8.634e-11 s against 9.43343e-11 s): open item for SIMADV (how the point deck's seed reaches the sky130 mc section, Q-SIMADV-3); ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
+reason = "captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; first tpd 8.634e-11 s against 9.43343e-11 s); re-authored in M9 R14 to tt_mm, capture pending; ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
 
 [SIMADV-MC-05]
 deferred = "M9"
 outputs = ["values.csv"]
-reason = "captured in M9 R11; the sky130 mismatch sample with the reference's seed gives another value in Hefesto (vos_mismatch -0.02205 V against 0.00263641 V): open item for SIMADV (how the point deck's seed reaches the sky130 mc section, Q-SIMADV-3)"
+reason = "captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; vos_mismatch -0.02205 V against 0.00263641 V); re-authored in M9 R14 to tt_mm, capture pending"
 
 [SIMADV-MC-07]
 deferred = "M9"
@@ -1270,30 +1270,10 @@ deferred = "M9"
 outputs = ["values.csv"]
 reason = "sample 233's worker is killed by a test hook that hefesto-cli does not have (the unit tests kill a worker); the replay completes 500 samples"
 
-[SIMADV-MC-11]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "its Hefesto side writes no rows yet: the synthetic inputs of the computed reference (a run of 1000 samples whose samples 3, 40, 120, 200 and 260 fail) are not reachable through the sim command, so the library functions are checked by the unit tests of the requirement only (a script needs a sim stats entry point for given values)"
-
 [SIMADV-MC-13]
 deferred = "M14"
 outputs = ["values.csv", "exit.csv"]
 reason = "needs the iPadOS in-process engine (M14)"
-
-[SIMADV-MEAS-05]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "its Hefesto side writes only range_result (as a constant): the margins and the no-value texts of the other specifications are not queried yet"
-
-[SIMADV-MEAS-06]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "its Hefesto side writes no rows yet: the synthetic inputs of the computed reference (the values 1..5, 1 000 values and four pairs) are not reachable through the sim command, so the library functions are checked by the unit tests of the requirement only (a script needs a sim stats entry point for given values)"
-
-[SIMADV-MEAS-07]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "its Hefesto side writes no rows yet: the synthetic inputs of the computed reference (100 counted samples with 95 passes, and none) are not reachable through the sim command, so the library functions are checked by the unit tests of the requirement only (a script needs a sim stats entry point for given values)"
 
 [SIMADV-SW-07]
 deferred = "M14"

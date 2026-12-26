@@ -221,6 +221,9 @@ diag::Status check_limit_values(const Limit& l) {
   return kDone;
 }
 
+}  // namespace
+
+// Shared with stats_given.cpp (sim_command.hpp).
 diag::Outcome<Limit> read_limit(const Args& a, std::size_t i, std::size_t& next) {
   const auto kind = i < a.size() ? Call::keyword(a[i], {"min", "max", "range", "target"}) : std::nullopt;
   const std::size_t want = kind && *kind >= 2 ? 2 : 1;
@@ -242,6 +245,8 @@ diag::Outcome<Limit> read_limit(const Args& a, std::size_t i, std::size_t& next)
   next = i + 1 + want;
   return l;
 }
+
+namespace {
 
 bool has_measurement(const TestbenchExtras& e, std::string_view name) {
   return std::any_of(e.measurements.begin(), e.measurements.end(), [&](const Measurement& m) { return same(m.name, name); });
@@ -537,10 +542,13 @@ Result stats_cmd(Call& call) {
   if (a.empty()) {
     return call.usage();
   }
-  const auto k = Call::keyword(a[0], {"yield", "corr", "export"});
+  const auto k = Call::keyword(a[0], {"yield", "corr", "export", "given"});
   const bool sub = k.has_value() && find_set(call.session, a[0]) == nullptr;  // a run set id wins
   if (sub && a.size() < 2) {
     return call.usage();
+  }
+  if (sub && *k == 3) {
+    return stats_given(call);  // R14-SIM-2: statistics of given values, no run set
   }
   auto rs = run_set_named(call, sub ? a[1] : a[0]);
   if (!rs.ok()) {

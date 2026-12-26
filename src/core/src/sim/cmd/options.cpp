@@ -69,7 +69,7 @@ constexpr std::array<OptionRow, 38> kOptions{{
     {"measure", "measure <job> <plot> <kind> <vector> <args...>"},
     {"meas", "meas add <name> <plot> <kind> <vector> <args...> [-from <a>] [-to <b>] | meas expr <name> <expression> | meas delete <name> | meas list | meas eval <job>"},
     {"spec", "spec add <measurement> min <lo>|max <hi>|range <lo> <hi>|target <t> <tol> [-scale <x>] [-corners <globs>] | spec override <measurement> <glob> <limit...> | spec delete <measurement> | spec list"},
-    {"stats", "stats <run set id> [<measurement>] [-group <g>] | stats yield <run set id> | stats corr <run set id> <col1> <col2> [-spearman] | stats export <run set id> <file> [-format points|statistics|matrix|json]"},
+    {"stats", "stats <run set id> [<measurement>] [-group <g>] | stats yield <run set id> | stats corr <run set id> <col1> <col2> [-spearman] | stats export <run set id> <file> [-format points|statistics|matrix|json] | stats given values <list> [<limit>] [-scale <x>] | stats given spec <value> <limit> [-scale <x>] | stats given yield <passes> <counted> | stats given corr <list> <list> [-spearman] | stats given stop <samples> <h> <failed indices> [-exclude]"},
     {"opt", "opt <subcommand> ..."},
     {"export", "export <job> <file> [-format raw|rawascii|csv] [-plot <p>] [-mode reim|dbphase] [-unpadded] [<vector...>]"},
     {"import", "import <file> [-cell <cell>]"},

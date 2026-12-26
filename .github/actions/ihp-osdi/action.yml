@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+#
+# The six sg13g2 OSDI modules (PSP103 and the others of simulation-engine-embedding "OSDI compact models") as
+# tools/osdi_static.py objects in build/osdi, for an engine build's HEFESTO_NGSPICE_OSDI_DIR (m9-lvs-simulation
+# task 20.2). Built as ngspice.yml job `openvaf` builds them: OpenVAF-reloaded at the pin of tools/golden/pins.toml
+# over the IHP Verilog-A sources at the ihp-ngspice pin (scripts/fetch_pdk.py IHP_PIN). The OpenVAF binary and the
+# compiled modules are cached per runner. OpenVAF is a GPL-3.0 build-time tool: it is never linked or shipped.
+# Used by ci.yml beta-e2e (M9 R11) and engine-boundary-release (the SIM golden replay with the engine, M9 R14).
+name: sg13g2 OSDI modules
+description: Compile the six sg13g2 OSDI modules into build/osdi (cached).
+inputs:
+  cache-name:
+    description: The runner's cache key part (one per OS and architecture).
+    required: true
+  openvaf-repo:
+    description: OpenVAF-reloaded repository (must agree with tools/golden/pins.toml).
+    default: https://github.com/OpenVAF-Reloaded/OpenVAF
+  openvaf-commit:
+    description: OpenVAF-reloaded commit (must agree with tools/golden/pins.toml).
+    default: 44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7
+  ihp-repo:
+    description: IHP Open PDK repository.
+    default: https://github.com/IHP-GmbH/IHP-Open-PDK
+  ihp-commit:
+    description: IHP Open PDK commit (must agree with scripts/fetch_pdk.py IHP_PIN).
+    default: 5e6d592e4002946a4616f798c357f0f3c06cf3b6
+runs:
+  using: composite
+  steps:
+    - name: OpenVAF and IHP pins agree with tools/golden/pins.toml and scripts/fetch_pdk.py
+      shell: bash
+      env:
+        OPENVAF_REPO: ${{ inputs.openvaf-repo }}
+        OPENVAF_COMMIT: ${{ inputs.openvaf-commit }}
+        IHP_COMMIT: ${{ inputs.ihp-commit }}
+      run: |
+        grep -A8 '^\[tools.openvaf\]' tools/golden/pins.toml | grep -q "^commit = \"${OPENVAF_COMMIT}\""
+        grep -A8 '^\[tools.openvaf\]' tools/golden/pins.toml | grep -q "^repo = \"${OPENVAF_REPO}\""
+        grep -q "IHP_PIN = \"${IHP_COMMIT}\"" scripts/fetch_pdk.py
+    - uses: actions/cache@v4
+      id: osdi-cache
+      with:
+        path: build/osdi
+        key: ihp-osdi-${{ inputs.cache-name }}-${{ inputs.openvaf-commit }}-${{ inputs.ihp-commit }}-${{ hashFiles('third_party/ngspice/tools/osdi_static.py') }}
+    - uses: actions/cache@v4
+      id: openvaf-cache
+      if: steps.osdi-cache.outputs.cache-hit != 'true'
+      with:
+        path: .cache/openvaf/bin
+        key: openvaf-${{ inputs.cache-name }}-${{ inputs.openvaf-commit }}-llvm18
+    # LLVM 18 builds OpenVAF and provides llvm-objcopy and llvm-nm for the symbol renaming.
+    - name: Install LLVM 18
+      if: steps.osdi-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "macOS" ]; then
+          brew install llvm@18
+          prefix="$(brew --prefix llvm@18)"
+          echo "OSDI_LD=/usr/bin/ld" >> "$GITHUB_ENV"
+        else
+          sudo apt-get install -y --no-install-recommends llvm-18 llvm-18-dev libclang-18-dev clang-18 lld-18 \
+            libzstd-dev zlib1g-dev
+          prefix=/usr/lib/llvm-18
+          echo "OSDI_LD=$(command -v ld)" >> "$GITHUB_ENV"
+        fi
+        echo "LLVM_SYS_181_PREFIX=${prefix}" >> "$GITHUB_ENV"
+        echo "LLVM_BIN=${prefix}/bin" >> "$GITHUB_ENV"
+    - name: Build OpenVAF-reloaded
+      if: steps.osdi-cache.outputs.cache-hit != 'true' && steps.openvaf-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        OPENVAF_REPO: ${{ inputs.openvaf-repo }}
+        OPENVAF_COMMIT: ${{ inputs.openvaf-commit }}
+      run: |
+        export PATH="${LLVM_BIN}:$PATH"
+        # OpenVAF's build scripts compile with clang flags: not the job's CC (gcc-14 on Linux).
+        export CC="${LLVM_BIN}/clang" CXX="${LLVM_BIN}/clang++"
+        git init -q "$RUNNER_TEMP/openvaf"
+        cd "$RUNNER_TEMP/openvaf"
+        git fetch -q --depth 1 "$OPENVAF_REPO" "$OPENVAF_COMMIT"
+        git checkout -q FETCH_HEAD
+        rustup show active-toolchain || rustup default stable
+        cargo build --release --features llvm18
+        mkdir -p "$GITHUB_WORKSPACE/.cache/openvaf/bin"
+        install -m 0755 target/release/openvaf-r "$GITHUB_WORKSPACE/.cache/openvaf/bin/openvaf-r"
+    - name: Compile the six sg13g2 OSDI modules (IHP Verilog-A sources at the pin)
+      if: steps.osdi-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        OPENVAF_COMMIT: ${{ inputs.openvaf-commit }}
+        IHP_REPO: ${{ inputs.ihp-repo }}
+        IHP_COMMIT: ${{ inputs.ihp-commit }}
+      run: |
+        export CC="${LLVM_BIN}/clang" CXX="${LLVM_BIN}/clang++"
+        .cache/openvaf/bin/openvaf-r --version | head -n 1
+        git init -q "$RUNNER_TEMP/ihp"
+        (cd "$RUNNER_TEMP/ihp" && git remote add origin "$IHP_REPO" && git config core.sparseCheckout true \
+          && printf '%s\n' "ihp-sg13g2/libs.tech/verilog-a/" > .git/info/sparse-checkout \
+          && git fetch -q --depth 1 --filter=blob:none origin "$IHP_COMMIT" && git checkout -q FETCH_HEAD)
+        va="$RUNNER_TEMP/ihp/ihp-sg13g2/libs.tech/verilog-a"
+        for module in psp103 psp103_nqs r3_cmc mosvar cap_cmomi cap_cmomf; do
+          src="$(find "$va" -name "${module}.va" | head -n 1)"
+          if [ -z "$src" ]; then echo "::error::no ${module}.va in the IHP tree"; exit 1; fi
+          python3 third_party/ngspice/tools/osdi_static.py compile --openvaf .cache/openvaf/bin/openvaf-r \
+            --openvaf-arg=-D__NGSPICE__ --openvaf-arg=--target_cpu --openvaf-arg=generic \
+            --source "$src" --module "$module" --out-dir build/osdi \
+            --objcopy "$LLVM_BIN/llvm-objcopy" --nm "$LLVM_BIN/llvm-nm" --ld "$OSDI_LD" \
+            --compiler-id "OpenVAF-reloaded ${OPENVAF_COMMIT}"
+        done
+        ls -l build/osdi

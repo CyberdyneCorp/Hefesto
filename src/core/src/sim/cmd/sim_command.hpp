@@ -142,6 +142,14 @@ Result mc_cmd(Call& call);
 Result meas_cmd(Call& call);
 Result spec_cmd(Call& call);
 Result stats_cmd(Call& call);
+/// A specification limit of `a` from word `i` (`min <lo>`, `max <hi>`,
+/// `range <lo> <hi>`, `target <t> <tol>`); `next` is the word after it.
+[[nodiscard]] diag::Outcome<Limit> read_limit(const Args& a, std::size_t i, std::size_t& next);
+// stats_given.cpp (M9 R14, R14-SIM-2)
+/// `sim stats given values|spec|yield|corr|stop ...`: the statistics of
+/// "Measurement and statistics command options" on values given in the
+/// call, without a run set (args[0] is `given`).
+Result stats_given(Call& call);
 /// `sim corners matrix <run set>`: the matrix rows with the testbench's
 /// specifications (simulation-corners "Corner matrix").
 Result corner_matrix_of(Call& call, const RunSet& rs);

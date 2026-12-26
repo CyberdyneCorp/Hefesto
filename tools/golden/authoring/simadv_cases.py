@@ -1202,14 +1202,12 @@ DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 
 # M9 R11: the SIMADV outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why;
 # every other case replays there (or on the golden legs, REPLAYS) with nothing deferred.
-NO_SCRIPT = ("its Hefesto side writes no rows yet: the synthetic inputs of the computed reference ({what}) are not "
-             "reachable through the sim command, so the library functions are checked by the unit tests of the "
-             "requirement only (a script needs a sim stats entry point for given values)")
 # The cases re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only)
 # were captured by golden-capture.yml run 51168898394 at the round-11 integration; MC-04, MC-05 and MC-07 still
 # differ (local engine replay at the integration).
-MC_SEED = ("captured in M9 R11; the sky130 mismatch sample with the reference's seed gives another value in Hefesto "
-           "({what}): open item for SIMADV (how the point deck's seed reaches the sky130 mc section, Q-SIMADV-3)")
+MC_SEED = ("captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner "
+           "tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; {what}); re-authored in M9 R14 to "
+           "tt_mm, capture pending")
 LEFT: dict[str, tuple[list[str], str]] = {
     "SIMADV-MC-04": (["values.csv"], MC_SEED.format(what="first tpd 8.634e-11 s against 9.43343e-11 s")),
     "SIMADV-MC-05": (["values.csv"], MC_SEED.format(what="vos_mismatch -0.02205 V against 0.00263641 V")),
@@ -1223,11 +1221,6 @@ LEFT: dict[str, tuple[list[str], str]] = {
                      "when the testbench uses those devices, not detected yet)"),
     "SIMADV-MC-10": (["values.csv"], "sample 233's worker is killed by a test hook that hefesto-cli does not have "
                      "(the unit tests kill a worker); the replay completes 500 samples"),
-    "SIMADV-MC-11": (["values.csv"], NO_SCRIPT.format(what="a run of 1000 samples whose samples 3, 40, 120, 200 and 260 fail")),
-    "SIMADV-MEAS-05": (["values.csv"], "its Hefesto side writes only range_result (as a constant): the margins and "
-                       "the no-value texts of the other specifications are not queried yet"),
-    "SIMADV-MEAS-06": (["values.csv"], NO_SCRIPT.format(what="the values 1..5, 1 000 values and four pairs")),
-    "SIMADV-MEAS-07": (["values.csv"], NO_SCRIPT.format(what="100 counted samples with 95 passes, and none")),
 }
 
 
