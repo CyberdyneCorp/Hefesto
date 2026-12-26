@@ -78,9 +78,20 @@ SpiceReader::SpiceReader(NetlistDb& db, const ReadOptions& options, FileNumber f
       devices_(db.instance_count()),
       first_new_cell_(static_cast<CellId>(db.cells.size())) {}
 
+// R11-LVS-7 (A), approved 2026-12-22: with netgen-compat ON every warning
+// is reported (no `Too many warnings` cap), and the `.ENDS`, parameter-list
+// and self-instance warnings are followed by the line that raised them
+// (NG-READ-03, -04, -07). OFF keeps the cap of 100 per file.
 void SpiceReader::warn(FileState& file, std::string_view code, std::string text) {
   ++file.warnings;
-  if (options_.sink == nullptr || file.warnings > kMaxReportedWarnings + 1) {
+  if (options_.sink == nullptr) {
+    return;
+  }
+  if (options_.netgen_compat) {
+    options_.sink->emit(error(file, code, with_line(file, code, std::move(text))));
+    return;
+  }
+  if (file.warnings > kMaxReportedWarnings + 1) {
     return;
   }
   if (file.warnings == kMaxReportedWarnings + 1) {
@@ -88,6 +99,25 @@ void SpiceReader::warn(FileState& file, std::string_view code, std::string text)
     return;
   }
   options_.sink->emit(error(file, code, std::move(text)));
+}
+
+std::string SpiceReader::with_line(const FileState& file, std::string_view code, std::string text) {
+  const bool quoted = code == codes::kStrayEnds || code == codes::kMissingEnds || code == codes::kParameterMismatch ||
+                      code == codes::kSelfInstance;
+  if (!quoted) {
+    return text;
+  }
+  return text + "\nline number " + std::to_string(file.line) + " = '" + file.text + "'";
+}
+
+void SpiceReader::summary(const FileState& file) {
+  // R11-LVS-7 (A): netgen-compat ON prints no summary.
+  if (file.warnings == 0 || options_.netgen_compat) {
+    return;
+  }
+  note(file, codes::kSummary,
+       "File " + file.name + " read with " + std::to_string(file.warnings) +
+           (file.warnings == 1 ? " warning." : " warnings."));
 }
 
 void SpiceReader::note(const FileState& file, std::string_view code, std::string text) {
@@ -163,17 +193,15 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
   }
   bool stopped = false;
   if (auto status = read_text(file, bytes); !status) {
-    if (!keeps_read(status.error())) {
+    if (!keeps_read(file, status.error())) {
       return status.error();
     }
     stopped = true;
   }
   close_open_definitions(file, !stopped);
   finish_instances();
-  if (file.warnings > 0 && !stopped) {
-    note(file, codes::kSummary,
-         "File " + file.name + " read with " + std::to_string(file.warnings) +
-             (file.warnings == 1 ? " warning." : " warnings."));
+  if (!stopped) {
+    summary(file);
   }
   return top_cell();
 }
@@ -183,7 +211,7 @@ diag::Outcome<CellId> SpiceReader::read_top(std::string_view bytes) {
 // does in NG-READ-07: the message is printed, what was read so far is kept
 // and the read succeeds, with no `Missing .ENDS` or summary line. OFF the
 // read fails and nothing of it is kept.
-bool SpiceReader::keeps_read(const diag::Diagnostic& stop) const {
+bool SpiceReader::keeps_read(const FileState& file, const diag::Diagnostic& stop) const {
   // M9 R11 (bug fix): binary input ends the read, which keeps what it read
   // before the card and gives the file its number, in both modes
   // (lvs-netlist-input "Unknown card of mostly non-ASCII bytes", R6-1;
@@ -193,7 +221,11 @@ bool SpiceReader::keeps_read(const diag::Diagnostic& stop) const {
     return false;
   }
   if (options_.sink != nullptr) {
-    options_.sink->emit(stop);
+    diag::Diagnostic shown = stop;
+    if (options_.netgen_compat && stop.code == codes::kSelfInstance) {
+      shown.text = with_line(file, stop.code, std::move(shown.text));
+    }
+    options_.sink->emit(std::move(shown));
   }
   return true;
 }
@@ -216,6 +248,7 @@ diag::Status SpiceReader::read_text(FileState& file, std::string_view bytes) {
   for (;;) {
     const auto next = lexer.next(line);
     file.line = line.line;
+    file.text.assign(line.text);
     if (next == Lexer::Next::end) {
       return diag::Done{};
     }
@@ -617,10 +650,8 @@ diag::Status SpiceReader::include(FileState& file, const Tokens& tokens) {
   ++include_depth_;
   auto status = read_text(inner, bytes.value());
   --include_depth_;
-  if (status && inner.warnings > 0) {
-    note(inner, codes::kSummary,
-         "File " + inner.name + " read with " + std::to_string(inner.warnings) +
-             (inner.warnings == 1 ? " warning." : " warnings."));
+  if (status) {
+    summary(inner);
   }
   return status;
 }

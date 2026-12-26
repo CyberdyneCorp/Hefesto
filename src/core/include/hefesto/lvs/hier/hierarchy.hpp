@@ -119,6 +119,16 @@ void remove_ports(NetlistDb& db, CellId cell, const std::vector<bool>& drop);
 struct PinMatchInput {
   /// The comparison's matched nets; nullptr when no partition exists.
   const Matching* matching = nullptr;
+  /// M9 R13: for a pair that is not equivalent, the net classes the
+  /// mismatch report lists (Comparison::illegal_net_classes()): rule 1
+  /// takes each class's circuit-2 nets as the partners of its circuit-1
+  /// nets (NG-PIN-02, -05; R13-LVS-3). nullptr otherwise.
+  const std::vector<PartitionClass>* classes = nullptr;
+  /// M9 R13 (R13-LVS-4, netgen-compat ON only): a pair that is not
+  /// equivalent and whose circuit 1 has more nets than circuit 2 gets an
+  /// empty pin table, result 1 and no port change (NG-REP-04, NG-REP-07,
+  /// NG-RED-03).
+  bool empty_table = false;
   bool forced = false;
   bool top = false;
   bool netgen_compat = true;  // Q-LVS-24 (placeholder_pin_equivalence)

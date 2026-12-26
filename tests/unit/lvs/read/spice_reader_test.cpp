@@ -94,6 +94,7 @@ TEST_CASE("control blocks are ignored", "[cap:lvs-netlist-input][req:SPICE lexic
 
 TEST_CASE("unknown cards are skipped with a warning", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
+  r.options.netgen_compat = false;  // R11-LVS-7: the summary is the spec's, OFF only
   REQUIRE(r.read(".option scale=1\nZ1 a b\n").ok());
   CHECK(r.texts(codes::kIgnoredCard) ==
         Names{"Ignoring line starting with token: .option", "Ignoring line starting with token: Z1"});
@@ -102,6 +103,7 @@ TEST_CASE("unknown cards are skipped with a warning", "[cap:lvs-netlist-input][r
 
 TEST_CASE("warnings stop after one hundred", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
+  r.options.netgen_compat = false;  // R11-LVS-7: the cap is the spec's, OFF only
   std::string text;
   for (int i = 0; i < 150; ++i) {
     text += "Z" + std::to_string(i) + " a b\n";
@@ -114,8 +116,41 @@ TEST_CASE("warnings stop after one hundred", "[cap:lvs-netlist-input][req:SPICE 
 
 TEST_CASE("a single warning is singular", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
+  r.options.netgen_compat = false;
   REQUIRE(r.read("Z1 a b\n").ok());
   CHECK(r.texts(codes::kSummary) == Names{"File in.spice read with 1 warning."});
+}
+
+TEST_CASE("R11-LVS-7: no warning summary and no cap, netgen-compat ON (NG-READ-03)",
+          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  Reading r;
+  r.options.netgen_compat = true;
+  std::string text;
+  for (int i = 0; i < 150; ++i) {
+    text += "Z" + std::to_string(i) + " a b\n";
+  }
+  REQUIRE(r.read(text).ok());
+  CHECK(r.texts(codes::kIgnoredCard).size() == 150);
+  CHECK(r.texts(codes::kTooManyWarnings).empty());
+  CHECK(r.texts(codes::kSummary).empty());
+}
+
+TEST_CASE("R11-LVS-7: .ENDS and parameter-list warnings quote their line, netgen-compat ON (NG-READ-04, -07)",
+          "[cap:lvs-netlist-input][req:SPICE subcircuit definitions]") {
+  Reading on;
+  on.options.netgen_compat = true;
+  REQUIRE(on.read(".subckt inv a y\n.ends\n.ends\nX1  a y z inv\n.subckt open b\n").ok());
+  CHECK(on.texts(codes::kStrayEnds) == Names{".ENDS occurred outside of a subcircuit!\nline number 3 = '.ends'"});
+  CHECK(on.texts(codes::kParameterMismatch) ==
+        Names{"Parameter list mismatch in inv:1: Too many parameters in call!\nline number 4 = 'X1  a y z inv'"});
+  CHECK(on.texts(codes::kMissingEnds) ==
+        Names{"Missing .ENDS statement on subcircuit.\nline number 5 = '.subckt open b'"});
+
+  Reading off;
+  off.options.netgen_compat = false;
+  REQUIRE(off.read(".subckt inv a y\n.ends\n.ends\n").ok());
+  CHECK(off.texts(codes::kStrayEnds) == Names{".ENDS occurred outside of a subcircuit!"});
+  CHECK(off.texts(codes::kSummary) == Names{"File in.spice read with 1 warning."});
 }
 
 TEST_CASE("binary input stops the read", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
@@ -208,6 +243,7 @@ TEST_CASE("duplicate port names share a net", "[cap:lvs-netlist-input][req:SPICE
 
 TEST_CASE("nested definitions", "[cap:lvs-netlist-input][req:SPICE subcircuit definitions]") {
   Reading r;
+  r.options.netgen_compat = false;
   REQUIRE(r.read(".subckt outer a\n.subckt inner b\nR1 b x 1k\n.ends\nXi a inner\n.ends\n.ends\n").ok());
   CHECK(r.texts(codes::kMissingEnds) == Names{"Missing .ENDS statement on subcircuit."});
   CHECK(r.texts(codes::kStrayEnds) == Names{".ENDS occurred outside of a subcircuit!"});
@@ -219,6 +255,7 @@ TEST_CASE("nested definitions", "[cap:lvs-netlist-input][req:SPICE subcircuit de
 
 TEST_CASE("end of file inside a definition closes it", "[cap:lvs-netlist-input][req:SPICE subcircuit definitions]") {
   Reading r;
+  r.options.netgen_compat = false;
   const auto top = r.read(".subckt open a b\nR1 a b 1k\n");
   REQUIRE(top.ok());
   CHECK(r.texts(codes::kMissingEnds) == Names{"Missing .ENDS statement on subcircuit."});
@@ -512,7 +549,9 @@ TEST_CASE("R8-6: a cell instanced inside itself stops the read and keeps it, net
   Reading r;
   const auto read = r.read(".subckt inv A Y\n.ends\n.subckt loop a\nX1 a loop\n.ends\n.subckt after b\n.ends\n");
   REQUIRE(read.ok());
-  CHECK(r.texts(codes::kSelfInstance) == Names{"Fatal: Class \"loop\" is instanced inside of itself!"});
+  // R11-LVS-7: the line that raised it follows.
+  CHECK(r.texts(codes::kSelfInstance) ==
+        Names{"Fatal: Class \"loop\" is instanced inside of itself!\nline number 4 = 'X1 a loop'"});
   CHECK(r.has_cell("inv"));
   CHECK(r.has_cell("loop"));
   CHECK(r.cell("loop").instances.empty());
@@ -534,6 +573,7 @@ TEST_CASE("ignored and shorted classes", "[cap:lvs-netlist-input][req:SPICE subc
 
 TEST_CASE("connection count mismatch", "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
   Reading r;
+  r.options.netgen_compat = false;
   REQUIRE(r.read(".subckt inv a y\n.ends\nX1 a y z inv\nX2 a inv\n").ok());
   CHECK(r.texts(codes::kParameterMismatch) == Names{"Parameter list mismatch in inv:1: Too many parameters in call!",
                                                     "Parameter list mismatch in inv:2: Not enough parameters in call!"});
@@ -846,6 +886,7 @@ TEST_CASE("hostile inputs end without crash or hang", "[cap:lvs-netlist-input][r
   Reading b;
   CHECK(b.read("R1 a b '1k\n+ \"open").ok());
   Reading c;
+  c.options.netgen_compat = false;  // the cap of 100 (R11-LVS-7: OFF only)
   std::string nested;
   for (int i = 0; i < 20000; ++i) {
     nested += ".subckt s" + std::to_string(i) + " a\n";

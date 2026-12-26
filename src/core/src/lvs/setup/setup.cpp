@@ -331,6 +331,20 @@ std::vector<std::string_view> setup_console_command_names() {
   return names;
 }
 
+diag::Outcome<ConsoleCell> resolve_console_cell(SetupContext& context, SetupState& state,
+                                                std::string_view reference) {
+  const Runtime runtime(context, state);
+  auto resolved = runtime.resolve(reference);
+  if (!resolved) {
+    return resolved.error();
+  }
+  const auto& targets = resolved.value().targets;
+  if (targets.size() != 1) {
+    return diag::make(setup_codes::kCommandError, "No such cell!");
+  }
+  return ConsoleCell{targets.front().circuit, targets.front().cell};
+}
+
 cmd::CommandResult run_setup_console_command(SetupContext& context, SetupState& state, std::string_view name,
                                        const std::vector<std::string>& words) {
   Runtime runtime(context, state);
