@@ -1353,7 +1353,12 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
                   "Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines "
                   "and 'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' "
                   "(by design, Q-LVS-37: decision row R10-LVS-7, approved 2026-12-05)"),
-    # M9 R14 (rows R14-LVS-2 and R14-LVS-10, approved 2026-12-26 under the standing rule).
+    # M9 R14 (rows R14-LVS-1, R14-LVS-2 and R14-LVS-10, approved 2026-12-26 under the standing rule).
+    "NG-ALG-09": (("R14-LVS-1",), ("stdout.txt",),
+                  "'print nodes|elements' writes netgen's class magic numbers and vertex hashes, and 'print' and "
+                  "'print -list' list the classes in netgen's partition order (g s a b {m n}); Hefesto writes the same "
+                  "lines with its own labels and keys, in its class order (Q-LVS-4, Q-LVS-2; decision row R14-LVS-1, "
+                  "both modes). Every other line of the case, its stderr and exit status replay"),
     "NG-READ-10": (("R14-LVS-2",), ("stdout.txt", "stderr.txt"),
                    "Hefesto's Verilog reader elaborates the generate loop and skips the specify section as "
                    "lvs-netlist-input 'Structural Verilog input' states; netgen 1.5.327 misreads the generate block "

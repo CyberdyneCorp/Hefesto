@@ -886,6 +886,13 @@ reason = "Q-TECH-10: a failed load is atomic in Hefesto. Magic keeps the failed 
 
 # --- LVS deferrals (m9-lvs-simulation task 3.5; tools/golden/authoring/lvs_cases.py) ---
 
+[NG-ALG-09]
+decisions = ["R14-LVS-1"]
+deferred = "M9"
+deferred_outputs = {  }
+outputs = ["stdout.txt"]
+reason = "stdout.txt: 'print nodes|elements' writes netgen's class magic numbers and vertex hashes, and 'print' and 'print -list' list the classes in netgen's partition order (g s a b {m n}); Hefesto writes the same lines with its own labels and keys, in its class order (Q-LVS-4, Q-LVS-2; decision row R14-LVS-1, both modes). Every other line of the case, its stderr and exit status replay; captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2)"
+
 [NG-CMD-01]
 decisions = ["Q-LVS-37"]
 deferred = "M9"

@@ -140,9 +140,12 @@ std::vector<ListedClass> Comparison::classes(bool nets) const {
   const cmp::Partition& partition = nets ? s.nets : s.devices;
   for (std::size_t c = 0; c < partition.classes.size(); ++c) {
     ListedClass& listed = out.emplace_back();
+    listed.label = partition.classes[c].label;
     listed.legal = partition.legal(c) && !partition.classes[c].illegal;
+    listed.symmetric = partition.symmetric(c);
     for (const auto v : partition.classes[c].members) {
-      (v < partition.boundary ? listed.first : listed.second).push_back(nets ? s.net_name(v) : s.device_name(v));
+      const std::uint64_t key = v < partition.key.size() ? partition.key[v] : 0;
+      listed.members.push_back(ListedVertex{nets ? s.net_name(v) : s.device_name(v), v < partition.boundary, key});
     }
   }
   return out;

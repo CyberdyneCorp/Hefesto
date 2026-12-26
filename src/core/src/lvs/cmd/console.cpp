@@ -94,6 +94,18 @@ std::pair<std::size_t, char32_t> utf8_sequence(std::string_view text, std::size_
                                     : std::pair<std::size_t, char32_t>{0, 0};
 }
 
+/// Prints the messages a setup command logged, stderr ones as warnings.
+void emit_setup_log(ConsoleEnvironment& environment, SetupState& state) {
+  for (const auto& message : state.log) {
+    auto line = diag::make(cmd_codes::kOutput, message.text);
+    if (message.stream == SetupMessage::Stream::err) {
+      line.severity = diag::Severity::warning;
+    }
+    environment.sink.emit(line);
+  }
+  state.log.clear();
+}
+
 }  // namespace
 
 std::string latin1_channel_text(std::string_view text) {
@@ -137,6 +149,10 @@ cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::str
     return console_detail::comparison_command(environment, name, args);
   }
   Session& session = environment.session;
+  // R14-LVS-1, netgen-compat ON (NG-ALG-09): `cells` with no argument while
+  // a comparison is kept lists the cells once for each of its circuits.
+  const int listings =
+      session.console_comparison != nullptr && environment.netgen_compat && name == "cells" && args.empty() ? 2 : 1;
   // M9 R13: any other command may change the databases the comparison of
   // the last `compare` refers to.
   session.console_comparison.reset();
@@ -160,15 +176,11 @@ cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::str
   }
   context.cancel.flag = session.cancel.get();
   SetupState& state = *session.console_setup;
-  auto result = run_setup_console_command(context, state, name, args);
-  for (const auto& message : state.log) {
-    auto line = diag::make(cmd_codes::kOutput, message.text);
-    if (message.stream == SetupMessage::Stream::err) {
-      line.severity = diag::Severity::warning;
-    }
-    environment.sink.emit(line);
+  cmd::CommandResult result;
+  for (int i = 0; i < listings; ++i) {
+    result = run_setup_console_command(context, state, name, args);
+    emit_setup_log(environment, state);
   }
-  state.log.clear();
   return result;
 }
 

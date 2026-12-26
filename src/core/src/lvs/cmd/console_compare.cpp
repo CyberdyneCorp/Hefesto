@@ -27,9 +27,9 @@ namespace hefesto::lvs::console_detail {
 
 namespace {
 
-constexpr std::array<std::string_view, 11> kComparisonCommands{
-    "compare",    "iterate",       "run",      "verify", "restart",     "exhaustive",
-    "symmetries", "automorphisms", "matching", "print",  "reinitialize"};
+constexpr std::array<std::string_view, 10> kComparisonCommands{"compare",    "iterate",  "run",   "verify",
+                                                                "restart",    "exhaustive", "symmetries",
+                                                                "matching",   "print",    "reinitialize"};
 
 cmd::CommandResult error(std::string text) {
   return cmd::CommandResult::failure(diag::make(cmd_codes::kOutput, std::move(text)));
@@ -110,11 +110,13 @@ cmd::CommandResult verify_command(ConsoleComparison& comparison, ConsoleEnvironm
 }
 
 /// `reinitialize` (lvs-command "netgen command namespace"; M9 R14,
-/// R14-LVS-1): clears the console's LVS database, its netlists, setup state
-/// and comparison, and numbers the next file read 0 again.
+/// R14-LVS-1): clears the console's netlist database (its netlists, file
+/// numbering, setup state and last pair); the kept comparison stays, as
+/// NG-ALG-09's `iterate` after it shows, so its databases are retired, not
+/// freed.
 cmd::CommandResult reinitialize(ConsoleEnvironment& environment) {
   Session& session = environment.session;
-  session.console_comparison.reset();
+  session.retired.push_back(std::move(session.loaded));
   session.loaded.clear();
   session.next_file = 0;
   session.console_setup.reset();
@@ -122,27 +124,72 @@ cmd::CommandResult reinitialize(ConsoleEnvironment& environment) {
   return cmd::CommandResult::success();
 }
 
-/// `exhaustive [on|off]`, `symmetries`, `automorphisms`, `matching` and
-/// `print` on the kept comparison (M9 R14, R14-LVS-1).
-cmd::CommandResult inspect_command(ConsoleComparison& comparison, ConsoleEnvironment& environment,
-                                   std::string_view name, const std::vector<std::string>& args) {
-  if (name == "exhaustive") {
-    if (!args.empty() && args[0] != "on" && args[0] != "off") {
-      return error("Usage: exhaustive [on|off]");
-    }
-    return finish(environment, comparison.exhaustive(args.empty() ? std::nullopt : std::optional{args[0] == "on"}));
-  }
-  if (name == "symmetries" || name == "automorphisms") {
-    return finish(environment, comparison.symmetries());
-  }
-  if (name == "print") {
-    return finish(environment, comparison.print_classes(args));
-  }
+/// `matching [node|element] <name>` (R14-LVS-1): the partner's name as the
+/// result; `No such node.` or `No such element.` when there is none
+/// (NG-ALG-09).
+cmd::CommandResult matching_command(const ConsoleComparison* comparison, const std::vector<std::string>& args) {
   if (args.empty() || args.size() > 2 || (args.size() == 2 && args[0] != "node" && args[0] != "element")) {
     return error("Usage: matching [node|element] <name>");
   }
-  const std::optional<bool> nodes = args.size() == 2 ? std::optional{args[0] == "node"} : std::nullopt;
-  return finish(environment, comparison.matching(nodes, args.back()));
+  const bool element = args.size() == 2 && args[0] == "element";
+  if (comparison != nullptr) {
+    for (const bool nodes : {true, false}) {
+      if (nodes == element) {
+        continue;
+      }
+      if (auto found = comparison->matching(nodes, args.back())) {
+        return cmd::CommandResult::success(std::move(*found));
+      }
+      if (args.size() == 2) {
+        break;
+      }
+    }
+  }
+  return error(element ? "No such element." : "No such node.");
+}
+
+/// `print [-list] [nodes|elements|queue]` (R14-LVS-1, NG-ALG-09): without
+/// a compared pair, and for `queue`, nothing; another word is a bad option.
+cmd::CommandResult print_command(const ConsoleComparison* comparison, ConsoleEnvironment& environment,
+                                 const std::vector<std::string>& args) {
+  const bool list = !args.empty() && args[0] == "-list";
+  const std::size_t at = list ? 1 : 0;
+  const std::string word = at < args.size() ? args[at] : std::string{};
+  if (!word.empty() && word != "nodes" && word != "elements" && word != "queue") {
+    return cmd::CommandResult::success("bad option \"" + word + "\": must be nodes, elements, or queue");
+  }
+  ConsoleOutput out;
+  if (comparison == nullptr || word == "queue") {
+    return finish(environment, std::move(out));
+  }
+  for (const bool nets : {false, true}) {
+    if (word.empty() || (word == "nodes") == nets) {
+      auto part = comparison->print_classes(nets, list);
+      out.output.insert(out.output.end(), part.output.begin(), part.output.end());
+      out.result += (out.result.empty() || part.result.empty() ? "" : " ") + part.result;
+    }
+  }
+  return finish(environment, std::move(out));
+}
+
+/// `exhaustive [on|off]` and `symmetries` (R14-LVS-1).
+cmd::CommandResult inspect_command(ConsoleComparison* comparison, ConsoleEnvironment& environment,
+                                   std::string_view name, const std::vector<std::string>& args) {
+  if (name == "symmetries") {
+    return finish(environment, comparison != nullptr ? comparison->symmetries() : ConsoleOutput{});
+  }
+  if (!args.empty() && args[0] != "on" && args[0] != "off") {
+    return error("Usage: exhaustive [on|off]");
+  }
+  const std::optional<bool> on = args.empty() ? std::nullopt : std::optional{args[0] == "on"};
+  if (comparison != nullptr) {
+    return finish(environment, comparison->exhaustive(on));
+  }
+  ConsoleOutput out;
+  out.output.push_back(OutputText{std::string{"Exhaustive subdivision "} + (on.value_or(false) ? "ENABLED" : "DISABLED") +
+                                      ".\n",
+                                  false});
+  return finish(environment, std::move(out));
 }
 
 /// A comparison command with no compared pair (lvs-comparison-algorithm
@@ -151,11 +198,8 @@ cmd::CommandResult inspect_command(ConsoleComparison& comparison, ConsoleEnviron
 cmd::CommandResult no_comparison(ConsoleEnvironment& environment, std::string_view name,
                                  const std::vector<std::string>& args) {
   ConsoleOutput out;
-  if (name == "equate" || name == "matching") {
+  if (name == "equate") {
     return error("Circuits not being compared, must specify netlists.");
-  }
-  if (name == "print" && std::find(args.begin(), args.end(), "queue") != args.end()) {
-    return finish(environment, std::move(out));  // lvs-comparison-algorithm: `print queue` is empty
   }
   const auto option = name == "verify" && !args.empty() ? parse_verify_option(args.back()) : std::nullopt;
   if (option == VerifyOption::equivalent || option == VerifyOption::unique) {
@@ -186,6 +230,15 @@ cmd::CommandResult comparison_command(ConsoleEnvironment& environment, std::stri
     return reinitialize(environment);
   }
   const auto comparison = environment.session.console_comparison;
+  if (name == "matching") {
+    return matching_command(comparison.get(), args);
+  }
+  if (name == "print") {
+    return print_command(comparison.get(), environment, args);
+  }
+  if (name == "exhaustive" || name == "symmetries") {
+    return inspect_command(comparison.get(), environment, name, args);
+  }
   if (comparison == nullptr) {
     return no_comparison(environment, name, args);
   }
@@ -200,9 +253,6 @@ cmd::CommandResult comparison_command(ConsoleEnvironment& environment, std::stri
   }
   if (name == "restart") {
     return finish(environment, comparison->restart());
-  }
-  if (name != "equate") {
-    return inspect_command(*comparison, environment, name, args);
   }
   if (args.size() != 3) {
     return error("Usage: equate " + args[0] + " <name1> <name2>");

@@ -63,21 +63,23 @@ class ConsoleComparison {
   /// prints `Exhaustive subdivision ENABLED.` or `... DISABLED.`.
   [[nodiscard]] ConsoleOutput exhaustive(std::optional<bool> on);
   /// `symmetries`: each class that still holds more than one vertex of
-  /// each circuit, its members one per line.
+  /// each circuit (`Device Automorphism:` / `Net Automorphism:`, its
+  /// vertices as `  Circuit 0|1: <name>`, then a divider).
   [[nodiscard]] ConsoleOutput symmetries() const;
-  /// `matching [node|element] <name>`: the name of the partner of
-  /// circuit 1's (else circuit 2's) node or element `name` as the result.
-  [[nodiscard]] ConsoleOutput matching(std::optional<bool> nodes, std::string_view name) const;
-  /// `print [-list] [nodes|elements] [legal|illegal]`: the classes of the
-  /// partition, or with `-list` their names as a Tcl list.
-  [[nodiscard]] ConsoleOutput print_classes(const std::vector<std::string>& args) const;
+  /// `matching node|element <name>`: the other circuit's last vertex of the
+  /// class of node or element `name`, an element with its first pin
+  /// (`nmos:7/drain`); nullopt when there is none.
+  [[nodiscard]] std::optional<std::string> matching(bool nodes, std::string_view name) const;
+  /// `print [-list] nodes|elements`: the net or device classes, or with
+  /// `-list` each class as a Tcl list in the result.
+  [[nodiscard]] ConsoleOutput print_classes(bool nets, bool list) const;
 
  private:
   ConsoleComparison(NetlistDb& db1, CellId cell1, NetlistDb& db2, CellId cell2, ColumnWidths widths)
       : db1_(db1), db2_(db2), cell1_(cell1), cell2_(cell2), widths_(widths) {}
 
   [[nodiscard]] ConsoleOutput uninitialized() const;
-  [[nodiscard]] std::optional<std::string> partner(bool nodes, std::string_view name) const;
+  [[nodiscard]] std::string first_pin(bool first, std::string_view instance) const;
   void reports(const VerifyOutput& verified, ConsoleOutput& out);
 
   NetlistDb& db1_;

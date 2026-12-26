@@ -148,14 +148,23 @@ struct EquateOutput {
   std::string message;
 };
 
-/// One class of a partition as `print` lists it (M9 R14, R14-LVS-1): the
-/// names of its circuit-1 and circuit-2 vertices in vertex order and
-/// whether the class is legal (as many vertices of each circuit, not marked
-/// illegal).
+/// One vertex of a listed class: its name, its circuit and its refinement
+/// key.
+struct ListedVertex {
+  std::string name;
+  bool first = true;
+  std::uint64_t key = 0;
+};
+
+/// One class of a partition as `print` and `symmetries` list it (M9 R14,
+/// R14-LVS-1): its vertices in vertex order (circuit 1's first), its label,
+/// whether it is legal (as many vertices of each circuit, not marked
+/// illegal) and whether it is symmetric (more than one of each).
 struct ListedClass {
-  std::vector<std::string> first;
-  std::vector<std::string> second;
+  std::vector<ListedVertex> members;
+  std::uint64_t label = 0;
   bool legal = true;
+  bool symmetric = false;
 };
 
 /// Counts of `summary`.
@@ -204,8 +213,8 @@ class Comparison {
   /// `symmetry`: deprecated.
   [[nodiscard]] static std::string symmetry_command();
   [[nodiscard]] PartitionSummary summary() const;
-  /// `print nodes|elements` (M9 R14): the net or device classes in class
-  /// order; empty when the pair is not initialized.
+  /// `print nodes|elements`, `symmetries` (M9 R14): the net or device
+  /// classes in class order; empty when the pair is not initialized.
   [[nodiscard]] std::vector<ListedClass> classes(bool nets) const;
 
   [[nodiscard]] VerifyOutput verify(VerifyOption option, bool list);

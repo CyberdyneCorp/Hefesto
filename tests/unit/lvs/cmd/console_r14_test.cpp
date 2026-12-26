@@ -231,33 +231,71 @@ TEST_CASE("R14-LVS-1: exhaustive, symmetries, matching and print on a compared p
     Console console{compat};
     compare_sym(console);
     // Before M9 R14 these were not console commands.
-    REQUIRE(console.run("exhaustive", {"off"}).ok());
+    REQUIRE(console.run("exhaustive", {}).ok());
     CHECK(console.lines(false) == Lines{"Exhaustive subdivision DISABLED."});
     console.clear();
     REQUIRE(console.run("exhaustive", {"on"}).ok());
     CHECK(console.lines(false) == Lines{"Exhaustive subdivision ENABLED."});
+    console.clear();
+    // `print -list nodes`: `{a a}` per matched pair, `{{m n} {p q}}` per class
+    // with more vertices.
+    console.file("c.spice", std::string{kSym}.replace(kSym.find("M1 a g m"), 8, "M1 a g p")
+                                .replace(kSym.find("M2 m g b"), 8, "M2 p g b")
+                                .replace(kSym.find("M3 a g n"), 8, "M3 a g q")
+                                .replace(kSym.find("M4 n g b"), 8, "M4 q g b"));
+    REQUIRE(console.run("readnet", {"c.spice"}).ok());
+    REQUIRE(console.run("compare", {"a.spice sym", "c.spice sym"}).ok());
+    REQUIRE(console.run("iterate", {}).ok());
+    console.clear();
+    const auto list = text_of(console.run("print", {"-list", "nodes"}));
+    CHECK(list.find("{a a}") != std::string::npos);
+    CHECK(list.find("{{m n} {p q}}") != std::string::npos);
+    CHECK(text_of(console.run("print", {"illegal"})) ==
+          "bad option \"illegal\": must be nodes, elements, or queue");
+    CHECK(text_of(console.run("print", {"queue"})).empty());
+    REQUIRE(console.run("print", {"elements"}).ok());
+    CHECK(console.row("Device class: count = 8; magic = ", " -- matching group"));
+    CHECK(console.row("   nmos:1               (circuit 0) hash = ", ""));
     REQUIRE(console.run("run", {"converge"}).ok());
     console.clear();
     REQUIRE(console.run("symmetries", {}).ok());
-    CHECK(console.row("  (1)m", ""));
-    CHECK(console.row("  (2)n", ""));
+    const auto out = console.lines(false);
+    REQUIRE(out.size() == 18);
+    CHECK(out[0] == "Device Automorphism:");
+    CHECK(out[5] == std::string(18, '-'));
+    CHECK(out[12] == "Net Automorphism:");
+    CHECK(out[13] == "  Circuit 1: q");
+    CHECK(out[16] == "  Circuit 0: m");
     CHECK(text_of(console.run("matching", {"node", "a"})) == "a");
     CHECK(text_of(console.run("matching", {"g"})) == "g");
-    CHECK(text_of(console.run("print", {"queue"})).empty());
-    CHECK(text_of(console.run("print", {"-list", "nodes"})).find("{m n m n}") != std::string::npos);
+    // The other circuit's last vertex of a symmetric class; an element with
+    // its first pin.
+    CHECK(text_of(console.run("matching", {"node", "m"})) == "q");
+    CHECK(text_of(console.run("matching", {"element", "nmos:1"})) == "nmos:3/drain");
+    CHECK(text_of(console.run("matching", {"node", "nosuch"})) == "No such node.");
   }
 }
 
-TEST_CASE("R14-LVS-1: reinitialize clears the console's LVS database (NG-ALG-09)",
+TEST_CASE("R14-LVS-1: the stepping commands without a compared pair, and reinitialize (NG-ALG-09)",
           "[cap:lvs-command][req:netgen command namespace]") {
   for (const bool compat : {true, false}) {
     Console console{compat};
+    REQUIRE(console.run("print", {}).ok());
+    CHECK(console.lines(false).empty());
+    const auto unmatched = console.run("matching", {"node", "a"});
+    CHECK_FALSE(unmatched.ok());
+    CHECK(text_of(unmatched) == "No such node.");
     compare_sym(console);
+    REQUIRE(console.run("run", {"converge"}).ok());
+    // reinitialize clears the netlists and keeps the comparison.
     REQUIRE(console.run("reinitialize", {}).ok());
     CHECK(console.editor.lvs.loaded.empty());
-    CHECK(console.editor.lvs.console_comparison == nullptr);
+    console.clear();
     REQUIRE(console.run("iterate", {}).ok());
-    CHECK(console.lines(false) == Lines{"Need to initialize data structures first!"});
-    CHECK_FALSE(console.run("matching", {"a"}).ok());
+    CHECK(console.lines(false) == Lines{"No fractures made: we're done."});
+    console.clear();
+    REQUIRE(console.run("cells", {}).ok());
+    const Lines header{"Hash table: 0 of 1000 bins used; 0 cells total (0.00 per bin)"};
+    CHECK(console.lines(false) == (compat ? Lines{header[0], header[0]} : header));
   }
 }

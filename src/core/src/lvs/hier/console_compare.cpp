@@ -9,6 +9,10 @@
 #include "hefesto/lvs/hier/console_compare.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
+#include <charconv>
+#include <cstdint>
 #include <utility>
 
 #include "hefesto/lvs/report/format.hpp"
@@ -35,26 +39,41 @@ bool is_disconnected_node_line(const std::string& text) {
          text.ends_with("\n");
 }
 
-/// One class of `print`: its kind, legality and members (`(1)` circuit 1,
-/// `(2)` circuit 2), or with `list` its names appended as one Tcl list.
-void print_class(ConsoleOutput& out, const ListedClass& listed, bool nets, std::string* list) {
-  if (list != nullptr) {
-    std::string group;
-    for (const auto* side : {&listed.first, &listed.second}) {
-      for (const auto& name : *side) {
-        group += (group.empty() ? "" : " ") + name;
-      }
-    }
-    *list += (list->empty() ? "{" : " {") + group + "}";
-    return;
+std::string hex(std::uint64_t value) {
+  std::array<char, 24> text{};
+  const auto [end, ec] = std::to_chars(text.data(), text.data() + text.size(), value, 16);
+  std::string out{text.data(), end};
+  std::transform(out.begin(), out.end(), out.begin(), [](char c) { return static_cast<char>(std::toupper(c)); });
+  return out;
+}
+
+/// One class of `print nodes|elements` (NG-ALG-09's layout; the label and
+/// keys are Hefesto's own, R14-LVS-1): `Net class: count = <n>; magic =
+/// <label> -- matching group`, then one line per vertex, circuit 1 as
+/// `circuit 0`.
+void print_class(ConsoleOutput& out, const ListedClass& listed, bool nets) {
+  print(out, std::string{nets ? "Net" : "Device"} + " class: count = " + std::to_string(listed.members.size()) +
+                 "; magic = " + hex(listed.label) + (listed.legal ? " -- matching group" : " -- illegal group"));
+  for (const auto& v : listed.members) {
+    std::string name = v.name;
+    name.resize(std::max<std::size_t>(name.size(), 20), ' ');
+    print(out, "   " + name + " (circuit " + (v.first ? "0" : "1") + ") hash = " + hex(v.key));
   }
-  print(out, std::string{nets ? "Net" : "Element"} + " class (" + (listed.legal ? "legal" : "illegal") + "):");
-  for (const auto& name : listed.first) {
-    print(out, "  (1) " + name);
+}
+
+/// One class of `print -list`: `{a b}` for one vertex of each circuit, else
+/// `{{a1 a2} {b1 b2}}` (NG-ALG-09).
+std::string listed_class(const ListedClass& listed) {
+  std::string side1;
+  std::string side2;
+  std::size_t count1 = 0;
+  for (const auto& v : listed.members) {
+    std::string& side = v.first ? side1 : side2;
+    side += (side.empty() ? "" : " ") + v.name;
+    count1 += v.first ? 1 : 0;
   }
-  for (const auto& name : listed.second) {
-    print(out, "  (2) " + name);
-  }
+  const bool pair = count1 == 1 && listed.members.size() == 2;
+  return pair ? "{" + side1 + " " + side2 + "}" : "{{" + side1 + "} {" + side2 + "}}";
 }
 
 std::size_t connected_net_count(const Cell& cell) {
@@ -196,90 +215,72 @@ ConsoleOutput ConsoleComparison::exhaustive(std::optional<bool> on) {
 }
 
 ConsoleOutput ConsoleComparison::symmetries() const {
-  if (!comparison_->initialized()) {
-    return uninitialized();
-  }
   ConsoleOutput out;
-  const auto classes = comparison_->symmetries();
-  if (classes.empty()) {
-    print(out, "No symmetries found.");
+  if (!comparison_->initialized()) {
     return out;
   }
-  for (std::size_t c = 0; c < classes.size(); ++c) {
-    print(out, "Symmetry group " + std::to_string(c + 1) + ":");
-    for (const auto& member : classes[c]) {
-      print(out, "  " + member);
+  // NG-ALG-09: device classes first, then net classes, each kind's classes
+  // and each class's vertices in reverse order.
+  for (const bool nets : {false, true}) {
+    const auto classes = comparison_->classes(nets);
+    for (auto it = classes.rbegin(); it != classes.rend(); ++it) {
+      if (!it->symmetric) {
+        continue;
+      }
+      print(out, std::string{nets ? "Net" : "Device"} + " Automorphism:");
+      for (auto v = it->members.rbegin(); v != it->members.rend(); ++v) {
+        print(out, std::string{"  Circuit "} + (v->first ? "0" : "1") + ": " + v->name);
+      }
+      print(out, std::string(18, '-'));
     }
   }
   return out;
 }
 
-std::optional<std::string> ConsoleComparison::partner(bool nodes, std::string_view name) const {
-  const Cell& first = db1_.cells[cell1_];
-  const Cell& second = db2_.cells[cell2_];
-  const Matching matched = comparison_->matching();
-  if (nodes) {
-    for (const auto& [a, b] : matched.nets) {
-      if (first.net(a).name == name) {
-        return second.net(b).name;
-      }
-      if (second.net(b).name == name) {
-        return first.net(a).name;
-      }
-    }
+std::optional<std::string> ConsoleComparison::matching(bool nodes, std::string_view name) const {
+  if (!comparison_->initialized()) {
     return std::nullopt;
   }
-  for (const auto& [a, b] : matched.devices) {
-    if (first.instances[a].name == name) {
-      return second.instances[b].name;
+  for (const auto& listed : comparison_->classes(nodes)) {
+    const auto own = std::find_if(listed.members.begin(), listed.members.end(),
+                                  [&](const ListedVertex& v) { return v.name == name; });
+    if (own == listed.members.end()) {
+      continue;
     }
-    if (second.instances[b].name == name) {
-      return first.instances[a].name;
+    // NG-ALG-09: the other circuit's last vertex of the class; an element
+    // is named with its class's first pin (`nmos:7/drain`).
+    const auto other = std::find_if(listed.members.rbegin(), listed.members.rend(),
+                                    [&](const ListedVertex& v) { return v.first != own->first; });
+    if (other == listed.members.rend()) {
+      return std::nullopt;
     }
+    return nodes ? other->name : other->name + "/" + first_pin(other->first, other->name);
   }
   return std::nullopt;
 }
 
-ConsoleOutput ConsoleComparison::matching(std::optional<bool> nodes, std::string_view name) const {
-  ConsoleOutput out;
-  std::optional<std::string> found;
-  for (const bool kind : {true, false}) {
-    if (!found && nodes.value_or(kind) == kind) {
-      found = partner(kind, name);
+std::string ConsoleComparison::first_pin(bool first, std::string_view instance) const {
+  const NetlistDb& db = first ? db1_ : db2_;
+  const Cell& cell = db.cells[first ? cell1_ : cell2_];
+  for (const auto& i : cell.instances) {
+    if (i.name == instance && i.cell < db.cells.size() && !db.cells[i.cell].ports.empty()) {
+      return db.cells[i.cell].ports.front().name;
     }
   }
-  if (!found) {
-    out.errors.push_back("No matching node or element for " + std::string{name} + ".");
-    return out;
-  }
-  out.result = *found;
-  return out;
+  return {};
 }
 
-ConsoleOutput ConsoleComparison::print_classes(const std::vector<std::string>& args) const {
-  if (!comparison_->initialized()) {
-    return uninitialized();
-  }
-  const auto has = [&](std::string_view word) { return std::find(args.begin(), args.end(), word) != args.end(); };
-  const bool list = has("-list");
+ConsoleOutput ConsoleComparison::print_classes(bool nets, bool list) const {
   ConsoleOutput out;
-  if (has("queue")) {
-    return out;  // the console's pair is the last one: the queue is empty
+  if (!comparison_->initialized()) {
+    return out;
   }
-  for (const bool nets : {false, true}) {
-    if ((nets && has("elements")) || (!nets && has("nodes"))) {
+  for (const auto& listed : comparison_->classes(nets)) {
+    if (list) {
+      out.result += (out.result.empty() ? "" : " ") + listed_class(listed);
       continue;
     }
-    std::string words;
-    for (const auto& listed : comparison_->classes(nets)) {
-      if ((has("legal") && !listed.legal) || (has("illegal") && listed.legal)) {
-        continue;
-      }
-      print_class(out, listed, nets, list ? &words : nullptr);
-    }
-    if (list) {
-      out.result += (out.result.empty() || words.empty() ? "" : " ") + words;
-    }
+    print_class(out, listed, nets);
   }
   return out;
 }
