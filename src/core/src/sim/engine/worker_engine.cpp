@@ -201,6 +201,18 @@ class WorkerEngine final : public Engine {
   diag::Status resume() override { return locked_command(frames::Command::resume); }
   diag::Status cancel() override { return locked_command(frames::Command::cancel); }
 
+  // M9 R15 (row R15-SIM-2): SIGKILL, then the exit the reader thread reports
+  // (handle_exit records the fault, "the worker was killed by signal 9").
+  diag::Status kill_worker() override {
+    worker_->terminate();
+    std::unique_lock lock{mutex_};
+    changed_.wait_for(lock, limits_.handshake, [this] { return fault_.has_value() || closing_; });
+    if (fault_) {
+      return *fault_;
+    }
+    return diag::make(kTerminated, std::string{kTerminatedText} + ": the worker was killed");
+  }
+
   diag::Outcome<std::vector<Vector>> vectors() const override {
     std::lock_guard lock{mutex_};
     if (fault_) {

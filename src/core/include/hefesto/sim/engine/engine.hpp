@@ -111,6 +111,12 @@ class Engine {
   /// same time; the destructor still waits. Only the destructor may follow.
   /// The default does nothing.
   virtual void begin_close() {}
+  /// Added in M9 R15 (row R15-SIM-2, `sim engine kill`): kills the engine's
+  /// worker process (SIGKILL on desktop) and waits until its exit is seen,
+  /// so the engine is faulted as after a crash; returns that fault. The
+  /// default (an engine without a worker process: the in-process engine)
+  /// refuses with SIM-ENGINE-041 and stays usable.
+  [[nodiscard]] virtual diag::Status kill_worker();
 };
 
 /// Added in M9 R10 (sim-bench, PR #190): the worker's only environment

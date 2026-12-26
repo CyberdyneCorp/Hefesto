@@ -4,6 +4,12 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 15 (SIM), 2026-12-26)
+
+### Added
+
+- **`sim engine kill <point>`** arms a one-shot worker kill for crash-containment tests: the worker that loads the given run-set point (Monte Carlo sample `k` is point `k + 1` when the run set has a nominal sample) is killed before the point runs, the point fails with `simulation engine terminated`, and the run set goes on with a new worker. `sim engine kill` returns the armed point and `sim engine kill off` disarms it. An engine without a worker process refuses with `SIM-ENGINE-041`.
+
 ## Unreleased (M9 round 14 (SIM), 2026-12-26)
 
 ### Added
