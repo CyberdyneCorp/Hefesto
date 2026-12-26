@@ -67,10 +67,9 @@ class SimadvCasesTest(unittest.TestCase):
         self.assertEqual(simadv_cases.m14_deferred(self.cases), D19_M14)
         block = simadv_cases.deferral_block(self.cases)
         self.assertEqual(sorted(re.findall(r'^\[(SIMADV-[A-Z]+-\d+)\]\ndeferred = "M14"', block, re.MULTILINE)),
-                         ["SIMADV-MC-13", "SIMADV-SW-07"])
-        # M9 R11 integration: MC-04's captured values.csv still differs (LEFT), so its entry defers that output
-        # to M9 and its iPadOS leg to M14.
-        self.assertIn('[SIMADV-MC-04]\ndeferred = "M9"\ndeferred_outputs = { "ipados-values.csv" = "M14" }', block)
+                         ["SIMADV-MC-04", "SIMADV-MC-13", "SIMADV-SW-07"])  # MC-04: its iPadOS leg only
+        # M9 R14: MC-04's desktop values.csv matches since its re-capture, so only the iPadOS leg is deferred.
+        self.assertIn('[SIMADV-MC-04]\ndeferred = "M14"\noutputs = ["ipados-values.csv"]', block)
 
     def test_only_the_cases_left_are_deferred(self):
         """M9 R11: a case is deferred only when it is an iPadOS case or leg, or LEFT names it."""

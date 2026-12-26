@@ -238,6 +238,29 @@ struct ModelDescriptor {
 [[nodiscard]] std::vector<std::string> model_lines_at(const ModelDescriptor& descriptor, platform::FileSystem& files,
                                                       std::string_view root, std::string_view corner);
 
+/// Added in M9 R14 (row R14-SIM-3): the `.lib` line of an optional section
+/// variable (one the table does not mark always used) at a corner, with the
+/// device names (`.subckt` and `.model`, lower case, sorted) its section
+/// defines, read from the PDK store with what the section includes.
+struct OptionalModelLine {
+  std::string line;
+  std::vector<std::string> names;
+};
+
+/// Added in M9 R14: the optional variables of `descriptor` at `corner` whose
+/// file is below `model_dir(root)` and whose section defines a device name
+/// (optional_models.cpp). Bounded: 8 include levels, 64 files, 16 MiB per
+/// file.
+[[nodiscard]] std::vector<OptionalModelLine> optional_model_lines_at(const ModelDescriptor& descriptor,
+                                                                     platform::FileSystem& files,
+                                                                     std::string_view root, std::string_view corner);
+
+/// Added in M9 R14: the lines of `optional` whose devices an element card of
+/// `deck_lines` names ("Bundled corner tables": the optional variables when
+/// the testbench uses those devices), in `optional`'s order.
+[[nodiscard]] std::vector<std::string> used_model_lines(const std::vector<OptionalModelLine>& optional,
+                                                        const std::vector<std::string>& deck_lines);
+
 /// Added in M9 R7: "PDK initialisation commands": the descriptor's commands
 /// in order without its `set ngbehavior=` lines, then `set ngbehavior=<v>`
 /// once: the descriptor's last value, or `hsa`.

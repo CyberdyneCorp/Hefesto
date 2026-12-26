@@ -4,6 +4,17 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 14 (SIM), 2026-12-26)
+
+### Added
+
+- **`sim stats given`** computes the statistics of `sim stats` on values given in the call, without a run set: `values` (mean, deviation, percentiles, capability against a limit, yield and the default histogram bin count), `spec` (a value's specification result and margin), `yield` (the Wilson interval and its half-width of given counts), `corr` (Pearson or Spearman of two lists) and `stop` (the Monte Carlo early-stop checkpoint of given failures). A value `-` has no value.
+
+### Fixed
+
+- **An sg13g2 or gf180mcu deck gets the model library of the devices it uses.** A testbench with, for example, an IHP `rppd` resistor now loads `cornerRES.lib` at the corner's word next to the MOSFET library; before, only the always-used MOSFET library was written and the run failed on the unknown subcircuit. A library is added when a device card of the deck names a subcircuit or model its section defines.
+- **`sim engine` lists the OSDI modules the engine was built with.** Its `osdi` value was a fixed `psp103_nqs,r3_cmc,mosvar` whatever the build held; it is now the sorted list of the modules compiled in (the six sg13g2 modules in an IHP-enabled build, empty without them).
+
 ## Unreleased (M9 round 13 (SIM), 2026-12-25)
 
 ### Added

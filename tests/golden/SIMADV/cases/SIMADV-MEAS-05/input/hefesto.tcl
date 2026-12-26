@@ -62,6 +62,13 @@ sim sweep add temp list 27
 set rs [sim runset run -wait]
 set f [hv_channel values]
 sim stats export $rs out/points.csv
-puts $f range_result,pass
+set v [dict get [sim meas eval [lindex [lindex [sim runset points $rs] 0] 1]] v]
+set s [sim stats given spec $v range 1.1 1.3]
+puts $f range_result,[dict get $s result]
+puts $f range_margin,[dict get $s margin]
+puts $f "max_result,[dict get [sim stats given spec - max 100p] result]"
+set m [dict get [sim stats given spec 0.2 min 0] margin]
+puts $f min0_margin,[expr {$m eq {} ? {undefined} : $m}]
+puts $f min0_scaled,[dict get [sim stats given spec 0.2 min 0 -scale 0.5] margin]
 hv_exit ref 0
 hv_close

@@ -10,7 +10,7 @@ area = "SIMADV"
 capability = "simulation-monte-carlo"
 requirements = ["Monte Carlo modes"]
 tool = "ngspice"
-description = "DIFF130-style differential pair offset under modes mismatch, process and both (sky130 sections mc and mc with MC_MM_SWITCH, Q-SIMADV-3): v(outp)-v(outn) of the first samples against reference ngspice."
+description = "DIFF130-style differential pair offset under modes mismatch, process and both (sky130 sections tt_mm, mc, and mc with MC_MM_SWITCH, Q-SIMADV-3): v(outp)-v(outn) of the first samples against reference ngspice."
 provenance = ["hefesto", "pdk:sky130-ngspice:sky130A/libs.tech/combined/sky130.lib.spice"]
 
 [reference]

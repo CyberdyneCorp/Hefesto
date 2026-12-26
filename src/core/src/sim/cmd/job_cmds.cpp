@@ -78,10 +78,16 @@ constexpr std::array<const char*, 8> kStateNames{"queued",    "preparing", "load
 
 /// Facts of the pinned engine build (the spec's feature table; the version
 /// is kEngineVersion, sim_command.hpp). The worker's hello carries the
-/// version only; these stay constants until it reports its features (open
+/// version only; the features stay a constant until it reports them (open
 /// item of M9 R4).
 constexpr std::string_view kEngineFeatures = "xspice,osdi,klu";
-constexpr std::string_view kEngineOsdi = "psp103_nqs,r3_cmc,mosvar";
+#ifndef HEFESTO_ENGINE_OSDI
+#define HEFESTO_ENGINE_OSDI ""
+#endif
+/// The OSDI modules this build compiles into the engine, sorted and comma-
+/// separated (sources.cmake: the modules of HEFESTO_NGSPICE_OSDI_DIR; empty
+/// without them). Decision row R14-SIM-1.
+constexpr std::string_view kEngineOsdi = HEFESTO_ENGINE_OSDI;
 constexpr bool kIpad = kPlatformResultBudget == kIpadResultBudget;
 
 std::string state_name(JobState s) {

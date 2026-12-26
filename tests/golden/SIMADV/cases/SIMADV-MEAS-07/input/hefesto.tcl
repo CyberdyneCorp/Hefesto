@@ -54,7 +54,12 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
-# Yield of a 100-sample run set needs the engine; tests/unit/sim/meas/stats_test.cpp checks the bits.
 set f [hv_channel values]
+set y [sim stats given yield 95 100]
+puts $f yield,[dict get $y yield]
+puts $f lo,[dict get $y lo]
+puts $f hi,[dict get $y hi]
+set y0 [dict get [sim stats given yield 0 0] yield]
+puts $f yield_m0,[expr {$y0 eq {} ? {undefined} : $y0}]
 hv_exit ref 0
 hv_close

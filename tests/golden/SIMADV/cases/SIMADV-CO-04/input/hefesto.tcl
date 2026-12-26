@@ -57,6 +57,7 @@ proc hv_close {} {
 sim testbench new co4
 sim dut none input/tb.cir
 sim pdk sg13g2
+sim corner ss
 sim meas add v op op v(out)
 set job [hv_run ss]
 set f [hv_channel values]

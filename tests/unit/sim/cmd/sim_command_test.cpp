@@ -341,7 +341,8 @@ TEST_CASE("sim engine returns its key-value pairs in order", "[cap:simulation-co
   CHECK(pairs[3].to_string() == "worker");
   CHECK(pairs[5].to_string() == "2");
   CHECK(pairs[7].to_string() == "idle,idle");
-  CHECK(pairs[11].to_string().find("psp103_nqs") != std::string::npos);
+  // R14-SIM-1: the modules this build compiles in (none without HEFESTO_NGSPICE_OSDI_DIR), not a constant.
+  CHECK(pairs[11].to_string() == std::string{HEFESTO_ENGINE_OSDI});
 }
 
 TEST_CASE("sim engine workers and reset", "[cap:simulation-command][req:Engine subcommand]") {

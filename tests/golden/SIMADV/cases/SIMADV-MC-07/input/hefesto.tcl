@@ -61,6 +61,7 @@ sim meas add vgs op op v(d)
 sim mc set -mode mismatch -runs 1 -seed 1
 set rs [sim mc run -wait]
 set f [hv_channel values]
-puts $f "vgs_s1,[dict get [sim meas eval [lindex [lindex [sim runset points $rs] 1] 1]] vgs]"
-hv_exit ref 0
+set p [lindex [sim runset points $rs] 1]
+hv_exit s1 [expr {[lindex $p 2] eq {completed} ? 0 : 1}]
+puts $f "vgs_s1,[dict get [sim meas eval [lindex $p 1]] vgs]"
 hv_close
