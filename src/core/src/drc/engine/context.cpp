@@ -129,13 +129,21 @@ void Context::clear_yank() {
 
 // --- Hierarchy search -------------------------------------------------------
 
+namespace {
+
+/// `v + by` held to the plane's coordinate range (both are 32-bit).
+db::Coord moved(db::Coord v, db::Coord by) noexcept {
+  return static_cast<db::Coord>(std::clamp<std::int64_t>(std::int64_t{v} + by, db::kMinusInfinity, db::kInfinity));
+}
+
+}  // namespace
+
+// The element offset and the moved corners are held to +-kInfinity: a file's
+// array step times its index range need not fit 32 bits (fuzz_oasis_reader,
+// security.md M5-S12). Inside the plane the result is DBComputeArrayArea's.
 db::Rect array_area(const db::Rect& area, const db::CellUse& use, std::int32_t x, std::int32_t y) {
-  const db::ArrayInfo& a = use.array;
-  const std::int32_t dx = a.xlo > a.xhi ? a.xlo - x : x - a.xlo;
-  const std::int32_t dy = a.ylo > a.yhi ? a.ylo - y : y - a.ylo;
-  const db::Coord xd = a.xsep * dx;
-  const db::Coord yd = a.ysep * dy;
-  return db::Rect{area.x0 + xd, area.y0 + yd, area.x1 + xd, area.y1 + yd};
+  const db::Point d = db::element_offset(use.array, x, y);
+  return db::Rect{moved(area.x0, d.x), moved(area.y0, d.y), moved(area.x1, d.x), moved(area.y1, d.y)};
 }
 
 std::vector<const db::CellUse*> uses_overlapping(const db::CellDef& def, const db::Rect& area) {
