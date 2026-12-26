@@ -493,11 +493,9 @@ jobs:
   # with rc parasitics in beta_tb, tpd within 30 % of the schematic run). The PDK sets are fetched by
   # scripts/fetch_pdk.py and cached per OS (the reference-data caches are Linux-only archives).
   # M9 R11 (task 20.2): the engine has the six sg13g2 OSDI modules compiled in (PSP103 and the others of
-  # simulation-engine-embedding "OSDI compact models"), built as ngspice.yml job `openvaf` builds them
-  # (OpenVAF-reloaded at the pin of tools/golden/pins.toml, tools/osdi_static.py over the IHP Verilog-A
-  # sources at the ihp-ngspice pin) and passed as HEFESTO_NGSPICE_OSDI_DIR, so the IHP simulate and
-  # postlayout steps run; the OpenVAF binary and the compiled modules are cached per runner. OpenVAF is a
-  # GPL-3.0 build-time tool: it is never linked or shipped.
+  # simulation-engine-embedding "OSDI compact models"), built by .github/actions/ihp-osdi (as ngspice.yml job
+  # `openvaf` builds them; cached per runner) and passed as HEFESTO_NGSPICE_OSDI_DIR, so the IHP simulate and
+  # postlayout steps run. OpenVAF is a GPL-3.0 build-time tool: it is never linked or shipped.
   beta-e2e:
     name: Desktop Beta e2e (${{ matrix.name }})
     # Legs with self_hosted run on the project's own Mac (runner label hefesto-mac) while the repository
@@ -514,10 +512,6 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ""
       CMAKE_CXX_COMPILER_LAUNCHER: ""
-      OPENVAF_REPO: https://github.com/OpenVAF-Reloaded/OpenVAF
-      OPENVAF_COMMIT: 44cfee3bc0e4ec6f187f11de7a34e6c751b57aa7
-      IHP_REPO: https://github.com/IHP-GmbH/IHP-Open-PDK
-      IHP_COMMIT: 5e6d592e4002946a4616f798c357f0f3c06cf3b6
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -553,75 +547,9 @@ jobs:
           path: .cache/pdks
           key: pdks-beta-e2e-${{ matrix.name }}-${{ hashFiles('scripts/fetch_pdk.py') }}
           restore-keys: pdks-beta-e2e-${{ matrix.name }}-
-      - name: OpenVAF and IHP pins agree with tools/golden/pins.toml and scripts/fetch_pdk.py
-        run: |
-          grep -A8 '^\[tools.openvaf\]' tools/golden/pins.toml | grep -q "^commit = \"${OPENVAF_COMMIT}\""
-          grep -A8 '^\[tools.openvaf\]' tools/golden/pins.toml | grep -q "^repo = \"${OPENVAF_REPO}\""
-          grep -q "IHP_PIN = \"${IHP_COMMIT}\"" scripts/fetch_pdk.py
-      - uses: actions/cache@v4
-        id: osdi-cache
+      - uses: ./.github/actions/ihp-osdi
         with:
-          path: build/osdi
-          key: ihp-osdi-${{ matrix.name }}-${{ env.OPENVAF_COMMIT }}-${{ env.IHP_COMMIT }}-${{ hashFiles('third_party/ngspice/tools/osdi_static.py') }}
-      - uses: actions/cache@v4
-        id: openvaf-cache
-        if: steps.osdi-cache.outputs.cache-hit != 'true'
-        with:
-          path: .cache/openvaf/bin
-          key: openvaf-${{ matrix.name }}-${{ env.OPENVAF_COMMIT }}-llvm18
-      # LLVM 18 builds OpenVAF and provides llvm-objcopy and llvm-nm for the symbol renaming.
-      - name: Install LLVM 18
-        if: steps.osdi-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            brew install llvm@18
-            prefix="$(brew --prefix llvm@18)"
-            echo "OSDI_LD=/usr/bin/ld" >> "$GITHUB_ENV"
-          else
-            sudo apt-get install -y --no-install-recommends llvm-18 llvm-18-dev libclang-18-dev clang-18 lld-18 \
-              libzstd-dev zlib1g-dev
-            prefix=/usr/lib/llvm-18
-            echo "OSDI_LD=$(command -v ld)" >> "$GITHUB_ENV"
-          fi
-          echo "LLVM_SYS_181_PREFIX=${prefix}" >> "$GITHUB_ENV"
-          echo "LLVM_BIN=${prefix}/bin" >> "$GITHUB_ENV"
-      - name: Build OpenVAF-reloaded
-        if: steps.osdi-cache.outputs.cache-hit != 'true' && steps.openvaf-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          export PATH="${LLVM_BIN}:$PATH"
-          # OpenVAF's build scripts compile with clang flags: not the job's CC (gcc-14 on Linux).
-          export CC="${LLVM_BIN}/clang" CXX="${LLVM_BIN}/clang++"
-          git init -q "$RUNNER_TEMP/openvaf"
-          cd "$RUNNER_TEMP/openvaf"
-          git fetch -q --depth 1 "$OPENVAF_REPO" "$OPENVAF_COMMIT"
-          git checkout -q FETCH_HEAD
-          rustup show active-toolchain || rustup default stable
-          cargo build --release --features llvm18
-          mkdir -p "$GITHUB_WORKSPACE/.cache/openvaf/bin"
-          install -m 0755 target/release/openvaf-r "$GITHUB_WORKSPACE/.cache/openvaf/bin/openvaf-r"
-      - name: Compile the six sg13g2 OSDI modules (IHP Verilog-A sources at the pin)
-        if: steps.osdi-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          export CC="${LLVM_BIN}/clang" CXX="${LLVM_BIN}/clang++"
-          .cache/openvaf/bin/openvaf-r --version | head -n 1
-          git init -q "$RUNNER_TEMP/ihp"
-          (cd "$RUNNER_TEMP/ihp" && git remote add origin "$IHP_REPO" && git config core.sparseCheckout true \
-            && printf '%s\n' "ihp-sg13g2/libs.tech/verilog-a/" > .git/info/sparse-checkout \
-            && git fetch -q --depth 1 --filter=blob:none origin "$IHP_COMMIT" && git checkout -q FETCH_HEAD)
-          va="$RUNNER_TEMP/ihp/ihp-sg13g2/libs.tech/verilog-a"
-          for module in psp103 psp103_nqs r3_cmc mosvar cap_cmomi cap_cmomf; do
-            src="$(find "$va" -name "${module}.va" | head -n 1)"
-            if [ -z "$src" ]; then echo "::error::no ${module}.va in the IHP tree"; exit 1; fi
-            python3 third_party/ngspice/tools/osdi_static.py compile --openvaf .cache/openvaf/bin/openvaf-r \
-              --openvaf-arg=-D__NGSPICE__ --openvaf-arg=--target_cpu --openvaf-arg=generic \
-              --source "$src" --module "$module" --out-dir build/osdi \
-              --objcopy "$LLVM_BIN/llvm-objcopy" --nm "$LLVM_BIN/llvm-nm" --ld "$OSDI_LD" \
-              --compiler-id "OpenVAF-reloaded ${OPENVAF_COMMIT}"
-          done
-          ls -l build/osdi
+          cache-name: ${{ matrix.name }}
       - name: Build hefesto-cli, hefesto-simd and the ngspice adapter (Release, HEFESTO_BUILD_NGSPICE=ON, sg13g2 OSDI built in)
         run: |
           cmake --preset ${{ matrix.preset }} -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_NGSPICE=ON \
@@ -1656,21 +1584,36 @@ jobs:
           path: .cache/deps
           key: deps-linux-release-ngspice-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json') }}
           restore-keys: deps-linux-release-ngspice-
+      # M9 R14 (task 20.2): the engine has the six sg13g2 OSDI modules compiled in, as in beta-e2e, so the
+      # sg13g2 golden cases (SIM-ENG-13, SIM-NET-07, SIMADV-MC-07, SIMADV-CO-04, SCHEM-SIM-01) replay below.
+      - uses: ./.github/actions/ihp-osdi
+        with:
+          cache-name: linux-x64
       # Warnings are errors here too, so the adapter plugin and hefesto-simd
       # are built with -Werror at -O3. Only -Warray-bounds stays a warning:
       # GCC 13 at -O3 may report it for std::vector::resize in
       # drc/rules/cif_catalog.cpp (unchanged from main), which this job does
       # not own; the log shows whether it does.
-      - name: Configure (release, HEFESTO_BUILD_NGSPICE=ON, HEFESTO_DEVELOPER_BUILD=OFF)
+      - name: Configure (release, HEFESTO_BUILD_NGSPICE=ON, HEFESTO_DEVELOPER_BUILD=OFF, sg13g2 OSDI built in)
         run: >-
           cmake --preset linux-release -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_WARNINGS_AS_ERRORS=ON
           -DCMAKE_CXX_FLAGS=-Wno-error=array-bounds
           -DHEFESTO_BUILD_NGSPICE=ON -DHEFESTO_DEVELOPER_BUILD=OFF
+          -DHEFESTO_NGSPICE_OSDI_DIR="$PWD/build/osdi"
       - name: Build hefesto-simd, the adapter plugin, hefesto-cli and the worker tests
         run: >-
           cmake --build --preset linux-release
           --target hefesto-simd hefesto-ngspice-adapter ngspice-hefesto hefesto-cli hefesto_platform_tests
-          hefesto_sim_deck_tests
+          hefesto_sim_deck_tests ngspice_hefesto_manifest
+      # R14-SIM-1: `sim engine` lists the modules the manifest records (the regression of the constant list).
+      - name: The engine has the six sg13g2 OSDI modules built in, and sim engine lists them
+        shell: bash
+        run: |
+          mods="$(python3 -c "import json, sys; m = json.load(open(sys.argv[1])); mods = sorted(x['module'] for x in m['osdi_modules']); assert len(mods) == 6, mods; print(','.join(mods))" \
+            build/linux-release/third_party/ngspice/ngspice-manifest.json)"
+          listed="$(build/linux-release/src/cli/hefesto-cli --no-log -c 'puts [dict get [sim engine] osdi]; quit')"
+          echo "manifest: $mods"; echo "sim engine: $listed"
+          test "$listed" = "$mods"
       - name: Check the simulation engine boundary (release rules)
         run: python3 scripts/check_engine_boundary.py --build-dir build/linux-release
       - name: Worker tests with the real adapter (confinement, reuse, determinism)

@@ -54,8 +54,13 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
-# The statistics of a value table without simulation: checked by tests/unit/sim/meas/stats_test.cpp;
-# a run set of these values needs the engine.
 set f [hv_channel values]
+set s [sim stats given values {1 2 3 4 5} range 0 6]
+foreach k {mean std cp} { puts $f $k,[dict get $s $k] }
+puts $f cpk_max,[dict get [sim stats given values {1 2 3 4 5} max 4.5] cpk]
+set xs {}; for {set i 0} {$i < 1000} {incr i} { lappend xs [expr {0.40 + 0.22 * $i / 999.0}] }
+puts $f bins,[dict get [sim stats given values $xs] bins]
+puts $f pearson,[sim stats given corr {1 2 3 4} {2 4 5 9}]
+puts $f spearman,[sim stats given corr {1 2 3 4} {2 4 5 9} -spearman]
 hv_exit ref 0
 hv_close

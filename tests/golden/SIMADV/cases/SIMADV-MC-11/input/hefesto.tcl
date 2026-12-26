@@ -54,8 +54,12 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
-# Synthetic failures need a test hook in the job manager; the unit test 'Early stop at a checkpoint'
-# checks the same numbers.
 set f [hv_channel values]
+set fails {3 40 120 200 260}
+for {set m 100} {$m <= 1000} {incr m 100} {
+  set k $m; foreach x $fails { if {$x < $m} { incr k -1 } }
+  puts $f half_$m,[dict get [sim stats given yield $k $m] half]
+}
+puts $f stopped,[dict get [sim stats given stop 1000 0.01 $fails] stopped]
 hv_exit ref 0
 hv_close

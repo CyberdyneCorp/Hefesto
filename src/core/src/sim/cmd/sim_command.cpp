@@ -198,9 +198,21 @@ diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb) const {
   if (!deck_tb.ok()) {
     return deck_tb.error();
   }
-  if (!tb.pdk.empty() && tb.model_lines.empty()) {
-    deck_tb.value().model_lines = descriptor_model_lines(ctx.services().files, tb.pdk, tb.corner, roots, context.pdk_store);
+  if (tb.pdk.empty() || !tb.model_lines.empty()) {
+    return prepare(deck_tb.value(), context);
   }
+  deck_tb.value().model_lines = descriptor_model_lines(ctx.services().files, tb.pdk, tb.corner, roots, context.pdk_store);
+  auto deck = prepare(deck_tb.value(), context);
+  // M9 R14 (R14-SIM-3): an optional variable's library when the prepared deck uses its devices; the deck is
+  // prepared again with that line after the always-used ones.
+  const auto optional = descriptor_optional_lines(ctx.services().files, tb.pdk, tb.corner, context.pdk_store);
+  const std::vector<std::string> used = deck.ok() ? used_model_lines(optional, deck.value().lines)
+                                                  : std::vector<std::string>{};
+  if (used.empty()) {
+    return deck;
+  }
+  std::vector<std::string>& lines = deck_tb.value().model_lines;
+  lines.insert(lines.end(), used.begin(), used.end());
   return prepare(deck_tb.value(), context);
 }
 
