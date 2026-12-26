@@ -24,7 +24,7 @@ from compare import COMPARATORS  # noqa: E402
 from goldenlib.case import load_case  # noqa: E402
 
 CASES = lvs_cases.all_cases()
-GROUPS = {"SET": 19, "READ": 14, "PROP": 23, "HIER": 18, "ALG": 8, "RED": 9, "PIN": 10, "REP": 8, "NAME": 4,
+GROUPS = {"SET": 19, "READ": 14, "PROP": 23, "HIER": 18, "ALG": 9, "RED": 9, "PIN": 10, "REP": 8, "NAME": 4,
           "PDK": 3, "CMD": 1}
 
 
