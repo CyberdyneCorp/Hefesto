@@ -989,11 +989,6 @@ deferred = "M9"
 outputs = ["stdout.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: 'cells list -all' returns the cells in netgen's hash order inside one Tcl result line, and netgen's contents dump names the voltage, current and controlled sources after the transmission line t:1 (R8-2)"
 
-[NG-READ-08]
-deferred = "M9"
-outputs = ["stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stderr.txt: the capture's absolute include /work/input/inc2.spice names the capture image's folder"
-
 [NG-READ-09]
 deferred = "M9"
 outputs = ["stdout.txt"]

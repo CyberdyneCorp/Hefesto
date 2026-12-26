@@ -306,8 +306,11 @@ def read_cases() -> list[Case]:
         Case("NG-READ-08", cap, ["Globals, includes and parameters"],
              ".include relative and absolute, .global before and after use, *.GLOBAL and .param used in "
              "W='2*wp'; the resulting nets, globals and resolved property values.",
-             ["readnet spice input/top.spice", "nodes {top 0}", "contents {top 0}", "property {nmos 0}"],
-             {"top.spice": "* includes\n.include inc.spice\n.include /work/input/inc2.spice\n.global VDD\n"
+             # M9 R14: the absolute include is written at run time (input/abs.spice, naming [pwd]), so the
+             # capture's /work and the replay's work directory each read their own inc2.spice.
+             ["set f [open input/abs.spice w]; puts $f \"* absolute\\n.include [pwd]/input/inc2.spice\"; close $f",
+              "readnet spice input/top.spice", "nodes {top 0}", "contents {top 0}", "property {nmos 0}"],
+             {"top.spice": "* includes\n.include inc.spice\n.include abs.spice\n.global VDD\n"
                            "*.GLOBAL VSS\n.param wp=1u\n.subckt top a y\nM1 y a VDD VDD nmos W='2*wp' L=0.15u\n"
                            "X1 a y sub\n.ends\n.global GND\n",
               "inc.spice": "* included\n.subckt sub a y\nR1 a y 1k\nR2 a GND 1k\n.ends\n",
@@ -1128,9 +1131,33 @@ def r10_cases() -> list[Case]:
     ]
 
 
+SYM = ("* symmetric\n.subckt sym a g b s\nM1 a g m s nmos W=1u L=0.15u\nM2 m g b s nmos W=1u L=0.15u\n"
+       "M3 a g n s nmos W=1u L=0.15u\nM4 n g b s nmos W=1u L=0.15u\n.ends\n")
+
+
+def r14_cases() -> list[Case]:
+    """The console commands of lvs-command "netgen command namespace" that no capture covered (M9 R14, task 12.1;
+    syntax from netgen's public reference manual), written from the specs only (LVS implementation team)."""
+    return [
+        Case("NG-ALG-09", "lvs-comparison-algorithm", ["Reset and stepping commands"],
+             "print, exhaustive, symmetries, automorphisms, matching and reinitialize at the console, before and "
+             "after compare on a cell whose nets m and n stay symmetric: messages, return values, the reset.",
+             ["print", "matching node a", "readnet spice input/a.spice", "readnet spice input/b.spice",
+              "compare {input/a.spice sym} {input/b.spice sym}", "exhaustive", "exhaustive off", "exhaustive",
+              "exhaustive on", "iterate", "print nodes", "print -list nodes", "print elements legal",
+              "print illegal", "print queue", "run converge", "symmetries", "automorphisms", "matching node a",
+              "matching a", "matching element nmos:1", "matching node m", "verify", "reinitialize", "iterate",
+              "cells"],
+             {"a.spice": SYM,
+              "b.spice": SYM.replace("M1 a g m", "M9 a g p").replace("M2 m g b", "M8 p g b")
+                            .replace("M3 a g n", "M7 a g q").replace("M4 n g b", "M6 q g b")}),
+    ]
+
+
 def all_cases() -> list[Case]:
     return (set_cases() + pdk_cases() + read_cases() + name_cases() + hier_cases() + pin_cases() + rep_cases() +
-            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases() + r10_cases())
+            cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases() + r10_cases() +
+            r14_cases())
 
 
 # --- writing ----------------------------------------------------------------------------------------------
@@ -1281,7 +1308,6 @@ STDOUT_DEFERRED: dict[str, str] = {
 # captures), with the reason; every other captured case's stderr replays.
 STDERR_DEFERRED: dict[str, str] = {
     "NG-READ-04": NESTING,
-    "NG-READ-08": "the capture's absolute include /work/input/inc2.spice names the capture image's folder",
     "NG-READ-10": "netgen's Verilog reader adds 'line number' lines and 'Cell : has no pins' (lvs/read Verilog)",
     "NG-READ-14": "netgen reports no 'Token \"+\" is not a parameter!' for a quoted expression (lvs/read quotes)",
 }
