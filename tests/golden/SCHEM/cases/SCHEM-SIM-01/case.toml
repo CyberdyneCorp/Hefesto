@@ -22,6 +22,7 @@ timeout_s = 1800
 [hefesto]
 args = ["--no-log", "{input}/replay.hef"]
 requires_commands = ["schematic"]
+requires_engine = true
 timeout_s = 1800
 
 [[external]]
