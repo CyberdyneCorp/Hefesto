@@ -1241,20 +1241,18 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
 # M9 R11: the cases whose stdout does not replay yet (local replay of the committed captures), with the reason;
 # every other captured case's stdout replays (lvs-canonical). The netgen commands other than lvs run at the
 # --netgen console's top level since M9 R11 (lvs/cmd console, lvs/setup run_setup_console_command).
-COMPARE_COMMANDS = ("the interactive comparison commands (compare, iterate, run, verify, restart and equate nodes or "
-                    "elements on a compared pair) are not imported into the --netgen console yet (lvs/cmd console)")
-NO_SUMMARY = ("netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds "
-              "'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the "
-              "lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)")
+NESTING = ("netgen does not resume the enclosing definition after the .ENDS of a .SUBCKT nested in it: the "
+           "second .ENDS (line 14) is reported outside of a subcircuit, where lvs-netlist-input 'Nesting' resumes "
+           "the enclosing definition (spec gap raised in M9 R13)")
 SECOND_RUN = ("a second lvs in the same session: the setup now sees every file of netgen's session database "
               "(M9 R11), but the second run's result still differs")
 FOLLOWS_COMP = "the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED)"
+# M9 R13: the interactive comparison commands (R13-LVS-2; NG-ALG-07, NG-SET-11), the reader texts of
+# R11-LVS-7 (NG-READ-03, -04, -07, -08's stdout), the pin tables of pairs that are not equivalent (R13-LVS-3,
+# R13-LVS-4; NG-PIN-02, -05, NG-RED-03, -09, NG-REP-04, -07) and `(no pins)` (R13-LVS-1) replay.
 STDOUT_DEFERRED: dict[str, str] = {
-    **{cid: COMPARE_COMMANDS for cid in ("NG-ALG-07", "NG-SET-11")},
-    **{cid: SECOND_RUN + "; " + FOLLOWS_COMP for cid in ("NG-PROP-05", "NG-RED-03")},
-    **{cid: FOLLOWS_COMP for cid in (
-        "NG-HIER-12", "NG-PIN-04", "NG-PIN-09", "NG-REP-04", "NG-REP-07",
-        "NG-RED-09", "NG-SET-09")},
+    "NG-PROP-05": SECOND_RUN + "; " + FOLLOWS_COMP,
+    **{cid: FOLLOWS_COMP for cid in ("NG-HIER-12", "NG-PIN-04", "NG-PIN-09", "NG-SET-09")},
     "NG-HIER-04": "the final result of both runs follows the comp.out difference (pin table of a pair that is not "
                   "equivalent, COMP_DEFERRED)",
     "NG-HIER-06": SECOND_RUN + ": the second run's black-box pair adc (circuit 1's reused empty adc against circuit "
@@ -1264,7 +1262,6 @@ STDOUT_DEFERRED: dict[str, str] = {
                   "raised)",
     "NG-NAME-04": "netgen's console writes the net name of UTF-8 bytes through Tcl's Latin-1 channel encoding "
                   "(\\351\\351x), Hefesto writes the bytes as read",
-    **{cid: NO_SUMMARY for cid in ("NG-READ-03", "NG-READ-04", "NG-READ-08")},
     # M9 R11 integration: NG-READ-05 and NG-READ-07's 'Cell:' lines (netgen's hash order) compare as a set in
     # lvs-canonical, as lvs-setup-file states, so their stdout replays.
     "NG-READ-06": "'cells list -all' returns the cells in netgen's hash order inside one Tcl result line, and "
@@ -1283,8 +1280,7 @@ STDOUT_DEFERRED: dict[str, str] = {
 # M9 R11: cases whose stderr does not replay yet through hefesto-cli --netgen (local replay of the committed
 # captures), with the reason; every other captured case's stderr replays.
 STDERR_DEFERRED: dict[str, str] = {
-    **{cid: COMPARE_COMMANDS for cid in ("NG-ALG-07", "NG-SET-11")},
-    **{cid: NO_SUMMARY for cid in ("NG-READ-03", "NG-READ-04", "NG-READ-07")},
+    "NG-READ-04": NESTING,
     "NG-READ-08": "the capture's absolute include /work/input/inc2.spice names the capture image's folder",
     "NG-READ-10": "netgen's Verilog reader adds 'line number' lines and 'Cell : has no pins' (lvs/read Verilog)",
     "NG-READ-14": "netgen reports no 'Token \"+\" is not a parameter!' for a quoted expression (lvs/read quotes)",
@@ -1295,18 +1291,13 @@ STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03", "NG-SET-10")
 TWO_RUNS = ("comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which "
             "the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the "
             "pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)")
-PARTITION = ("the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: "
-             "'(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses "
-             "lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-04": (("comp.out",), TWO_RUNS),
     "NG-HIER-06": (("comp.out",), TWO_RUNS),
-    "NG-PIN-02": (("comp.out",), PARTITION),
     "NG-PIN-04": (("comp.out",), "pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD "
                   "with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier "
                   "pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"),
-    "NG-PIN-05": (("comp.out",), PARTITION),
     "NG-PIN-08": (("comp.out",), "netgen does not log 'Resolving symmetries by pin name.' for the sub pair, "
                   "the comparison does (lvs/cmp symmetry resolution, LVSCORE)"),
     "NG-PIN-09": (("comp.out",), "netgen reports the dangling pin of circuit 1's r:2 as a property error "
@@ -1315,14 +1306,12 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-HIER-11": (("comp.out",), "netgen lists the nets B, Y and VDD as one mismatch class; the comparison "
                    "refines them into three classes after the pmos class turns illegal (lvs/cmp refinement next to "
                    "illegal classes, decision table R6-15; LVSCORE)"),
-    "NG-HIER-12": (("comp.out",), PARTITION),
+    "NG-HIER-12": (("comp.out",), "as NG-HIER-11: netgen lists the nets B, Y and VDD as one mismatch class, the "
+                   "comparison refines them into three (decision table R6-15), so the pin table, which pairs the "
+                   "nets of a class in order (R13-LVS-3), pairs them by name"),
     "NG-PROP-05": (("comp.out",), TWO_RUNS),
-    "NG-RED-03": (("comp.out",), TWO_RUNS),
     # M9 R10: NG-RED-04 and -08 replay (R6-5 (A) ON, the verification-time parallel fold; capture run
     # 47605805010), NG-RED-07 through lvs-canonical:value-tolerance=1.0 (R10-BETA-2).
-    "NG-RED-09": (("comp.out",), "with property parallel none the top pair is not equivalent and netgen pairs "
-                  "its pins a | a, b | b; Hefesto lists circuit 1's pins as (no matching pin) (the pin table of a "
-                  "pair that is not equivalent, lvs/hier pins.cpp; see NG-PIN-02)"),
     "NG-SET-09": (("comp.out",), "the setup side matches (R6-12) and the unmatched-pin rows are listed twice "
                   "(R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"),
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
@@ -1333,15 +1322,12 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-REP-08": (("comp.json",), "netgen's properties of a series-merged pair hold the compared values as "
                   "doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value "
                   "(1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"),
-    "NG-REP-07": (("comp.out",), "without % in the names netgen still writes an empty pin table for the top pair "
-                  "and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's "
-                  "empty pin table as not caused by %)"),
 }
 # Outputs that differ from netgen by decision: (decisions, outputs, reason).
 COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "NG-REP-04": (("Q-LVS-12", "Q-LVS-13"), ("comp.out", "comp.json"),
                   "names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid "
-                  "JSON (Q-LVS-13 fix); also " + PARTITION),
+                  "JSON (Q-LVS-13 fix)"),
     "NG-NAME-03": (("Q-LVS-3",), ("stdout.txt", "comp.out"),
                    "bytes >= 0x80 are not case-folded (Q-LVS-3 fix, both modes; decision table R6-2): netgen's "
                    "out-of-range fold matched the lower- and upper-case UTF-8 spellings of net1 with an e-acute; "

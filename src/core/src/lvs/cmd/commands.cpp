@@ -552,6 +552,8 @@ cmd::CommandResult LvsCommand::run(const cmd::Invocation& invocation) {
   // not outlive a later one, and the cancel flag of a cancelled run does not
   // stop the next setup evaluation (the flag is the session's).
   Session& state = session();
+  // M9 R13: a run may change the databases of the console's `compare`.
+  state.console_comparison.reset();
   // M9 R9: `lvs probe` reads the last result and leaves any run alone.
   if (!invocation.args.empty() && invocation.args.front() == "probe") {
     return run_probe(state, invocation.args, ctx_);

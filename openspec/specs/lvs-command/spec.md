@@ -85,6 +85,8 @@ Compatibility: behavioral
 
 With `netgen-compat` ON the console also copies netgen's routing and texts where its captures differ from Hefesto's own (decision rows R9-CMD-2 to R9-CMD-4): the reader's `Call to undefined subcircuit <c>` and `Creating placeholder cell definition.` warnings print on stdout; a `-noflatten` value is announced as `Will not flatten these subcells: <entries>` when the options are processed; and with a log, `Logging to file "<log>" enabled` and an empty line follow `Comparison output logged to file <log>`, and `Logging to file "<log>" disabled` precedes `LVS Done.`. With it OFF those warnings stay on stderr and the three texts are not printed. In both modes the setup file's error lines (netgen's stderr) print on stderr.
 
+**Interactive comparison at the console (R13-LVS-2, both `netgen-compat` modes).** `compare <cell1> <cell2>` SHALL prepare the two cells as the top pair of an `lvs` run without a compare queue (capability `lvs-hierarchy`: every subcircuit instance is an unmatched subcell and is flattened; without a log the attempt's empty line comes first and its `disconnected node` lines are printed on stderr; then the contents blocks), reduce them, print the device and net counts and the subcircuit summary, and keep the comparison at its initial partition; a pair without devices SHALL print `Circuit <c> contains no devices.`. `compare` SHALL return an empty result and SHALL NOT queue the pair. `iterate` SHALL print `Please iterate again.`, or `No fractures made: we're done.` when the round changed nothing; `run`, `verify` and `equate nodes|elements` SHALL work on the kept comparison (a failed `equate` prints `Unable to equate nodes|elements <a> and <b>.` on stderr and returns 0); `restart` SHALL print the subcircuit summary with the device and net counts only. Any other console command, and `lvs`, SHALL drop the kept comparison. Without one, `iterate`, `run` and `restart` SHALL print `Need to initialize data structures first!`, `verify` SHALL print `Verify:  no current cell to verify.` (`equivalent` and `unique` return -1), and `equate nodes|elements` SHALL fail with `Circuits not being compared, must specify netlists.` (NG-ALG-07, NG-SET-11).
+
 With `netgen-compat` ON the banner copies netgen 1.5.327's: `Netgen 1.5.327 compiled on <date>`, then `Warning: netgen command '<c>' use fully-qualified name '::netgen::<c>'` for `format` and for `global`, the netgen commands that a Tcl builtin of the same name keeps qualified. With it OFF the banner is one line, `Hefesto <version> LVS console (netgen 1.5.327 commands)`, and the qualified names are documented here instead of announced (decision row R9-CMD-1).
 
 Compatibility: behavioral
@@ -103,6 +105,11 @@ Compatibility: behavioral
 - **GIVEN** `netgen-compat` is OFF
 - **WHEN** `hefesto-cli --netgen run.tcl` starts
 - **THEN** stdout SHALL begin with the single line `Hefesto <version> LVS console (netgen 1.5.327 commands)`
+
+#### Scenario: Stepping through a comparison at the console
+- **GIVEN** two identical `nand2` netlists read with `readnet` at the `--netgen` console
+- **WHEN** `compare {a.spice nand2} {b.spice nand2}`, then `iterate` until it prints `No fractures made: we're done.`, then `verify only` run
+- **THEN** `compare` SHALL print the contents blocks and the subcircuit summary and return an empty result, and `verify only` SHALL print `Circuits match uniquely.` and `.` (NG-ALG-07; R13-LVS-2)
 
 #### Scenario: exit ends the console run
 - **WHEN** a script run by `hefesto-cli --netgen` ends with `exit 0` after a mismatching `lvs`

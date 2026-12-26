@@ -39,10 +39,12 @@ inline constexpr std::size_t kMaxIncludes = 65536;
 inline constexpr std::uint64_t kIncludeBytesPerLogicalLine = 64;
 
 /// The file being read: its name (as diagnostics and includes see it), the
-/// current line and its warning count.
+/// current line, its text (R11-LVS-7: netgen-compat ON quotes it after some
+/// warnings) and its warning count.
 struct FileState {
   std::string name;
   std::uint32_t line = 0;
+  std::string text{};
   std::uint32_t warnings = 0;
   bool control = false;  // inside .CONTROL ... .ENDC
 };
@@ -73,6 +75,12 @@ class SpiceReader {
   // Shared helpers.
   void warn(FileState& file, std::string_view code, std::string text);
   void note(const FileState& file, std::string_view code, std::string text);
+  /// R11-LVS-7: `text`, followed for the `.ENDS`, parameter-list and
+  /// self-instance messages by `line number <n> = '<line>'` (netgen-compat ON).
+  [[nodiscard]] static std::string with_line(const FileState& file, std::string_view code, std::string text);
+  /// `File <f> read with <n> warning[s].` when `file` had warnings
+  /// (netgen-compat OFF only, R11-LVS-7).
+  void summary(const FileState& file);
   [[nodiscard]] diag::Diagnostic error(const FileState& file, std::string_view code, std::string text) const;
   diag::Status check_tokens(const FileState& file, const Tokens& tokens) const;
   /// A card no rule recognises: the binary-input test of its first token
@@ -97,7 +105,7 @@ class SpiceReader {
  private:
   void close_definition(CellId id);
   /// Whether the read keeps what it read after `stop` (R8-6).
-  [[nodiscard]] bool keeps_read(const diag::Diagnostic& stop) const;
+  [[nodiscard]] bool keeps_read(const FileState& file, const diag::Diagnostic& stop) const;
   /// Closes every open definition; `warn_missing` reports each missing .ENDS.
   void close_open_definitions(FileState& file, bool warn_missing);
   void finish_replacement(CellId id);

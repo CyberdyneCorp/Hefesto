@@ -12,6 +12,7 @@
 #include "hefesto/lvs/hier/run.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -181,6 +182,9 @@ class PairRun {
 
   /// The whole per-pair flow; false when the run was cancelled.
   bool run(std::optional<Comparison>& top_comparison, int& top_unique);
+  /// M9 R13: the flow up to the comparison, for the console's `compare`
+  /// (preparation, reduction and the summary); nullptr when halted.
+  std::unique_ptr<Comparison> prepare_console();
 
  private:
   [[nodiscard]] const Cell& first() const { return state_.db1.cells[c1_]; }
@@ -188,6 +192,7 @@ class PairRun {
 
   bool reduce_pair();
   void summary();
+  [[nodiscard]] CompareOptions compare_options() const;
   void compare(Comparison& comparison);
   void mismatch_reports(Comparison& comparison);
   void not_equivalent_reports();
@@ -421,6 +426,13 @@ void PairRun::pins(const Comparison& comparison) {
     state_.db2.cells[c2_].flags.placeholder = true;
   }
   input.matching = comparison.initialized() && !report_.black_boxed ? &matching : nullptr;
+  // R13-LVS-3: a pair that is not equivalent pairs the ports of its net
+  // classes (NG-PIN-02, NG-PIN-05).
+  const auto classes = input.matching != nullptr && !equivalent_ ? comparison.illegal_net_classes()
+                                                                 : std::vector<PartitionClass>{};
+  input.classes = classes.empty() ? nullptr : &classes;
+  input.empty_table = state_.options.netgen_compat && input.matching != nullptr && !equivalent_ &&
+                      report_.nets1 > report_.nets2;
   input.forced = black_box || report_.black_boxed;
   input.top = top_;
   input.netgen_compat = state_.options.netgen_compat;
@@ -506,6 +518,26 @@ void PairRun::fill_references() {
   }
 }
 
+CompareOptions PairRun::compare_options() const {
+  CompareOptions options;
+  options.seed = state_.options.seed;
+  options.netgen_compat = state_.options.netgen_compat;
+  options.cancel = state_.options.cancel;
+  options.strict_topology = state_.options.strict_topology;
+  options.equated_classes = state_.equated;
+  options.equated = state_.options.equated;
+  return options;
+}
+
+std::unique_ptr<Comparison> PairRun::prepare_console() {
+  black_box_pair_ = prepare_pair(state_, c1_, c2_, top_);
+  if (state_.halted() || !reduce_pair()) {
+    return nullptr;
+  }
+  summary();
+  return std::make_unique<Comparison>(state_.db1, c1_, state_.db2, c2_, compare_options());
+}
+
 bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
   black_box_pair_ = prepare_pair(state_, c1_, c2_, top_);
   if (state_.halted()) {
@@ -519,14 +551,7 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
     return false;
   }
   summary();
-  CompareOptions options;
-  options.seed = state_.options.seed;
-  options.netgen_compat = state_.options.netgen_compat;
-  options.cancel = state_.options.cancel;
-  options.strict_topology = state_.options.strict_topology;
-  options.equated_classes = state_.equated;
-  options.equated = state_.options.equated;
-  Comparison comparison{state_.db1, c1_, state_.db2, c2_, options};
+  Comparison comparison{state_.db1, c1_, state_.db2, c2_, compare_options()};
   report_.has_devices = comparison.initialized();
   compare(comparison);
   fill_partners(state_.db1, c1_, state_.db2, c2_, pair_.matching, report_);  // M9 R9 (LVSCMD): cross-probing
@@ -873,6 +898,21 @@ LvsResult run_lvs_in_place(Circuit& first, Circuit& second, const SetupState& /*
   }
   return result;
 }
+
+namespace hier_detail {
+
+std::unique_ptr<Comparison> prepare_compared_pair(RunState& state, CellId cell1, CellId cell2) {
+  const RunOptions& options = state.options;
+  state.case_insensitive = compare_case_insensitive(state.db1.cells[cell1], state.db2.cells[cell2]);
+  state.equated = options.equated_classes;
+  state.prohibited1 = prohibited_cells(state.db1, options, options.prohibited1);
+  state.prohibited2 = prohibited_cells(state.db2, options, options.prohibited2);
+  state.listed1 = listed_cells(state.db1, options, options.prohibited1, state.prohibited1);
+  state.listed2 = listed_cells(state.db2, options, options.prohibited2, state.prohibited2);
+  return PairRun{state, cell1, cell2, true}.prepare_console();
+}
+
+}  // namespace hier_detail
 
 std::string describe_cell(const NetlistDb& db, CellId id, bool netgen_compat) {
   return hier_detail::describe_text(db, id, netgen_compat);

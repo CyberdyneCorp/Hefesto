@@ -208,6 +208,9 @@ class PinMatcher {
       out_.output.push_back(OutputText{"Cells have no pins;  pin matching not needed.\n", false});
       return std::move(out_);
     }
+    if (in_.empty_table) {
+      return empty_table(widths);
+    }
     placeholders(a, b);
     array_equivalence_ = placeholder_pin_equivalence(a, in_.netgen_compat) ||
                          placeholder_pin_equivalence(b, in_.netgen_compat);
@@ -224,6 +227,25 @@ class PinMatcher {
   }
 
  private:
+  /// R13-LVS-4 (netgen-compat ON): the table without rows, result 1, the
+  /// ports as they are.
+  PinMatchResult empty_table(const ColumnWidths& widths) {
+    const Cell& a = db1_.cells[c1_];
+    const Cell& b = db2_.cells[c2_];
+    // netgen writes no closing divider under a table without rows.
+    std::string table = pin_table(a.name, b.name, {}, widths);
+    table.erase(table.rfind('\n', table.size() - 2) + 1);
+    out_.output.push_back(OutputText{std::move(table), false});
+    out_.output.push_back(OutputText{"Cell pin lists are equivalent.\n", false});
+    for (const auto& port : a.ports) {
+      out_.pins1.push_back(port.name);
+    }
+    for (const auto& port : b.ports) {
+      out_.pins2.push_back(port.name);
+    }
+    return std::move(out_);
+  }
+
   void placeholders(Cell& a, Cell& b) {
     if (in_.matching != nullptr || in_.blackbox || !(a.flags.placeholder || b.flags.placeholder)) {
       return;
@@ -245,14 +267,39 @@ class PinMatcher {
     return net == kNoNet || net >= pins.size() || pins[net] == 0;
   }
 
-  /// Rule 1: ports on matched nets.
+  /// The circuit-2 partner nets of each circuit-1 net (index NetId): its
+  /// matched net, else, in a pair that is not equivalent, the circuit-2
+  /// net in the same place of its class, in vertex order (R13-LVS-3: netgen
+  /// pairs the nets of a class in order, NG-PIN-02, NG-PIN-05, NG-HIER-12).
+  [[nodiscard]] std::vector<std::vector<NetId>> partner_nets(const Cell& a) const {
+    std::vector<std::vector<NetId>> partners(a.nets.size() + 1);
+    for (const auto& [n1, n2] : in_.matching->nets) {
+      if (n1 < partners.size() && partners[n1].empty()) {
+        partners[n1].push_back(n2);
+      }
+    }
+    if (in_.classes == nullptr) {
+      return partners;
+    }
+    for (const auto& cls : *in_.classes) {
+      for (std::size_t k = 0; k < cls.first.size() && k < cls.second.size(); ++k) {
+        const NetId n1 = cls.first[k];
+        if (n1 < partners.size() && partners[n1].empty()) {
+          partners[n1].push_back(cls.second[k]);
+        }
+      }
+    }
+    return partners;
+  }
+
+  /// Rule 1: ports on matched nets, or on the nets of their class.
   void by_net_class() {
     if (in_.matching == nullptr || in_.forced) {
       return;
     }
-    std::map<NetId, NetId> partner_net(in_.matching->nets.begin(), in_.matching->nets.end());
     const Cell& a = db1_.cells[c1_];
     const Cell& b = db2_.cells[c2_];
+    const auto partners = partner_nets(a);
     ports_on_net2_.assign(b.nets.size() + 1, {});
     for (std::size_t j = 0; j < b.ports.size(); ++j) {
       if (b.ports[j].net < ports_on_net2_.size()) {
@@ -260,15 +307,16 @@ class PinMatcher {
       }
     }
     for (std::size_t i = 0; i < a.ports.size(); ++i) {
-      const auto it = partner_net.find(a.ports[i].net);
-      if (a.ports[i].net == kNoNet || it == partner_net.end()) {
+      const NetId n1 = a.ports[i].net;
+      if (n1 == kNoNet || n1 >= partners.size() || partners[n1].empty()) {
         continue;
       }
-      const auto j = port_on(b, it->second, a.ports[i].name);
+      const auto j = port_on(b, partners[n1], a.ports[i].name);
       if (!j) {
+        const NetId n2 = partners[n1].front();
         partner_[i] = kNoPinOnNet;
-        net2_[i] = it->second;
-        rows_[i] = PinRow{a.ports[i].name, "(no pin, node is " + b.net(it->second).name + ")"};
+        net2_[i] = n2;
+        rows_[i] = PinRow{a.ports[i].name, "(no pin, node is " + b.net(n2).name + ")"};
         out_.result = 0;
         continue;
       }
@@ -280,22 +328,24 @@ class PinMatcher {
     }
   }
 
-  /// The unused port of `b` on `net` with `name`, else the first unused one.
-  /// Scans only the ports on `net` (round-8 hardening: it scanned every
-  /// port of `b` for each circuit-1 port).
-  std::optional<std::size_t> port_on(const Cell& b, NetId net, std::string_view name) const {
+  /// The unused port of `b` on one of `nets` with `name`, else the unused
+  /// one first in port order. Scans only the ports on `nets` (round-8
+  /// hardening: it scanned every port of `b` for each circuit-1 port).
+  std::optional<std::size_t> port_on(const Cell& b, const std::vector<NetId>& nets, std::string_view name) const {
     std::optional<std::size_t> first;
-    if (net >= ports_on_net2_.size()) {
-      return first;
-    }
-    for (const std::size_t j : ports_on_net2_[net]) {
-      if (used2_[j]) {
+    for (const NetId net : nets) {
+      if (net >= ports_on_net2_.size()) {
         continue;
       }
-      if (names_equal(b.ports[j].name, name, in_.case_insensitive)) {
-        return j;
+      for (const std::size_t j : ports_on_net2_[net]) {
+        if (used2_[j]) {
+          continue;
+        }
+        if (names_equal(b.ports[j].name, name, in_.case_insensitive)) {
+          return j;
+        }
+        first = first && *first < j ? first : j;
       }
-      first = first ? first : j;
     }
     return first;
   }
@@ -431,6 +481,20 @@ std::vector<NetId> PinMatcher::partners_of_second(const Cell& b) const {
   for (const auto& [n1, n2] : in_.matching->nets) {
     if (n2 != kNoNet && n2 < partner.size() && partner[n2] == kNoNet) {
       partner[n2] = n1;
+    }
+  }
+  if (in_.classes == nullptr) {
+    return partner;
+  }
+  // R13-LVS-3: a net of a class names the circuit-1 net in its place, or
+  // the class's first one past the circuit-1 nets (NG-PIN-05: `(no pin,
+  // node is a)` | `b`).
+  for (const auto& cls : *in_.classes) {
+    for (std::size_t k = 0; k < cls.second.size() && !cls.first.empty(); ++k) {
+      const NetId n2 = cls.second[k];
+      if (n2 < partner.size() && partner[n2] == kNoNet) {
+        partner[n2] = k < cls.first.size() ? cls.first[k] : cls.first.front();
+      }
     }
   }
   return partner;

@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -81,6 +82,12 @@ std::optional<std::size_t> flatten_bounded(RunState& state, bool first, CellId p
 /// the black-box check skipped steps 4 and 5 for a pair of placeholders
 /// (whose contents the console does not show).
 bool prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top);
+
+/// M9 R13: the console's `compare` of `cell1` and `cell2` (the top pair,
+/// no queue): the cells are prepared and reduced, the summary is written,
+/// and the comparison is built at its initial partition (nullptr when the
+/// run was halted).
+std::unique_ptr<Comparison> prepare_compared_pair(RunState& state, CellId cell1, CellId cell2);
 
 /// Step 4: flattens the unmatched subcircuit instances of `cell`.
 void flatten_unmatched(RunState& state, bool first, CellId cell);

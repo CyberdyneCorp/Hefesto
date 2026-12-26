@@ -27,6 +27,7 @@ using Names = std::vector<std::string>;
 
 TEST_CASE("warnings counted per file", "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
   Reading r;
+  r.options.netgen_compat = false;  // R11-LVS-7: the scenario is OFF's
   std::string sub;
   for (int i = 0; i < 101; ++i) {
     sub += "Zbad" + std::to_string(i) + " a b\n";
@@ -64,6 +65,7 @@ TEST_CASE("inductor without a model", "[cap:lvs-netlist-input][req:SPICE primiti
 
 TEST_CASE("call with too few connections", "[cap:lvs-netlist-input][req:SPICE subcircuit calls and placeholders]") {
   Reading r;
+  r.options.netgen_compat = false;
   REQUIRE(r.read(".subckt inv a y vdd vss\n.ends\nX1 in out inv\n").ok());
   CHECK(r.texts(codes::kParameterMismatch) == Names{"Parameter list mismatch in inv:1: Not enough parameters in call!"});
   const auto& top = r.cell("in.spice");

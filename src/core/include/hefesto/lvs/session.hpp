@@ -31,6 +31,7 @@ namespace hefesto::lvs {
 
 class RunHost;  // lvs/cmd/run_host.hpp (LVSFLOW, M9 R4)
 struct SetupState;  // lvs/setup/setup.hpp (LVSSETUP)
+class ConsoleComparison;  // lvs/hier/console_compare.hpp (LVSHIER, M9 R13)
 
 struct Session {
   // LVSCMD: the last result per document (keyed by the layout cell or the
@@ -123,6 +124,11 @@ struct Session {
   /// circuit 1 and circuit 2 of the console's last `lvs`, which the later
   /// top-level commands name as `-circuit1` and `-circuit2`.
   std::vector<std::string> console_circuits;
+  /// M9 R13 (R13-LVS-2): the comparison of the console's last `compare`,
+  /// which `iterate`, `run`, `verify`, `restart` and `equate nodes|elements`
+  /// step through. It refers to two databases of `loaded`, so the console
+  /// drops it before any other command runs.
+  std::shared_ptr<ConsoleComparison> console_comparison;
 };
 
 }  // namespace hefesto::lvs

@@ -39,6 +39,18 @@ release notices.
 - **A degenerate read polygon gives up sooner.** A polygon whose diagonal edges split about once per unit stops after 2^22 + 16 n^2 edge visits (was 2^24 + 16 n^2) and is reported as `non-manhattan polygon.`, as before; real layouts stay far below the bound (security.md M5-S11).
 
 
+## Unreleased (M9 round 13, 2026-12-25)
+
+### Added
+
+- **Interactive comparison at the `hefesto-cli --netgen` console:** `compare <cell1> <cell2>`, `iterate`, `run`, `verify`, `restart` and `equate nodes|elements` step through a comparison by hand, as netgen's console does.
+
+### Changed
+
+- With `netgen-compat` ON the SPICE reader reports every warning (no `Too many warnings` cap), prints no `File <f> read with <n> warnings.` summary, and follows the `.ENDS`, parameter-list and self-instance messages with `line number <n> = '<line>'`, as netgen does. With it OFF nothing changes.
+- The pin table of a compared pair that is not equivalent pairs the nets of each mismatched class in order, so pins on such nets are listed against each other (with `**Mismatch**` when their names differ) instead of as `(no matching pin)`. With `netgen-compat` ON a pair whose circuit 1 has more nets than circuit 2 gets netgen's empty pin table, and its final result is `Netlists do not match.`.
+- `ports` prints `(no pins)` for a cell defined without ports.
+
 ## Unreleased (M9 round 12, 2026-12-25)
 
 ### Fixed
