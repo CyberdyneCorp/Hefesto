@@ -105,6 +105,7 @@ class Flattener {
     }
     std::vector<Instance> result;
     std::size_t count = 0;
+    used_ = pinned_nets(klass_);
     NetMerger merger{parent_.nets.size()};
     for (auto& instance : parent_.instances) {
       if (instance.cell != klass_id_) {
@@ -136,10 +137,13 @@ class Flattener {
       }
     }
     for (std::size_t n = 1; n <= klass_.nets.size(); ++n) {
-      if (map[n] != kNoNet) {
+      const Net& net = klass_.net(static_cast<NetId>(n));
+      // R15-LVS-5: a net that is no port, no global and that no pin of the
+      // class uses is not copied (NG-SET-09: `blk2`, whose ports pin
+      // matching left out, adds no nets to `top`).
+      if (map[n] != kNoNet || !(used_[n] || net.global)) {
         continue;
       }
-      const Net& net = klass_.net(static_cast<NetId>(n));
       if (net.global) {
         const NetId id = parent_.net_named(net.name);
         parent_.net(id).global = true;
@@ -179,11 +183,26 @@ class Flattener {
     return copy;
   }
 
+  /// Per net of `cell` (index NetId): whether a pin of one of its instances
+  /// is on it.
+  static std::vector<bool> pinned_nets(const Cell& cell) {
+    std::vector<bool> used(cell.nets.size() + 1, false);
+    for (const auto& child : cell.instances) {
+      for (const NetId net : child.connections) {
+        if (net != kNoNet && net < used.size()) {
+          used[net] = true;
+        }
+      }
+    }
+    return used;
+  }
+
   NetlistDb& db_;
   Cell& parent_;
   const Cell& klass_;
   CellId klass_id_;
   bool instance_parameters_;
+  std::vector<bool> used_;
 };
 
 }  // namespace

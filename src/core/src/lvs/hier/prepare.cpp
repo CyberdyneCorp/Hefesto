@@ -233,6 +233,12 @@ class PreMatch {
     std::uint64_t before = distance(count(t1.counts, key), count(t2.counts, key));
     std::uint64_t now = distance(count(new1, key), count(new2, key));
     for (const auto& [k, unused] : child.counts) {
+      // R15-LVS-6: as in heuristic 1, only the child classes present in
+      // both circuits count (NG-SET-10: circuit 1's `decap` is flattened
+      // although its capacitor has no partner in circuit 2's `top`).
+      if (count(t1.counts, k) == 0 || count(t2.counts, k) == 0) {
+        continue;
+      }
       before += distance(count(t1.counts, k), count(t2.counts, k));
       now += distance(count(new1, k), count(new2, k));
     }
@@ -260,6 +266,16 @@ void log_lines(RunState& state, const std::vector<std::string>& lines, bool cons
   }
 }
 
+bool kept(const std::vector<bool>& cells, CellId id) {
+  return id < cells.size() && cells[id];
+}
+
+/// True when exactly one cell of the pair was matched by an earlier run on
+/// the kept databases (the other was read by this run).
+bool kept_alone(const RunState& state, CellId cell1, CellId cell2) {
+  return kept(state.kept1, cell1) != kept(state.kept2, cell2);
+}
+
 /// Step 3: true when the black-box check skips steps 4 and 5.
 bool black_boxes(RunState& state, CellId cell1, CellId cell2) {
   const Cell& a = state.db1.cells[cell1];
@@ -272,14 +288,22 @@ bool black_boxes(RunState& state, CellId cell1, CellId cell2) {
     state.log("Circuit 1 cell " + a.name + " and Circuit 2 cell " + b.name + " are black boxes.");
     return true;
   }
+  // R15-LVS-3 (netgen-compat ON): a black box an earlier run on the kept
+  // databases matched, now paired with a newly read cell, is compared by
+  // its pins without the black-box line (NG-HIER-06's second run).
+  const bool quiet = state.options.netgen_compat && kept_alone(state, cell1, cell2);
   if (empty2 && !a.instances.empty()) {
     state.log("");
-    state.log("Circuit 2 cell " + b.name + " is a black box; will not flatten Circuit 1");
+    if (!quiet) {
+      state.log("Circuit 2 cell " + b.name + " is a black box; will not flatten Circuit 1");
+    }
     return true;
   }
   if (empty1 && !b.instances.empty()) {
     state.log("");
-    state.log("Circuit 1 cell " + a.name + " is a black box; will not flatten Circuit 2");
+    if (!quiet) {
+      state.log("Circuit 1 cell " + a.name + " is a black box; will not flatten Circuit 2");
+    }
     return true;
   }
   return false;
@@ -369,6 +393,14 @@ bool prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top) {
   state.result.diagnostics.push_back(diag::make(
       hier_codes::kFlattenRounds, "Pre-match flattening of " + state.db1.cells[cell1].name + " stopped."));
   return false;
+}
+
+std::vector<bool> matched_cells(const NetlistDb& db) {
+  std::vector<bool> matched(db.cells.size(), false);
+  for (std::size_t id = 0; id < db.cells.size(); ++id) {
+    matched[id] = db.cells[id].flags.matched;
+  }
+  return matched;
 }
 
 }  // namespace hefesto::lvs::hier_detail

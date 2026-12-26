@@ -109,6 +109,8 @@ Arithmetic SHALL be unsigned 64-bit, with wrap-around addition and bitwise XOR (
 2. turn exhaustive mode on and refine until convergence again
 
 The final partition SHALL be the coarsest equitable refinement consistent with the initial keys, up to hash collisions (see Q-LVS-4).
+
+**Next to illegal classes, `netgen-compat` ON (rows R6-15, R15-LVS-1).** A pin whose neighbour is in an illegal class SHALL add nothing to a key or to the Q-LVS-4 signature, and a net's new key SHALL be its previous key (its fanout at the initial partition) ⊕ the sum above, as a device's is. The nets of a combined illegal class then stay apart by what told them apart before (NG-HIER-11: the nets B, Y and VDD form one mismatch class next to the illegal pmos class), and a class reached only through illegal classes is not split (NG-PIN-02, NG-REP-04, NG-RED-03). With `netgen-compat` OFF the rule above (the coarsest equitable refinement) applies.
 Compatibility: exact
 (netgen ref: base/netcmp.c:3023-3130, base/netcmp.c:4125-4213, tcltk/tclnetgen.c:2484-2500)
 

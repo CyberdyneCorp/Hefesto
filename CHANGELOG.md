@@ -4,6 +4,21 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 15 (LVS), 2026-12-26)
+
+### Changed
+
+- With `netgen-compat` ON, the nets next to an illegal device class are grouped as netgen groups them: a mismatch such as a NAND whose second pmos is driven by the other input now lists `B`, `Y` and `VDD` as one mismatch class, with `A` matched.
+- With `netgen-compat` ON, a second `lvs` on the console's kept netlists no longer logs `Circuit 1 cell <c> is a black box; will not flatten Circuit 2` for a black box the first run matched.
+- With `netgen-compat` ON, a top pair of cells without devices keeps its pin list when circuit 2 has an unconnected extra pin, and a pin paired with its trailing `!` ignored is shown without it (`VDD` | `VDD`).
+- With `netgen-compat` ON, a circuit-1 cell whose every pin was removed by pin matching (an empty cell paired by `equate classes` with no common pin) no longer stays in its parent as an instance without pins.
+- With `netgen-compat` ON, `ignore` with too few words prints netgen's usage text `ignore [class] valid_cellname`.
+
+### Fixed
+
+- Flattening no longer adds a subcircuit's unconnected internal nets to the parent's net count.
+- Pre-match flattening of a subcircuit present in one circuit only now counts only the child classes present in both circuits, so an extra decap cell in the layout is flattened as netgen does.
+
 ## Unreleased (M9 simulation currents and substrate overflow fixes, 2026-12-26)
 
 ### Fixed

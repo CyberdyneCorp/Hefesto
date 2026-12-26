@@ -57,7 +57,7 @@ Before comparing a popped pair, the engine SHALL do the following, in order:
 1. Remove duplicate ports (Requirement "Duplicate and shorted pins").
 2. In hierarchical mode, convert globals to ports in both cells (capability `lvs-setup-file`, Requirement "global and convert commands").
 3. Check for black boxes.
-   - If one cell has contents and the other is an empty placeholder, print `Circuit 2 cell <c> is a black box; will not flatten Circuit 1` (or the mirror) and skip steps 4–5.
+   - If one cell has contents and the other is an empty placeholder, print `Circuit 2 cell <c> is a black box; will not flatten Circuit 1` (or the mirror) and skip steps 4–5. With `netgen-compat` ON the line SHALL NOT be printed when one cell of the pair was matched by an earlier `lvs` on the console's kept databases and the other was read by this run (NG-HIER-06's second run; R15-LVS-3).
    - If both are empty placeholders, print `Circuit 1 cell <a> and Circuit 2 cell <b> are black boxes.` and skip steps 4–5.
 4. Flatten into each cell every direct subcircuit instance whose class is not matched. Each flattened class SHALL print `Flattening unmatched subcell <c> in circuit <parent> (<f>)(<n> instance[s])`.
 5. Repeat pre-matching (Requirement "Pre-match flattening") while it changes anything. Before each repeat, print `Making another compare attempt.` (log) and `Flattened mismatched instances and attempting compare again.` (console), then flatten unmatched subcells again.
@@ -74,7 +74,7 @@ Compatibility: exact
 ### Requirement: Pre-match flattening
 For a pair (c1, c2), the engine SHALL count the instances of each class in c1 and in c2. Classes are paired by class identity; duplicates count under their base name. It SHALL then apply these heuristics:
 1. **Both subcircuits.** For a class pair, both subcircuits, whose counts differ: flatten both if the counts of the class's own children then move toward agreement in every child class that already exists in both circuits.
-2. **Subcircuit only in circuit 2**, or circuit 2's count larger: flatten it in c2 if that improves child-count agreement.
+2. **Subcircuit only in circuit 2**, or circuit 2's count larger: flatten it in c2 if that improves child-count agreement (the summed disagreement over the class and those of its child classes that exist in both circuits decreases; R15-LVS-6, NG-SET-10).
 3. The mirror of case 2 for circuit 1.
 4. Remove zero-valued devices (capability `lvs-device-reduction`).
 
@@ -102,7 +102,7 @@ Flattening an instance i of subcircuit s into parent p SHALL:
 2. Name each copied instance `<i>/<name>` and each internal net `<i>/<net>`. `<i>` is the instance name; a leading `/` added by the SPICE reader is part of it.
 3. Connect s's port nets to the parent nets on i's pins.
 4. Evaluate s's property defaults and expressions: with `netgen-compat` OFF with i's parameters, then s's defaults; with `netgen-compat` ON with s's own defaults only, ignoring i's parameters (NG-HIER-13; R6-22). This holds for the `lvs` flow and for the setup `flatten` command alike (NG-HIER-18: after the setup line `flatten class`, a device `v='w*2'` called with `w=3` and default `w=1` compares as `v circuit1: 2` with `netgen-compat` ON).
-5. Copy s's global nets into p.
+5. Copy s's global nets into p. A net of s that is no port, no global net and that no pin of s's instances uses SHALL NOT be copied (R15-LVS-5, NG-SET-09).
 
 Flattening SHALL never apply to:
 - the cell itself
@@ -204,11 +204,13 @@ Compatibility: exact
    - they are members of permutable pairs whose partners sit on the same nets
 3. **Unpaired circuit-2 ports.**
    - A port with real connections SHALL be appended to the order. A proxy port `proxy<name>` SHALL be added to circuit 1 and to every instance of it, `<name>` being the circuit-2 port's name. The result becomes 0.
-   - A port that reaches no device pin and was not emptied by flattening SHALL show the row `(no matching pin)` | `<name>`; on a pair that is not the top pair the result stays 1 (NG-PIN-03).
+   - A port that reaches no device pin and was not emptied by flattening SHALL show the row `(no matching pin)` | `<name>`; on a pair that is not the top pair the result stays 1 (NG-PIN-03), and with `netgen-compat` ON also on a top pair whose two cells hold no instance (NG-PIN-04; R15-LVS-4).
    - A port whose net became empty after flattening SHALL be marked for removal. On the top pair this also makes the result 0.
 4. **Unpaired circuit-1 ports.**
    - A still-connected port SHALL get a proxy port in circuit 2, named `proxy` followed by the circuit-1 port's name. Where netgen has no port name to use there, it appends a random number instead; Hefesto SHALL draw that number from the seeded generator of Q-LVS-4 and write it in decimal, in both `netgen-compat` modes.
-   - A disconnected port SHALL be removed, its row shown as `<name>` versus `(no matching pin)`.
+   - A disconnected port SHALL be removed, its row shown as `<name>` versus `(no matching pin)`. With `netgen-compat` ON, when this removes every port of the cell, its instances, left without pins, SHALL be removed from their parents (NG-SET-09; R15-LVS-5).
+
+With `netgen-compat` ON a circuit-2 pin paired by rule 2 with its trailing `!` ignored SHALL be shown in its row without the `!` (NG-PIN-04: `VDD` | `VDD` for `VDD!`; R15-LVS-4).
 
 **Port connection errors.** When every port matched (result 1), (see Q-LVS-23 and Q-LVS-24) any net class whose port counts differ SHALL print `Port connection errors found:` and then, for each net in that class, `    <net> (<f>)` or `    <net> (<f>) (no port)`.
 

@@ -1,0 +1,1 @@
+Error input/setup.tcl:3 (ignoring), wrong # args: should be "ignore [class] valid_cellname"
