@@ -12,6 +12,7 @@ release notices.
 
 ### Fixed
 
+- **An sg13g2 or gf180mcu deck gets the model library of the devices it uses.** A testbench with, for example, an IHP `rppd` resistor now loads `cornerRES.lib` at the corner's word next to the MOSFET library; before, only the always-used MOSFET library was written and the run failed on the unknown subcircuit. A library is added when a device card of the deck names a subcircuit or model its section defines.
 - **`sim engine` lists the OSDI modules the engine was built with.** Its `osdi` value was a fixed `psp103_nqs,r3_cmc,mosvar` whatever the build held; it is now the sorted list of the modules compiled in (the six sg13g2 modules in an IHP-enabled build, empty without them).
 
 ## Unreleased (M9 round 13 (SIM), 2026-12-25)
