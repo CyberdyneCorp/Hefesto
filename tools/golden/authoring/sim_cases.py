@@ -647,6 +647,18 @@ INV_BINDS = "in=in out=out GND=GND VDD=vdd"
 BUF_BINDS = "A=in Y=out GND=GND VDD=vdd"
 
 
+# M9 R14: the Hefesto side of a layout DUT case reads the min tech and the cell from input/ as Magic's dut.tcl
+# does, and hv_dut writes the DUT text of a deck Hefesto composed: the lines between its title and the DUT
+# instance `Xdut`, which are the layout netlister's text (simulation-netlist-preparation "Layout DUT netlist
+# generation"), compared byte for byte with Magic's ext2spice output under the forced settings.
+LAYOUT_SETUP = "addpath input\ntech load input/restest -noprompt\ndrc off\nload {cell}"
+HV_DUT = """proc hv_dut {deck file} {
+  set f [open $deck]; set lines [split [read $f] \\n]; close $f
+  set end [lsearch -glob $lines {Xdut *}]
+  set out [open $file w]; puts -nonewline $out [join [lrange $lines 1 [expr {$end - 1}]] \\n]\\n; close $out
+}"""
+
+
 def layout_tb(name: str, inc: str, analysis: str = ".tran 10p 10n", sources: str = "") -> str:
     src = sources or "Vdd vdd 0 3.3\nVin in 0 pulse(0 3.3 1n 100p 100p 4n 8n)"
     # Magic writes the global labels GND! and VDD! as '.global VDD GND'; ngspice reads node gnd as ground (0), so
@@ -680,12 +692,14 @@ def net_layout_cases() -> list[Case]:
                     "Min-tech inverter inv (technology restest of the NL-RES cases); an edit after extraction; sim run "
                     "with source layout inv: re-extraction, then the DUT text against Magic's ext2spice with the "
                     "forced settings (mode c).", "inv", [("c", "inv-before.spice"), ("c", "inv.spice")],
-                    ["sim testbench new net01", "load inv", "extract all", "box 0 30 4 34", "paint metal1",
-                     "sim dut layout inv -parasitics c", "sim bind in in", "sim bind out out", "sim bind GND! 0",
-                     "sim bind VDD! vdd", "sim source Vdd vdd 0 dc 3.3 -supply",
+                    [*LAYOUT_SETUP.format(cell="inv").splitlines(), "sim testbench new net01", *HV_DUT.splitlines(),
+                     "sim dut layout inv -parasitics c", "sim deck write out/deck-before.spice",
+                     "hv_dut out/deck-before.spice out/inv-before.spice", "extract all", "box 0 30 4 34",
+                     "paint metal1", "sim bind in in", "sim bind out out", "sim bind GND GND",
+                     "sim bind VDD vdd", "sim source Vdd vdd 0 dc 3.3 -supply",
                      "sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n", "sim analysis add tran 10p 10n",
-                     "sim deck write out/deck.spice", "set job [lindex [sim run -wait] 0]",
-                     "sim export $job out/tran.raw -format raw"],
+                     "sim deck write out/deck.spice", "hv_dut out/deck.spice out/inv.spice",
+                     "set job [lindex [sim run -wait] 0]", "sim export $job out/tran.raw -format raw"],
                     edit=["box 0 30 4 34", "paint metal1"])
     c.run.append("dutinc out/inv.spice out/inv.inc")
     tb_case(c, Deck("tb", layout_tb("tb", "inv.inc"), ["tran1"], raw="tran.raw",
@@ -696,8 +710,10 @@ def net_layout_cases() -> list[Case]:
                     "The same cell in parasitic modes none, c and rc (extresist): the three DUT texts against Magic; "
                     "rc has overlay resistor lines (R0 a.t0 a.n0 2.0005 style).", "inv",
                     [("none", "inv-none.spice"), ("c", "inv-c.spice"), ("rc", "inv-rc.spice")],
-                    [line for m in ("none", "c", "rc") for line in
-                     (f"sim dut layout inv -parasitics {m}", f"sim deck write out/deck-{m}.spice")])
+                    [*LAYOUT_SETUP.format(cell="inv").splitlines(), "sim testbench new net02", *HV_DUT.splitlines(),
+                     *[line for m in ("none", "c", "rc") for line in
+                       (f"sim dut layout inv -parasitics {m}", f"sim deck write out/deck-{m}.spice",
+                        f"hv_dut out/deck-{m}.spice out/inv-{m}.spice")]])
     out.append(c)
     c = layout_case("SIM-NET-03", NET, ["Net name map"],
                     "Cell buf: two instances of inv (inv_0, inv_1), save mode all: the net-name map; the vector "
@@ -1257,9 +1273,22 @@ DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "SIM-RES-11": (("R11-SIM-7", "R13-SIM-4"), ("trunc.raw", "values.csv", "messages.txt", "exit.csv")),
     "SIM-RUN-03": (("R11-SIM-7",), ("exit.csv",)),
 }
-for _id in ("SIM-NET-01", "SIM-NET-02", "SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
+for _id in ("SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
             "SIM-UI-05", "SIM-UI-06"):
     LEFT[_id] = ([], LAYOUT_LEFT)  # every output (outputs filled from the case)
+# M9 R14: SIM-NET-02's three DUT texts replay (hv_dut); magic.txt is Magic's session (row R14-SIM-4).
+MAGIC_SESSION = ("magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and "
+                 "the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its "
+                 "DUT text is compared directly: row R14-SIM-4")
+LEFT["SIM-NET-02"] = (["magic.txt"], MAGIC_SESSION)
+DECIDED["SIM-NET-02"] = (("R14-SIM-4",), ("magic.txt",))
+# SIM-NET-01's DUT texts before and after the edit replay too; its testbench run stays deferred.
+LAYOUT_RUN = ("tran.raw, values.csv and exit.csv come from a reference testbench deck that is not Hefesto's "
+              "composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, "
+              "which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's "
+              "composed deck and re-captured (tasks 13.4, 14.2)")
+LEFT["SIM-NET-01"] = (["magic.txt", "tran.raw", "values.csv", "exit.csv"], MAGIC_SESSION + "; " + LAYOUT_RUN)
+DECIDED["SIM-NET-01"] = (("R14-SIM-4",), ("magic.txt",))
 
 
 PDK_NAMES = {"sky130": "sky130A", "gf180": "gf180mcuD", "ihp": "sg13g2"}
