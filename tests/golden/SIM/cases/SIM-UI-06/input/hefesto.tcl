@@ -67,15 +67,18 @@ sim testbench new ui06
 sim dut layout inv -parasitics rc
 sim deck write out/dut-inv-rc.spice
 hv_dut out/dut-inv-rc.spice out/inv-rc.spice
+sim save all+currents
 sim bind in in
 sim bind out out
-sim bind GND! 0
-sim bind VDD! vdd
+sim bind GND GND
+sim bind VDD vdd
 sim source Vdd vdd 0 dc 3.3 -supply
 sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 10n
-set j [lindex [sim run -wait] 0]
-sim cursor a 7.5n
+set j [hv_run rc]
+catch {sim cursor a 7.5n}
 sim export $j out/rc.raw -format raw
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
+hv_put v_out_7p5n [hv_at $j v(out) 750]
 hv_close

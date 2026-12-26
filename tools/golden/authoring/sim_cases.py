@@ -108,6 +108,7 @@ class Deck:
     control: list[str] = field(default_factory=list)  # replaces "run" (commands before the writes)
     ascii: bool = False
     extra: list[str] = field(default_factory=list)    # control lines after the writes and echoes
+    title: str = ""                                   # M9 R15: the composed deck's title (default deck_title)
 
 
 @dataclass
@@ -161,6 +162,8 @@ def deck_corner(deck: Deck) -> str:
 
 def deck_title(case_id: str, deck: Deck) -> str:
     """The title line of both decks: the raw files' ``Title:`` is the deck's title (R11-SIM-1)."""
+    if deck.title:
+        return deck.title
     return f"* {case_id} reference deck {deck.name}: input/{deck.name}.cir plus its control block"
 
 
@@ -236,6 +239,11 @@ xdut() {
 }
 # tb <template> <xdut card> <deck>: the reference testbench with its Xdut card
 tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
+# tbdut <template> <dut text> <deck>: the deck Hefesto composes (M9 R15) with Magic's DUT text in place of @DUT@
+tbdut() {
+  awk -v f="$2" '$0 == "@DUT@" { while ((getline l < f) > 0) print l; next } { print }' \\
+    "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"
+}
 """
 
 OSDI_HELPER = """# The IHP OSDI modules, compiled from the ihp-ngspice set's Verilog-A sources (Q-SIM-23 (a)).
@@ -672,6 +680,34 @@ def tb_case(case: Case, template: Deck, inc: str, cell: str, binds: str, deck: s
     case.run += [f"tb {template.name} \"$(xdut out/{inc} {cell} {binds})\" {deck}", ng(deck, deck)]
 
 
+# M9 R15: the testbench run of a layout DUT case. The reference deck is the deck Hefesto composes (simulation-netlist-
+# preparation "Testbench composition": its title, options, DUT text, Xdut card, stimuli, the min tech's models as
+# extra lines, saves and analysis, as `sim deck write` gives them) with Magic's DUT text in place of @DUT@ (run.sh
+# tbdut), plus the control block; the Hefesto side composes the same deck with the `sim` lines of hv_testbench.
+MODEL_EXTRAS = [f"sim extra add {{{line}}}" for line in MIN_MODELS.split("\n")]
+INV_HV_BINDS = ["sim bind in in", "sim bind out out", "sim bind GND GND", "sim bind VDD vdd"]
+BUF_HV_BINDS = ["sim bind A in", "sim bind Y out", "sim bind GND GND", "sim bind VDD vdd"]
+TRAN_SOURCES = ["Vdd vdd 0 3.3", "Vin in 0 PULSE(0 3.3 1e-09 1e-10 1e-10 4e-09 8e-09)"]
+TRAN_HV_SOURCES = ["sim source Vdd vdd 0 dc 3.3 -supply", "sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n"]
+SAVE_CARDS = {"default": ([], []), "all": ([], [".save all"]), "all+currents": ([".option savecurrents"], [".save all"]),
+              "{v(out) v(in)}": ([], [".save v(out) v(in)"])}
+
+
+def composed_deck(name: str, tb: str, xdut: str, sources: list[str], analysis: str, save: str = "default",
+                  **deck) -> Deck:
+    """The reference template of the deck Hefesto composes for testbench ``tb`` (no PDK, so no corner, .temp,
+    .param or model lines): @DUT@ stands for the DUT text."""
+    options, saves = SAVE_CARDS[save]
+    body = "\n".join([*options, "@DUT@", xdut, *sources, MIN_MODELS, *saves, analysis])
+    return Deck(name, body, title=f"* hefesto testbench {tb} corner ", **deck)
+
+
+def tb_composed(case: Case, template: Deck, dut: str, label: str) -> None:
+    """Adds the reference run ``label`` of ``template`` with Magic's DUT text out/<dut>."""
+    case.decks.append(template)
+    case.run += [f"tbdut {template.name} out/{dut} {label}", ng(label, label)]
+
+
 def layout_case(case_id: str, capability: str, requirements: list[str], description: str, cell: str,
                 steps: list[tuple[str, str]], hefesto: list[str], edit: list[str] = (),
                 files: dict | None = None) -> Case:
@@ -695,15 +731,14 @@ def net_layout_cases() -> list[Case]:
                     [*LAYOUT_SETUP.format(cell="inv").splitlines(), "sim testbench new net01", *HV_DUT.splitlines(),
                      "sim dut layout inv -parasitics c", "sim deck write out/deck-before.spice",
                      "hv_dut out/deck-before.spice out/inv-before.spice", "extract all", "box 0 30 4 34",
-                     "paint metal1", "sim bind in in", "sim bind out out", "sim bind GND GND",
-                     "sim bind VDD vdd", "sim source Vdd vdd 0 dc 3.3 -supply",
-                     "sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n", "sim analysis add tran 10p 10n",
+                     "paint metal1", *INV_HV_BINDS, *TRAN_HV_SOURCES, *MODEL_EXTRAS, "sim analysis add tran 10p 10n",
                      "sim deck write out/deck.spice", "hv_dut out/deck.spice out/inv.spice",
-                     "set job [lindex [sim run -wait] 0]", "sim export $job out/tran.raw -format raw"],
+                     "set job [hv_run tran]", "sim export $job out/tran.raw -format raw",
+                     "hv_put v_out_end [hv_last $job v(out)]"],
                     edit=["box 0 30 4 34", "paint metal1"])
-    c.run.append("dutinc out/inv.spice out/inv.inc")
-    tb_case(c, Deck("tb", layout_tb("tb", "inv.inc"), ["tran1"], raw="tran.raw",
-                    echoes=[("v_out_end", f"v(out)[{END}]")]), "inv.inc", "inv", INV_BINDS, "tran")
+    tb_composed(c, composed_deck("tb", "net01", "Xdut in out GND vdd inv", TRAN_SOURCES, ".tran 1e-11 1e-08",
+                                 plots=["tran1"], raw="tran.raw", echoes=[("v_out_end", f"v(out)[{END}]")]),
+                "inv.spice", "tran")
     c.outputs += [raw_out("tran.raw"), VALUES, EXITS]
     out.append(c)
     c = layout_case("SIM-NET-02", NET, ["Parasitic modes"],
@@ -719,15 +754,13 @@ def net_layout_cases() -> list[Case]:
                     "Cell buf: two instances of inv (inv_0, inv_1), save mode all: the net-name map; the vector "
                     "list from reference ngspice (display), sorted (Q-SIM-6, task 3.8).", "buf",
                     [("c", "buf.spice")],
-                    ["sim testbench new net03", "sim dut layout buf", "sim save all", "sim bind A in", "sim bind Y out",
-                     "sim bind GND! 0", "sim bind VDD! vdd", "sim source Vdd vdd 0 dc 3.3 -supply",
-                     "sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n", "sim analysis add tran 10p 10n",
-                     "set job [lindex [sim run -wait] 0]",
+                    ["sim testbench new net03", "sim dut layout buf", "sim save all", *BUF_HV_BINDS, *TRAN_HV_SOURCES,
+                     *MODEL_EXTRAS, "sim analysis add tran 10p 10n", "set job [hv_run tran]",
+                     "sim export $job out/tran.raw -format raw",
                      "set f [open out/vectors.txt w]; puts $f [join [lsort [sim vectors $job tran1]] \\n]; close $f"],
                     files={"buf.mag": buf_mag()})
-    c.run.append("dutinc out/buf.spice out/buf.inc")
-    tb_case(c, Deck("tb", layout_tb("tb", "buf.inc").replace("@XDUT@", ".save all\n@XDUT@"), ["tran1"],
-                    raw="tran.raw", control=["run", "display"]), "buf.inc", "buf", BUF_BINDS, "tran")
+    tb_composed(c, composed_deck("tb", "net03", "Xdut in out GND vdd buf", TRAN_SOURCES, ".tran 1e-11 1e-08", "all",
+                                 plots=["tran1"], raw="tran.raw", control=["run", "display"]), "buf.spice", "tran")
     c.run.append("sed -n 's/^  *\\([^ ][^:]*[^ ]\\) *: .*/\\1/p' runs/tran.log | sort > out/vectors.txt")
     c.outputs += [raw_out("tran.raw"), text_out("vectors.txt"), EXITS]
     out.append(c)
@@ -736,20 +769,30 @@ def net_layout_cases() -> list[Case]:
                     "DUT with labels A and a on different nets (Q-SIM-6): Magic's DUT text; the renamed deck lines, the "
                     "warning text and the map entries are Hefesto's; reference ngspice merges the two names.",
                     "inv", [("c", "inv.spice")],
-                    ["sim testbench new net04", "sim dut layout inv", "sim deck write out/deck.spice"],
+                    [*LAYOUT_SETUP.format(cell="inv").splitlines(), "sim testbench new net04", *HV_DUT.splitlines(),
+                     "sim dut layout inv", "sim bind A in", "sim bind a out", "sim bind GND GND", "sim bind VDD vdd",
+                     *TRAN_HV_SOURCES, *MODEL_EXTRAS, "sim analysis add op", "sim deck write out/deck.spice",
+                     "hv_dut out/deck.spice out/inv.spice", "set j [hv_run op]",
+                     "catch {sim export $j out/op.raw -format raw}"],
                     files={"inv.mag": inv_mag(labels)})
     c.run.append("dutinc out/inv.spice out/inv.inc")
     tb_case(c, Deck("tb", layout_tb("tb", "inv.inc", ".op"), ["op1"], raw="op.raw"), "inv.inc", "inv",
             "A=in a=out GND=GND VDD=vdd", "op")
     c.outputs += [raw_out("op.raw"), MESSAGES, EXITS]
     out.append(c)
+    # M9 R15: `sim run` has no -regenerate option (simulation-command "Subcommand table"; the re-run of a stored job
+    # with "regenerate" is flagged for the spec team, tasks.md 13.4), so the Hefesto side runs the testbench before
+    # and after the edit and writes the DUT text of the deck each run sends (hv_dut), as SIM-NET-01 does.
     c = layout_case("SIM-NET-12", NET, ["Deck delivery"],
                     "A job re-run after a layout change, with and without regenerate: the DUT text before and after "
                     "the edit (the deck hash of each re-run is Hefesto's).", "inv",
                     [("c", "inv-before.spice"), ("c", "inv-after.spice")],
-                    ["sim testbench new net12", "sim dut layout inv", "sim analysis add op",
-                     "set a [lindex [sim run -wait] 0]", "box 0 30 4 34", "paint metal1",
-                     "set b [lindex [sim run -wait] 0]", "set c [lindex [sim run -regenerate -wait] 0]"],
+                    [*LAYOUT_SETUP.format(cell="inv").splitlines(), "sim testbench new net12", *HV_DUT.splitlines(),
+                     "sim dut layout inv -parasitics c", "sim analysis add op",
+                     "sim deck write out/deck-before.spice", "hv_dut out/deck-before.spice out/inv-before.spice",
+                     "set a [hv_run before]", "extract all", "box 0 30 4 34", "paint metal1",
+                     "sim deck write out/deck-after.spice", "hv_dut out/deck-after.spice out/inv-after.spice",
+                     "set b [hv_run after]"],
                     edit=["box 0 30 4 34", "paint metal1"])
     out.append(c)
     return out
@@ -935,23 +978,23 @@ def res_cases() -> list[Case]:
     return out
 
 
+RES06_MODES = {"default": "default", "all": "all", "currents": "all+currents", "list": "{v(out) v(in)}"}
+
+
 def res06() -> Case:
-    modes = {"default": "", "all": ".save all", "currents": ".options savecurrents\n.save all",
-             "list": ".save v(out) v(in)"}
+    lines = []
+    for label, mode in RES06_MODES.items():
+        lines += [f"sim testbench new res06_{label}", "sim dut layout buf", f"sim save {mode}", *BUF_HV_BINDS,
+                  *TRAN_HV_SOURCES, *MODEL_EXTRAS, "sim analysis add tran 10p 5n", f"set j [hv_run {label}]",
+                  f"sim export $j out/{label}.raw -format raw"]
     c = layout_case("SIM-RES-06", RES, ["Saved vectors and memory budget"],
                     "Save modes default, all, all+currents and a list on cell buf: the vector lists (raw headers).",
-                    "buf", [("c", "buf.spice")],
-                    [line for m in ("default", "all", "all+currents", "{v(out) v(in)}") for line in
-                     ("sim testbench new res06", "sim dut layout buf", f"sim save {m}", "sim analysis add tran 10p 5n",
-                      "set j [lindex [sim run -wait] 0]",
-                      f"sim export $j out/{m.strip('{}').split()[0].replace('+', '_').replace('(', '').replace(')', '')}"
-                      ".raw -format raw")],
-                    files={"buf.mag": buf_mag()})
-    c.run.append("dutinc out/buf.spice out/buf.inc")
-    for mode, save in modes.items():
-        tb_case(c, Deck(f"tb_{mode}", layout_tb("tb", "buf.inc", ".tran 10p 5n").replace("@XDUT@", f"{save}\n@XDUT@"),
-                        ["tran1"], raw=f"{mode}.raw"), "buf.inc", "buf", BUF_BINDS, mode)
-    c.outputs += [*(raw_out(f"{m}.raw") for m in modes), EXITS]
+                    "buf", [("c", "buf.spice")], lines, files={"buf.mag": buf_mag()})
+    for label, mode in RES06_MODES.items():
+        tb_composed(c, composed_deck(f"tb_{label}", f"res06_{label}", "Xdut in out GND vdd buf", TRAN_SOURCES,
+                                     ".tran 1e-11 5e-09", mode, plots=["tran1"], raw=f"{label}.raw"),
+                    "buf.spice", label)
+    c.outputs += [*(raw_out(f"{m}.raw") for m in RES06_MODES), EXITS]
     return c
 
 
@@ -1087,20 +1130,34 @@ def ui_cases() -> list[Case]:
     return out
 
 
-def ui_layout_cases() -> list[Case]:
-    out = []
+# hv_names <label> <raw file>: the variable names of the file's first plot, as run.sh's awk prints them (names.txt)
+HV_NAMES = """proc hv_names {label file} {
+  set f [open $file rb]; set on 0
+  while {[gets $f line] >= 0} {
+    if {[string match Binary:* $line]} { break }
+    if {$on} { lappend ::hv_names "$label: [lindex $line 1]" }
+    if {[string match Variables:* $line]} { set on 1 }
+  }
+  close $f
+}"""
+UI04_MODES = {"all": "all", "default": "default", "currents": "all+currents"}
+
+
+def ui04() -> Case:
+    lines = [*HV_NAMES.splitlines(), "set ::hv_names {}"]
+    for label, mode in UI04_MODES.items():
+        lines += [f"sim testbench new ui04_{label}", "sim dut layout buf", f"sim save {mode}", *BUF_HV_BINDS,
+                  *TRAN_HV_SOURCES, *MODEL_EXTRAS, "sim analysis add tran 10p 5n", f"set j [hv_run {label}]",
+                  "catch {sim probe inv_0/mid} r; puts $r", f"catch {{sim export $j out/{label}.raw -format raw}}"]
     c = layout_case("SIM-UI-04", UI, ["Probing a layout net", "Probing device currents"],
                     "Probe inv_0/mid in buf with save modes all and default; a device current with all+currents "
                     "(min-tech primitive; the sky130A wrapped device in tb-sky130): the vector names (Q-SIM-6, task "
-                    "3.8) from the reference raw headers.", "buf", [("c", "buf.spice")],
-                    [line for m in ("all", "default", "all+currents") for line in
-                     ("sim testbench new ui04", "sim dut layout buf", f"sim save {m}", "sim analysis add tran 10p 5n",
-                      "set j [lindex [sim run -wait] 0]", "catch {sim probe inv_0/mid} r; puts $r")],
+                    "3.8) from the reference raw headers.", "buf", [("c", "buf.spice")], lines,
                     files={"buf.mag": buf_mag()})
-    c.run.append("dutinc out/buf.spice out/buf.inc")
-    for mode, save in (("all", ".save all"), ("default", ""), ("currents", ".options savecurrents\n.save all")):
-        tb_case(c, Deck(f"tb_{mode}", layout_tb("tb", "buf.inc", ".tran 10p 5n").replace("@XDUT@", f"{save}\n@XDUT@"),
-                        ["tran1"], raw=f"{mode}.raw"), "buf.inc", "buf", BUF_BINDS, mode)
+    for label, mode in UI04_MODES.items():
+        tb_composed(c, composed_deck(f"tb_{label}", f"ui04_{label}", "Xdut in out GND vdd buf", TRAN_SOURCES,
+                                     ".tran 1e-11 5e-09", mode, plots=["tran1"], raw=f"{label}.raw"),
+                    "buf.spice", label)
     sky = Deck("sky130", sky130_inverter().replace(".tran 10p 20n", ".options savecurrents\n.save all\n.tran 10p 5n"),
                ["tran1"], raw="sky130.raw")
     c.decks.append(sky)
@@ -1108,32 +1165,39 @@ def ui_layout_cases() -> list[Case]:
     c.run.append(ng("sky130", "sky130", "sky130"))
     c.run.append("for f in all default currents sky130; do awk -v m=$f '/^Binary:/ {exit} f {print m \": \" $2} "
                  "/^Variables:/ {f = 1}' out/$f.raw; done > out/names.txt")
+    c.hefesto += [*compared_runs(c)[1:],
+                  *(f"catch {{hv_names {m} out/{m}.raw}}" for m in (*UI04_MODES, "sky130")),
+                  "set f [open out/names.txt w]; foreach n $::hv_names { puts $f $n }; close $f"]
     c.outputs += [text_out("names.txt"), EXITS]
-    out.append(c)
+    return c
+
+
+def ui_layout_cases() -> list[Case]:
+    out = [ui04()]
     c = layout_case("SIM-UI-05", UI, ["Operating-point annotation"],
                     "Op annotation of the inverter DUT (input low): the label texts are Hefesto's view-only records and "
                     "the saved .mag holds none; the reference gives the op node voltages.", "inv", [("c", "inv.spice")],
-                    ["sim testbench new ui05", "sim dut layout inv", "sim bind in in", "sim bind out out",
-                     "sim bind GND! 0", "sim bind VDD! vdd", "sim source Vdd vdd 0 dc 3.3 -supply",
-                     "sim source Vin in 0 dc 0", "sim analysis add op", "set j [lindex [sim run -wait] 0]",
-                     "sim annotate on $j", "save inv", "sim annotate off"])
-    c.run.append("dutinc out/inv.spice out/inv.inc")
-    tb_case(c, Deck("tb", layout_tb("tb", "inv.inc", ".op", "Vdd vdd 0 3.3\nVin in 0 dc 0"), ["op1"], raw="op.raw",
-                    echoes=[("v_out", "v(out)"), ("v_in", "v(in)")]), "inv.inc", "inv", INV_BINDS, "op")
+                    ["sim testbench new ui05", "sim dut layout inv", *INV_HV_BINDS,
+                     "sim source Vdd vdd 0 dc 3.3 -supply", "sim source Vin in 0 dc 0", *MODEL_EXTRAS,
+                     "sim analysis add op", "set j [hv_run op]", "sim export $j out/op.raw -format raw",
+                     "hv_put v_out [hv_last $j v(out)]", "hv_put v_in [hv_last $j v(in)]",
+                     "catch {sim annotate on $j}", "save inv", "catch {sim annotate off}"])
+    tb_composed(c, composed_deck("tb", "ui05", "Xdut in out GND vdd inv", ["Vdd vdd 0 3.3", "Vin in 0 0"], ".op",
+                                 plots=["op1"], raw="op.raw", echoes=[("v_out", "v(out)"), ("v_in", "v(in)")]),
+                "inv.spice", "op")
     c.outputs += [raw_out("op.raw"), VALUES, EXITS]
     out.append(c)
     c = layout_case("SIM-UI-06", UI, ["Data feed to 3D overlays"],
                     "Mode rc on the inverter's 400x2 metal1 wire (restest: metal1 height 1.0, thickness 0.5): the "
                     "overlay dataset at 7.5 ns (I, Jw, J, interpolated V) is Hefesto's; the reference gives the node "
                     "voltages and resistor currents of the extresist network.", "inv", [("rc", "inv-rc.spice")],
-                    ["sim testbench new ui06", "sim dut layout inv -parasitics rc", "sim bind in in", "sim bind out out",
-                     "sim bind GND! 0", "sim bind VDD! vdd", "sim source Vdd vdd 0 dc 3.3 -supply",
-                     "sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n", "sim analysis add tran 10p 10n",
-                     "set j [lindex [sim run -wait] 0]", "sim cursor a 7.5n", "sim export $j out/rc.raw -format raw"])
-    c.run.append("dutinc out/inv-rc.spice out/inv.inc")
-    tb_case(c, Deck("tb", layout_tb("tb", "inv.inc").replace("@XDUT@", ".options savecurrents\n.save all\n@XDUT@"),
-                    ["tran1"], raw="rc.raw", control=["run", "linearize"],
-                    echoes=[("v_out_7p5n", "v(out)[750]")]), "inv.inc", "inv", INV_BINDS, "rc")
+                    ["sim testbench new ui06", "sim dut layout inv -parasitics rc", "sim save all+currents",
+                     *INV_HV_BINDS, *TRAN_HV_SOURCES, *MODEL_EXTRAS, "sim analysis add tran 10p 10n",
+                     "set j [hv_run rc]", "catch {sim cursor a 7.5n}", "sim export $j out/rc.raw -format raw",
+                     "hv_put v_out_7p5n [hv_at $j v(out) 750]"])
+    tb_composed(c, composed_deck("tb", "ui06", "Xdut in out GND vdd inv", TRAN_SOURCES, ".tran 1e-11 1e-08",
+                                 "all+currents", plots=["tran1"], raw="rc.raw", control=["run", "linearize"],
+                                 echoes=[("v_out_7p5n", "v(out)[750]")]), "inv-rc.spice", "rc")
     c.outputs += [raw_out("rc.raw"), VALUES, EXITS]
     out.append(c)
     return out
@@ -1269,19 +1333,26 @@ DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "SIM-RES-11": (("R11-SIM-7", "R13-SIM-4"), ("trunc.raw", "values.csv", "messages.txt", "exit.csv")),
     "SIM-RUN-03": (("R11-SIM-7",), ("exit.csv",)),
 }
-for _id in ("SIM-NET-04", "SIM-NET-12"):
-    LEFT[_id] = ([], LAYOUT_LEFT)  # every output (outputs filled from the case)
+# M9 R15 (row R15-SIM-3): SIM-NET-04's DUT text and op run differ by design: Hefesto renames `a` to `a__c1`
+# ("Case-collision handling", Q-SIM-6) where Magic's text keeps both names and the reference ngspice merges them.
+COLLISION = ("Hefesto renames the case collision (`a` becomes `a__c1`, its cards written on one line: "
+             "simulation-netlist-preparation \"Case-collision handling\", Q-SIM-6) where Magic's ext2spice keeps `A` "
+             "and `a` and the reference ngspice merges them into one node, so the DUT text and the op run's vectors "
+             "differ by design: row R15-SIM-3")
 # M9 R14: SIM-NET-02's three DUT texts replay (hv_dut); magic.txt is Magic's session (row R14-SIM-4).
 MAGIC_SESSION = ("magic.txt is the reference's Magic session that wrote the DUT texts (its console, the files it wrote and "
                  "the node lines of its .ext files); Hefesto's layout DUT is extracted in memory by `sim`, and its "
                  "DUT text is compared directly: row R14-SIM-4")
 LEFT["SIM-NET-02"] = (["magic.txt"], MAGIC_SESSION)
 DECIDED["SIM-NET-02"] = (("R14-SIM-4",), ("magic.txt",))
+# M9 R15 (row R15-SIM-1): SIM-NET-12's DUT texts before and after the edit replay as SIM-NET-01's do.
+LEFT["SIM-NET-12"] = (["magic.txt"], MAGIC_SESSION)
+DECIDED["SIM-NET-12"] = (("R14-SIM-4", "R15-SIM-1"), ("magic.txt",))
+LEFT["SIM-NET-04"] = (["inv.spice", "magic.txt", "op.raw"], COLLISION + "; " + MAGIC_SESSION)
+DECIDED["SIM-NET-04"] = (("R14-SIM-4", "R15-SIM-3"), ("inv.spice", "magic.txt", "op.raw"))
 # SIM-NET-01's DUT texts before and after the edit replay too; its testbench run stays deferred.
-LAYOUT_RUN = (" come from a reference testbench deck that is not Hefesto's "
-              "composition (its title is not `* hefesto testbench <tb> corner <c>`, and it holds the device models, "
-              "which the Hefesto testbench does not add): needs the reference deck re-authored from Hefesto's "
-              "composed deck and re-captured (tasks 13.4, 14.2)")
+LAYOUT_RUN = (": the reference testbench deck was re-authored in M9 R15 as Hefesto's composed deck (its title, the "
+              "min tech's models as extra lines) with Magic's DUT text; the re-capture is pending (tasks 13.4, 14.2)")
 # M9 R14: the cases whose DUT text replays (SIM-NET-01, DUT_TEXT): magic.txt decided, the testbench run deferred.
 for _id, _run in (("SIM-NET-01", ["tran.raw", "values.csv", "exit.csv"]),
                   ("SIM-NET-03", ["tran.raw", "vectors.txt", "exit.csv"]),

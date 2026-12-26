@@ -70,12 +70,14 @@ hv_dut out/dut-buf.spice out/buf.spice
 sim save all
 sim bind A in
 sim bind Y out
-sim bind GND! 0
-sim bind VDD! vdd
+sim bind GND GND
+sim bind VDD vdd
 sim source Vdd vdd 0 dc 3.3 -supply
 sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 10n
-set job [lindex [sim run -wait] 0]
+set job [hv_run tran]
+sim export $job out/tran.raw -format raw
 set f [open out/vectors.txt w]; puts $f [join [lsort [sim vectors $job tran1]] \n]; close $f
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
 hv_close
