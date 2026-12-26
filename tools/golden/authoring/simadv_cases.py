@@ -68,7 +68,7 @@ M14_CASES = ("SIMADV-SW-07", "SIMADV-MC-13")
 M14_LEGS = {"SIMADV-MC-04": "ipados-values.csv"}
 # Cases whose Hefesto side needs no engine (checked locally against hefesto-cli in M9 R10).
 REPLAYS = ("SIMADV-MC-01", "SIMADV-MC-09", "SIMADV-MEAS-01", "SIMADV-MEAS-02", "SIMADV-MEAS-03", "SIMADV-SW-09",
-           "SIMADV-CO-06")
+           "SIMADV-CO-06", "SIMADV-MC-11", "SIMADV-MEAS-06", "SIMADV-MEAS-07")  # M9 R14: sim stats given (R14-SIM-2)
 # Cases that need the engine (``requires_engine``: replay.py skips them without --engine) and match on the
 # engine-enabled leg (ci.yml engine-boundary-release run 47663231933, M9 R10), so they have no deferral.
 ENGINE_REPLAYS = ("SIMADV-CO-01", "SIMADV-SW-04")
@@ -648,7 +648,8 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
              "tpd against reference ngspice run with each sample's seed s_i; the iPadOS leg is design D19's.",
              outputs=[VALUES, EXITS, sc.values_out("ipados-values.csv")], pdks=["sky130"], reason=PDKSET)
     seeds = [seed_of(1, i) for i in (0, 1, 2)]  # points 1-3: sample indices 0-2 after the nominal point 0
-    ng_points(c, [mc_inv(f"p{i + 1}", str(s)) for i, s in enumerate(seeds)], "sky130")
+    # M9 R14: mode mismatch at corner tt is section tt_mm ("Monte Carlo modes"; the reference loaded mc before).
+    ng_points(c, [mc_inv(f"p{i + 1}", str(s), mode_lib="tt_mm") for i, s in enumerate(seeds)], "sky130")
     c.run.append("cp out/values.csv out/ipados-values.csv")
     c.decks.append(tb_deck(inv130("tb")))
     c.hefesto = INV_TCL + ["sim pdk sky130A", "sim corner tt", "sim mc set -mode mismatch -runs 3 -seed 1",
@@ -656,15 +657,18 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
     cases.append(c)
 
     c = Case("SIMADV-MC-05", MC, ["Monte Carlo modes"],
-             "DIFF130-style differential pair offset under modes mismatch, process and both (sky130 sections mc and "
-             "mc with MC_MM_SWITCH, Q-SIMADV-3): v(outp)-v(outn) of the first samples against reference ngspice.",
+             "DIFF130-style differential pair offset under modes mismatch, process and both (sky130 sections tt_mm, "
+             "mc, and mc with MC_MM_SWITCH, Q-SIMADV-3): v(outp)-v(outn) of the first samples against reference "
+             "ngspice.",
              outputs=[VALUES, EXITS], pdks=["sky130"], reason=PDKSET)
     pair = ("Vdd vdd 0 1.8\nVcm g 0 0.9\nIt t 0 20u\nR1 vdd outp 20k\nR2 vdd outn 20k\n"
             "X1 outp g t 0 sky130_fd_pr__nfet_01v8 w=4 l=0.5\nX2 outn g t 0 sky130_fd_pr__nfet_01v8 w=4 l=0.5\n.op")
-    for mode, lib, extra in (("mismatch", "mc", ".param mc_pr_switch=0 mc_mm_switch=1"),
-                             ("process", "mc", ".param mc_pr_switch=1 mc_mm_switch=0"),
-                             ("both", "mc", ".param mc_pr_switch=1 mc_mm_switch=1")):
-        d = Deck(mode, sc.SKY130_LIB.format(corner=lib) + "\n" + extra + "\n" + pair, [], raw="-",
+    # M9 R14: each mode as "Monte Carlo modes" composes it (mismatch at corner tt is section tt_mm, not mc with
+    # the switches swapped; both is mc with a later MC_MM_SWITCH=1).
+    for mode, lib, extra in (("mismatch", "tt_mm", ""),
+                             ("process", "mc", ""),
+                             ("both", "mc", ".param MC_MM_SWITCH=1")):
+        d = Deck(mode, sc.SKY130_LIB.format(corner=lib) + "\n" + (extra + "\n" if extra else "") + pair, [], raw="-",
                  echoes=[(f"vos_{mode}", "v(outp)-v(outn)")])
         ng_points(c, [seeded(d, S1)], "sky130")
     c.decks.append(Deck("tb", sc.SKY130_LIB.format(corner="tt") + "\n" + pair, [], raw="-"))
@@ -775,8 +779,12 @@ for m in range(100, 1001, 100):
         stopped = m
 row("stopped", 500)
 ''')
-    c.hefesto = ["# Synthetic failures need a test hook in the job manager; the unit test 'Early stop at a checkpoint'",
-                 "# checks the same numbers.", *tcl_values([])]
+    # M9 R14 (R14-SIM-2): the synthetic run through `sim stats given yield` and `sim stats given stop`.
+    c.hefesto = tcl_values(["set fails {3 40 120 200 260}",
+                            "for {set m 100} {$m <= 1000} {incr m 100} {",
+                            "  set k $m; foreach x $fails { if {$x < $m} { incr k -1 } }",
+                            "  puts $f half_$m,[dict get [sim stats given yield $k $m] half]", "}",
+                            "puts $f stopped,[dict get [sim stats given stop 1000 0.01 $fails] stopped]"])
     cases.append(c)
 
     c = Case("SIMADV-MC-12", MC, ["User statistical parameters"],
@@ -1025,7 +1033,15 @@ row("min0_scaled", 0.2 / 0.5)
     c.decks.append(Deck("tb", "V1 a 0 1.25\nR1 a 0 1k\n.op", [], raw="-"))
     c.hefesto = ["sim testbench new m5", "sim dut none input/tb.cir", "sim meas add v op op v(a)", "sim spec add v range 1.1 1.3",
                  "sim sweep add temp list 27", "set rs [sim runset run -wait]",
-                 *tcl_values(["sim stats export $rs out/points.csv", "puts $f range_result,pass"])]
+                 # M9 R14 (R14-SIM-2): the point's v against the range, the other limits on given values.
+                 *tcl_values(["sim stats export $rs out/points.csv",
+                              "set v [dict get [sim meas eval [lindex [lindex [sim runset points $rs] 0] 1]] v]",
+                              "set s [sim stats given spec $v range 1.1 1.3]",
+                              "puts $f range_result,[dict get $s result]", "puts $f range_margin,[dict get $s margin]",
+                              "puts $f \"max_result,[dict get [sim stats given spec - max 100p] result]\"",
+                              "set m [dict get [sim stats given spec 0.2 min 0] margin]",
+                              "puts $f min0_margin,[expr {$m eq {} ? {undefined} : $m}]",
+                              "puts $f min0_scaled,[dict get [sim stats given spec 0.2 min 0 -scale 0.5] margin]"])]
     cases.append(c)
 
     c = Case("SIMADV-MEAS-06", ME, ["Descriptive statistics", "Process capability", "Histograms", "Correlation"],
@@ -1049,8 +1065,14 @@ row("pearson", sum((p - ma) * (q - mb) for p, q in zip(a, b)) /
     math.sqrt(sum((p - ma) ** 2 for p in a) * sum((q - mb) ** 2 for q in b)))
 row("spearman", 1.0)
 ''')
-    c.hefesto = ["# The statistics of a value table without simulation: checked by tests/unit/sim/meas/stats_test.cpp;",
-                 "# a run set of these values needs the engine.", *tcl_values([])]
+    # M9 R14 (R14-SIM-2): the given values through `sim stats given`, no run set.
+    c.hefesto = tcl_values(["set s [sim stats given values {1 2 3 4 5} range 0 6]",
+                            "foreach k {mean std cp} { puts $f $k,[dict get $s $k] }",
+                            "puts $f cpk_max,[dict get [sim stats given values {1 2 3 4 5} max 4.5] cpk]",
+                            "set xs {}; for {set i 0} {$i < 1000} {incr i} { lappend xs [expr {0.40 + 0.22 * $i / 999.0}] }",
+                            "puts $f bins,[dict get [sim stats given values $xs] bins]",
+                            "puts $f pearson,[sim stats given corr {1 2 3 4} {2 4 5 9}]",
+                            "puts $f spearman,[sim stats given corr {1 2 3 4} {2 4 5 9} -spearman]"])
     cases.append(c)
 
     c = Case("SIMADV-MEAS-07", ME, ["Yield"],
@@ -1067,8 +1089,11 @@ row("lo", max(0.0, c - h))
 row("hi", min(1.0, c + h))
 row("yield_m0", "undefined")
 ''')
-    c.hefesto = ["# Yield of a 100-sample run set needs the engine; tests/unit/sim/meas/stats_test.cpp checks the bits.",
-                 *tcl_values([])]
+    # M9 R14 (R14-SIM-2): the given counts through `sim stats given yield`, no run set.
+    c.hefesto = tcl_values(["set y [sim stats given yield 95 100]",
+                            "puts $f yield,[dict get $y yield]", "puts $f lo,[dict get $y lo]", "puts $f hi,[dict get $y hi]",
+                            "set y0 [dict get [sim stats given yield 0 0] yield]",
+                            "puts $f yield_m0,[expr {$y0 eq {} ? {undefined} : $y0}]"])
     cases.append(c)
 
     c = Case("SIMADV-MEAS-08", ME, ["Result export", "Descriptive statistics"],

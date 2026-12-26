@@ -1,8 +1,7 @@
 * SIMADV-MC-05 reference deck mismatch: input/mismatch.cir plus its control block
 * SPDX-License-Identifier: Apache-2.0
 * Copyright 2026 The Hefesto Authors
-.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" mc
-.param mc_pr_switch=0 mc_mm_switch=1
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt_mm
 Vdd vdd 0 1.8
 Vcm g 0 0.9
 It t 0 20u
