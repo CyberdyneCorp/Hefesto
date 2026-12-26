@@ -773,7 +773,7 @@ def half(k, m):
 fails = {3, 40, 120, 200, 260}
 stopped = None
 for m in range(100, 1001, 100):
-    k = m - len([f for f in fails if f <= m])
+    k = m - len([f for f in fails if f < m])  # checkpoint m counts samples 0 .. m-1 (M9 R14: was <= m)
     row(f"half_{m}", half(k, m))
     if stopped is None and half(k, m) <= 0.01 * 2:
         stopped = m
