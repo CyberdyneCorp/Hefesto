@@ -1769,3 +1769,67 @@ Raised by the adversarial review of PR #215 and recorded with the recommended op
 - Nightly fuzz (`fuzz-nightly.yml`, scheduled on main 2026-12-18 to -22): every run was cancelled at the 150-minute job timeout. Cause (run 50953203752): the `linux-fuzz` build takes 55 to 100 minutes on a cold ccache (100 min on shard 0 that night), then 12 or 13 targets of 98 at 10 minutes each per shard do not fit. PR #204 moves to 16 shards (6 or 7 targets, 60 to 70 minutes); with a 100-minute build that can still exceed 150 minutes: this round's dispatches with at most 3 targets per shard took 117 to 128 minutes per job (builds of 85 to 100 minutes on contended runners), so 6 or 7 targets need about 160 to 170 minutes. Open item for PR #204's owner: more shards (about 24 for 98 targets) or a longer timeout, or a shared build artifact.
 - Fuzz findings of the round-11 10-minute runs (fixed this round, both magic-compat settings; no decision needed): `fuzz_tcl_sandbox` left the sandbox root as the process working directory, so libFuzzer could not write new units into the relative corpus path of `fuzz-nightly.yml` (run 51047844726, shard 5); `fuzz_def_reader` hit signed int overflows in the use-index bins (`db/use_index_bins.cpp`, the port of Magic's bpBins.c: roundUp in run 51047844726, shard 0, which crashed the index on a cell about 2e9 units wide; then bin_area in re-run 51078255392), now computed in 64 bits and held to the int range. 600 s re-runs: 51078255392 (fuzz_tcl_sandbox 600 s clean, shard 5 job; the run was cancelled after its other shards had nothing to run) and 51105227785 (fuzz_def_reader 600 s clean, 149 100 runs).
 - `sim engine` reports the built-in OSDI modules as `psp103_nqs,r3_cmc,mosvar` (a constant in `sim/cmd/job_cmds.cpp`), while the sg13g2 descriptor needs six (`psp103`, `psp103_nqs`, `r3_cmc`, `mosvar`, `cap_cmomi`, `cap_cmomf`) and the default engine build compiles none in. Open item for the simulation owners with task 20.2.
+
+## Round 13, simulation half (2026-12-25)
+
+Recorded by the simulation workstream of M9 round 13 (branch `m9-round13-sim`), which is on neither LVS team and read no netgen or xschem source; xschem behaviour below is taken from the committed SCHEM-SIM captures only. Each row is approved 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation; behaviours no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF). Rows R13-SCHEM-1 and -2 change `schematic-simulation-integration`, whose text the M8 spec team owns (docs/contributing/cleanroom.md): the spec text is left to them and flagged in `openspec/changes/m9-lvs-simulation/tasks.md` 16.2.
+
+### Rows of round 13 (simulation)
+
+#### R13-SIM-1: a deck's `.meas` statements in a run
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A), in both modes: a line starting with `Error: measure ` is not a failure line, so a run whose `.meas` statement ngspice cannot evaluate (`Error: measure  e1 failed:` for SIMADV-MEAS-04's `ERR` form) completes; the line stays in the job log and that measurement has no value. `sim run` imports the statements of the deck it prepared into the current testbench's measurements ("Import of ngspice measure statements": imported ones replaced, a user measurement of the same name wins, an unchanged list left alone, `SIM-MEAS-005` once per unmapped form), so `sim meas eval <job>` gives their values. Spec: `simulation-analyses-and-results` "Job lifecycle" (scenario "Failed measure statement"), `simulation-measurements-and-statistics` "Import of ngspice measure statements". Tests: "A failed .meas statement is logged and does not fail the job" (`job_manager_test.cpp`), "A run imports the deck's .meas statements" (`sim_command_test.cpp`). SIMADV-MEAS-04 replays.
+- Options: (A) as above; (B) keep failing the job on any `Error` line (the M9 R11 behaviour).
+- Recommendation: (A): a measurement that cannot be evaluated is not a failed analysis; ngspice's own run exits 0 with the same lines.
+
+#### R13-SIM-2: `sim export -unpadded`
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A), in both modes: `sim export ... -unpadded` writes ` unpadded` after the type on each plot's `Flags:` line, as ngspice's `write` does after `set nopadding`; the data is unchanged (every vector of a plot Hefesto writes has the scale's length). Spec: `simulation-command` "Subcommand table", `simulation-analyses-and-results` "Raw file format". Test: "sim export -unpadded and ngspice's variable names". SIM-RES-11's `acnopad.raw` replays.
+- Options: (A) a flag of `sim export`; (B) write `unpadded` always; (C) never (the round-11 deviation).
+- Recommendation: (A).
+
+#### R13-SIM-3: the variable names of exported raw files
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A), in both modes, completing R11-SIM-2: `sim export` writes the variable names as ngspice's `write` does: ASCII letters in lower case, `i(<src>)` for `<src>#branch`, and `v(<name>)` for any other voltage vector whose name does not start with `v(` (a `tf` plot's `Transfer_function` and `output_impedance_at_V(out)` become `v(transfer_function)` and `v(output_impedance_at_v(out))`). `result.raw`, `sim vectors` and CSV keep the display names. Spec: "Raw file format". Test: "sim export -unpadded and ngspice's variable names". SIM-RES-01's `tf.raw` replays.
+- Options: (A) as above; (B) keep the display names.
+- Recommendation: (A): only this makes an exported `tf` plot equal ngspice's.
+
+#### R13-SIM-4: SIM-RES-11's reference `load` run and `trunc.raw`
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): a decided deviation on SIM-RES-11's `values.csv`, `messages.txt`, `exit.csv` and `trunc.raw`. The reference's `load` run names plots across ngspice's session (`tran1`, `tran2`, `ac3`, ...) where a Hefesto import names them per job, and prints `bad rawfile` and batch-mode lines; `trunc.raw` is the first 3 000 bytes of ngspice's own `write`, whose `Command:` line Hefesto does not copy (Q-SIM-17), so the cut falls elsewhere (the Hefesto side cuts its own export and refuses it on import, SIM-RESULT-002). The multi run's batch-mode error is R11-SIM-7's. The five exported raw files replay.
+- Options: (A) decided deviation; (B) emulate ngspice's session numbering in `sim import` and copy its `Command:` line.
+- Recommendation: (A).
+
+#### R13-SIM-5: the ngspice console of the SCHEM-SIM captures
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): a decided deviation on `ngspice.txt` of SCHEM-SIM-08 and -09: it is the console of the reference's `ngspice -b` run (batch-mode lines such as `binary raw file "sim08.raw"` and `Note: Simulation executed from .control section`); Hefesto runs the deck in its embedded engine, whose console is the job's `log.txt` (the shared library's banner and notes). Their raw file, stdout, stderr and exit status replay on the engine leg.
+- Options: (A) decided deviation; (B) emulate the batch console.
+- Recommendation: (A), as R11-SIM-7.
+
+#### R13-SIM-6: every plot of a run
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A), in both modes ("Final vector retrieval" asked for every plot; the job kept the current one): the adapter records the engine's plots when the deck is loaded and sends every newer plot but `const`, oldest first, each vector naming its plot (engine ABI 4, worker protocol 3: a vec frame carries the plot name; a final send of several plots voids a streamed plot only when it is not the first one sent). The plots are named per job as a fresh ngspice session names them (`op1`, `tran1`; `noise1`, `noise2`). `sim export` without `-plot` writes every plot to a raw file and the last plot to CSV; `result.raw` and `job.json` hold every plot; measurements, probes, annotation and the viewer read the last plot. A run of one plot is unchanged, `result.raw` streamed while it runs included (Q-SIM-40). Spec: "Final vector retrieval" (scenario "Every plot of an op and tran run"), `simulation-command` "Subcommand table". Tests: `worker_host_ngspice_test.cpp` "Final vector retrieval: the real adapter sends every plot of the run", `worker_engine_test.cpp`, `job_manager_test.cpp`, `sim_command_test.cpp` "A job of two plots lists, reads and exports both", `frames_test.cpp`. SIM-RES-01 replays; SIM-RUN-03's `optran.raw` and SIM-RES-11's `multi.raw` replay.
+- Options: (A) as above; (B) keep the last plot only (the M9 R11 deviation).
+- Recommendation: (A).
+
+#### R13-SIM-7: the vectors of run-set points that their retention does not keep (R10-PERF-3)
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A), in both modes: with `keep` `none` or `measured`, a run set started with `-wait` cuts each point's vectors in memory as soon as its job ends, to its last plot's scale and the vectors the testbench's measurements read (`JobManager::retain_vectors`); a point that keeps its whole `result.raw` under `none` (index 0, a Monte Carlo nominal point) keeps them all. The stored files and measurements are unchanged; `sim vector` of such a point job reads the kept vectors only. Spec: `simulation-sweeps` "Run set storage". Tests: "runset run -keep none frees each point's unneeded vectors" (`meas_cmd_test.cpp`), "retain_vectors keeps only what a finished job's caller still needs" (`job_manager_test.cpp`). No sim-bench workload, threshold or baseline changed.
+- Options: (A) as above; (B) free the vectors only after the run set is stored; (C) keep them (the M9 R10 behaviour: about 83 MB per point of the 1 000-element ladder).
+- Recommendation: (A): only (A) bounds the memory of a long run set by its measured vectors.
+
+#### R13-SCHEM-1: the raw file of `xschem simulate`, xschem-compat ON
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: behaviour no row covers copies the reference with the compat mode ON, the intended behaviour with it OFF). Spec text: left to the M8 spec team (flagged in task 16.2).
+- Resolution: (A): with `xschem-compat` ON, `xschem simulate` also writes the job's stored result where xschem's simulator leaves its raw file, `<netlist folder>/<schematic name>.raw`, before its callback, so the callback's `xschem raw_read <that file>` loads it (SCHEM-SIM-09). OFF writes nothing there (the job's result stays in `sim/<job>/result.raw`, which OFF loads before the callback). Test: "xschem simulate leaves the raw file in the netlist folder with xschem-compat ON" (`tests/unit/schem/sim/simulate_test.cpp`, both modes).
+- Options: (A) as above; (B) nothing written outside the job folder in both modes.
+- Recommendation: (A).
+
+#### R13-SCHEM-2: xschem's exit-time `free_rawfile` line, xschem-compat ON
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: behaviour no row covers copies the reference with the compat mode ON). Spec text: left to the M8 spec team (flagged in task 16.2).
+- Resolution: (A): when a headless `hefesto-cli` session ends with `xschem` results loaded, the results are unloaded, which with `xschem-compat` ON prints xschem's `free_rawfile(): clearing data` on stderr as xschem does at exit (SCHEM-SIM-09; SCHEM-SIM-01's stderr shows it too). OFF prints nothing. Test: "The session's end unloads the xschem results" (`simulate_test.cpp`, both modes).
+- Options: (A) as above; (B) print nothing at exit.
+- Recommendation: (A).
+
+### Amendments of earlier rows (round 13)
+- R11-SIM-7 also covers SIM-RUN-03's `exit.csv` and SIM-RES-11's multi run (`messages.txt`, `exit.csv`): after a `.control` section's `op` and `tran`, the reference's `ngspice -b` prints `Error: no data saved for Transient analysis; analysis not run` and exits 1 although it writes the transient plot; the embedded library runs the same section (checked with hefesto-cli on this branch) and prints no such line. Their raw files replay.
+- R7-GOLDEN-3 covers `xschem raw list` with `xschem-compat` ON: one name per line as SCHEM-SIM-01 and -08 capture it (M9 R13 implementation; the test "xschem raw formats with xschem-compat ON" asserts it).

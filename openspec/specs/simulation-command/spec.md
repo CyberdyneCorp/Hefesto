@@ -61,7 +61,7 @@ The `sim` options SHALL be:
 | `measure` | `measure <job> <plot> <kind> <vector> <args…>` | Return one number. |
 | `meas` / `spec` / `stats` | see capability `simulation-measurements-and-statistics`, Requirement "Measurement and statistics command options" | Named measurements, specifications, statistics over run sets. |
 | `opt` | see capability `simulation-optimization-hooks`, Requirement "Optimisation command options" | Optimisation sessions for the AI agent. |
-| `export` | `export <job> <file> [-format raw\|rawascii\|csv] [-plot <p>] [-mode reim\|dbphase] [<vector…>]` | Write a file. |
+| `export` | `export <job> <file> [-format raw\|rawascii\|csv] [-plot <p>] [-mode reim\|dbphase] [-unpadded] [<vector…>]` | Write a file. Without `-plot`, a raw file holds every plot of the job and a CSV file its last plot; `-unpadded` marks a raw file `unpadded` (M9 R13, rows R13-SIM-2 and R13-SIM-6). |
 | `import` | `import <file> [-cell <cell>]` | Import a raw file. Return the new job id. |
 | `probe` | `probe [<net>\|-selection\|-device]` | Add traces. Return the vector names. |
 | `view` | `view panel add\|remove <k>` \| `view trace add\|remove <job> <plot> <vector> [-panel <k>] [-mode <m>]` \| `view axis x\|y lin\|log` \| `view fit` | Viewer state. |

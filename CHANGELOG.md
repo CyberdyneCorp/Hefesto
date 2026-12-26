@@ -4,6 +4,26 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 13 (SIM), 2026-12-25)
+
+### Added
+
+- **`sim export -unpadded`** writes the `unpadded` flag on a raw file's `Flags:` line, as ngspice's `write` does after `set nopadding`.
+
+### Changed
+
+- **A job keeps every plot of its run.** A deck that runs `op` and then `tran` (or a `.noise` analysis, which makes two plots) now keeps both plots: `sim plots` lists them (`op1 tran1`, named per job as a fresh ngspice names them), `result.raw` and `job.json` hold them all, and `sim export` without `-plot` writes every plot to a raw file and the last plot to a CSV file. Before, a job kept only its last plot.
+- **`sim run` imports the deck's `.meas` statements** as the testbench's measurements, so `sim meas eval <job>` returns their values; a form Hefesto does not compute is reported once (`SIM-MEAS-005`).
+- **Exported raw files use ngspice's variable names** (lower case; a `tf` plot's vectors as `v(...)`), so an exported `tf` plot equals ngspice's.
+- **`xschem simulate` with `xschem-compat` ON** also leaves the run's raw file in the netlist folder as `<schematic>.raw`, where an xschem callback reads it, and `xschem raw list` prints one name per line; at the end of a headless session loaded results are unloaded with xschem's `free_rawfile(): clearing data` line.
+- A launcher's `simulate` in an interpreter without the `schematic` command is reported as not supported (it said `not implemented yet: simulate (M9)`).
+
+### Fixed
+
+- **A `.meas` statement ngspice cannot evaluate no longer fails the job.** Its `Error: measure ... failed` line is kept in the log; the run is `completed`.
+- **Long run sets hold less memory.** With `-keep none` or `measured`, each point keeps only its scale and measured vectors in memory once it ends (a point of the 1 000-element ladder held about 83 MB until the run set ended).
+- `xschem raw_read` and the other `xschem` result commands print their console lines (xschem-compat ON) also when no `schematic` command ran before them in `hefesto-cli`.
+
 ## Unreleased (M10: digital flow, round 4)
 
 ### Added
