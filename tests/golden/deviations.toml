@@ -1251,15 +1251,9 @@ reason = "captured from the reference; the IHP deck reports rules LBE.i and Slt.
 # --- SIMADV deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/simadv_cases.py) ---
 
 [SIMADV-MC-04]
-deferred = "M9"
-deferred_outputs = { "ipados-values.csv" = "M14" }
-outputs = ["values.csv", "ipados-values.csv"]
-reason = "captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; first tpd 8.634e-11 s against 9.43343e-11 s); re-authored in M9 R14 to tt_mm, capture pending; ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
-
-[SIMADV-MC-05]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; vos_mismatch -0.02205 V against 0.00263641 V); re-authored in M9 R14 to tt_mm, capture pending"
+deferred = "M14"
+outputs = ["ipados-values.csv"]
+reason = "ipados-values.csv is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
 
 [SIMADV-MC-10]
 deferred = "M9"
