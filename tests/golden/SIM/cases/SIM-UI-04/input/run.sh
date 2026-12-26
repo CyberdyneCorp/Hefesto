@@ -52,14 +52,18 @@ xdut() {
 }
 # tb <template> <xdut card> <deck>: the reference testbench with its Xdut card
 tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
+# tbdut <template> <dut text> <deck>: the deck Hefesto composes (M9 R15) with Magic's DUT text in place of @DUT@
+tbdut() {
+  awk -v f="$2" '$0 == "@DUT@" { while ((getline l < f) > 0) print l; next } { print }' \
+    "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"
+}
 magic_run /work/input/dut.tcl
 [ -f out/buf.spice ] || echo 'buf.spice: not written' >> out/messages.txt
-dutinc out/buf.spice out/buf.inc
-tb tb_all "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" all
+tbdut tb_all out/buf.spice all
 ng all all
-tb tb_default "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" default
+tbdut tb_default out/buf.spice default
 ng default default
-tb tb_currents "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" currents
+tbdut tb_currents out/buf.spice currents
 ng currents currents
 ng sky130 sky130 'set ngbehavior=hsa'
 for f in all default currents sky130; do awk -v m=$f '/^Binary:/ {exit} f {print m ": " $2} /^Variables:/ {f = 1}' out/$f.raw; done > out/names.txt

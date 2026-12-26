@@ -337,6 +337,10 @@ leaves the testbench unchanged. The run-set options also report the
 reset`): the pool size or the engines cannot change while a job loads, runs
 or is paused.
 
+`SIM-ENGINE-041` (M9 R15, row R15-SIM-2, `sim engine kill`): the engine has no
+worker process to kill (the in-process engine); the job's load is not
+counted as a crash and the engine is kept.
+
 ## SIMADV
 
 Codes of run sets, sweeps, corners and Monte Carlo (`sim/runset/`;
@@ -494,6 +498,7 @@ fails when the two disagree.
 | `SIM-ENGINE-038` | error | Job id is not a single safe path component. |
 | `SIM-ENGINE-039` | error | Job limit setting of zero or above twice its default refused; the default is used. |
 | `SIM-ENGINE-040` | error | Engine settings cannot change while a job loads, runs or is paused. |
+| `SIM-ENGINE-041` | error | The engine has no worker process that sim engine kill could kill. |
 | `SIM-MEAS-001` | error | Invalid measurement definition. |
 | `SIM-MEAS-002` | error | Measurement expression names an unknown measurement or dimension. |
 | `SIM-MEAS-003` | error | Circular reference between expression measurements. |

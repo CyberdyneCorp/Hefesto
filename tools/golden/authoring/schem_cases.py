@@ -1264,6 +1264,29 @@ def placed_spec(id_: str, description: str, pdk_set: str, devices, annotators, r
                 externals=list(SIM_NGSPICE_SETS[pdk_set]), timeout_s=1800)
 
 
+# M9 R15 (task 16.1): the Hefesto side of SCHEM-SIM-01 netlists as before, then simulates the schematic through the
+# embedded engine (`sim dut schematic`: its control block's two `write dc_lv_nmos.raw` become the job's op and dc
+# plots, "Control block translation"), writes them in the reference's order into out/dc_lv_nmos.raw and runs the
+# reference's xschem raw queries on that file. The deck's `.lib cornerMOSlv.lib` names the models folder of the PDK
+# root, so the staged ihp-ngspice models are first copied into the replay's PDK root (the xschem set's copy).
+SIM01_HEFESTO_RUN = """file copy [file join input pdk ihp-sg13g2 libs.tech ngspice] [file join pdk ihp-sg13g2 libs.tech]
+sim testbench new sim01
+sim pdk sg13g2
+sim dut schematic pdk/ihp-sg13g2/libs.tech/xschem/sg13g2_tests/dc_lv_nmos.sch
+set ::hv_job [sim run -wait]
+sim export $::hv_job out/op.raw -format raw -plot op1
+sim export $::hv_job out/dc.raw -format raw -plot dc1
+set out [open out/dc_lv_nmos.raw wb]
+foreach part {out/op.raw out/dc.raw} { set in [open $part rb]; fcopy $in $out; close $in; file delete $part }
+close $out
+"""
+
+
+def sim01_replay(run: Run) -> str:
+    lines = ["set status 0", *run_lines(run, "if {{[catch {{schematic netlist {out} -force}}]}} {{set status 10}}")]
+    return "\n".join(lines) + "\n" + SIM01_HEFESTO_RUN + hefesto_work_paths(SIM01_QUERY) + "quit $status\n"
+
+
 def sim_specs() -> list[Spec]:
     S, G, I = "sky130-xschem", "gf180mcu-xschem", "ihp-xschem"
     out = []
@@ -1282,7 +1305,7 @@ def sim_specs() -> list[Spec]:
         outputs=[netlist_out("dc_lv_nmos.spice"), ("dc_lv_nmos.raw", "out/dc_lv_nmos.raw", "raw-tolerance", []),
                  NGSPICE_LOG] + STREAMS,
         hefesto=default_hefesto([Run("dc_lv_nmos", pdk_path(I, sim01), "dc_lv_nmos")]),
-        replay=default_replay([Run("dc_lv_nmos", pdk_path(I, sim01), "dc_lv_nmos")]),
+        replay=sim01_replay(Run("dc_lv_nmos", pdk_path(I, sim01), "dc_lv_nmos")), requires_engine=True,
         externals=list(SIM_NGSPICE_SETS[I]), timeout_s=1800))
     out.append(Spec(
         "SCHEM-SIM-02", SIMULATION, ["Operating-point annotation", "Simulator vector names"],
@@ -1707,6 +1730,9 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
     # M9 R13 (task 16.2): the Hefesto side runs the deck through the embedded engine (replay on the engine leg,
     # requires_engine); the raw file, stdout, stderr and the exit status replay.
     **{case_id: (["R13-SIM-5"], ["ngspice.txt"], NGSPICE_CONSOLE_REASON) for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09")},
+    # M9 R15 (task 16.1, row R15-SIM-5): SCHEM-SIM-01 simulates dc_lv_nmos.sch on the engine leg; its raw file, stdout,
+    # stderr and exit status replay (ci.yml engine-boundary-release), its ngspice.txt is decided as -08's.
+    "SCHEM-SIM-01": (["R13-SIM-5", "R15-SIM-5"], ["ngspice.txt"], NGSPICE_CONSOLE_REASON),
     "SCHEM-LVS-01": (["Q-SCHEM-82"], ["stdout.txt", "stderr.txt"],
                      "schematic-driven LVS replays (layout.spice and inv_1.spice match); stdout.txt and stderr.txt "
                      "are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which "
@@ -1752,10 +1778,6 @@ M8_REASON = "hefesto-cli has no schematic reader, netlister or schematic/xschem 
 # Replayed cases whose other outputs still differ: case id -> (milestone, outputs, reason).
 REPLAYED_OPEN: dict[str, tuple[str, list[str], str]] = {
     # m9 task 3.9: the deck still replays (SCHEM-NL-07 checks it too); the results do not until task 16.2.
-    "SCHEM-SIM-01": ("M9", ["dc_lv_nmos.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"],
-                     "re-captured with results loaded (m9 task 3.9): the image's ngspice run with the ihp-ngspice "
-                     "models and OSDI psp103 (dc_lv_nmos.raw, ngspice.txt) and the xschem raw_read/raw queries on "
-                     "it (stdout.txt); the Hefesto side is m9 tasks 16.1/16.2; dc_lv_nmos.spice stays compared"),
     # M9 R10 (task 16.3): SCHEM-LVS-01's lvs.out is compared with lvs-canonical (Q-LVS-2: pin rows compare as a
     # set), so the order of the top pair's final pin table no longer differs; stdout.txt and stderr.txt stay
     # decided (Q-SCHEM-82, DECIDED).

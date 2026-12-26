@@ -224,12 +224,15 @@ def with_container_work(data: bytes, work: Path) -> bytes:
     image's (``/opt/ref/lib``): a case that lists the cell path prints Magic's library
     directories under it, and the xschem data sets of a SCHEM case (``<work>/pdk``,
     ``stage_xschem_sets``) as the capture's read-only mount ``/pdk``. Both spellings of each
-    directory are rewritten (macOS resolves ``/var`` to ``/private/var``); nothing else changes."""
+    directory are rewritten (macOS resolves ``/var`` to ``/private/var``), and each in lower case too: a raw
+    file's ``Title:`` is the deck's first line in lower case, as ngspice writes it (M9 R15, SCHEM-SIM-01's
+    ``** sch_path:`` title under the case's ``replay-SCHEM-SIM-01-...`` folder); nothing else changes."""
     roots = [(cad_root(work), CONTAINER_CAD_ROOT), (work, CONTAINER_WORK)]
     if (work / "pdk").is_dir():  # only a SCHEM case with xschem_sets has one
         roots.insert(1, (work / "pdk", CONTAINER_PDK_ROOT))
     for root, spelled in roots:
-        for spelling in sorted({str(root.resolve()), str(root)}, key=len, reverse=True):
+        spellings = {str(root.resolve()), str(root)}
+        for spelling in sorted(spellings | {s.lower() for s in spellings}, key=len, reverse=True):
             data = data.replace(spelling.encode(), spelled.encode())
     return data
 

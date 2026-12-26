@@ -17,4 +17,8 @@ diag::Outcome<std::unique_ptr<Engine>> make_worker_engine(platform::WorkerHost* 
   return worker::make(host, options, worker::Limits{});
 }
 
+diag::Status Engine::kill_worker() {
+  return diag::make("SIM-ENGINE-041", "sim engine kill: the engine has no worker process to kill");
+}
+
 }  // namespace hefesto::sim

@@ -54,8 +54,28 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
+addpath input
+tech load input/restest -noprompt
+drc off
+load inv
 sim testbench new net04
+proc hv_dut {deck file} {
+  set f [open $deck]; set lines [split [read $f] \n]; close $f
+  set end [lsearch -glob $lines {Xdut *}]
+  set out [open $file w]; puts -nonewline $out [join [lrange $lines 1 [expr {$end - 1}]] \n]\n; close $out
+}
 sim dut layout inv
+sim bind A in
+sim bind a out
+sim bind GND GND
+sim bind VDD vdd
+sim source Vdd vdd 0 dc 3.3 -supply
+sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
+sim analysis add op
 sim deck write out/deck.spice
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
+hv_dut out/deck.spice out/inv.spice
+set j [hv_run op]
+catch {sim export $j out/op.raw -format raw}
 hv_close

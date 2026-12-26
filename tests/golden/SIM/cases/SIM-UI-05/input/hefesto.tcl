@@ -69,14 +69,18 @@ sim deck write out/dut-inv.spice
 hv_dut out/dut-inv.spice out/inv.spice
 sim bind in in
 sim bind out out
-sim bind GND! 0
-sim bind VDD! vdd
+sim bind GND GND
+sim bind VDD vdd
 sim source Vdd vdd 0 dc 3.3 -supply
 sim source Vin in 0 dc 0
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add op
-set j [lindex [sim run -wait] 0]
-sim annotate on $j
+set j [hv_run op]
+sim export $j out/op.raw -format raw
+hv_put v_out [hv_last $j v(out)]
+hv_put v_in [hv_last $j v(in)]
+catch {sim annotate on $j}
 save inv
-sim annotate off
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
+catch {sim annotate off}
 hv_close
