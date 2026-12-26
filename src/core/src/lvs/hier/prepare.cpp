@@ -353,9 +353,11 @@ bool prepare_pair(RunState& state, CellId cell1, CellId cell2, bool top) {
   flatten_unmatched(state, false, cell2);
   for (std::size_t round = 0; round <= state.options.hierarchy_depth * 4; ++round) {
     // Each compare attempt shows both circuits' contents on the console
-    // before pre-matching (NG-HIER-14, M9 R10).
-    print_contents(state, cell1, cell2);
+    // before pre-matching (NG-HIER-14, M9 R10), after the attempt's log
+    // lines (M9 R13: the console `compare` without a log shows the empty
+    // line first, NG-ALG-07).
     begin_attempt(state, cell1, cell2);
+    print_contents(state, cell1, cell2);
     if (state.halted() || !prematch_round(state, cell1, cell2, top)) {
       return false;
     }

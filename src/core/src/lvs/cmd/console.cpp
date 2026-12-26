@@ -59,6 +59,9 @@ std::vector<std::string> console_command_names() {
   for (const auto name : setup_console_command_names()) {
     names.emplace_back(name);
   }
+  for (auto& name : console_detail::comparison_command_names()) {
+    names.push_back(std::move(name));
+  }
   return names;
 }
 
@@ -67,7 +70,13 @@ cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::str
   if (name == "log") {
     return console_detail::log_command(environment, args);
   }
+  if (console_detail::is_comparison_command(name, args)) {
+    return console_detail::comparison_command(environment, name, args);
+  }
   Session& session = environment.session;
+  // M9 R13: any other command may change the databases the comparison of
+  // the last `compare` refers to.
+  session.console_comparison.reset();
   if (!session.console_setup) {
     session.console_setup = std::make_shared<SetupState>();
   }

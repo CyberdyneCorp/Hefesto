@@ -291,8 +291,10 @@ cmd::CommandResult ports_command(Runtime& runtime, const Words& words) {
   }
   std::vector<std::string> names;
   const Cell& cell = target.value().get();
+  // R13-LVS-1 (both modes): the unnamed port of a cell defined without
+  // ports prints as `(no pins)` (NG-READ-04).
   for (const auto& port : cell.ports) {
-    names.push_back(port.name);
+    names.push_back(port.name.empty() ? std::string{"(no pins)"} : port.name);
   }
   names.push_back("Cell " + cell.name + " contains " + std::to_string(cell.ports.size()) + " ports.");
   return print_lines(runtime, names);

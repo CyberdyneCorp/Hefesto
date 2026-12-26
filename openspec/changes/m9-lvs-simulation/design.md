@@ -1662,6 +1662,16 @@ Fixes of the adversarial review of PR #215, each with a regression test that fai
 - **LVS console.** `log file` while logging prints `Closed old log file` with `netgen-compat` ON only (R11-LVS-2; the `lvs-reports` table and `open-questions/LVS.md` wording are an open item for the LVS spec team). `LVS-READ-030` moved after `-029` in `lvs/read/codes.hpp`.
 - **Decision IDs.** Q-SIM-34..36 withdrawn as duplicates of R11-SIM-4, -5, -7; `tools/golden/tests/test_deviations.py` accepts `R<n>-` headings and `deviations.toml` names the R11 rows.
 
+## As landed (LVS, M9 R13)
+
+Branch `m9-round13-lvs`, LVS implementation team, no netgen reader; written from the specs, the approved rows and the committed captures. Rows R13-LVS-1 to -4 and R11-LVS-7's implementation are in `docs/decisions/m9-decision-table.md` "Round 13".
+
+- **Reader (R11-LVS-7).** `lvs/read/spice_reader.cpp`: `FileState::text` keeps the current logical line; with `netgen-compat` ON `warn` reports every warning (no cap), `with_line` appends `line number <n> = '<line>'` to the `.ENDS`, missing-`.ENDS`, parameter-list and self-instance messages (one diagnostic, two lines), and `summary` prints nothing. OFF is unchanged.
+- **Console comparison (R13-LVS-2).** `lvs/hier/console_compare.{hpp,cpp}` (`ConsoleComparison`): `start` runs the per-pair flow up to the comparison through `hier_detail::prepare_compared_pair` (`PairRun::prepare_console`: preparation, reduction, summary) and keeps the `Comparison`; `iterate`, `run`, `verify` (with the mismatch reports), `restart` (counts-only summary) and `equate`. `lvs/cmd/console_compare.cpp` adds the console commands and resolves the two cells with `setup::resolve_console_cell`; `Session::console_comparison` holds the pair, and every other console command and `lvs` drop it. A compare attempt now writes its empty line and `disconnected node` lines before the contents blocks (`prepare.cpp`; the `lvs` log and console replays are unchanged).
+- **Pin matching (R13-LVS-3, -4).** `PinMatchInput::classes` carries `Comparison::illegal_net_classes()` of a pair that is not equivalent; `partner_nets` pairs the k-th circuit-1 net of a class with its k-th circuit-2 net and `partners_of_second` names the class's circuit-1 net for an extra circuit-2 net. `PinMatchInput::empty_table` (ON, circuit 1 with more nets) writes the table without rows and returns 1.
+- **`ports` (R13-LVS-1).** An unnamed port prints `(no pins)`.
+- **Replay.** LVS golden replay 85 pass, 0 fail, 28 deviation, 4 skip (main 77, 36, 4). Not landed: the refinement next to illegal classes (NG-HIER-04, -11, -12; R6-15), NG-READ-04's nesting (spec gap), the Verilog and `.sim` naming (NG-READ-09..11), quotes (NG-READ-14), Tcl hash order (NG-READ-06, NG-SET-06), NG-PIN-04, -08, -09, -10, NG-PROP-05, NG-REP-08, NG-SET-09 and NG-NAME-04; `print`, `exhaustive`, `symmetries`, `matching` and `reinitialize` at the console.
+
 ## As landed (SIM, M9 R13)
 
 Branch `m9-round13-sim` (2026-12-25), from origin/main f5ca152bd. The simulation half of the remaining Beta blockers; on neither LVS team, no netgen or xschem source read (xschem behaviour from the committed SCHEM-SIM captures only). The LVS half is PR #227. Rows R13-SIM-1..7 and R13-SCHEM-1..2 (`docs/decisions/m9-decision-table.md` "Round 13, simulation half"), approved 2026-12-25 under the standing rule of 2026-12-02.

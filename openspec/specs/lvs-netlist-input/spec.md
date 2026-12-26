@@ -175,6 +175,8 @@ The SPICE reader SHALL apply these lexical rules.
 **Binary input.** The check SHALL apply only to the first token of a card that no rule of this capability recognises (an unknown card), in both `netgen-compat` modes (R6-1): if that token has bytes above 0x7F and its length in bytes is less than 4 × their count, reading SHALL stop with `Input file "<f>" appears to be binary. . . bailing out`, the read SHALL end there, and no `Ignoring line starting with token` warning SHALL be printed for that card. Otherwise the card is an unknown card as above. Names, values, the other tokens of an unknown card and the tokens of recognised cards SHALL NOT be checked, and in a library read (`readlib`), where cards outside definitions are skipped, no token SHALL be checked. Each byte above 0x7F SHALL count, also inside a well-formed UTF-8 sequence (the round-6 proposal R6-11 to skip UTF-8 sequences is withdrawn).
 
 **Other cards.** `.END` SHALL be accepted silently. At the end of the file, a final summary SHALL be printed when there were warnings: `File <f> read with <n> warning[s].`
+
+**Warning texts with `netgen-compat` ON (R11-LVS-7).** With `netgen-compat` ON the cap of 100 and the final summary SHALL NOT be printed: every warning is reported. The messages `.ENDS occurred outside of a subcircuit!`, `Missing .ENDS statement on subcircuit.`, `Parameter list mismatch in <i>: ...` and `Fatal: Class "<c>" is instanced inside of itself!` SHALL each be followed by the line `line number <n> = '<line>'`, naming the logical line that raised the message (at the end of the file, the last line read) (NG-READ-03, NG-READ-04, NG-READ-07). With it OFF the cap and the summary SHALL be printed as stated above and no `line number` line is printed.
 Compatibility: exact
 (netgen ref: base/netfile.c:207-420, base/netfile.c:603-700, base/spice.c:519-560, base/spice.c:855-866, base/spice.c:1942-1993)
 
@@ -203,9 +205,14 @@ Compatibility: exact
 - **THEN** the call SHALL carry the single parameter token `p=x"1+2"`
 
 #### Scenario: Warnings counted per file
-- **GIVEN** `top.spice` with 2 unknown cards and `.include "sub.spice"`, and `sub.spice` with 101 unknown cards
+- **GIVEN** `netgen-compat` OFF, `top.spice` with 2 unknown cards and `.include "sub.spice"`, and `sub.spice` with 101 unknown cards
 - **WHEN** `top.spice` is read
 - **THEN** `sub.spice` SHALL report 100 warnings, `Too many warnings. . . will not report any more.` and `File sub.spice read with 101 warnings.`, and `top.spice` SHALL report its 2 warnings and `File top.spice read with 2 warnings.`
+
+#### Scenario: Warning texts with netgen-compat ON
+- **GIVEN** `netgen-compat` ON and a file whose line 3 is a second `.ends` after a closed definition, followed by 150 unknown cards
+- **WHEN** the file is read
+- **THEN** the log SHALL show `.ENDS occurred outside of a subcircuit!` followed by `line number 3 = '.ends'`, all 150 `Ignoring line starting with token` warnings, and neither `Too many warnings. . . will not report any more.` nor a `File <f> read with <n> warnings.` summary (R11-LVS-7)
 
 #### Scenario: Non-ASCII net names are not checked
 - **GIVEN** the lines `.subckt top nét1` and `R1 nét1 b 1k` (`nét1` is 5 bytes, 2 of them above 0x7F)
