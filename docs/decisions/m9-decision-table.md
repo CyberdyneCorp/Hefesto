@@ -1678,7 +1678,7 @@ Raised by the lvs, simgolden and views workstreams of round 11 (branches `m9-rou
 - Recommendation: (A).
 
 #### R11-LVS-7: the SPICE reader's warning summary and cap with `netgen-compat` ON
-- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration). Not implemented yet: it changes lvs-netlist-input spec text, which the LVS spec team owns (cleanroom.md).
+- Status: approved 2026-12-22 (standing rule of 2026-12-02; recorded at the round-11 integration). Implemented in round 13 (2026-12-25), with the lvs-netlist-input text transcribed from this row ("Round 13" below).
 - Resolution: (A): with ON the SPICE reader prints no `File <f> read with <n> warnings.` summary and no `Too many warnings` cap, and it adds `line number <n> = '<line>'` after the `.ENDS`, parameter-mismatch and self-instance warnings, as NG-READ-03/-04/-07/-08 show. OFF keeps the spec's summary and cap. Until the spec team amends the scenario "Warnings counted per file" and the implementation team lands it, NG-READ-03, -04 and -08 stay recorded deviations (`lvs_cases.py`).
 - Options: (A) as above; (B) keep the spec text in both modes and record NG-READ-03/-04/-08 as decided deviations.
 - Recommendation: (A).
@@ -1769,3 +1769,40 @@ Raised by the adversarial review of PR #215 and recorded with the recommended op
 - Nightly fuzz (`fuzz-nightly.yml`, scheduled on main 2026-12-18 to -22): every run was cancelled at the 150-minute job timeout. Cause (run 50953203752): the `linux-fuzz` build takes 55 to 100 minutes on a cold ccache (100 min on shard 0 that night), then 12 or 13 targets of 98 at 10 minutes each per shard do not fit. PR #204 moves to 16 shards (6 or 7 targets, 60 to 70 minutes); with a 100-minute build that can still exceed 150 minutes: this round's dispatches with at most 3 targets per shard took 117 to 128 minutes per job (builds of 85 to 100 minutes on contended runners), so 6 or 7 targets need about 160 to 170 minutes. Open item for PR #204's owner: more shards (about 24 for 98 targets) or a longer timeout, or a shared build artifact.
 - Fuzz findings of the round-11 10-minute runs (fixed this round, both magic-compat settings; no decision needed): `fuzz_tcl_sandbox` left the sandbox root as the process working directory, so libFuzzer could not write new units into the relative corpus path of `fuzz-nightly.yml` (run 51047844726, shard 5); `fuzz_def_reader` hit signed int overflows in the use-index bins (`db/use_index_bins.cpp`, the port of Magic's bpBins.c: roundUp in run 51047844726, shard 0, which crashed the index on a cell about 2e9 units wide; then bin_area in re-run 51078255392), now computed in 64 bits and held to the int range. 600 s re-runs: 51078255392 (fuzz_tcl_sandbox 600 s clean, shard 5 job; the run was cancelled after its other shards had nothing to run) and 51105227785 (fuzz_def_reader 600 s clean, 149 100 runs).
 - `sim engine` reports the built-in OSDI modules as `psp103_nqs,r3_cmc,mosvar` (a constant in `sim/cmd/job_cmds.cpp`), while the sg13g2 descriptor needs six (`psp103`, `psp103_nqs`, `r3_cmc`, `mosvar`, `cap_cmomi`, `cap_cmomf`) and the default engine build compiles none in. Open item for the simulation owners with task 20.2.
+
+## Round 13 (2026-12-25)
+
+### Rows of round 13 (lvs)
+
+Raised by the LVS implementation workstream of round 13 (branch `m9-round13-lvs`, no netgen reader; written from the specs, the approved rows and the committed captures only) and recorded with the recommended option under the user's standing rules: 2026-12-02 (follow the recommendation); behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF.
+
+#### R11-LVS-7 (implemented in round 13)
+- Status: approved 2026-12-22; implemented 2026-12-25 (round 13). With `netgen-compat` ON the SPICE reader prints no `File <f> read with <n> warnings.` summary and no `Too many warnings` cap, and the `.ENDS occurred outside of a subcircuit!`, `Missing .ENDS statement on subcircuit.`, parameter-list mismatch and self-instance messages are followed by `line number <n> = '<line>'` (the logical line that raised them; at the end of the file, the last line read). OFF keeps the summary and the cap. NG-READ-03 and NG-READ-07 replay; NG-READ-04's stderr now differs only in nesting (spec gap below), NG-READ-08's only in the capture image's include path. Tests: "R11-LVS-7: no warning summary and no cap, netgen-compat ON (NG-READ-03)", "R11-LVS-7: .ENDS and parameter-list warnings quote their line, netgen-compat ON (NG-READ-04, -07)" (`tests/unit/lvs/read/spice_reader_test.cpp`); the OFF scenario "Warnings counted per file" (`spice_scenarios_test.cpp`).
+
+#### R13-LVS-1: `ports` of a cell defined without ports
+- Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; recorded in round 13).
+- Resolution: (A): in both modes `ports <c>` prints the unnamed port of a cell defined without ports as `(no pins)`, then `Cell <c> contains 1 ports.` (NG-READ-04). Test: "R13-LVS-1: ports prints (no pins) for a cell defined without ports (NG-READ-04)" (`tests/unit/lvs/cmd/console_r13_test.cpp`).
+- Options: (A) as above; (B) an empty line (the behaviour before).
+- Recommendation: (A).
+
+#### R13-LVS-2: the `--netgen` console's interactive comparison commands
+- Status: approved 2026-12-25 (standing rule of 2026-12-02: behaviour no row covers; recorded in round 13).
+- Resolution: (A), in both modes: at the `--netgen` console, `compare <cell1> <cell2>` prepares the pair as the top pair of an `lvs` run without a queue (every subcircuit instance is an unmatched subcell and is flattened, the attempt's empty line and its `disconnected node` lines come first, the latter on stderr without a log, then the contents blocks), reduces it, prints the counts and the subcircuit summary, and keeps the comparison at its initial partition; a pair without devices prints `Circuit <c> contains no devices.`. `compare` returns an empty result and does not queue the pair (`model <c> copy` still answers `Circuits have not been queued for comparison.`, NG-SET-11). `iterate` prints `Please iterate again.` or, when the round changed nothing, `No fractures made: we're done.`; `run [converge|resolve]`, `verify [option]` and `equate nodes|elements` work on the kept comparison (a failed equate prints `Unable to equate ...` on stderr, result 0); `restart` prints the summary with the device and net counts only. Any other console command, and `lvs`, drops the kept comparison; without one, `iterate`, `run` and `restart` print `Need to initialize data structures first!`, `verify` prints `Verify:  no current cell to verify.` (`equivalent` and `unique` return -1), and `equate nodes|elements` fails with `Circuits not being compared, must specify netlists.` (NG-ALG-07, NG-SET-11). Tests: the three "R13-LVS-2" cases of `console_r13_test.cpp`.
+- Options: (A) as above; (B) leave the commands out of the console (NG-ALG-07 and NG-SET-11 stay deviations).
+- Recommendation: (A).
+
+#### R13-LVS-3: the pin table of a pair that is not equivalent
+- Status: approved 2026-12-25 (standing rule of 2026-12-02: behaviour no row covers; recorded in round 13).
+- Resolution: (A), in both modes: lvs-hierarchy "Pin matching" rule 1 also pairs the nets of each class that the mismatch report lists (`Comparison::illegal_net_classes()`): the k-th circuit-1 net of a class takes the k-th circuit-2 net of the class, in vertex order, as its partner, and a circuit-2 net past the circuit-1 nets of its class names the class's first circuit-1 net in `(no pin, node is <net>)`. NG-PIN-02 (`A` | `Y **Mismatch**`, `Y` | `EN **Mismatch**`), NG-PIN-05 (`(no pin, node is a)` | `b`) and NG-RED-09 (`a` | `a`, `b` | `b`) replay. Test: "R13-LVS-3: the pin table pairs the nets of a class in order (NG-PIN-02)".
+- Options: (A) as above; (B) matched nets only (circuit 1's pins listed as `(no matching pin)`, the behaviour before).
+- Recommendation: (A).
+
+#### R13-LVS-4: an empty pin table when circuit 1 has more nets
+- Status: approved 2026-12-25 (standing rule of 2026-12-02: behaviour no row covers; recorded in round 13).
+- Resolution: (A): with `netgen-compat` ON, a pair that is not equivalent and whose circuit 1 has more nets than circuit 2 (the summary's `Number of nets`) gets the pin table's title and header without rows or closing divider, `Cell pin lists are equivalent.` (result 1) and no port change, so the final result of such a top pair is `Netlists do not match.` (NG-REP-04, NG-REP-07, NG-RED-03's second run; every capture with circuit 1's net count at most circuit 2's lists its pins). With it OFF the pins are matched as R13-LVS-3 states. Tests: "R13-LVS-4: circuit 1 with more nets gets an empty pin table, netgen-compat ON (NG-REP-07)" and "R13-LVS-4: with netgen-compat OFF the pins are still matched".
+- Options: (A) as above; (B) match the pins in both modes (NG-REP-04, -07 and NG-RED-03 stay deviations).
+- Recommendation: (A).
+
+### Findings for other workstreams (no decision needed)
+- Spec text for the LVS spec team (cleanroom.md, SPEC workstream): this round amended `lvs-netlist-input` (R11-LVS-7), `lvs-setup-file` "Query and output commands" (R13-LVS-1), `lvs-command` "netgen command namespace" (R13-LVS-2) and `lvs-hierarchy` "Pin matching" (R13-LVS-3, -4) only by transcribing the approved rows above, with no netgen source involved; the spec team reviews the wording.
+- Spec gap (NG-READ-04, lvs-netlist-input "Nesting"): the capture reports the second `.ENDS` of `.subckt outer` / `.subckt inner` / `.ends` / `X1 a b inner` / `.ends` as outside of a subcircuit, so netgen does not resume the enclosing definition after the nested one ends; the spec says it resumes. Left to the LVS spec team; NG-READ-04's stderr stays a deviation.

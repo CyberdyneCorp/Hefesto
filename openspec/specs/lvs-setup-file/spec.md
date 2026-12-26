@@ -481,7 +481,7 @@ The printed form (`cells` without `list`, and without `-all` or `-top`) SHALL be
 
 The printed forms with `-all` or `-top` are informative.
 
-**`ports <c>`** SHALL print the ports of the cell.
+**`ports <c>`** SHALL print the ports of the cell, one per line, then `Cell <c> contains <n> ports.`. The unnamed port of a cell defined without ports SHALL be printed as `(no pins)`, in both `netgen-compat` modes (NG-READ-04; R13-LVS-1).
 
 **Reads during setup (R4-2).** `readnet` and `readlib` SHALL be available during setup evaluation, in both `netgen-compat` modes. They SHALL read through the sandboxed file service of the run (capability `hefesto-security`), with the same formats, messages, file numbers and result as at the top level (capability `lvs-netlist-input`), and the cell they read becomes `-current` (Requirement "Cell reference syntax"). `writenet` SHALL stay refused during setup evaluation, so that setup evaluation writes no file: it SHALL fail with the error `writenet: not available while a setup file is evaluated`, reported like any other failing setup command (Requirement "Setup file evaluation"). netgen 1.5.327 places no restriction on `writenet` in a setup file; this is a decision deviation (R4-2).
 
