@@ -1,0 +1,102 @@
+Netgen 1.5.327 compiled on Sat Dec 26 10:00:38 UTC 2026
+Warning: netgen command 'format' use fully-qualified name '::netgen::format'
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+(1) code 0: 
+(2) code 1: No such node.
+(3) code 0: 0
+(4) code 0: 1
+
+
+Contents of circuit 1:  Circuit: 'sym'
+Circuit sym contains 4 device instances.
+  Class: nmos                  instances:   4
+Circuit contains 6 nets.
+Contents of circuit 2:  Circuit: 'sym'
+Circuit sym contains 4 device instances.
+  Class: nmos                  instances:   4
+Circuit contains 6 nets.
+
+Circuit 1 contains 4 devices, Circuit 2 contains 4 devices.
+Circuit 1 contains 6 nets,    Circuit 2 contains 6 nets.
+
+Subcircuit summary:
+Circuit 1: sym                             |Circuit 2: sym                             
+-------------------------------------------|-------------------------------------------
+nmos (4)                                   |nmos (4)                                   
+Number of devices: 4                       |Number of devices: 4                       
+Number of nets: 6                          |Number of nets: 6                          
+---------------------------------------------------------------------------------------
+(5) code 0: 
+Exhaustive subdivision DISABLED.
+(6) code 0: 
+Exhaustive subdivision DISABLED.
+(7) code 0: 
+Exhaustive subdivision DISABLED.
+(8) code 0: 
+Exhaustive subdivision ENABLED.
+(9) code 0: 
+Please iterate again.
+(10) code 0: 
+Net class: count = 2; magic = 68B31A0 -- matching group
+   g                    (circuit 0) hash = CBE8C17026D53B18
+   g                    (circuit 1) hash = CBE8C17026D53B18
+Net class: count = 2; magic = BCC2630 -- matching group
+   s                    (circuit 0) hash = CBE8C171A6DA9758
+   s                    (circuit 1) hash = CBE8C171A6DA9758
+Net class: count = 2; magic = 70A44100 -- matching group
+   a                    (circuit 0) hash = 65F460B8BDE2638C
+   a                    (circuit 1) hash = 65F460B8BDE2638C
+Net class: count = 2; magic = A86BAC0 -- matching group
+   b                    (circuit 0) hash = 65F460B83408F48C
+   b                    (circuit 1) hash = 65F460B83408F48C
+Net class: count = 4; magic = 26AB3700 -- matching group
+   m                    (circuit 0) hash = 65F460B878F5AC0C
+   n                    (circuit 0) hash = 65F460B878F5AC0C
+   p                    (circuit 1) hash = 65F460B878F5AC0C
+   q                    (circuit 1) hash = 65F460B878F5AC0C
+(11) code 0: 
+(12) code 0: {g g} {s s} {a a} {b b} {{m n} {p q}}
+Device class: count = 8; magic = 2379B200 -- matching group
+   nmos:1               (circuit 0) hash = 32FA305C43D98246
+   nmos:2               (circuit 0) hash = 32FA305C43D98246
+   nmos:3               (circuit 0) hash = 32FA305C43D98246
+   nmos:4               (circuit 0) hash = 32FA305C43D98246
+   nmos:9               (circuit 1) hash = 32FA305C43D98246
+   nmos:8               (circuit 1) hash = 32FA305C43D98246
+   nmos:7               (circuit 1) hash = 32FA305C43D98246
+   nmos:6               (circuit 1) hash = 32FA305C43D98246
+(13) code 0: 
+(14) code 0: bad option "illegal": must be nodes, elements, or queue
+(15) code 0: 
+(16) code 0: 
+Device Automorphism:
+  Circuit 1: nmos:6
+  Circuit 1: nmos:8
+  Circuit 0: nmos:4
+  Circuit 0: nmos:2
+------------------
+Device Automorphism:
+  Circuit 1: nmos:7
+  Circuit 1: nmos:9
+  Circuit 0: nmos:3
+  Circuit 0: nmos:1
+------------------
+Net Automorphism:
+  Circuit 1: q
+  Circuit 1: p
+  Circuit 0: n
+  Circuit 0: m
+------------------
+(17) code 0: 
+(18) code 1: invalid command name "automorphisms"
+(19) code 0: a
+(20) code 0: a
+(21) code 0: nmos:7/drain
+(22) code 0: q
+(23) code 0: 
+(24) code 0: 
+No fractures made: we're done.
+(25) code 0: 
+Hash table: 0 of 1000 bins used; 0 cells total (0.00 per bin)
+Hash table: 0 of 1000 bins used; 0 cells total (0.00 per bin)
+(26) code 0: 

@@ -16,6 +16,7 @@
 #include "hefesto/lvs/net/codes.hpp"
 #include "hefesto/lvs/net/names.hpp"
 #include "hefesto/lvs/read/codes.hpp"
+#include "hefesto/lvs/report/format.hpp"
 #include "read_fixture.hpp"
 
 using lvs_test::connections;
@@ -162,6 +163,7 @@ TEST_CASE("an unsupported statement is skipped with a warning", "[cap:lvs-netlis
 
 TEST_CASE("a module instanced before its definition", "[cap:lvs-netlist-input][req:Structural Verilog input]") {
   Reading r;
+  r.options.netgen_compat = false;
   REQUIRE(verilog(r, "module top; leaf u (.q(b), .p(a)); later l (x, y); endmodule\n"
                      "module leaf(input p, output q); endmodule\n")
               .ok());
@@ -177,15 +179,39 @@ TEST_CASE("a module instanced before its definition", "[cap:lvs-netlist-input][r
   CHECK(r.texts(codes::kUndefinedCell) == Names{"Call to undefined subcircuit later", "Creating placeholder cell definition."});
 }
 
+TEST_CASE("R14-LVS-7: a Verilog placeholder is one uncounted line, netgen-compat ON (NG-READ-09)",
+          "[cap:lvs-netlist-input][req:Structural Verilog input]") {
+  Reading r;
+  REQUIRE(verilog(r, "module top; later l (x, y); endmodule\n").ok());
+  CHECK(r.texts(codes::kUndefinedCell) == Names{"Creating placeholder cell definition for module later."});
+  CHECK(r.texts(codes::kSummary).empty());
+}
+
 TEST_CASE("Verilog placeholder redefined in SPICE", "[cap:lvs-netlist-input][req:Structural Verilog input]") {
   Reading r;
   REQUIRE(verilog(r, "module top(a, b); input a, b; leaf u1 (.q(b), .p(a)); endmodule\n").ok());
   r.options.file_number = 0;
   REQUIRE(r.read(".subckt leaf p q\nR1 p q 1k\n.ends\n", "leaf.spice").ok());
-  CHECK(r.texts(codes::kVerilogPlaceholder) == Names{"Verilog placeholder leaf replaced by SPICE definition"});
+  // R14-LVS-7, netgen-compat ON (NG-READ-09): the pin table of the
+  // placeholder against the definition follows the line.
+  const std::string divider(43, '-');
+  CHECK(r.texts(codes::kVerilogPlaceholder) ==
+        Names{"Verilog placeholder leaf replaced by SPICE definition\n\nSubcircuit pins:\n" +
+              lvs::column_row("Circuit 1: _PLACEHOLDER_", "Circuit 2: leaf", {}) + divider + "|" + divider + "\n" +
+              lvs::column_row("q", "q", {}) + lvs::column_row("p", "p", {}) + std::string(87, '-')});
   const auto& top = r.cell("top");
   CHECK(connections(top, instance(top, "u1")) == Names{"a", "b"});
   CHECK_FALSE(r.cell("leaf").flags.placeholder);
+}
+
+TEST_CASE("R14-LVS-7: no placeholder pin table with netgen-compat OFF",
+          "[cap:lvs-netlist-input][req:Structural Verilog input]") {
+  Reading r;
+  r.options.netgen_compat = false;
+  REQUIRE(verilog(r, "module top(a, b); input a, b; leaf u1 (.q(b), .p(a)); endmodule\n").ok());
+  r.options.file_number = 0;
+  REQUIRE(r.read(".subckt leaf p q\nR1 p q 1k\n.ends\n", "leaf.spice").ok());
+  CHECK(r.texts(codes::kVerilogPlaceholder) == Names{"Verilog placeholder leaf replaced by SPICE definition"});
 }
 
 TEST_CASE("escaped identifiers keep the backslash and the trailing space",

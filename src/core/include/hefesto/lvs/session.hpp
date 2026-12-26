@@ -129,6 +129,9 @@ struct Session {
   /// step through. It refers to two databases of `loaded`, so the console
   /// drops it before any other command runs.
   std::shared_ptr<ConsoleComparison> console_comparison;
+  /// M9 R14 (R14-LVS-1): the databases `reinitialize` took out of `loaded`;
+  /// kept while the comparison of the last `compare` may refer to them.
+  std::vector<std::map<std::string, Circuit, std::less<>>> retired;
 };
 
 }  // namespace hefesto::lvs

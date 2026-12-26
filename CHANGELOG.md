@@ -15,6 +15,27 @@ release notices.
 - **An sg13g2 or gf180mcu deck gets the model library of the devices it uses.** A testbench with, for example, an IHP `rppd` resistor now loads `cornerRES.lib` at the corner's word next to the MOSFET library; before, only the always-used MOSFET library was written and the run failed on the unknown subcircuit. A library is added when a device card of the deck names a subcircuit or model its section defines.
 - **`sim engine` lists the OSDI modules the engine was built with.** Its `osdi` value was a fixed `psp103_nqs,r3_cmc,mosvar` whatever the build held; it is now the sorted list of the modules compiled in (the six sg13g2 modules in an IHP-enabled build, empty without them).
 
+## Unreleased (M9 round 14 (LVS), 2026-12-26)
+
+### Added
+
+- **The rest of netgen's interactive commands at the `hefesto-cli --netgen` console:** `exhaustive`, `symmetries`, `matching`, `print` and `reinitialize`.
+
+### Changed
+
+- With `netgen-compat` ON the `hefesto-cli --netgen` console writes its output in Latin-1, as netgen's Tcl channels do, so a UTF-8 net name such as `ééx` prints as the bytes `E9 E9 78`; `comp.out` and `comp.json` keep the bytes as read.
+- With `netgen-compat` ON a Verilog read prints `Creating placeholder cell definition for module <m>.` for a module it has not seen defined, and a SPICE definition that replaces the placeholder prints the pin table of `_PLACEHOLDER_` against the definition, as netgen does.
+- With `netgen-compat` ON a SPICE call of a subcircuit that uses a global net it has no port for prints `No node '<instance>/<net>' found in current cell '<parent>'` (`LVS-READ-031`), as netgen does.
+- `.sim` records without a position are named `<type><k>` per type (`p1`, `c1`), and `contents` lists a record's nets in the order the record names them; with `netgen-compat` ON an `e` record keeps no length and width.
+- The parent net of a proxy pin is named after the pin's position in its instance (`dummy_4` for a fourth pin).
+- `comp.json` lists the values a property check compared, so a series-merged pair shows its merged value (`"2000.0"` against `"3000.0"`).
+
+### Fixed
+
+- A double quote after a letter (`p=x"1 + 2"`) now opens a quoted string when it is closed later on the line, as the SPICE quote rule states; such a value is an expression, and a string in a `(property type mismatch)` line is printed in double quotes.
+- `property <cell> {key tolerance}` without `add` returns an empty result instead of netgen's `bad option` text, as lvs-setup-file states.
+- A second `lvs` at the `--netgen` console compares a subcell it matched in the first run against a newly read file's cell of that name, instead of flattening the new cell as unmatched.
+
 ## Unreleased (M9 round 13 (SIM), 2026-12-25)
 
 ### Added

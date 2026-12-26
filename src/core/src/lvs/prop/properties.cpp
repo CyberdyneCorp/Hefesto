@@ -44,10 +44,14 @@ int open_pin_flag(OpenPin state) {
   return state == OpenPin::tied_together ? 0 : 1;
 }
 
-/// A value of a type-mismatch line: integer %d, double %g, a string as
-/// written, an expression as `(unresolved expression)`.
+/// A value of a type-mismatch line: integer %d, double %g, a string in
+/// double quotes (lvs-property-matching "Value types and promotion",
+/// NG-READ-14), an expression as `(unresolved expression)`.
 std::string typed_text(const Value& value) {
-  return value.type == PropertyType::expression ? std::string{"(unresolved expression)"} : prop::value_text(value);
+  if (value.type == PropertyType::expression) {
+    return "(unresolved expression)";
+  }
+  return value.type == PropertyType::string ? "\"" + value.text + "\"" : prop::value_text(value);
 }
 
 OpenPin open_pin(const Instance& instance, std::size_t pin) {
@@ -155,7 +159,7 @@ class Checker {
                             std::string{printed_name(second_.name)} + ":");
       header_ = true;
     }
-    out_.errors.push_back(PropertyError{std::string{first_.name}, std::string{second_.name}, key, text});
+    out_.errors.push_back(PropertyError{std::string{first_.name}, std::string{second_.name}, key, text, {}, {}, false});
     out_.report.push_back(std::move(text));
     out_.outcome = PropertyOutcome::mismatch;
   }
@@ -296,8 +300,17 @@ class Checker {
     return line;
   }
 
+  /// One mismatch line of a comparison and, when both values were
+  /// numbers, the numbers compared (R14-LVS-4).
+  struct Line {
+    std::string text;
+    std::string key;
+    const Value* a = nullptr;
+    const Value* b = nullptr;
+  };
+
   struct Outcome {
-    std::vector<std::pair<std::string, std::string>> lines;  // (text, key)
+    std::vector<Line> lines;
     bool counts = false;  // an M or S mismatch, or a record-count mismatch
   };
 
@@ -309,7 +322,7 @@ class Checker {
     const Key& key = keys_.list[i];
     const Value& a = r1.values[i].present ? r1.values[i] : key.fallback;
     const Value& b = r2.values[i].present ? r2.values[i] : key.fallback;
-    result.lines.emplace_back(mismatch_line(key, a, b), key.name);
+    result.lines.push_back(Line{mismatch_line(key, a, b), key.name, &a, &b});
     result.counts = true;
   }
 
@@ -326,13 +339,13 @@ class Checker {
       return;
     }
     if (!a.present || !b.present) {
-      result.lines.emplace_back(std::string{"Property "} + key.name + " in circuit" + (a.present ? "1" : "2") +
-                                    " has no matching property in circuit" + (a.present ? "2" : "1"),
-                                key.name);
+      result.lines.push_back(Line{std::string{"Property "} + key.name + " in circuit" + (a.present ? "1" : "2") +
+                                      " has no matching property in circuit" + (a.present ? "2" : "1"),
+                                  key.name});
       return;
     }
     if (!prop::values_match(key, a, b, settings_)) {
-      result.lines.emplace_back(mismatch_line(key, a, b), key.name);
+      result.lines.push_back(Line{mismatch_line(key, a, b), key.name, &a, &b});
     }
   }
 
@@ -403,9 +416,21 @@ class Checker {
       dump(2, second_, two);
       return;
     }
-    for (auto& [text, key] : outcome.lines) {
-      mismatch(std::move(text), key);
+    for (auto& line : outcome.lines) {
+      mismatch(std::move(line.text), line.key);
+      note_compared(line);
     }
+  }
+
+  /// R14-LVS-4: the numbers of a mismatch on the last error.
+  void note_compared(const Line& line) {
+    if (line.a == nullptr || line.b == nullptr || !line.a->numeric() || !line.b->numeric()) {
+      return;
+    }
+    PropertyError& error = out_.errors.back();
+    error.compared1 = line.a->as_double();
+    error.compared2 = line.b->as_double();
+    error.compared_integer = line.a->type == PropertyType::integer && line.b->type == PropertyType::integer;
   }
 
   const DeviceSide& first_;
@@ -427,7 +452,7 @@ PairCheck check_device_pair(const DeviceSide& first, const DeviceSide& second, c
     PairCheck check;
     check.outcome = PropertyOutcome::failure;
     check.errors.push_back(PropertyError{std::string{first.name}, std::string{second.name}, {},
-                                         std::string{kPropertyCheckFailed}});
+                                         std::string{kPropertyCheckFailed}, {}, {}, false});
     return check;
   }
   return Checker{first, second, settings}.run();

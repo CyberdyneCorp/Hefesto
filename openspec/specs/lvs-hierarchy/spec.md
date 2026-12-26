@@ -229,7 +229,7 @@ netgen also defines the results −1 and −2 (`Cell pin lists for <a> and <b> d
 
 **Placeholders.** When no partition exists and black-boxing is off, if either cell is a placeholder, both SHALL be marked placeholders and `Warning: Equate pins:  cell <c> is a placeholder, treated as a black box.` SHALL be printed to the log once for each of the two cells that is a placeholder (its flag set before this marking), circuit 1's cell first, each line naming its own cell, also when the two cells have the same name (NG-PDK-01 prints the line twice for each pair of black boxes), in both `netgen-compat` modes (R6-19). A pair that `lvs` black-boxes (it continues past it) is marked placeholders first, so it writes two lines.
 
-**Proxy nets.** The new parent net of a proxy pin (`lvs-reports` "Pin table") SHALL be named `dummy_<n>`, n being the parent's net count before it; when the parent already has a net of that name, n SHALL be the next number that names no net, in both `netgen-compat` modes (R6-23).
+**Proxy nets.** The new parent net of a proxy pin (`lvs-reports` "Pin table") SHALL be named `dummy_<n>`, n being the instance's pin count with the new pin, that is the proxy pin's position (NG-PIN-08 and NG-PIN-09: `dummy_3` on a third pin; NG-PIN-10: `dummy_4` on a fourth; R14-LVS-3); when the parent already has a net of that name, n SHALL be the next number that names no net, in both `netgen-compat` modes (R6-23).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:3115-3205, base/netcmp.c:7344-7480, base/netcmp.c:7483-7620, base/netcmp.c:7636-8525)
 
@@ -259,9 +259,9 @@ Compatibility: exact
 - **THEN** the log SHALL contain `Warning: Equate pins:  cell bb_ph is a placeholder, treated as a black box.` once and no such line for `bb`, and both cells SHALL be marked placeholders (R6-19)
 
 #### Scenario: Proxy net name already taken
-- **GIVEN** circuit 1's `top` with four nets, one of them `dummy_4`, whose instance of `sub` gets a proxy pin
+- **GIVEN** circuit 1's `top` with a net `dummy_3`, whose instance of a two-port `sub` gets a proxy pin (its third pin)
 - **WHEN** pin matching adds the proxy pin's parent net
-- **THEN** the new net SHALL be `dummy_5` and the pin table SHALL show `(no pin, node is dummy_5)` (R6-23)
+- **THEN** the new net SHALL be `dummy_4` and the pin table SHALL show `(no pin, node is dummy_4)` (R6-23, R14-LVS-3)
 
 #### Scenario: Unpaired circuit-2 pin of a placeholder pair, netgen-compat ON
 - **GIVEN** placeholder cells `sub` with ports `A B Y` in circuit 1 and `Y C A` in circuit 2, matched by name

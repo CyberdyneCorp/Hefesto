@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <string_view>
+#include <utility>
 
 #include "console_internal.hpp"
 #include "hefesto/lvs/cmd/codes.hpp"
@@ -50,6 +52,79 @@ ConsoleStream console_stream(const diag::Diagnostic& diagnostic, bool netgen_com
   return printed ? ConsoleStream::out : ConsoleStream::err;
 }
 
+namespace {
+
+/// The length of a UTF-8 sequence that starts with `lead` and the payload
+/// bits of `lead`, or {0, 0} when `lead` starts none.
+std::pair<std::size_t, char32_t> utf8_lead(unsigned char lead) {
+  if (lead >= 0xC2 && lead <= 0xDF) {
+    return {2, lead & 0x1FU};
+  }
+  if (lead >= 0xE0 && lead <= 0xEF) {
+    return {3, lead & 0x0FU};
+  }
+  if (lead >= 0xF0 && lead <= 0xF4) {
+    return {4, lead & 0x07U};
+  }
+  return {0, 0};
+}
+
+/// Whether `point`, decoded from a sequence of `length` bytes, is a code
+/// point UTF-8 may encode that way (no overlong form, no surrogate).
+bool valid_point(char32_t point, std::size_t length) {
+  const char32_t smallest = length == 3 ? 0x800 : length == 4 ? 0x10000 : 0x80;
+  return point >= smallest && point <= 0x10FFFF && !(point >= 0xD800 && point <= 0xDFFF);
+}
+
+/// The length and code point of the well-formed UTF-8 sequence at `at`, or
+/// 0 when the byte there does not start one.
+std::pair<std::size_t, char32_t> utf8_sequence(std::string_view text, std::size_t at) {
+  auto [length, point] = utf8_lead(static_cast<unsigned char>(text[at]));
+  if (length == 0 || at + length > text.size()) {
+    return {0, 0};
+  }
+  for (std::size_t i = 1; i < length; ++i) {
+    const auto byte = static_cast<unsigned char>(text[at + i]);
+    if ((byte & 0xC0U) != 0x80U) {
+      return {0, 0};
+    }
+    point = (point << 6U) | (byte & 0x3FU);
+  }
+  return valid_point(point, length) ? std::pair<std::size_t, char32_t>{length, point}
+                                    : std::pair<std::size_t, char32_t>{0, 0};
+}
+
+/// Prints the messages a setup command logged, stderr ones as warnings.
+void emit_setup_log(ConsoleEnvironment& environment, SetupState& state) {
+  for (const auto& message : state.log) {
+    auto line = diag::make(cmd_codes::kOutput, message.text);
+    if (message.stream == SetupMessage::Stream::err) {
+      line.severity = diag::Severity::warning;
+    }
+    environment.sink.emit(line);
+  }
+  state.log.clear();
+}
+
+}  // namespace
+
+std::string latin1_channel_text(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (std::size_t i = 0; i < text.size();) {
+    const auto [length, point] = static_cast<unsigned char>(text[i]) < 0x80 ? std::pair<std::size_t, char32_t>{0, 0}
+                                                                            : utf8_sequence(text, i);
+    if (length == 0) {
+      out.push_back(text[i]);
+      ++i;
+      continue;
+    }
+    out.push_back(point <= 0xFF ? static_cast<char>(point) : '?');
+    i += length;
+  }
+  return out;
+}
+
 std::string console_line(const diag::Diagnostic& diagnostic) {
   return diagnostic.text;
 }
@@ -74,6 +149,10 @@ cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::str
     return console_detail::comparison_command(environment, name, args);
   }
   Session& session = environment.session;
+  // R14-LVS-1, netgen-compat ON (NG-ALG-09): `cells` with no argument while
+  // a comparison is kept lists the cells once for each of its circuits.
+  const int listings =
+      session.console_comparison != nullptr && environment.netgen_compat && name == "cells" && args.empty() ? 2 : 1;
   // M9 R13: any other command may change the databases the comparison of
   // the last `compare` refers to.
   session.console_comparison.reset();
@@ -97,15 +176,11 @@ cmd::CommandResult run_console_command(ConsoleEnvironment& environment, std::str
   }
   context.cancel.flag = session.cancel.get();
   SetupState& state = *session.console_setup;
-  auto result = run_setup_console_command(context, state, name, args);
-  for (const auto& message : state.log) {
-    auto line = diag::make(cmd_codes::kOutput, message.text);
-    if (message.stream == SetupMessage::Stream::err) {
-      line.severity = diag::Severity::warning;
-    }
-    environment.sink.emit(line);
+  cmd::CommandResult result;
+  for (int i = 0; i < listings; ++i) {
+    result = run_setup_console_command(context, state, name, args);
+    emit_setup_log(environment, state);
   }
-  state.log.clear();
   return result;
 }
 

@@ -162,11 +162,13 @@ std::size_t real_port_count(const Cell& cell) {
       std::count_if(cell.ports.begin(), cell.ports.end(), [](const Port& p) { return !p.proxy && !p.name.empty(); }));
 }
 
-/// A new net `dummy_<n>` of `parent`, n being its net count before it
-/// (NG-PIN-08, NG-PIN-09), or the next free n when the parent already has a
-/// net of that name (R6-23, fix pass: names stay unique in both modes).
-NetId add_dummy_net(Cell& parent) {
-  std::size_t n = parent.nets.size();
+/// A new net `dummy_<n>` of `parent` for an instance's new pin, n being the
+/// pin's position in the instance (its pin count with the new pin; R14-LVS-3:
+/// NG-PIN-08, -09 `dummy_3` on a third pin, NG-PIN-10 `dummy_4` on a fourth),
+/// or the next free n when the parent already has a net of that name (R6-23,
+/// fix pass: names stay unique in both modes).
+NetId add_dummy_net(Cell& parent, std::size_t pin_count) {
+  std::size_t n = pin_count;
   while (parent.find_net("dummy_" + std::to_string(n)) != kNoNet) {
     ++n;
   }
@@ -188,7 +190,7 @@ void add_proxy(NetlistDb& db, CellId id, const std::string& name, NetId net) {
     Cell& parent = db.cells[p];
     for (std::size_t k = 0; k < parent.instances.size(); ++k) {
       if (parent.instances[k].cell == id && p != id) {
-        const NetId dummy = add_dummy_net(parent);
+        const NetId dummy = add_dummy_net(parent, cell.ports.size());
         parent.instances[k].connections.push_back(dummy);
       }
     }

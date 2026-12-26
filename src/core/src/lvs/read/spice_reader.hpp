@@ -71,6 +71,7 @@ class SpiceReader {
   diag::Status call(FileState& file, const Tokens& tokens);
   diag::Status add_call(FileState& file, const std::string& name, const std::string& class_name,
                         const std::vector<std::string>& nodes, PropertyRecord parameters);
+  void note_global_nets(const FileState& file, CellId klass, const std::string& instance, CellId owner);
 
   // Shared helpers.
   void warn(FileState& file, std::string_view code, std::string text);

@@ -1,6 +1,6 @@
 * includes
 .include inc.spice
-.include /work/input/inc2.spice
+.include abs.spice
 .global VDD
 *.GLOBAL VSS
 .param wp=1u

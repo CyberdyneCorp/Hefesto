@@ -114,7 +114,9 @@ class SimReader {
     if (spec.transistor) {
       const auto length = words.size() > extra ? parse_si_value(words[extra]) : std::nullopt;
       const auto width = words.size() > extra + 1 ? parse_si_value(words[extra + 1]) : std::nullopt;
-      if (length && width) {
+      // R14-LVS-5, netgen-compat ON: an `e` record keeps no length and
+      // width (NG-READ-11); OFF keeps them as for `n` and `p`.
+      if (length && width && !(options_.netgen_compat && spec.letter == 'e')) {
         record.push_back(Property{"length", format_number(*length * scale_ * 1e-8)});
         record.push_back(Property{"width", format_number(*width * scale_ * 1e-8)});
       }
@@ -135,9 +137,18 @@ class SimReader {
     const CellId class_id = sim_model(db_, file_, spec.letter);
     Instance instance;
     instance.cell = class_id;
-    instance.name = std::string(1, spec.letter) + ":" + std::to_string(++count_);
+    // R14-LVS-5, both modes: a record without a position is named after its
+    // type and its number among the records of that type (`p1`, `c1`;
+    // NG-READ-11).
+    const auto type = static_cast<std::size_t>(&spec - kRecords.data());
+    instance.name = std::string(1, spec.letter) + std::to_string(++count_.at(type));
     instance.properties.push_back(properties(spec, words, instance.name));
     Cell& owner = db_.cells.at(cell_);
+    // The record creates its nets in field order (R14-LVS-5, NG-READ-11's
+    // contents list `a` of `n a b c` first).
+    for (std::size_t i = 1; i <= spec.nodes; ++i) {
+      (void)owner.net_named(words.at(i));
+    }
     for (std::size_t i = 0; i < spec.nodes; ++i) {
       instance.connections.push_back(owner.net_named(words.at(spec.field.at(i) + 1)));
     }
@@ -150,7 +161,7 @@ class SimReader {
   WarningCounter warnings_;
   CellId cell_ = 0;
   std::uint64_t devices_ = 0;
-  std::uint64_t count_ = 0;
+  std::array<std::uint64_t, kRecords.size()> count_{};  // records read per type
   double scale_ = 1.0;
 };
 

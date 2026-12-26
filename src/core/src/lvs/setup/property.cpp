@@ -331,13 +331,23 @@ cmd::CommandResult derive(Runtime& runtime, const Resolved& cells, std::span<con
   return cmd::CommandResult::success();
 }
 
+/// Whether `entry` is an `add` spec `{key tol}`: two elements, the second
+/// not a type keyword.
+bool tolerance_entry(std::string_view entry) {
+  const auto list = split_list(entry);
+  return list && list.value().size() == 2 && !match_keyword(list.value()[1], kTypes);
+}
+
 /// A third word that is no option: `add` is assumed, and the failed option
 /// match stays as the result (`bad option "<w>": must be add, ...`), as the
 /// capture of NG-SET-06 shows.
 cmd::CommandResult implied_add(Runtime& runtime, const Resolved& cells, const std::string& word,
                                std::span<const std::string> specs) {
   auto result = add(runtime, cells, specs);
-  if (result.ok()) {
+  // lvs-setup-file "Option words" (fixed in M9 R14, NG-SET-06): a `{key
+  // tol}` spec in the option word's place leaves the result empty
+  // (`{w2 0.02}`), any other the bad-option text (`{nf integer}`).
+  if (result.ok() && !tolerance_entry(word)) {
     result.value = bad_option("option", word, kOptionWords);
   }
   return result;

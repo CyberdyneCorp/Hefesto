@@ -66,14 +66,35 @@ TEST_CASE("sim record table", "[cap:lvs-netlist-input][req:.sim input]") {
   CHECK(r.cell("e").device_class == lvs::DeviceClass::ecap);
   CHECK(r.cell("b").device_class == lvs::DeviceClass::npn);
   CHECK(port_names(r.cell("b")) == Names{"collector", "base", "emitter"});
-  CHECK(connections(top, instance(top, "b:3")) == Names{"col", "base", "em"});
-  CHECK(property(instance(top, "c:4"), "value") == "5e-15");
-  CHECK(property(instance(top, "r:5"), "value") == "100");
+  CHECK(connections(top, instance(top, "b1")) == Names{"col", "base", "em"});
+  CHECK(property(instance(top, "c1"), "value") == "5e-15");
+  CHECK(property(instance(top, "r1"), "value") == "100");
   CHECK(r.cell("z").device_class == lvs::DeviceClass::res3);
-  CHECK(property(instance(top, "p:1"), "length") == "1e-08");  // no units line: scale 1
+  CHECK(property(instance(top, "p1"), "length") == "1e-08");  // no units line: scale 1
 }
 
-TEST_CASE("sim input is case-sensitive and skips unknown records", "[cap:lvs-netlist-input][req:.sim input]") {
+TEST_CASE("R14-LVS-5: sim records without a position are numbered per type (NG-READ-11)",
+          "[cap:lvs-netlist-input][req:.sim input]") {
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    REQUIRE(sim(r, "| units: 100\nn a b c 2 4 10 20\np a b d 2 8\nc b c 5\nr a c 100\ne a b c 2 4\nb a b c\n"
+                   "p a c d 2 8\n")
+                .ok());
+    const auto& top = r.cell("in.sim");
+    Names names;
+    for (const auto& i : top.instances) {
+      names.push_back(i.name);
+    }
+    CHECK(names == Names{"n@10,20", "p1", "c1", "r1", "e1", "b1", "p2"});
+    // netgen-compat ON: an `e` record keeps no length and width; OFF keeps them.
+    const auto& e = instance(top, "e1");
+    CHECK(e.properties.front().empty() == compat);
+    CHECK(property(instance(top, "p1"), "width") == "8e-06");
+  }
+}
+
+TEST_CASE("sim input is case-sensitive and skips unknown records","[cap:lvs-netlist-input][req:.sim input]") {
   Reading r;
   REQUIRE(sim(r, "n a Y y 1 1\nq what is this\n").ok());
   const auto& top = r.cell("in.sim");

@@ -286,8 +286,15 @@ void VerilogReader::bind_all() {
 
 CellId VerilogReader::placeholder_for(const PendingInstance& pending) {
   const std::string& file = preprocessor_.file_name(pending.where.file);
-  warnings_.warn(codes::kUndefinedCell, "Call to undefined subcircuit " + pending.type, pending.where.line, &file);
-  warnings_.warn(codes::kUndefinedCell, "Creating placeholder cell definition.", pending.where.line, &file);
+  if (options_.netgen_compat) {
+    // R14-LVS-7 (NG-READ-09): one uncounted line on stdout, so the read
+    // prints no warning summary.
+    warnings_.note(codes::kUndefinedCell, "Creating placeholder cell definition for module " + pending.type + ".",
+                   pending.where.line, &file);
+  } else {
+    warnings_.warn(codes::kUndefinedCell, "Call to undefined subcircuit " + pending.type, pending.where.line, &file);
+    warnings_.warn(codes::kUndefinedCell, "Creating placeholder cell definition.", pending.where.line, &file);
+  }
   const CellId id = read::add_cell(db_, pending.type, file_, DeviceClass::module, case_insensitive_);
   cell(id).flags.placeholder = true;
   cell(id).flags.verilog = true;

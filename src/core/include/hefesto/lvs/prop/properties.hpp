@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -36,6 +37,12 @@ struct PropertyError {
   std::string device2;
   std::string property;
   std::string detail;  // the report line, or "property-check-failed" (Q-LVS-10)
+  /// R14-LVS-4: the two numbers the check compared (after series/parallel
+  /// reconciliation), when both values were numbers; `compared_integer`
+  /// when they were integers. The JSON file writes these (NG-REP-08).
+  std::optional<double> compared1;
+  std::optional<double> compared2;
+  bool compared_integer = false;
 };
 
 /// The Q-LVS-10 detail of a check that could not compare.
