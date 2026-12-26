@@ -286,6 +286,24 @@ TEST_CASE("a launcher runs in the sandbox", kPermission) {
   CHECK_FALSE(schem::run_launcher(env.tcl.interpreter(), permission, 1, "exec ls", yes).ok());
 }
 
+// M9 R13 (task 16.1): M8's `not implemented yet: simulate (M9)` answer is
+// gone from the launcher's `simulate`. Without the `schematic` command (this
+// bare interpreter) `simulate` is a command that is not supported there,
+// skipped with SCHEM-SIM-003, and the launcher goes on.
+TEST_CASE("a launcher's simulate without the schematic command is skipped as not supported", kPermission) {
+  Env env;
+  schem::LauncherPermission permission;
+  const schem::ConfirmLauncher yes = [](std::string_view) { return true; };
+  REQUIRE(env.tcl.interpreter().evaluate("info commands ::magic::schematic").value.to_string().empty());
+  const auto result = schem::run_launcher(env.tcl.interpreter(), permission, 1, "simulate; set ::after 1", yes);
+  REQUIRE(result.ok());
+  REQUIRE(result.diagnostics.size() == 1);
+  CHECK(result.diagnostics.front().code == "SCHEM-SIM-003");
+  CHECK(result.diagnostics.front().text.find("command 'simulate' is not supported") != std::string::npos);
+  CHECK(result.diagnostics.front().text.find("not implemented") == std::string::npos);
+  CHECK(env.tcl.interpreter().evaluate("set ::after").value.to_string() == "1");
+}
+
 // Q-SCHEM-38 option (a), approved 2026-11-22: the GUI-only list is derived
 // from the inventory. Every command the PDK xschemrc files (and the files
 // they source) call is a Tcl built-in of the sandbox, an xschem procedure

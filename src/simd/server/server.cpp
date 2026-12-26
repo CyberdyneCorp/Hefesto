@@ -30,7 +30,18 @@ struct VectorSink {
   FrameBatch& batch;
   SentVectors& sent;
   std::uint32_t count = 0;
+  /// The run's final send (protocol 3): it holds every plot of the run, so a
+  /// plot change within it is the next plot, not a stale stream.
+  bool final_send = false;
 };
+
+// What the run has sent of one vector is kept by plot and name.
+std::string sent_key(std::string_view plot, std::string_view name) {
+  std::string key{plot};
+  key += '\0';
+  key += name;
+  return key;
+}
 
 // One chunk of a vector: its frame header, then the values from the engine's
 // arrays on a little-endian host (M9 R10 sim-bench: no ~40 MB frame bodies
@@ -40,16 +51,18 @@ bool send_chunk(FrameBatch& out, const hefesto_engine_vector& vector, bool compl
                 std::size_t count) {
   const std::string_view name = vector.name != nullptr ? vector.name : "";
   const std::string_view type = vector.type != nullptr ? vector.type : "";
+  const std::string_view plot = vector.plot != nullptr ? vector.plot : "";
   const std::span<const double> real{vector.real + offset, count};
   const std::span<const double> imag = complex ? std::span<const double>{vector.imag + offset, count}
                                                : std::span<const double>{};
   if constexpr (std::endian::native == std::endian::little) {
-    const std::vector<std::byte> header = frames::encode_vec_header(name, type, complex, vector.length, offset, count);
+    const std::vector<std::byte> header =
+        frames::encode_vec_header(name, type, plot, complex, vector.length, offset, count);
     const std::array<std::span<const std::byte>, 3> parts{header, std::as_bytes(real), std::as_bytes(imag)};
     return out.add(parts);
   } else {
     const std::vector<std::byte> body =
-        frames::encode_vec_chunk(name, type, complex, vector.length, offset, real, imag);
+        frames::encode_vec_chunk(name, type, plot, complex, vector.length, offset, real, imag);
     const std::array<std::span<const std::byte>, 1> parts{body};
     return out.add(parts);
   }
@@ -66,21 +79,31 @@ void reset_sent(VectorSink& sink, std::string_view plot) {
   sink.sent.plot = plot;
 }
 
+// Whether what was sent before this vector is void (Q-SIM-33): a vector
+// shorter than what was sent of it; while the run lasts, a vector of another
+// plot than the streamed one; in the final send, a first plot that is not the
+// streamed one (the final send then sends every plot whole, oldest first;
+// protocol 3).
+bool stale(const VectorSink& sink, std::string_view plot, const std::string& key, std::size_t length) {
+  const auto known = sink.sent.values.find(key);
+  if (known != sink.sent.values.end() && known->second > length) {
+    return true;
+  }
+  return plot != sink.sent.plot && (!sink.final_send || sink.count == 1);
+}
+
 // Sends the points of one vector that its run has not sent yet, as chunks of
 // at most kVectorChunkValues values; the first time, at least one chunk (an
-// empty vector too). A vector of another plot than the ones sent so far, or
-// one shorter than what was sent of it, voids what was sent first (Q-SIM-33:
-// the final send then sends every vector whole).
+// empty vector too). A stale send is voided first (`stale`).
 void send_vector(void* user, const hefesto_engine_vector* vector) {
   auto& sink = *static_cast<VectorSink*>(user);
   ++sink.count;
   const std::string_view plot = vector->plot != nullptr ? vector->plot : "";
-  const std::string name = vector->name != nullptr ? vector->name : "";
-  const auto known = sink.sent.values.find(name);
-  if (plot != sink.sent.plot || (known != sink.sent.values.end() && known->second > vector->length)) {
+  const std::string key = sent_key(plot, vector->name != nullptr ? vector->name : "");
+  if (stale(sink, plot, key, vector->length)) {
     reset_sent(sink, plot);
   }
-  const auto [it, first] = sink.sent.values.try_emplace(name, 0);
+  const auto [it, first] = sink.sent.values.try_emplace(key, 0);
   std::size_t offset = it->second;
   if (!first && offset == vector->length) {
     return;  // nothing new
@@ -366,6 +389,7 @@ void Server::finish_run(int state) {
 // The rest of the run's vectors, then vectors_done; the next run starts afresh.
 void Server::send_vectors() {
   VectorSink sink{batch_, sent_};
+  sink.final_send = true;
   const int status = api_.vectors(engine_, &sink, send_vector);
   (void)batch_.flush();
   if (status == HEFESTO_ENGINE_FAULT) {

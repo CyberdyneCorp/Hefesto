@@ -127,6 +127,30 @@ TEST_CASE("Final vector retrieval: the real adapter sends the scale vector first
   }
 }
 
+// M9 R13 regression (SIM-RES-01, SIM-RUN-03): the adapter sent the current
+// plot only, so an `op` then `tran` run kept `tran` alone. Every plot the
+// run created comes now, oldest first and each with its plot name; a second
+// job in the same worker gets only its own plots.
+TEST_CASE("Final vector retrieval: the real adapter sends every plot of the run",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  const TempDir job{"ng-plots"};
+  hefesto::cli::PosixWorkerHost host;
+  Recorder recorder;
+  const auto engine = start(host, real(job), recorder);
+  const std::vector<std::string> deck{"* plots", "V1 in 0 1", "R1 in out 1k", "C1 out 0 1n",
+                                      ".control",  "op",        "tran 10n 100n", ".endc", ".end"};
+  for (int run = 0; run < 2; ++run) {
+    INFO(run);
+    const std::vector<sim::Vector> vectors = hefesto::test::run_job(*engine, recorder, deck);
+    REQUIRE(vectors.size() == 7);  // op: in, out, v1#branch; tran: time, in, out, v1#branch
+    CHECK(vectors.front().plot.starts_with("op"));
+    CHECK(vectors.front().name == "in");
+    CHECK(vectors[3].name == "time");
+    CHECK(vectors[3].plot.starts_with("tran"));
+    CHECK(std::all_of(vectors.begin() + 3, vectors.end(), [&](const sim::Vector& v) { return v.plot == vectors[3].plot; }));
+  }
+}
+
 namespace {
 
 // Makes `folder` the working folder for its lifetime.

@@ -40,6 +40,15 @@ inline constexpr std::string_view kEngineVersion = "47-hefesto2";
 /// (`tran1`, `ac1`, `noise1`, `op1`, `dc1`); job_store.cpp.
 [[nodiscard]] std::string plot_name(std::span<const Vector> vectors);
 
+/// Added in M9 R13 ("Final vector retrieval"): every plot of a job's
+/// result (result_plots), oldest first, copied and named as a fresh ngspice
+/// session names them: the plot's type (its engine plot name without the
+/// trailing number; plot_name's for vectors that name no plot) numbered per
+/// type from 1 (`op1`, `tran1`; `noise1`, `noise2`).
+[[nodiscard]] std::vector<Plot> result_plot_list(const JobRecord& rec);
+/// The names result_plot_list gives, without copying the vectors.
+[[nodiscard]] std::vector<std::string> result_plot_names(const JobRecord& rec);
+
 /// One `sim <option> <args...>` call.
 class Call {
  public:
@@ -143,6 +152,14 @@ Result corner_matrix_of(Call& call, const RunSet& rs);
 /// stored run set is not written again. Returns false when a write failed
 /// (the warning SIM-RUNSET-016 is emitted).
 bool store_run_set_files(Call& call, RunSet& rs);
+/// Added in M9 R13 (R10-PERF-3): the vectors of a run set's point that its
+/// retention and its measurements still need once the point's job ended:
+/// with `-keep none` or `measured`, the scale and the vectors its testbench's
+/// measurements read (retained_vectors); nullopt (keep them all) for `all`
+/// and `failing`, and for a point that always keeps its whole `result.raw`
+/// (index 0 or a Monte Carlo nominal point under `none`).
+[[nodiscard]] std::optional<std::vector<Vector>> point_vectors_to_keep(Call& call, const RunSet& rs, std::size_t index,
+                                                                       const std::vector<Vector>& vectors);
 /// The files of one run-set point in `folder` (job_store.cpp);
 /// `raw_vectors` (nullptr: none) become result.raw.
 bool store_point_files(platform::FileSystem& files, const platform::Path& folder, const JobRecord& rec,

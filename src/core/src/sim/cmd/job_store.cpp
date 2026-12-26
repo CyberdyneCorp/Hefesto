@@ -59,17 +59,18 @@ std::string deck_title(const PreparedDeck& deck) {
   return at == std::string::npos ? std::string{} : line.substr(at);
 }
 
-/// The job's plot as job.json lists it: names and types, no data.
+/// The job's plots as job.json lists them: names and types, no data.
 std::vector<Plot> plot_headers(const JobRecord& rec) {
-  const std::vector<Vector>& vectors = result_vectors(rec);
-  if (vectors.empty()) {
-    return {};
+  std::vector<Plot> plots;
+  std::size_t index = 0;
+  std::vector<std::string> names = cmdimpl::result_plot_names(rec);
+  for (const std::span<const Vector> vectors : result_plots(rec)) {
+    Plot& plot = plots.emplace_back(Plot{std::move(names[index++]), {}});
+    for (const Vector& v : vectors) {
+      plot.vectors.push_back(Vector{v.name, v.type, v.complex, {}, {}});
+    }
   }
-  Plot plot{cmdimpl::plot_name(vectors), {}};
-  for (const Vector& v : vectors) {
-    plot.vectors.push_back(Vector{v.name, v.type, v.complex, {}, {}});
-  }
-  return {std::move(plot)};
+  return plots;
 }
 
 JobMetadata metadata(const JobRecord& rec, const PreparedDeck& deck) {
@@ -198,8 +199,13 @@ bool write_job_files(ResultStore& store, const JobRecord& rec, const PreparedDec
   bool ok = store.files->write_atomic(folder / "log.txt", log_of(rec)).ok();
   ok = store.files->write_atomic(folder / "deck.spice", text_of(deck.lines)).ok() && ok;
   const std::vector<Vector>& vectors = result_vectors(rec);
-  const bool has_vectors = !vectors.empty();
-  const bool raw_ok = has_vectors && store.write_raw(id, cmdimpl::plot_name(vectors), vectors, streamed).ok();
+  const bool has_vectors = !vectors.empty() || !rec.earlier_plots.empty();
+  // M9 R13: a run of several plots stores them all; a run of one plot as
+  // before, completing the file it streamed while it ran (Q-SIM-40).
+  const bool raw_ok =
+      has_vectors && (rec.earlier_plots.empty()
+                          ? store.write_raw(id, cmdimpl::plot_name(vectors), vectors, streamed).ok()
+                          : store.write_raw(id, cmdimpl::result_plot_list(rec)).ok());
   ok = (!has_vectors || raw_ok) && ok;
   ok = store.files->write_atomic(folder / "job.json", render_job_json(metadata(rec, deck))).ok() && ok;
   raw = raw_ok ? folder / "result.raw" : platform::Path{};

@@ -1199,10 +1199,6 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIMADV-MC-10": (["values.csv"], "sample 233's worker is killed by a test hook that hefesto-cli does not have "
                      "(the unit tests kill a worker); the replay completes 500 samples"),
     "SIMADV-MC-11": (["values.csv"], NO_SCRIPT.format(what="a run of 1000 samples whose samples 3, 40, 120, 200 and 260 fail")),
-    "SIMADV-MEAS-04": (["values.csv", "exit.csv"],
-                       "the deck's failing .meas (`Error: measure e1 failed`) fails the job: the job manager fails a "
-                       "job on any error line starting with Error (open item of M9 R11 for the job manager: a failed "
-                       "measurement is not a failed run)"),
     "SIMADV-MEAS-05": (["values.csv"], "its Hefesto side writes only range_result (as a constant): the margins and "
                        "the no-value texts of the other specifications are not queried yet"),
     "SIMADV-MEAS-06": (["values.csv"], NO_SCRIPT.format(what="the values 1..5, 1 000 values and four pairs")),

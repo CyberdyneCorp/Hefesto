@@ -76,6 +76,7 @@ class InProcessEngine final : public sim::Engine {
       sim::Vector vector;
       vector.name = v->name;
       vector.type = v->type;
+      vector.plot = v->plot != nullptr ? v->plot : "";
       vector.complex = v->complex != 0 && v->imag != nullptr;
       vector.real.assign(v->real, v->real + v->length);
       if (vector.complex) {

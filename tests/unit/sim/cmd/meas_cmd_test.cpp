@@ -172,6 +172,31 @@ TEST_CASE("runset run -wait stores the run-set folder", "[cap:simulation-sweeps]
   CHECK_FALSE(c.services.files().exists(folder + "p1/result.raw"));
 }
 
+// R10-PERF-3 (M9 R13): `-keep none` held every point's whole result in
+// hefesto-cli's memory until the run set ended (~83 MB per point of the
+// 1 000-element ladder). Once a point ends, only what its retention and
+// measurements need is kept: the scale (no measurement reads `out` here);
+// point 0 keeps its whole result, which its result.raw stores.
+TEST_CASE("runset run -keep none frees each point's unneeded vectors", "[cap:simulation-sweeps][req:Run set storage]") {
+  Console c;
+  c.inverter_testbench();
+  c.ok({"sweep", "add", "temp", "list", "-40", "27", "125"});
+  const std::string id = c.ok({"runset", "run", "-keep", "none", "-wait"});
+  const auto rows = c.sim({"runset", "points", id});
+  REQUIRE(rows.ok());
+  const auto& list = std::get<hefesto::cmd::Value::List>(rows.value.data());
+  REQUIRE(list.size() == 3);
+  std::vector<std::size_t> sizes;
+  for (const auto& row : list) {
+    const std::string job = std::get<hefesto::cmd::Value::List>(row.data())[1].to_string();
+    const auto* rec = c.editor.sim.jobs.record(job);
+    REQUIRE(rec != nullptr);
+    sizes.push_back(hefesto::sim::result_vectors(*rec).size());
+  }
+  CHECK(sizes == std::vector<std::size_t>{2, 1, 1});
+  CHECK(c.read("simulations/inv_tran/" + id + "/p0/result.raw").find("No. Variables: 2") != std::string::npos);
+}
+
 TEST_CASE("Only measured vectors kept by the command", "[cap:simulation-sweeps][req:Measured waveform retention]") {
   Console c;
   c.inverter_testbench();

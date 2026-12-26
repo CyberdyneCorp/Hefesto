@@ -554,14 +554,14 @@ outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
 
 [SCHEM-SIM-08]
-deferred = "M9"
-outputs = ["sim08.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time free_rawfile line"
+decisions = ["R13-SIM-5"]
+outputs = ["ngspice.txt"]
+reason = "ngspice.txt is the console of the reference's `ngspice -b` run (its batch-mode lines, `binary raw file`, `Note: Simulation executed from .control section`); Hefesto runs the deck in its embedded engine, whose console is the job's log.txt (the shared library's banner and notes): row R13-SIM-5"
 
 [SCHEM-SIM-09]
-deferred = "M9"
-outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time free_rawfile line"
+decisions = ["R13-SIM-5"]
+outputs = ["ngspice.txt"]
+reason = "ngspice.txt is the console of the reference's `ngspice -b` run (its batch-mode lines, `binary raw file`, `Note: Simulation executed from .control section`); Hefesto runs the deck in its embedded engine, whose console is the job's log.txt (the shared library's banner and notes): row R13-SIM-5"
 
 [SCHEM-SIM-10]
 deferred = "M9"
@@ -1209,11 +1209,6 @@ deferred = "M9"
 outputs = ["inv-before.spice", "inv-after.spice", "magic.txt"]
 reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
 
-[SIM-RES-01]
-deferred = "M9"
-outputs = ["noise.raw", "tf.raw"]
-reason = "a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11); tf: a one-point plot is named op1 and the tf vectors keep ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"
-
 [SIM-RES-02]
 decisions = ["R11-SIM-7"]
 outputs = ["messages.txt"]
@@ -1235,14 +1230,14 @@ outputs = ["exit.csv"]
 reason = "the reference's `load` run: ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-RES-11]
-deferred = "M9"
-outputs = ["acnopad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"]
-reason = "sim export writes padded files (no `unpadded` flag) and a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11); trunc.raw and the plot names of ngspice's `load` (numbered across its session) are reference-side; ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
+decisions = ["R11-SIM-7", "R13-SIM-4"]
+outputs = ["trunc.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "the reference's `load` run is reference-side: its plot names are numbered across ngspice's session (tran1, tran2, ac3, ...), where a Hefesto import names its plots per job, and its `bad rawfile` and batch-mode lines have no Hefesto counterpart; trunc.raw is the first 3000 bytes of ngspice's own write, whose `Command:` line Hefesto does not copy (Q-SIM-17), so the truncation point differs (Hefesto truncates its own export and refuses it on import): row R13-SIM-4; the multi run's `Error: no data saved for Transient analysis; analysis not run` and exit status 1 come from ngspice's batch mode after the control block's `op` and `tran` (the embedded library runs both and prints no such line): ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-RUN-03]
-deferred = "M9"
-outputs = ["optran.raw", "exit.csv"]
-reason = "a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11)"
+decisions = ["R11-SIM-7"]
+outputs = ["exit.csv"]
+reason = "the reference's exit status 1 after the control block's `op` and `tran` (`Error: no data saved for Transient analysis; analysis not run`, printed by ngspice's batch mode; the embedded library runs both and prints no such line): ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-UI-03]
 deferred = "M9"
@@ -1324,11 +1319,6 @@ reason = "its Hefesto side writes no rows yet: the synthetic inputs of the compu
 deferred = "M14"
 outputs = ["values.csv", "exit.csv"]
 reason = "needs the iPadOS in-process engine (M14)"
-
-[SIMADV-MEAS-04]
-deferred = "M9"
-outputs = ["values.csv", "exit.csv"]
-reason = "the deck's failing .meas (`Error: measure e1 failed`) fails the job: the job manager fails a job on any error line starting with Error (open item of M9 R11 for the job manager: a failed measurement is not a failed run)"
 
 [SIMADV-MEAS-05]
 deferred = "M9"

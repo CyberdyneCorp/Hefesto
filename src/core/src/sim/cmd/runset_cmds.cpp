@@ -201,12 +201,34 @@ std::string status_state(const RunSet& rs, const JobManager& jobs) {
   return std::get<std::string>(std::get<cmd::Value::List>(run_set_status(rs, jobs).data()).front().data());
 }
 
-void run_to_end(Call& call, RunSetRunner& runner) {
+/// R10-PERF-3 (M9 R13): once a point's job ended, frees the vectors its
+/// retention and measurements no longer need (point_vectors_to_keep), so a
+/// `-keep none` or `measured` run set of many large points holds only what
+/// it measures. `trimmed` marks the points already done.
+void trim_finished_points(Call& call, const RunSet& rs, std::vector<bool>& trimmed) {
   JobManager& jobs = call.jobs();
+  trimmed.resize(rs.records.size(), false);
+  for (std::size_t i = 0; i < rs.records.size(); ++i) {
+    const JobRecord* rec = trimmed[i] ? nullptr : jobs.record(rs.records[i].job);
+    if (rec == nullptr || !is_final(rec->job.state)) {
+      continue;
+    }
+    trimmed[i] = true;
+    if (auto kept = point_vectors_to_keep(call, rs, i, result_vectors(*rec))) {
+      (void)jobs.retain_vectors(rs.records[i].job, std::move(*kept));
+    }
+  }
+}
+
+void run_to_end(Call& call, const RunSet& rs, RunSetRunner& runner) {
+  JobManager& jobs = call.jobs();
+  std::vector<bool> trimmed;
   while (runner.state() == RunSetState::running || runner.state() == RunSetState::queued) {
     jobs.poll_for(std::chrono::milliseconds(5));
     runner.update();
+    trim_finished_points(call, rs, trimmed);
   }
+  trim_finished_points(call, rs, trimmed);
 }
 
 /// Queues (or with `wait` runs) `rs`, keeps it in the session and stores
@@ -219,7 +241,7 @@ diag::Outcome<std::size_t> launch(Call& call, RunSet rs, bool wait) {
     if (auto status = runner.start(); !status.ok()) {
       return status.error();
     }
-    run_to_end(call, runner);
+    run_to_end(call, rs, runner);
   } else if (auto status = execute(rs, jobs); !status.ok()) {
     return status.error();
   }

@@ -11,7 +11,8 @@ proc hv_channel {kind} {
 }
 proc hv_put {name value} { puts [hv_channel values] "$name,$value" }
 proc hv_exit {label code} { puts [hv_channel exits] "$label,$code" }
-proc hv_plot {job} { lindex [sim plots $job] 0 }
+# hv_plot <job>: the job's last plot, the one ngspice's run leaves current (where an echoed expression is evaluated)
+proc hv_plot {job} { lindex [sim plots $job] end }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }

@@ -29,15 +29,19 @@
 //                          (one streamed point; added in M9 R2)
 //            vectors_reset no payload: drop the vectors received since the
 //                          last vectors_done (protocol 2, Q-SIM-33)
-//   vec    worker -> core  str name, str type, u8 complex, u64 length, u64
-//                          offset, u32 count, f64[count] real, f64[count] imag
-//                          when complex; a vector longer than one frame is
-//                          sent as several chunks. Since protocol 2 the
-//                          chunks of a run's vectors may come while it runs
-//                          (Q-SIM-33): a chunk at offset 0 starts a vector, a
-//                          later one continues the vector of its name where
-//                          it stopped, and `length` is the vector's length
-//                          when the chunk was sent
+//   vec    worker -> core  str name, str type, str plot, u8 complex, u64
+//                          length, u64 offset, u32 count, f64[count] real,
+//                          f64[count] imag when complex; a vector longer than
+//                          one frame is sent as several chunks. Since protocol
+//                          2 the chunks of a run's vectors may come while it
+//                          runs (Q-SIM-33): a chunk at offset 0 starts a
+//                          vector, a later one continues the vector of its
+//                          plot and name where it stopped, and `length` is the
+//                          vector's length when the chunk was sent. Since
+//                          protocol 3 (M9 R13) a chunk names its engine plot
+//                          (`op1`, `tran2`) and a run's final send holds every
+//                          plot the run created, oldest first ("Final vector
+//                          retrieval")
 //   beat   worker -> core  u64 sequence
 //
 // decode() never reads outside the body and never allocates more than the
@@ -66,8 +70,9 @@
 namespace hefesto::sim::frames {
 
 /// 2 (M9 R10, Q-SIM-33): vectors may arrive while the run goes on, and the
-/// vectors_reset event.
-inline constexpr std::uint32_t kProtocolVersion = 2;
+/// vectors_reset event. 3 (M9 R13): a vec frame names its plot, and the
+/// final send holds every plot of the run.
+inline constexpr std::uint32_t kProtocolVersion = 3;
 /// The largest frame body in either direction (Q-SIM-25).
 inline constexpr std::uint32_t kMaxFrameBytes = 64U * 1024U * 1024U;
 /// Values per vec chunk: 8 MiB of doubles per part, well inside the limit.
@@ -148,6 +153,7 @@ struct VecChunk {
   std::uint64_t offset = 0;  // index of real[0] in the vector
   std::vector<double> real;
   std::vector<double> imag;  // same size as real when complex, else empty
+  std::string plot{};        // protocol 3: the engine's plot name ("tran1"); may be empty
   friend bool operator==(const VecChunk&, const VecChunk&) = default;
 };
 struct Beat {
@@ -244,21 +250,24 @@ inline void encode_event_kind(Writer& w, EventKind kind) {
 /// from the engine's arrays, without a VecChunk copy first). `imag` is
 /// written only when `complex`, and must then have real.size() values.
 /// The fields of a vec frame before its values (the count is real.size()).
-inline void encode_vec_header(Writer& w, std::string_view name, std::string_view type, bool complex,
-                              std::uint64_t length, std::uint64_t offset, std::size_t count) {
+inline void encode_vec_header(Writer& w, std::string_view name, std::string_view type, std::string_view plot,
+                              bool complex, std::uint64_t length, std::uint64_t offset, std::size_t count) {
   w.u8(static_cast<std::uint8_t>(Kind::vec));
   w.str(name);
   w.str(type);
+  w.str(plot);
   w.u8(complex ? 1 : 0);
   w.u64(length);
   w.u64(offset);
   w.u32(static_cast<std::uint32_t>(count));
 }
 
-inline void encode_vec(Writer& w, std::string_view name, std::string_view type, bool complex, std::uint64_t length,
-                       std::uint64_t offset, std::span<const double> real, std::span<const double> imag) {
-  w.reserve(64 + name.size() + type.size() + (real.size() + (complex ? imag.size() : 0)) * sizeof(double));
-  encode_vec_header(w, name, type, complex, length, offset, real.size());
+inline void encode_vec(Writer& w, std::string_view name, std::string_view type, std::string_view plot, bool complex,
+                       std::uint64_t length, std::uint64_t offset, std::span<const double> real,
+                       std::span<const double> imag) {
+  w.reserve(64 + name.size() + type.size() + plot.size() +
+            (real.size() + (complex ? imag.size() : 0)) * sizeof(double));
+  encode_vec_header(w, name, type, plot, complex, length, offset, real.size());
   w.doubles(real);
   if (complex) {
     w.doubles(imag);
@@ -309,7 +318,7 @@ struct EncodeVisitor {
   }
   void operator()(const VectorsReset& /*m*/) const { encode_event_kind(w, EventKind::vectors_reset); }
   void operator()(const VecChunk& m) const {
-    encode_vec(w, m.name, m.type, m.complex, m.length, m.offset, m.real, m.imag);
+    encode_vec(w, m.name, m.type, m.plot, m.complex, m.length, m.offset, m.real, m.imag);
   }
   void operator()(const Beat& m) const {
     w.u8(static_cast<std::uint8_t>(Kind::beat));
@@ -337,12 +346,13 @@ struct EncodeVisitor {
 
 /// The body of a vec frame from borrowed values; the same bytes as
 /// encode(VecChunk{...}) with copies of `real` and `imag`.
-[[nodiscard]] inline std::vector<std::byte> encode_vec_chunk(std::string_view name, std::string_view type, bool complex,
+[[nodiscard]] inline std::vector<std::byte> encode_vec_chunk(std::string_view name, std::string_view type,
+                                                             std::string_view plot, bool complex,
                                                              std::uint64_t length, std::uint64_t offset,
                                                              std::span<const double> real,
                                                              std::span<const double> imag) {
   detail::Writer w;
-  detail::encode_vec(w, name, type, complex, length, offset, real, imag);
+  detail::encode_vec(w, name, type, plot, complex, length, offset, real, imag);
   return w.take();
 }
 
@@ -353,10 +363,11 @@ struct EncodeVisitor {
 /// copying them into a body first (M9 R10 sim-bench: a 1 000-node `tran`
 /// result is ~40 MB).
 [[nodiscard]] inline std::vector<std::byte> encode_vec_header(std::string_view name, std::string_view type,
-                                                              bool complex, std::uint64_t length, std::uint64_t offset,
+                                                              std::string_view plot, bool complex,
+                                                              std::uint64_t length, std::uint64_t offset,
                                                               std::size_t count) {
   detail::Writer w;
-  detail::encode_vec_header(w, name, type, complex, length, offset, count);
+  detail::encode_vec_header(w, name, type, plot, complex, length, offset, count);
   return w.take();
 }
 
@@ -623,6 +634,7 @@ inline Decoded decode_vec(Reader& r) {
   VecChunk m;
   m.name = r.str();
   m.type = r.str();
+  m.plot = r.str();
   const std::uint8_t complex = r.u8();
   m.complex = complex == 1;
   m.length = r.u64();

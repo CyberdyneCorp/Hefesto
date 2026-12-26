@@ -20,6 +20,7 @@ allow_nonzero_exit = true
 [hefesto]
 args = ["--no-log", "{input}/replay.hef"]
 requires_commands = ["schematic"]
+requires_engine = true
 
 [[outputs]]
 name = "sim08.raw"

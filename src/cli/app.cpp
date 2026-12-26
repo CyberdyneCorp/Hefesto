@@ -310,6 +310,10 @@ class Session {
     // write_stderr): e.g. the driver-check report of a failed netlist run.
     script_session_.write_stdout = [this](std::string_view text) { write_raw(out_, text); };
     script_session_.write_stderr = [this](std::string_view text) { write_raw(err_, text); };
+    // M9 R13 (SCHEM-SIM-08): the `xschem` command's console lines (xschem-
+    // compat ON) also before any `schematic` command has set these.
+    editor_.schem.script = &script_session_;
+    editor_.schem.compat = &project_.compat;
     dispatcher_->set_typed_abbreviations(false);  // scripts and -c lines: exact Tcl names (Q-UI-41)
     dispatcher_->set_default_point(db::Point{100, 100});  // Magic's txCurrentPoint (Q-UI-43)
     ui::install_defaults(editor_);  // the tools and default key bindings (Magic's startup files)
@@ -344,6 +348,14 @@ class Session {
   // The interpreter's commands refer to the dispatcher, which is destroyed
   // before the editor: close the project's interpreter first.
   ~Session() { script::close_project_interpreter(editor_); }
+
+  // M9 R13 (row R13-SCHEM-2): the `xschem` command's end of session (with
+  // xschem-compat ON, xschem's exit-time lines for loaded results).
+  void end_schematic_session() {
+    if (editor_.schem.at_session_end) {
+      editor_.schem.at_session_end();
+    }
+  }
 
   int run(const app::StartupOptions& startup) {
     log(diag::Severity::info, "session start hefesto-cli " + std::string{version()});
@@ -410,6 +422,7 @@ class Session {
       return *digital_status;
     }
     const bool ok = script_session_.quit_requested || run_sources();
+    end_schematic_session();
     magic_console_.flush();
     cell::end_crash_session(editor_, services_.files());  // normal exit: drop this session's backup and lock
     // `quit N` sets the status (app-startup "quit command and exit

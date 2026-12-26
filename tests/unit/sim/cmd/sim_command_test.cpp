@@ -481,4 +481,92 @@ TEST_CASE("sim export writes the title without its leading star, magic-compat OF
   CHECK(raw.find("Plotname: Operating Point\n") != std::string::npos);
 }
 
+
+// M9 R13 ("Final vector retrieval"): a job keeps every plot its run
+// created, named per job as a fresh ngspice session names them; `sim export`
+// without `-plot` writes them all, as ngspice's `write` with `appendwrite`.
+// Before, a job kept its last plot only (SIM-RES-01, SIM-RES-11, SIM-RUN-03).
+TEST_CASE("A job of two plots lists, reads and exports both",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  Console c;
+  c.file("deck.cir", "* two-plots\nV1 in 0 1\nR1 in out 1k\n.op\n.tran 1n 1n\n.end\n");
+  c.ok({"testbench", "new", "tb"});
+  c.ok({"dut", "none", "deck.cir"});
+  const std::string job = c.ok({"run", "-wait"});
+  CHECK(c.ok({"plots", job}) == "op1 tran1");
+  CHECK(c.ok({"vector", job, "op1", "out"}) == "0.5");
+  CHECK(c.ok({"vector", job, "tran1", "out"}) == "0.0 0.9");
+  c.ok({"export", job, "all.raw", "-format", "rawascii"});
+  const std::string all = c.read("all.raw");
+  const std::size_t op = all.find("Plotname: Operating Point\n");
+  const std::size_t tran = all.find("Plotname: Transient Analysis\n");
+  REQUIRE(op != std::string::npos);
+  REQUIRE(tran != std::string::npos);
+  CHECK(op < tran);
+  c.ok({"export", job, "tran.raw", "-format", "rawascii", "-plot", "tran1"});
+  CHECK(c.read("tran.raw").find("Operating Point") == std::string::npos);
+  // CSV of the last plot without -plot (the plot the run leaves current).
+  c.ok({"export", job, "out.csv", "-format", "csv"});
+  CHECK(c.read("out.csv").starts_with("time,"));
+  // Stored: result.raw holds both plots, and a later session reads them.
+  const std::string stored = c.read("sim/" + job + "/result.raw");
+  CHECK(stored.find("Plotname: op1\n") != std::string::npos);
+  CHECK(stored.find("Plotname: tran1\n") != std::string::npos);
+  CHECK(c.read("sim/" + job + "/job.json").find("\"op1\"") != std::string::npos);
+}
+
+// M9 R13 (rows R13-SIM-2, R13-SIM-3): `sim export -unpadded` writes the
+// `unpadded` flag ngspice writes with `set nopadding` (SIM-RES-11 acnopad),
+// and the variable names as ngspice's `write` gives them: lower case, and a
+// voltage vector whose name does not start with `v(` wrapped in `v(...)`
+// (SIM-RES-01 tf). Both compat modes.
+TEST_CASE("sim export -unpadded and ngspice's variable names", "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  for (const bool compat : {true, false}) {
+    Console c;
+    c.project.compat.magic_compat = compat;
+    c.file("deck.cir", "* two-plots\nV1 in 0 1\nR1 in out 1k\n.op\n.tran 1n 1n\n.end\n");
+    c.ok({"testbench", "new", "tb"});
+    c.ok({"dut", "none", "deck.cir"});
+    const std::string job = c.ok({"run", "-wait"});
+    c.ok({"export", job, "u.raw", "-format", "rawascii", "-plot", "tran1", "-unpadded"});
+    const std::string raw = c.read("u.raw");
+    CHECK(raw.find("Flags: real unpadded\n") != std::string::npos);
+    CHECK(raw.find("\tv(ab)\tvoltage\n") != std::string::npos);
+    c.ok({"export", job, "p.raw", "-format", "rawascii", "-plot", "tran1"});
+    CHECK(c.read("p.raw").find("Flags: real\n") != std::string::npos);
+    // `sim vectors` keeps the display names.
+    CHECK(c.ok({"vectors", job, "tran1"}) == "time v(out) V(Ab)");
+  }
+}
+
+// M9 R13 (row R13-SIM-1, "Import of ngspice measure statements"): a run
+// imports the deck's `.meas` statements as the testbench's measurements,
+// so `sim meas eval` gives their values (SIMADV-MEAS-04); an unsupported
+// form is reported once and left to ngspice.
+TEST_CASE("A run imports the deck's .meas statements", "[cap:simulation-measurements-and-statistics][req:Import of ngspice measure statements]") {
+  Console c;
+  c.file("deck.cir", "* meas\nV1 in 0 1\nR1 in out 1k\n.tran 1n 3n\n"
+                     ".meas tran vmax MAX out\n.meas tran e1 ERR v(in) v(out)\n.end\n");
+  c.ok({"testbench", "new", "tb"});
+  c.ok({"dut", "none", "deck.cir"});
+  const auto run = c.sim({"run", "-wait"});
+  REQUIRE(run.ok());
+  REQUIRE(run.diagnostics.size() == 1);
+  CHECK(run.diagnostics.front().code == "SIM-MEAS-005");
+  const std::string job = run.value.to_string();
+  const std::string eval = c.ok({"meas", "eval", job});
+  CHECK(eval.starts_with("vmax "));
+  CHECK(eval.find("novalue") == std::string::npos);
+  CHECK(c.ok({"meas", "list"}).find("imported") != std::string::npos);
+  // A user measurement of the same name wins over the imported one when the
+  // next run imports the statements again.
+  c.ok({"meas", "delete", "vmax"});
+  c.ok({"meas", "add", "vmax", "tran", "min", "out"});
+  const std::string again = c.ok({"run", "-wait"});
+  CHECK(c.ok({"meas", "eval", again}).starts_with("vmax "));
+  const std::string listed = c.ok({"meas", "list"});
+  CHECK(listed.find("min") != std::string::npos);
+  CHECK(listed.find("imported") == std::string::npos);
+}
+
 }  // namespace
