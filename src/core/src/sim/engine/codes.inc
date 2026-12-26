@@ -37,3 +37,5 @@ HEFESTO_SIM_CODE("SIM-ENGINE-038", error, "Job id is not a single safe path comp
 HEFESTO_SIM_CODE("SIM-ENGINE-039", error, "Job limit setting of zero or above twice its default refused; the default is used.")
 // M9 R4 (SIMCMD, `sim engine workers` and `sim engine reset`).
 HEFESTO_SIM_CODE("SIM-ENGINE-040", error, "Engine settings cannot change while a job loads, runs or is paused.")
+// M9 R15 (row R15-SIM-2, `sim engine kill`).
+HEFESTO_SIM_CODE("SIM-ENGINE-041", error, "The engine has no worker process that sim engine kill could kill.")

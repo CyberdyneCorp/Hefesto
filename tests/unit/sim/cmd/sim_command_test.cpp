@@ -364,6 +364,20 @@ TEST_CASE("sim engine workers and reset", "[cap:simulation-command][req:Engine s
   (void)job;
 }
 
+TEST_CASE("R15-SIM-2: sim engine kill arms, returns and disarms the point", "[cap:simulation-command][req:Engine subcommand]") {
+  Console c;
+  CHECK(c.ok({"engine", "kill"}).empty());
+  c.ok({"engine", "kill", "234"});
+  CHECK(c.ok({"engine", "kill"}) == "234");
+  CHECK(c.editor.sim.jobs.armed_worker_kill() == std::optional<std::size_t>{234});
+  c.ok({"engine", "kill", "off"});
+  CHECK(c.ok({"engine", "kill"}).empty());
+  CHECK(c.error({"engine", "kill", "-1"}) == "sim engine kill: the point must be a whole number of at least 0");
+  CHECK(c.code({"engine", "kill", "1.5"}) == codes::kEngine);
+  CHECK_FALSE(c.sim({"engine", "kill", "1", "2"}).ok());  // usage
+  CHECK_FALSE(c.editor.sim.jobs.armed_worker_kill().has_value());
+}
+
 // --- Testbench persistence ---
 
 TEST_CASE("Undo a binding", "[cap:simulation-command][req:Testbench persistence]") {

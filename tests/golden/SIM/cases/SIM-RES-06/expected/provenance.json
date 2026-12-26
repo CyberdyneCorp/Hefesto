@@ -9,7 +9,7 @@
   "runner": "container",
   "reference_captured": true,
   "image": "hefesto-golden:ci",
-  "image_id": "sha256:3b823cd66e1877661e76b42f6b15c1753cd07ba44655f4ccd47d64a476cb7e52",
+  "image_id": "sha256:3aec8980ed58aa6662fc06ca26871eebace9342491206dcfbbeca9947e41bfc1",
   "image_repo_digests": [],
   "image_manifest": {
     "schema": 1,
@@ -34,14 +34,14 @@
     "TZ": "UTC",
     "LC_ALL": "C"
   },
-  "captured_at": "2026-12-02T03:47:28Z",
+  "captured_at": "2026-12-26T15:08:07Z",
   "outputs": {
-    "all.raw": "8a6db6988f006ceabda5094683269c226d5ab15c5821b23331f97aefcbb92103",
+    "all.raw": "63296b4216762ae25db15a18a1cf360eb440026124d70b9a540f0bbc73cd8a10",
     "buf.spice": "71e8fe28221ef784fa0569ee80d66b652e873c60b1cc898d2976efce3c2283f8",
-    "currents.raw": "bff31a5b5ed239ceabd8497abb3033fa45b02d9a0fcc70d583e30e511cbfaa34",
-    "default.raw": "b57c684dc1c30aa0288fea68975fac99c68fe73f242d26b3a48d80efb2d7fd47",
+    "currents.raw": "54a87c8d96f8a0872a867140ef4b5fae2c1ee45a331490a9e88990399fd0ebd9",
+    "default.raw": "9d6bdba4f779397d979951df3eb78f85cb374b33a4df142e4d83a86a5771e1f2",
     "exit.csv": "eab9fb27e7ef70ae5d12cf07922cdeea9b19ba5d6c17e90e790ea20700fdfeb7",
-    "list.raw": "2ad06f1624642953e87cb21047229989facd00676386b14fba88feab07bee734",
-    "magic.txt": "e634b0c4fee3e0c29b49dc7aab9039ae4ed3509b8dfdd915d757da4d33ad149e"
+    "list.raw": "031f9b5edb88c8234d63dc998dd4f14e216f7e57e1b26b7f7c1a832201f69d06",
+    "magic.txt": "d10dad826dd9ee39a01adbd98afae1434e9e14f1a359a47bc3933f6e65bafe62"
   }
 }

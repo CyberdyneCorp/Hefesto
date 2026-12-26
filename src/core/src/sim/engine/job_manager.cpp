@@ -15,14 +15,18 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <cstdint>
 #include <memory>
 #include <ctime>
 #include <deque>
 #include <map>
+#include <optional>
 #include <span>
 #include <mutex>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -58,10 +62,12 @@ bool is_active(JobState state) noexcept {
 }
 
 // The refusals of a healthy engine (worker_engine.cpp): the deck was
-// rejected, a command was rejected, or the engine was busy. Every other
-// error of an Engine call is a fault.
+// rejected, a command was rejected, or the engine was busy; since M9 R15 also
+// an engine without a worker process refusing `sim engine kill`
+// (SIM-ENGINE-041). Every other error of an Engine call is a fault.
 bool is_fault(const diag::Diagnostic& error) noexcept {
-  return error.code != "SIM-ENGINE-009" && error.code != "SIM-ENGINE-010" && error.code != "SIM-ENGINE-011";
+  return error.code != "SIM-ENGINE-009" && error.code != "SIM-ENGINE-010" && error.code != "SIM-ENGINE-011" &&
+         error.code != "SIM-ENGINE-041";
 }
 
 // M9 R3 (D18): a limit setting is refused at zero or above twice its default.
@@ -278,6 +284,7 @@ struct JobManager::Impl {
     std::optional<diag::Diagnostic> error;        // load or run failed
     bool ran = false;                             // run() was called and succeeded
     bool warm = false;                            // M9 R10: a prestart (no job): only the factory
+    bool kill = false;                            // M9 R15 (R15-SIM-2): kill the worker after the load
   };
 
   struct Slot {
@@ -323,6 +330,7 @@ struct JobManager::Impl {
   std::size_t peak = 0;
   bool prestarting = false;          // M9 R10 (Q-SIM-31): prestart() was called
   std::uint32_t warm_failures = 0;   // pre-started engines that failed in a row
+  std::optional<std::size_t> kill_point;  // M9 R15 (R15-SIM-2): the armed `sim engine kill` point
 
   explicit Impl(JobManagerOptions opts) : options(std::move(opts)) {
     auto size = worker_pool_size(options.pool);
@@ -594,6 +602,9 @@ struct JobManager::Impl {
     if (engine != nullptr) {
       engine->set_callbacks(std::move(callbacks));
       diag::Status status = loader.cancel ? diag::Status{diag::Done{}} : engine->load(lines, load_options);
+      if (status.ok() && loader.kill && !loader.cancel) {
+        status = engine->kill_worker();  // a fault: the job fails as after a crash
+      }
       if (status.ok() && !loader.cancel) {
         status = engine->run();
         loader.ran = status.ok();
@@ -638,6 +649,7 @@ struct JobManager::Impl {
     std::vector<std::string> lines = std::move(decks[job].lines);
     decks[job] = PreparedDeck{};
     slot.loader = std::make_unique<Loader>();
+    slot.loader->kill = take_kill(rec.options);
     slot.loader->thread =
         std::thread([this, loader = slot.loader.get(), engine = slot.engine.get(),
                      callbacks = callbacks_for(s, slot.generation, std::exchange(point_sinks[job], {})), s,
@@ -645,6 +657,32 @@ struct JobManager::Impl {
                      lines = std::move(lines), load_options = std::move(load_options)]() mutable {
           load_job(*loader, engine, std::move(callbacks), s, generation, lines, load_options);
         });
+  }
+
+  /// M9 R15 (R15-SIM-2): true, and disarmed, when the armed kill names the
+  /// run-set point this job runs (its id ends in `-p<index>`, the index
+  /// zero-padded by point_job_id).
+  bool take_kill(const JobOptions& job) {
+    if (!kill_point || !job.run_set_point || point_index(*job.run_set_point) != kill_point) {
+      return false;
+    }
+    kill_point.reset();
+    return true;
+  }
+
+  /// The decimal index after the last `-p` of a run-set point id, or nullopt.
+  static std::optional<std::size_t> point_index(std::string_view id) {
+    const std::size_t at = id.rfind("-p");
+    if (at == std::string_view::npos) {
+      return std::nullopt;
+    }
+    const std::string_view digits = id.substr(at + 2);
+    std::size_t value = 0;
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+    if (error != std::errc{} || end != digits.data() + digits.size()) {
+      return std::nullopt;
+    }
+    return value;
   }
 
   /// The loader of slot `s` ended: keep its engine, then end the job or
@@ -1179,6 +1217,14 @@ const JobRecord* JobManager::record(const JobId& id) const {
 std::optional<JobState> JobManager::state(const JobId& id) const {
   const JobRecord* rec = record(id);
   return rec != nullptr ? std::optional<JobState>{rec->job.state} : std::nullopt;
+}
+
+void JobManager::arm_worker_kill(std::optional<std::size_t> point) noexcept {
+  impl_->kill_point = point;
+}
+
+std::optional<std::size_t> JobManager::armed_worker_kill() const noexcept {
+  return impl_->kill_point;
 }
 
 std::uint32_t JobManager::workers() const noexcept {

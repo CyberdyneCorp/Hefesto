@@ -52,10 +52,14 @@ xdut() {
 }
 # tb <template> <xdut card> <deck>: the reference testbench with its Xdut card
 tb() { sed "s|@XDUT@|$2|" "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"; }
+# tbdut <template> <dut text> <deck>: the deck Hefesto composes (M9 R15) with Magic's DUT text in place of @DUT@
+tbdut() {
+  awk -v f="$2" '$0 == "@DUT@" { while ((getline l < f) > 0) print l; next } { print }' \
+    "/work/input/ref/$1.cir" > "/work/input/ref/$3.cir"
+}
 magic_run /work/input/dut.tcl
 [ -f out/buf.spice ] || echo 'buf.spice: not written' >> out/messages.txt
-dutinc out/buf.spice out/buf.inc
-tb tb "$(xdut out/buf.inc buf A=in Y=out GND=GND VDD=vdd)" tran
+tbdut tb out/buf.spice tran
 ng tran tran
 sed -n 's/^  *\([^ ][^:]*[^ ]\) *: .*/\1/p' runs/tran.log | sort > out/vectors.txt
 exit 0

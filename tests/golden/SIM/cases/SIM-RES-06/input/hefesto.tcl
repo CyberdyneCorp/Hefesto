@@ -63,31 +63,62 @@ proc hv_dut {deck file} {
   set end [lsearch -glob $lines {Xdut *}]
   set out [open $file w]; puts -nonewline $out [join [lrange $lines 1 [expr {$end - 1}]] \n]\n; close $out
 }
-sim testbench new res06
+sim testbench new res06_default
 sim dut layout buf
 sim deck write out/dut-buf.spice
 hv_dut out/dut-buf.spice out/buf.spice
 sim save default
+sim bind A in
+sim bind Y out
+sim bind GND GND
+sim bind VDD vdd
+sim source Vdd vdd 0 dc 3.3 -supply
+sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 5n
-set j [lindex [sim run -wait] 0]
+set j [hv_run default]
 sim export $j out/default.raw -format raw
-sim testbench new res06
+sim testbench new res06_all
 sim dut layout buf
 sim save all
+sim bind A in
+sim bind Y out
+sim bind GND GND
+sim bind VDD vdd
+sim source Vdd vdd 0 dc 3.3 -supply
+sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 5n
-set j [lindex [sim run -wait] 0]
+set j [hv_run all]
 sim export $j out/all.raw -format raw
-sim testbench new res06
+sim testbench new res06_currents
 sim dut layout buf
 sim save all+currents
+sim bind A in
+sim bind Y out
+sim bind GND GND
+sim bind VDD vdd
+sim source Vdd vdd 0 dc 3.3 -supply
+sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 5n
-set j [lindex [sim run -wait] 0]
-sim export $j out/all_currents.raw -format raw
-sim testbench new res06
+set j [hv_run currents]
+sim export $j out/currents.raw -format raw
+sim testbench new res06_list
 sim dut layout buf
 sim save {v(out) v(in)}
+sim bind A in
+sim bind Y out
+sim bind GND GND
+sim bind VDD vdd
+sim source Vdd vdd 0 dc 3.3 -supply
+sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 5n
-set j [lindex [sim run -wait] 0]
-sim export $j out/vout.raw -format raw
-# the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
+set j [hv_run list]
+sim export $j out/list.raw -format raw
 hv_close

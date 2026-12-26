@@ -1622,6 +1622,8 @@ jobs:
       # whose hefesto-cli runs the embedded engine (the golden legs of `build` have no engine, so these cases
       # stay deferred there). The PDK ngspice sets are fetched by scripts/fetch_pdk.py and cached. M9 R13 (task
       # 16.2): SCHEM-SIM-08 and -09 simulate their decks through the engine too (requires_engine).
+      # M9 R15 (task 16.1): SCHEM-SIM-01 simulates IHP dc_lv_nmos.sch here (the ihp-xschem set and the sg13g2 OSDI
+      # modules of this leg).
       - uses: actions/cache@v4
         with:
           path: .cache/pdks
@@ -1631,7 +1633,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          python3 scripts/fetch_pdk.py sky130-ngspice gf180mcu-ngspice ihp-ngspice
+          python3 scripts/fetch_pdk.py sky130-ngspice gf180mcu-ngspice ihp-ngspice ihp-xschem
           --cli build/linux-release/src/cli/hefesto-cli
       # M9 R11 (task 13.2): the three pinned ngspice sets pass the descriptor command check of `pdk import`;
       # they are fetched above, so a missing set fails here instead of skipping.
@@ -1652,8 +1654,9 @@ jobs:
           --require-inputs SIMADV-CO-01,SIMADV-CO-02,SIMADV-CO-03,SIMADV-CO-04,SIMADV-CO-05,SIMADV-CO-07,SIMADV-CO-08
           --require-inputs SIMADV-MC-04,SIMADV-MC-05,SIMADV-MC-06,SIMADV-MC-07,SIMADV-MEAS-08
           --require-inputs SIMADV-SW-03,SIMADV-SW-06,SIMADV-SW-10
+          --require-inputs SCHEM-SIM-01
           tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
-          tests/golden/SCHEM/cases/SCHEM-SIM-08 tests/golden/SCHEM/cases/SCHEM-SIM-09
+          tests/golden/SCHEM/cases/SCHEM-SIM-01 tests/golden/SCHEM/cases/SCHEM-SIM-08 tests/golden/SCHEM/cases/SCHEM-SIM-09
       - uses: actions/upload-artifact@v4
         if: always()
         with:

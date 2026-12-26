@@ -76,9 +76,12 @@ sim bind GND GND
 sim bind VDD vdd
 sim source Vdd vdd 0 dc 3.3 -supply
 sim source Vin in 0 pulse 0 3.3 1n 100p 100p 4n 8n
+sim extra add {.model nfet nmos level=1 vto=0.5 kp=200u}
+sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 10n
 sim deck write out/deck.spice
 hv_dut out/deck.spice out/inv.spice
-set job [lindex [sim run -wait] 0]
+set job [hv_run tran]
 sim export $job out/tran.raw -format raw
+hv_put v_out_end [hv_last $job v(out)]
 hv_close

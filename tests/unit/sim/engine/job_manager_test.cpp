@@ -48,6 +48,7 @@ struct FakeHost {
   std::vector<std::uint64_t> loads;  // the engine number of each load, in order
   std::uint64_t cancels = 0;
   std::uint64_t runs = 0;
+  std::uint64_t kills = 0;  // M9 R15: kill_worker calls
   class FakeEngine* last = nullptr;  // the engine started last
   sim::LoadOptions last_options;     // of the last load
   // `* slow-load` and `* slow-run` (and the factory when block_factory is
@@ -241,6 +242,17 @@ class FakeEngine final : public sim::Engine {
       halt();
     }
     return diag::Done{};
+  }
+
+  // M9 R15 (R15-SIM-2): the worker dies as WorkerEngine reports a SIGKILL.
+  diag::Status kill_worker() override {
+    {
+      const std::lock_guard lock{host_.mutex};
+      ++host_.kills;
+    }
+    fault_ = diag::make("SIM-ENGINE-008", "simulation engine terminated: the worker was killed by signal 9");
+    callbacks_.on_state(sim::EngineState::failed);
+    return *fault_;
   }
 
   /// One output line of the running job, as its worker sends it.
@@ -673,6 +685,66 @@ TEST_CASE("A fault event keeps the engine's reason",
   CHECK(has_code(*rec, "SIM-ENGINE-008", "simulation engine terminated: the worker was killed by signal 11"));
   CHECK(has_code(*rec, "SIM-ENGINE-032", "Error: last words"));
   CHECK(count_text(*rec, "Error: last words") == 1);
+}
+
+TEST_CASE("R15-SIM-2: an armed worker kill fails only its run-set point, once",
+          "[cap:simulation-monte-carlo][req:Parallel and sequential execution]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host, kThreeWorkers));
+  CHECK_FALSE(jobs.armed_worker_kill().has_value());
+  jobs.arm_worker_kill(std::size_t{2});
+  REQUIRE(jobs.armed_worker_kill() == std::optional<std::size_t>{2});
+  const sim::JobId single = submit(jobs, "* ok");  // not a run-set point: never killed
+  std::vector<sim::JobId> points;
+  for (const char* id : {"rs1-p000001", "rs1-p000002", "rs1-p000012", "rs1-p3"}) {
+    auto point = jobs.submit(deck("* ok"), sim::JobOptions{"tb", "tt", sim::JobId{id}});
+    REQUIRE(point.ok());
+    points.push_back(point.value());
+  }
+  settle(jobs);
+  CHECK(jobs.state(single) == sim::JobState::completed);
+  CHECK(jobs.state(points[0]) == sim::JobState::completed);
+  const sim::JobRecord* killed = jobs.record(points[1]);
+  REQUIRE(killed != nullptr);
+  CHECK(killed->job.state == sim::JobState::failed);
+  CHECK(has_code(*killed, "SIM-ENGINE-030", "simulation engine terminated"));
+  CHECK(has_code(*killed, "SIM-ENGINE-008", "simulation engine terminated: the worker was killed by signal 9"));
+  CHECK(jobs.state(points[2]) == sim::JobState::completed);  // -p000012 is not point 2
+  CHECK(jobs.state(points[3]) == sim::JobState::completed);
+  CHECK(host.kills == 1);
+  CHECK_FALSE(jobs.armed_worker_kill().has_value());  // one-shot
+  // The point re-submitted (a resume or `sim runset rerun`) runs normally.
+  auto again = jobs.submit(deck("* ok"), sim::JobOptions{"tb", "tt", sim::JobId{"rs1-p000002"}});
+  REQUIRE(again.ok());
+  settle(jobs);
+  CHECK(jobs.state(again.value()) == sim::JobState::completed);
+  CHECK(host.kills == 1);
+}
+
+TEST_CASE("R15-SIM-2: a disarmed kill and an engine without a worker",
+          "[cap:simulation-monte-carlo][req:Parallel and sequential execution]") {
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  jobs.arm_worker_kill(std::size_t{0});
+  jobs.arm_worker_kill(std::nullopt);
+  auto point = jobs.submit(deck("* ok"), sim::JobOptions{"tb", "tt", sim::JobId{"rs1-p0"}});
+  REQUIRE(point.ok());
+  settle(jobs);
+  CHECK(jobs.state(point.value()) == sim::JobState::completed);
+  CHECK(host.kills == 0);
+  // The default Engine::kill_worker (the in-process engine) refuses.
+  struct NoWorker final : sim::Engine {
+    void set_callbacks(sim::EngineCallbacks) override {}
+    diag::Status load(const std::vector<std::string>&, const sim::LoadOptions&) override { return diag::Done{}; }
+    diag::Status run() override { return diag::Done{}; }
+    diag::Status pause() override { return diag::Done{}; }
+    diag::Status resume() override { return diag::Done{}; }
+    diag::Status cancel() override { return diag::Done{}; }
+    diag::Outcome<std::vector<sim::Vector>> vectors() const override { return std::vector<sim::Vector>{}; }
+  } engine;
+  const diag::Status refused = engine.kill_worker();
+  REQUIRE_FALSE(refused.ok());
+  CHECK(refused.error().code == "SIM-ENGINE-041");
 }
 
 // Regression: a deck the engine refused (SIM-ENGINE-009) was reported as a
