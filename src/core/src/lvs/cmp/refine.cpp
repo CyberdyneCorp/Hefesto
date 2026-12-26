@@ -16,7 +16,10 @@
 // a class reached only through illegal classes is not split (NG-PIN-02,
 // NG-REP-04, NG-RED-03 keep their 2:2 net class whole; NG-PIN-05 still
 // refines through its legal devices). OFF refines to the coarsest equitable
-// partition as the spec states.
+// partition as the spec states. M9 R15 (row R15-LVS-1, ON): a net's key
+// carries over from round to round (its fanout at first), so the nets of
+// the combined illegal class stay apart by what told them apart before
+// (NG-HIER-11: A pairs, B, Y and VDD stay one class).
 //
 // M9 R12 (`flat50k`, task 19.1): the same partitions in less work per round.
 // A signature is compared only for a vertex whose neighbour changed group
@@ -442,9 +445,15 @@ std::vector<std::uint64_t> device_keys(const cmp::Graph& graph, const Partition&
 /// unlike device keys, do not carry over), so only the nets of classes that
 /// split get one; the others stay 0 (M9 R12, `flat50k`: the supply nets'
 /// tens of thousands of pins are not summed each round).
+///
+/// With `carry` (netgen-compat ON, row R15-LVS-1) a net's key is its previous
+/// key (its fanout at first) XOR that sum, as a device's is, so the nets of
+/// the combined illegal class keep apart what told them apart before
+/// (NG-HIER-11: B, Y and VDD stay one class while A pairs with A).
 std::vector<std::uint64_t> net_keys(const cmp::Graph& graph, const Partition& devices, const Partition& nets,
-                                    const std::vector<bool>& excluded, std::uint64_t mask, bool exhaustive) {
-  std::vector<std::uint64_t> keys(graph.nets, 0);
+                                    const std::vector<bool>& excluded, std::uint64_t mask, bool exhaustive,
+                                    bool carry) {
+  std::vector<std::uint64_t> keys = carry ? nets.key : std::vector<std::uint64_t>(graph.nets, 0);
   for (std::size_t c = 0; c < nets.classes.size(); ++c) {
     if (!splits(nets, c, exhaustive)) {
       continue;
@@ -457,7 +466,7 @@ std::vector<std::uint64_t> net_keys(const cmp::Graph& graph, const Partition& de
           sum += graph.net_label[p] ^ devices.key[d] ^ devices.classes[devices.class_of[d]].label;
         }
       }
-      keys[n] = sum & mask;
+      keys[n] = ((carry ? keys[n] : 0U) ^ sum) & mask;
     }
   }
   return keys;
@@ -520,7 +529,7 @@ bool Comparison::State::round() {
     }
   });
   split_partition(
-      nets, net_keys(graph, devices, nets, devices_out, options.key_mask, exhaustive),
+      nets, net_keys(graph, devices, nets, devices_out, options.key_mask, exhaustive, compat),
       [&](std::uint32_t n, Signature& out) { net_signature(graph, devices, devices_out, n, out); }, exhaustive, rng);
   const bool illegal_devices = devices.combine_illegal();
   const bool illegal_nets = nets.combine_illegal();

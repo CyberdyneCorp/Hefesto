@@ -1,0 +1,63 @@
+
+Subcircuit summary:
+Circuit 1: decap                           |Circuit 2: decap                           
+-------------------------------------------|-------------------------------------------
+c (1)                                      |c (1)                                      
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 2                          |Number of nets: 2                          
+---------------------------------------------------------------------------------------
+Netlists match uniquely.
+
+Subcircuit pins:
+Circuit 1: decap                           |Circuit 2: decap                           
+-------------------------------------------|-------------------------------------------
+a                                          |a                                          
+b                                          |b                                          
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes decap and decap are equivalent.
+
+Cell top (0) disconnected node: vdd
+Cell top (1) disconnected node: vdd
+Cell top (1) disconnected node: vss
+Flattening instances of decap in cell top (0) makes a better match
+Making another compare attempt.
+
+Cell top (0) disconnected node: vdd
+Cell top (1) disconnected node: vdd
+Cell top (1) disconnected node: vss
+Subcircuit summary:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+r (1)                                      |r (1)                                      
+c (1)                                      |(no matching element)                      
+Number of devices: 2 **Mismatch**          |Number of devices: 1 **Mismatch**          
+Number of nets: 3 **Mismatch**             |Number of nets: 2 **Mismatch**             
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: top                             |Circuit 2: top                             
+
+---------------------------------------------------------------------------------------
+Net: vss                                   |(no matching net)                          
+  c/top = 1                                |                                           
+  c/bottom = 1                             |                                           
+---------------------------------------------------------------------------------------
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: top                             |Circuit 2: top                             
+
+---------------------------------------------------------------------------------------
+Instance: decap:3/c:1                      |(no matching instance)                     
+  top = 2                                  |                                           
+  bottom = 2                               |                                           
+---------------------------------------------------------------------------------------
+Netlists do not match.
+Port matching may fail to disambiguate symmetries.
+
+Subcircuit pins:
+Circuit 1: top                             |Circuit 2: top                             
+-------------------------------------------|-------------------------------------------
+Cell pin lists are equivalent.
+Device classes top and top are equivalent.
+
+Final result: Netlists do not match.
+Port matching may fail to disambiguate symmetries.

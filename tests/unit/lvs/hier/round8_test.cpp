@@ -233,7 +233,10 @@ std::vector<lvs::PinRow> reference_rows(const std::vector<std::string>& a, const
     for (std::size_t j = 0; j < b.size(); ++j) {
       if (!used[j] && (lvs::pin_names_equal(n1, b[j], ci, false) || proxied(n1, b[j]) || proxied(b[j], n1))) {
         used[j] = true;
-        partner = b[j];
+        // R15-LVS-4: with netgen-compat ON (`twice`) a paired pin shows
+        // without its trailing `!`.
+        const bool strip = twice && b[j].size() > 1 && b[j].ends_with('!');
+        partner = strip ? b[j].substr(0, b[j].size() - 1) : b[j];
         break;
       }
     }
