@@ -1277,6 +1277,9 @@ FOLLOWS_COMP = "the final result follows the comp.out difference of this case (C
 # M9 R13: the interactive comparison commands (R13-LVS-2; NG-ALG-07, NG-SET-11), the reader texts of
 # R11-LVS-7 (NG-READ-03, -04, -07, -08's stdout), the pin tables of pairs that are not equivalent (R13-LVS-3,
 # R13-LVS-4; NG-PIN-02, -05, NG-RED-03, -09, NG-REP-04, -07) and `(no pins)` (R13-LVS-1) replay.
+# M9 R14: the console's Latin-1 channels (R14-LVS-6; NG-NAME-04), the Verilog placeholder lines (R14-LVS-7;
+# NG-READ-09), the .sim names (R14-LVS-5; NG-READ-11), the global-net line (R14-LVS-8; NG-HIER-09) and the
+# quote rule (R14-LVS-9; NG-READ-14) replay; NG-READ-06, -10 and NG-SET-06 are decided (COMP_DECIDED).
 STDOUT_DEFERRED: dict[str, str] = {
     "NG-PROP-05": SECOND_RUN + "; " + FOLLOWS_COMP,
     **{cid: FOLLOWS_COMP for cid in ("NG-HIER-12", "NG-PIN-04", "NG-PIN-09", "NG-SET-09")},
@@ -1284,32 +1287,13 @@ STDOUT_DEFERRED: dict[str, str] = {
                   "equivalent, COMP_DEFERRED)",
     "NG-HIER-06": SECOND_RUN + ": the second run's black-box pair adc (circuit 1's reused empty adc against circuit "
                   "2's adc with a resistor) is not compared as netgen compares it (lvs/hier black boxes)",
-    "NG-HIER-09": "netgen prints \"No node 'inv:1/VDD' found in current cell 'top'\" while reading a .global "
-                  "net that a subcircuit uses but its parent does not pass (no lvs-netlist-input text; spec gap "
-                  "raised)",
-    "NG-NAME-04": "netgen's console writes the net name of UTF-8 bytes through Tcl's Latin-1 channel encoding "
-                  "(\\351\\351x), Hefesto writes the bytes as read",
     # M9 R11 integration: NG-READ-05 and NG-READ-07's 'Cell:' lines (netgen's hash order) compare as a set in
     # lvs-canonical, as lvs-setup-file states, so their stdout replays.
-    "NG-READ-06": "'cells list -all' returns the cells in netgen's hash order inside one Tcl result line, and "
-                  "netgen's contents dump names the voltage, current and controlled sources after the transmission "
-                  "line t:1 (R8-2)",
-    "NG-READ-09": "netgen's Verilog reader prints 'Creating placeholder cell definition for module inv.' and a pin "
-                  "table for the placeholder (lvs/read Verilog placeholders)",
-    "NG-READ-10": "netgen's Verilog reader reports the generate block and the specify section with other messages "
-                  "and instance names (lvs/read Verilog)",
-    "NG-READ-11": "netgen names .sim instances per type (p1, c1, r1) and keeps no value on an 'e' record (lvs/read "
-                  ".sim; spec silent)",
-    "NG-READ-14": "netgen reads the quoted expressions differently (lvs/read quotes; COMP_DEFERRED)",
-    "NG-SET-06": "'property <c> {w2 0.02}' adds a property with that tolerance, and the property list is in netgen's "
-                 "hash order inside one Tcl result line",
 }
 # M9 R11: cases whose stderr does not replay yet through hefesto-cli --netgen (local replay of the committed
 # captures), with the reason; every other captured case's stderr replays.
 STDERR_DEFERRED: dict[str, str] = {
     "NG-READ-04": NESTING,
-    "NG-READ-10": "netgen's Verilog reader adds 'line number' lines and 'Cell : has no pins' (lvs/read Verilog)",
-    "NG-READ-14": "netgen reports no 'Token \"+\" is not a parameter!' for a quoted expression (lvs/read quotes)",
 }
 # Captured cases never replayed locally in M9 R9 (no capture yet, or a PDK set not staged): every console
 # stream stays deferred.
@@ -1341,13 +1325,6 @@ COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     "NG-SET-09": (("comp.out",), "the setup side matches (R6-12) and the unmatched-pin rows are listed twice "
                   "(R8-4); the parent's pre-match flatten of blk2 (Q-LVS-11) differs (decision table R6-7)"),
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.
-    "NG-READ-14": (("comp.out",), "netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as "
-                   "the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"),
-    "NG-PIN-10": (("comp.out",), "forced pin pairing: the unpaired C is listed twice (R8-4); netgen names the "
-                  "top proxy net dummy_4, Hefesto dummy_3 (lvs/hier pins, LVSFLOW)"),
-    "NG-REP-08": (("comp.json",), "netgen's properties of a series-merged pair hold the compared values as "
-                  "doubles (value 2000.0 against 3000.0) and no M entry; Hefesto writes the first record's value "
-                  "(1000) and 3000 (lvs/hier/fragments.cpp, LVSFLOW; decision table R6-28)"),
 }
 # Outputs that differ from netgen by decision: (decisions, outputs, reason).
 COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
@@ -1374,6 +1351,21 @@ COMP_DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
                   "Hefesto's replay extracts the layout in the same session (lvs -layout): Magic's extraction lines "
                   "and 'Reading layout cell' take the place of netgen's 'Reading netlist file inv_ext.spice' "
                   "(by design, Q-LVS-37: decision row R10-LVS-7, approved 2026-12-05)"),
+    # M9 R14 (rows R14-LVS-2 and R14-LVS-10, approved 2026-12-26 under the standing rule).
+    "NG-READ-10": (("R14-LVS-2",), ("stdout.txt", "stderr.txt"),
+                   "Hefesto's Verilog reader elaborates the generate loop and skips the specify section as "
+                   "lvs-netlist-input 'Structural Verilog input' states; netgen 1.5.327 misreads the generate block "
+                   "('Expected to find instance pin block', a placeholder for module ':', 'line number' and 'Cell : "
+                   "has no pins' lines) and black-boxes the module for its specify keyword (decision row R14-LVS-2, "
+                   "both modes)"),
+    "NG-READ-06": (("R14-LVS-10",), ("stdout.txt",),
+                   "'cells list -all' returns the cells in netgen's hash order inside one Tcl result line (Q-LVS-2: "
+                   "Hefesto lists them in read order), and netgen's contents dump names the pins of the voltage, "
+                   "current and controlled sources after the transmission line t:1 and lists no properties for "
+                   "them (decision row R14-LVS-10, both modes)"),
+    "NG-SET-06": (("R14-LVS-10",), ("stdout.txt",),
+                  "the 'property <c>' list is in netgen's hash order inside one Tcl result line; Hefesto lists the "
+                  "properties in definition order (Q-LVS-2; decision row R14-LVS-10, both modes)"),
     "NG-SET-13": (("Q-LVS-16",), ("stdout.txt", "comp.out"),
                   "format 0 is rejected (Q-LVS-16 Resolution: widths at or below zero are not applied, both "
                   "modes); netgen applies 0 0 (R3-10 e, approved 2026-11-28)"),

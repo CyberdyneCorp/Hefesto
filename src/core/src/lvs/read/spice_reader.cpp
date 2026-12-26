@@ -22,6 +22,7 @@
 #include "hefesto/lvs/net/codes.hpp"
 #include "hefesto/lvs/net/names.hpp"
 #include "hefesto/lvs/read/codes.hpp"
+#include "hefesto/lvs/report/format.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "lvs/read/read_common.hpp"
 #include "lvs/read/spice_lexer.hpp"
@@ -531,6 +532,40 @@ void SpiceReader::close_definition(CellId id) {
   }
 }
 
+namespace {
+
+/// R14-LVS-7 (netgen-compat ON, NG-READ-09): the pin table netgen prints
+/// when a SPICE definition replaces a Verilog placeholder, circuit 1 named
+/// `_PLACEHOLDER_`: each placeholder port against the definition's port of
+/// the same name (`(no matching pin)` when it has none), then the
+/// definition's other ports. Without the table's last line end.
+std::string placeholder_pin_table(const std::vector<std::string>& old_ports, const Cell& definition) {
+  std::vector<PinRow> rows;
+  std::vector<bool> used(definition.ports.size(), false);
+  for (const auto& name : old_ports) {
+    const auto it = std::find_if(definition.ports.begin(), definition.ports.end(),
+                                 [&](const Port& port) { return port.name == name; });
+    if (it == definition.ports.end()) {
+      rows.push_back(PinRow{name, "(no matching pin)"});
+      continue;
+    }
+    used[static_cast<std::size_t>(it - definition.ports.begin())] = true;
+    rows.push_back(PinRow{name, it->name});
+  }
+  for (std::size_t k = 0; k < definition.ports.size(); ++k) {
+    if (!used[k]) {
+      rows.push_back(PinRow{"(no matching pin)", definition.ports[k].name});
+    }
+  }
+  std::string table = "\n" + pin_table("_PLACEHOLDER_", definition.name, rows, ColumnWidths{});
+  if (table.ends_with('\n')) {
+    table.pop_back();
+  }
+  return table;
+}
+
+}  // namespace
+
 void SpiceReader::finish_replacement(CellId id) {
   for (std::size_t i = 0; i < replacements_.size(); ++i) {
     if (replacements_[i].cell() != id) {
@@ -538,7 +573,13 @@ void SpiceReader::finish_replacement(CellId id) {
     }
     replacements_[i].finish(db_);
     const FileState at{pending_note_[i].first, pending_note_[i].second};
-    note(at, codes::kVerilogPlaceholder, "Verilog placeholder " + cell(id).name + " replaced by SPICE definition");
+    std::string text = "Verilog placeholder " + cell(id).name + " replaced by SPICE definition";
+    if (options_.netgen_compat) {
+      // R14-LVS-7 (NG-READ-09): the pin table of the placeholder against
+      // the definition follows.
+      text += placeholder_pin_table(replacements_[i].old_ports(), cell(id));
+    }
+    note(at, codes::kVerilogPlaceholder, std::move(text));
     replacements_.erase(replacements_.begin() + static_cast<std::ptrdiff_t>(i));
     pending_note_.erase(pending_note_.begin() + static_cast<std::ptrdiff_t>(i));
     return;

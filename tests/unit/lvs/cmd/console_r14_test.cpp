@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// M9 R14 (tasks 6.1, 6.3, 7.1, 12.1): the console channels' Latin-1 text
+// (R14-LVS-6; NG-NAME-04), the `.sim` contents order (R14-LVS-5;
+// NG-READ-11), comp.json's compared values (R14-LVS-4; NG-REP-08) and the
+// result of an implied `property add` (lvs-setup-file "Option words", a fix;
+// NG-SET-06). Written from the lvs-* specs, the decision rows and the
+// committed captures only (LVS implementation team, no netgen reader).
+//
+// Owner: LVSCMD (tests).
+
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "hefesto/cmd/dispatcher.hpp"
+#include "hefesto/cmd/registry.hpp"
+#include "hefesto/diag/sink.hpp"
+#include "hefesto/editor/editor_state.hpp"
+#include "hefesto/lvs/cmd/commands.hpp"
+#include "hefesto/lvs/cmd/console.hpp"
+#include "hefesto/platform/services.hpp"
+#include "hefesto/settings/project_settings.hpp"
+
+namespace {
+
+namespace cmd = hefesto::cmd;
+namespace diag = hefesto::diag;
+namespace lvs = hefesto::lvs;
+namespace platform = hefesto::platform;
+
+using Lines = std::vector<std::string>;
+
+struct Console {
+  platform::PortableServices services{platform::PortableOptions{{}, {}, true, true}};
+  hefesto::settings::ProjectSettings project;
+  cmd::ScriptSession script{project};
+  cmd::CommandRegistry registry;
+  hefesto::editor::EditorState editor;
+  diag::CollectingSink sink;
+  std::unique_ptr<cmd::Dispatcher> dispatcher;
+
+  explicit Console(bool netgen_compat) {
+    project.compat.netgen_compat = netgen_compat;
+    REQUIRE(lvs::register_lvs_commands(registry));
+    dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, script);
+    dispatcher->set_editor(&editor);
+    dispatcher->add_sink(sink);
+    editor.lvs.console = true;
+  }
+
+  void file(const std::string& path, std::string_view text) { REQUIRE(services.files().write_atomic(path, text).ok()); }
+
+  cmd::CommandResult lvs(std::vector<std::string> args) {
+    cmd::Invocation invocation;
+    invocation.name = "lvs";
+    invocation.args = std::move(args);
+    return dispatcher->execute(invocation);
+  }
+
+  cmd::CommandResult run(std::string_view name, std::vector<std::string> args) {
+    lvs::ConsoleEnvironment environment{editor.lvs, services.files(), project.compat.netgen_compat, sink};
+    return lvs::run_console_command(environment, name, args);
+  }
+
+  [[nodiscard]] Lines lines(bool err) const {
+    Lines out;
+    for (const auto& d : sink.snapshot()) {
+      const bool is_err = d.severity == diag::Severity::warning || d.severity == diag::Severity::error;
+      if (is_err != err) {
+        continue;
+      }
+      std::size_t start = 0;
+      for (auto end = d.text.find('\n'); end != std::string::npos; end = d.text.find('\n', start)) {
+        out.push_back(d.text.substr(start, end - start));
+        start = end + 1;
+      }
+      if (start < d.text.size() || start == 0) {
+        out.push_back(d.text.substr(start));
+      }
+    }
+    return out;
+  }
+
+  /// Whether a stdout line starts with `prefix` and holds `part`.
+  [[nodiscard]] bool row(std::string_view prefix, std::string_view part) const {
+    const auto out = lines(false);
+    return std::any_of(out.begin(), out.end(), [&](const std::string& line) {
+      return line.starts_with(prefix) && line.find(part) != std::string::npos;
+    });
+  }
+
+  void clear() { static_cast<void>(sink.take()); }
+};
+
+std::string text_of(const cmd::CommandResult& result) {
+  if (!result.ok()) {
+    return result.diagnostics.empty() ? std::string{} : result.diagnostics.front().text;
+  }
+  return result.value.to_string();
+}
+
+}  // namespace
+
+
+TEST_CASE("R14-LVS-6: the console channels write UTF-8 text in Latin-1 (NG-NAME-04)",
+          "[cap:lvs-command][req:netgen command namespace]") {
+  CHECK(lvs::latin1_channel_text("Circuit: 'top'") == "Circuit: 'top'");
+  // U+00E9 twice: C3 A9 C3 A9 78 becomes E9 E9 78.
+  CHECK(lvs::latin1_channel_text("\xC3\xA9\xC3\xA9x") == "\xE9\xE9x");
+  // A code point above U+00FF becomes '?'; a byte that starts no sequence stays.
+  CHECK(lvs::latin1_channel_text("\xE2\x82\xAC") == "?");
+  CHECK(lvs::latin1_channel_text("a\xE9" "b") == "a\xE9" "b");
+  CHECK(lvs::latin1_channel_text("\xC3") == "\xC3");
+}
+
+TEST_CASE("R14-LVS-5: contents lists a .sim record's nets in field order (NG-READ-11)",
+          "[cap:lvs-netlist-input][req:.sim input]") {
+  for (const bool compat : {true, false}) {
+    Console console{compat};
+    console.file("t.sim", "| units: 100\nn a b c 2 4 10 20\np a b d 2 8\n");
+    REQUIRE(console.run("readnet", {"sim", "t.sim"}).ok());
+    console.clear();
+    REQUIRE(console.run("contents", {"t.sim 0"}).ok());
+    const auto out = console.lines(false);
+    REQUIRE(out.size() > 4);
+    // Before M9 R14 the nets came in pin order (b, a, c).
+    CHECK(out[1].starts_with("a "));
+    CHECK(out[1].ends_with("Net #: 2"));
+    CHECK(out[2].starts_with("b "));
+    CHECK(out[3].starts_with("c "));
+    CHECK(console.row("p1/drain", "Net #: 1"));
+  }
+}
+
+TEST_CASE("An implied add of {key tolerance} returns an empty result (NG-SET-06)",
+          "[cap:lvs-setup-file][req:property add and type declarations]") {
+  for (const bool compat : {true, false}) {
+    Console console{compat};
+    // Regression: before M9 R14 `{w2 0.02}` returned the bad-option text too.
+    console.file("c.spice", ".subckt top a b\nX1 a b cdev\n.ends\n");
+    REQUIRE(console.run("readnet", {"c.spice"}).ok());
+    const auto tolerance = console.run("property", {"cdev 0", "w2 0.02"});
+    REQUIRE(tolerance.ok());
+    CHECK(text_of(tolerance).empty());
+    const auto typed = console.run("property", {"cdev 0", "nf integer"});
+    REQUIRE(typed.ok());
+    CHECK(text_of(typed).starts_with("bad option \"nf integer\""));
+    const auto list = text_of(console.run("property", {"cdev 0"}));
+    CHECK(list.find("{w2 double 0.02}") != std::string::npos);
+    CHECK(list.find("{nf integer 0}") != std::string::npos);
+  }
+}
+
+TEST_CASE("R14-LVS-4: comp.json holds the compared values of a series-merged pair (NG-REP-08)",
+          "[cap:lvs-reports][req:JSON file]") {
+  for (const bool compat : {true, false}) {
+    Console console{compat};
+    console.file("a.spice", "* a\n.subckt top a b\nR1 a m 1k\nR2 m b 1k\n.ends\n");
+    console.file("b.spice", "* b\n.subckt top a b\nR1 a b 3k\n.ends\n");
+    REQUIRE(console.lvs({"a.spice top", "b.spice top", "", "comp.out", "-json"}).ok());
+    const auto json = console.services.files().read("comp.json");
+    REQUIRE(json.ok());
+    INFO(json.value());
+    // Before M9 R14 the first record's value (1000) was written.
+    CHECK(json.value().find("[\"value\", \"2000.0\"]") != std::string::npos);
+    CHECK(json.value().find("[\"value\", \"3000.0\"]") != std::string::npos);
+    CHECK(json.value().find("\"1000") == std::string::npos);
+  }
+}

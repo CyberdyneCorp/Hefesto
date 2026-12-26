@@ -384,7 +384,24 @@ diag::Status SpiceReader::add_call(FileState& file, const std::string& name, con
   instance.connections.resize(ports, kNoNet);
   instance.properties.push_back(std::move(parameters));
   cell(owner).instances.push_back(std::move(instance));
+  note_global_nets(file, *class_id, instance_name, owner);
   return diag::Done{};
+}
+
+void SpiceReader::note_global_nets(const FileState& file, CellId klass, const std::string& instance, CellId owner) {
+  // R14-LVS-8, netgen-compat ON (NG-HIER-09): one line per global net the
+  // called subcircuit uses but has no port for; not counted. OFF: nothing.
+  if (!options_.netgen_compat || is_primitive(cell(klass).device_class)) {
+    return;
+  }
+  const Cell& called = cell(klass);
+  for (NetId net = 1; net <= called.nets.size(); ++net) {
+    const bool port = std::any_of(called.ports.begin(), called.ports.end(), [net](const Port& p) { return p.net == net; });
+    if (called.net(net).global && !port) {
+      note(file, codes::kGlobalNotPassed,
+           "No node '" + instance + "/" + called.net(net).name + "' found in current cell '" + cell(owner).name + "'");
+    }
+  }
 }
 
 }  // namespace hefesto::lvs::spice

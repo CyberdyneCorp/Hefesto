@@ -23,20 +23,15 @@ bool is_digit(char c) noexcept {
   return c >= '0' && c <= '9';
 }
 
-bool is_letter(char c) noexcept {
-  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-}
-
-/// Whether `c` opens a quoted string after the token text `current`. A single
-/// quote directly after a digit opens none ("Quotes"), and neither does a
-/// double quote directly after a letter or digit: NG-REP-04 shows netgen
-/// reading `b"q` as one name.
-bool opens_quote(char c, const std::string& current) noexcept {
+/// Whether `c` opens a quoted string after the token text `current`, `rest`
+/// being the line after it (lvs-netlist-input "Quotes"): only when a closing
+/// quote of the same kind follows in the line (NG-REP-04's `b"q` stays one
+/// name), and a single quote directly after a digit opens none; a double
+/// quote after a letter does (NG-READ-14's `p=x"1 + 2"`, R14-LVS-9).
+bool opens_quote(char c, const std::string& current, std::string_view rest) noexcept {
   const char before = current.empty() ? '\0' : current.back();
-  if (c == '\'') {
-    return !is_digit(before);
-  }
-  return c == '"' && !is_digit(before) && !is_letter(before);
+  const bool kind = c == '"' || (c == '\'' && !is_digit(before));
+  return kind && rest.find(c) != std::string_view::npos;
 }
 
 }  // namespace
@@ -120,36 +115,58 @@ Lexer::Next Lexer::next(LogicalLine& out) {
   }
 }
 
-std::vector<std::string> tokenize(std::string_view line) {
-  std::vector<std::string> tokens;
-  std::string current;
-  char quote = 0;
-  for (const char c : line) {
-    if (quote != 0) {
+namespace {
+
+/// The tokens of one logical line ("Quotes": spaces inside a quoted string
+/// are dropped, so the string stays in its token).
+class Tokenizer {
+ public:
+  explicit Tokenizer(std::string_view line) : line_(line) {}
+
+  std::vector<std::string> run() {
+    for (std::size_t i = 0; i < line_.size(); ++i) {
+      take(line_[i], i);
+    }
+    end_token();
+    return std::move(tokens_);
+  }
+
+ private:
+  void take(char c, std::size_t i) {
+    if (quote_ != 0) {
       if (!is_separator(c)) {
-        current.push_back(c);
+        current_.push_back(c);
       }
-      if (c == quote) {
-        quote = 0;
-      }
-      continue;
+      quote_ = c == quote_ ? '\0' : quote_;
+      return;
     }
     if (is_separator(c)) {
-      if (!current.empty()) {
-        tokens.push_back(std::move(current));
-        current.clear();
-      }
-      continue;
+      end_token();
+      return;
     }
-    if (opens_quote(c, current)) {
-      quote = c;
+    if (opens_quote(c, current_, line_.substr(i + 1))) {
+      quote_ = c;
     }
-    current.push_back(c);
+    current_.push_back(c);
   }
-  if (!current.empty()) {
-    tokens.push_back(std::move(current));
+
+  void end_token() {
+    if (!current_.empty()) {
+      tokens_.push_back(std::move(current_));
+      current_.clear();
+    }
   }
-  return tokens;
+
+  std::string_view line_;
+  std::vector<std::string> tokens_;
+  std::string current_;
+  char quote_ = 0;
+};
+
+}  // namespace
+
+std::vector<std::string> tokenize(std::string_view line) {
+  return Tokenizer{line}.run();
 }
 
 }  // namespace hefesto::lvs::spice

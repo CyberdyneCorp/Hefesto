@@ -135,7 +135,8 @@ TEST_CASE("Promotion toward the target type", "[cap:lvs-property-matching][req:V
   CHECK(reported(mismatch, " model circuit1: \"lvt\"   circuit2: \"1.5\"   (exact match req'd)"));
   const Check integers{fet({def("nf", lvs::PropertyType::integer, 0)})};
   const auto typed = integers.run(device("M1", {{{"nf", "2.5"}}}), device("M2", {{{"nf", "abc"}}}));
-  CHECK(reported(typed, " nf circuit1: 2.5   abc  (property type mismatch)"));
+  // R14-LVS-9: a string prints in double quotes (lvs-property-matching, NG-READ-14).
+  CHECK(reported(typed, " nf circuit1: 2.5   \"abc\"  (property type mismatch)"));
 }
 
 // -------------------------------------------------------- tolerance
@@ -174,7 +175,7 @@ TEST_CASE("Type mismatch line prints both values", "[cap:lvs-property-matching][
   const auto expression = check.run(device("M1", {{{"W", "'nosuch*2'"}}}), device("M2", {{{"W", "2"}}}));
   CHECK(reported(expression, " W circuit1: (unresolved expression)   2  (property type mismatch)"));
   const auto text = check.run(device("M1", {{{"W", "wide"}}}), device("M2", {{{"W", "1.5"}}}));
-  CHECK(reported(text, " W circuit1: wide   1.5  (property type mismatch)"));
+  CHECK(reported(text, " W circuit1: \"wide\"   1.5  (property type mismatch)"));
 }
 
 TEST_CASE("Relative tolerance follows netgen with netgen-compat ON", "[cap:lvs-property-matching][req:Tolerance rules]") {

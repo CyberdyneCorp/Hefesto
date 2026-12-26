@@ -211,7 +211,7 @@ class MagicConsole final : public diag::DiagnosticSink, public cmd::CommandObser
                              diagnostic.severity == diag::Severity::debug ||
                              (netgen_stdout && netgen_stdout(diagnostic));
     std::FILE* stream = printf_like ? out_ : err_;
-    const std::string text = diag::format_magic(diagnostic);
+    const std::string text = channel(diag::format_magic(diagnostic));
     if (diagnostic.no_newline) {
       std::fwrite(text.data(), 1, text.size(), stream);  // the next output ends the line
       std::fflush(stream);
@@ -227,6 +227,15 @@ class MagicConsole final : public diag::DiagnosticSink, public cmd::CommandObser
   /// --netgen (M9 R9): true for a warning the LVS console prints on stdout
   /// (lvs::console_stream); unset elsewhere.
   std::function<bool(const diag::Diagnostic&)> netgen_stdout;
+
+  /// --netgen with netgen-compat ON (R14-LVS-6): the console channels'
+  /// encoding (lvs::latin1_channel_text); unset elsewhere.
+  std::function<std::string(std::string_view)> channel_encoding;
+
+  /// `text` in the console channels' encoding.
+  [[nodiscard]] std::string channel(std::string text) const {
+    return channel_encoding ? channel_encoding(text) : text;
+  }
 
   void on_command(const cmd::Invocation& invocation, const cmd::CommandResult& result) override {
     const std::scoped_lock lock{mutex_};
@@ -250,7 +259,7 @@ class MagicConsole final : public diag::DiagnosticSink, public cmd::CommandObser
  private:
   void flush_pending() {
     if (has_pending_) {
-      const std::string text = diag::format_magic(pending_);
+      const std::string text = channel(diag::format_magic(pending_));
       if (pending_.no_newline) {
         std::fwrite(text.data(), 1, text.size(), err_);  // the next output ends the line
         std::fflush(err_);
@@ -322,6 +331,9 @@ class Session {
     if (options.netgen_mode) {
       magic_console_.netgen_stdout = [this](const diag::Diagnostic& d) {
         return lvs::console_stream(d, project_.compat.netgen_compat) == lvs::ConsoleStream::out;
+      };
+      magic_console_.channel_encoding = [this](std::string_view text) {
+        return project_.compat.netgen_compat ? lvs::latin1_channel_text(text) : std::string{text};
       };
     }
     if (options.diagnostics == diag::Format::magic) {
@@ -615,7 +627,8 @@ class Session {
   void write_raw(std::FILE* stream, std::string_view text) {
     dispatcher_->flush_running();
     magic_console_.flush();
-    std::fwrite(text.data(), 1, text.size(), stream);
+    const std::string encoded = magic_console_.channel(std::string{text});
+    std::fwrite(encoded.data(), 1, encoded.size(), stream);
     std::fflush(stream);
   }
 
@@ -637,7 +650,7 @@ class Session {
       }
       return interp.evaluate(script);
     }
-    const std::string& text = a.back();
+    const std::string text = magic_console_.channel(a.back());
     std::FILE* stream = channel == "stdout" ? out_ : err_;
     dispatcher_->flush_running();  // the running command's messages so far come first
     magic_console_.flush();        // a pending TxError line comes first

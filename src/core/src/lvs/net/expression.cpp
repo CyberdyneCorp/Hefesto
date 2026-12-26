@@ -215,7 +215,18 @@ std::optional<double> evaluate(std::string_view text, const ParameterScope& scop
 }  // namespace
 
 bool is_expression_text(std::string_view text) noexcept {
-  return strip_delimiters(text).size() != text.size();
+  if (strip_delimiters(text).size() != text.size()) {
+    return true;
+  }
+  // R14-LVS-9 (NG-READ-14): a value holding a quoted section after other
+  // text (`x"1+2"`, `y'1+2'`) is an expression too.
+  for (const char quote : {'"', '\''}) {
+    const auto open = text.find(quote);
+    if (open != std::string_view::npos && open > 0 && text.find(quote, open + 1) != std::string_view::npos) {
+      return true;
+    }
+  }
+  return false;
 }
 
 ResolvedValue resolve_value(std::string_view text, const ParameterScope& scope) {

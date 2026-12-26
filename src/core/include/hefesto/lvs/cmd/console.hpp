@@ -62,6 +62,13 @@ enum class ConsoleStream : std::uint8_t { out, err };
 /// NG-READ-01; proposed row R10-LVS-2).
 [[nodiscard]] ConsoleStream console_stream(const diag::Diagnostic& diagnostic, bool netgen_compat = false) noexcept;
 
+/// R14-LVS-6 (netgen-compat ON): `text` as netgen's console channels write
+/// it, in Latin-1 (NG-NAME-04: the UTF-8 name `ééx` prints as the bytes
+/// E9 E9 78). Each well-formed UTF-8 sequence of a code point up to U+00FF
+/// becomes that one byte, one above U+00FF becomes `?`; every other byte is
+/// written as it is. ASCII text is unchanged.
+[[nodiscard]] std::string latin1_channel_text(std::string_view text);
+
 /// The text the console prints for `diagnostic`: the message alone, without
 /// a code or a severity prefix.
 [[nodiscard]] std::string console_line(const diag::Diagnostic& diagnostic);
