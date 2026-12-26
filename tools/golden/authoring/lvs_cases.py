@@ -1295,7 +1295,7 @@ STDERR_DEFERRED: dict[str, str] = {
 }
 # Captured cases never replayed locally in M9 R9 (no capture yet, or a PDK set not staged): every console
 # stream stays deferred.
-STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03", "NG-SET-10")
+STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03")
 TWO_RUNS = ("comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which "
             "the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the "
             "pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)")
