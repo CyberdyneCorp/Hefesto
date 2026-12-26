@@ -108,6 +108,8 @@ class QueueBuilder {
   explicit QueueBuilder(const QueueInput& input) : in_(input) {}
 
   std::vector<std::pair<CellId, CellId>> build() {
+    paired1_.assign(in_.db1->cells.size(), false);
+    paired2_.assign(in_.db2->cells.size(), false);
     const std::size_t depth = std::max(in_.depth1, in_.depth2);
     const auto levels1 = levels_below(*in_.db1, in_.top1, depth);
     const auto levels2 = levels_below(*in_.db2, in_.top2, depth);
@@ -126,21 +128,36 @@ class QueueBuilder {
   }
 
  private:
+  /// Pairs the cells of one level. A pair whose two cells an earlier run
+  /// on the same databases already matched (the console's kept databases,
+  /// Session::loaded) is not compared again and stays matched (NG-RED-05's
+  /// second run); a cell matched earlier pairs again with a cell that was
+  /// not (M9 R14 fix: NG-HIER-06's second run compares the kept `adc` with
+  /// a newly read one, where the cell was never paired again).
   void visit(const std::vector<CellId>& cells, bool first) {
     NetlistDb& own = first ? *in_.db1 : *in_.db2;
+    NetlistDb& other = first ? *in_.db2 : *in_.db1;
     for (const CellId id : cells) {
-      if (own.cells[id].flags.matched) {
+      if (paired(first, id)) {
         continue;
       }
       const auto partner = find_partner(own.cells[id], first);
       if (!partner) {
         continue;  // unmatched: flattened when its parent is compared
       }
+      const bool earlier = own.cells[id].flags.matched && other.cells[*partner].flags.matched;
+      mark(first, id);
+      mark(!first, *partner);
       own.cells[id].flags.matched = true;
-      (first ? *in_.db2 : *in_.db1).cells[*partner].flags.matched = true;
-      queue_.emplace_back(first ? id : *partner, first ? *partner : id);
+      other.cells[*partner].flags.matched = true;
+      if (!earlier) {
+        queue_.emplace_back(first ? id : *partner, first ? *partner : id);
+      }
     }
   }
+
+  [[nodiscard]] bool paired(bool first, CellId id) const { return (first ? paired1_ : paired2_).at(id); }
+  void mark(bool first, CellId id) { (first ? paired1_ : paired2_).at(id) = true; }
 
   /// The equate-classes partner of `cell`, else the same-identity cell of
   /// the other netlist unless it is another cell's equate partner.
@@ -148,9 +165,9 @@ class QueueBuilder {
     const NetlistDb& other = first ? *in_.db2 : *in_.db1;
     const Cell& other_top = other.cells[first ? in_.top2 : in_.top1];
     if (const auto* entry = equate_entry(cell, first)) {
-      return usable(other, other.find_cell(first ? entry->second : entry->first, other_top.file));
+      return usable(!first, other.find_cell(first ? entry->second : entry->first, other_top.file));
     }
-    const auto candidate = usable(other, other.find_cell(base_name(cell.name), other_top.file));
+    const auto candidate = usable(!first, other.find_cell(base_name(cell.name), other_top.file));
     if (candidate && equated_elsewhere(other.cells[*candidate], cell, first)) {
       return std::nullopt;
     }
@@ -170,8 +187,11 @@ class QueueBuilder {
     return nullptr;
   }
 
-  static std::optional<CellId> usable(const NetlistDb& db, std::optional<CellId> id) {
-    if (!id || !is_hierarchical(db.cells[*id]) || db.cells[*id].flags.matched) {
+  /// `id` of the netlist `first` names, when it is hierarchical and not
+  /// paired yet in this run.
+  [[nodiscard]] std::optional<CellId> usable(bool first, std::optional<CellId> id) const {
+    const NetlistDb& db = first ? *in_.db1 : *in_.db2;
+    if (!id || !is_hierarchical(db.cells[*id]) || paired(first, *id)) {
       return std::nullopt;
     }
     return id;
@@ -197,6 +217,8 @@ class QueueBuilder {
 
   const QueueInput& in_;
   std::vector<std::pair<CellId, CellId>> queue_;
+  std::vector<bool> paired1_;  // paired in this run, per cell of db1
+  std::vector<bool> paired2_;
 };
 
 }  // namespace

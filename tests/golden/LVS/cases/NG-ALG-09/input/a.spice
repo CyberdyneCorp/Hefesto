@@ -1,0 +1,7 @@
+* symmetric
+.subckt sym a g b s
+M1 a g m s nmos W=1u L=0.15u
+M2 m g b s nmos W=1u L=0.15u
+M3 a g n s nmos W=1u L=0.15u
+M4 n g b s nmos W=1u L=0.15u
+.ends

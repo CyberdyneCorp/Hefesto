@@ -458,16 +458,16 @@ TEST_CASE("The placeholder warning names only the cells that are placeholders",
 TEST_CASE("A proxy pin's parent net never takes an existing net's name",
           "[cap:lvs-hierarchy][req:Pin matching]") {
   // Regression (R6-23, fix pass): circuit 1's top already has a net
-  // dummy_4, which is also its net count; the proxy pin's new net was a
-  // second dummy_4.
+  // dummy_3, the name the proxy pin's new net takes (its instance's third
+  // pin, R14-LVS-3); the new net was a second dummy_3.
   const auto result =
       run(".subckt sub A Y\nR1 A Y 1k\nR2 Y n 1k\n.ends\n"
-          ".subckt top a y c\nX1 a y sub\nR9 a dummy_4 1k\n.ends\n",
+          ".subckt top a y c\nX1 a y sub\nR9 a dummy_3 1k\n.ends\n",
           ".subckt sub A Y C\nR1 A Y 1k\nR2 Y C 1k\n.ends\n"
-          ".subckt top a y c\nX1 a y c sub\nR9 a dummy_4 1k\n.ends\n");
+          ".subckt top a y c\nX1 a y c sub\nR9 a dummy_3 1k\n.ends\n");
   const auto log = log_of(result);
-  CHECK(contains(log, lvs::column_row("(no pin, node is dummy_5)", "c", {})));
-  CHECK_FALSE(contains(log, lvs::column_row("(no pin, node is dummy_4)", "c", {})));
+  CHECK(contains(log, lvs::column_row("(no pin, node is dummy_4)", "c", {})));
+  CHECK_FALSE(contains(log, lvs::column_row("(no pin, node is dummy_3)", "c", {})));
 }
 
 TEST_CASE("No-flatten list with netgen-compat ON writes netgen's failed-subcell text",

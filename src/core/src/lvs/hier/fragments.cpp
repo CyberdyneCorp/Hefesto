@@ -273,6 +273,31 @@ PropertyValue value_of(const NetlistDb& db, const Instance* instance, const std:
                                                                  : std::string{"(unresolved expression)"}};
 }
 
+/// R14-LVS-4: a compared double as the JSON file writes it, the structured
+/// number with `.0` when it has no fraction or exponent (NG-REP-08's
+/// `2000.0` against `3000.0`; NG-REP-03's `1e-6` unchanged); an integer as
+/// the structured number (NG-REP-02's `M` `2`).
+std::string compared_number(double value, bool integer) {
+  std::string text = structured_number(value);
+  if (!integer && text.find_first_of(".eni") == std::string::npos) {
+    text += ".0";
+  }
+  return text;
+}
+
+/// The values of one error's key: the numbers the check compared when it
+/// compared numbers (R14-LVS-4: a series-merged device reports its merged
+/// value), else the values as `value_of` reads them from the instances.
+std::pair<PropertyValue, PropertyValue> error_values(const PairCells& cells, const PropertyError& error) {
+  if (error.compared1 && error.compared2) {
+    return {PropertyValue{error.property, compared_number(*error.compared1, error.compared_integer)},
+            PropertyValue{error.property, compared_number(*error.compared2, error.compared_integer)}};
+  }
+  const Instance* one = find_instance(cells.first(), error.device1);
+  const Instance* two = find_instance(cells.second(), error.device2);
+  return {value_of(*cells.db1, one, error.property), value_of(*cells.db2, two, error.property)};
+}
+
 }  // namespace
 
 std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vector<PropertyError>& errors) {
@@ -288,10 +313,9 @@ std::vector<PropertyPair> property_pairs(const PairCells& cells, const std::vect
     if (error.property.empty()) {
       continue;
     }
-    const Instance* one = find_instance(cells.first(), error.device1);
-    const Instance* two = find_instance(cells.second(), error.device2);
-    it->values1.push_back(value_of(*cells.db1, one, error.property));
-    it->values2.push_back(value_of(*cells.db2, two, error.property));
+    auto [value1, value2] = error_values(cells, error);
+    it->values1.push_back(std::move(value1));
+    it->values2.push_back(std::move(value2));
   }
   return pairs;
 }

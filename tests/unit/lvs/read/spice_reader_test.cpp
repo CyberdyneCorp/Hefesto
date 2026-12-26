@@ -12,6 +12,7 @@
 #include <string>
 
 #include "hefesto/lvs/net/codes.hpp"
+#include "hefesto/lvs/net/expression.hpp"
 #include "hefesto/lvs/read/codes.hpp"
 #include "read_fixture.hpp"
 
@@ -931,4 +932,45 @@ TEST_CASE("bus delimiters name one net in a SPICE cell",
   REQUIRE(r.read("R1 data[3] b 1k\nR2 DATA<3> b 1k\n").ok());
   const auto& top = r.cell("in.spice");
   CHECK(top.instances[0].connections == top.instances[1].connections);
+}
+
+// ---- M9 R14 ---------------------------------------------------------------------------------------
+
+TEST_CASE("R14-LVS-9: a double quote after a letter opens a quoted string when it is closed (NG-READ-14)",
+          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  for (const bool compat : {true, false}) {
+    Reading r;
+    r.options.netgen_compat = compat;
+    REQUIRE(r.read(".subckt sub p n\n.ends\n.subckt top a b\nX1 a b sub p=x\"1 + 2\"\nX2 b a sub q=y'1 + 2'\n.ends\n")
+                .ok());
+    const auto& top = r.cell("top");
+    // Before M9 R14 the call read `p=x"1` and warned on `+` and `2"`.
+    CHECK(property(instance(top, "sub:1"), "p") == "x\"1+2\"");
+    CHECK(property(instance(top, "sub:2"), "q") == "y'1+2'");
+    CHECK(r.texts(codes::kNotParameter).empty());
+    CHECK(lvs::is_expression_text("x\"1+2\""));
+    CHECK(lvs::is_expression_text("y'1+2'"));
+    CHECK_FALSE(lvs::is_expression_text("b\"q"));
+  }
+}
+
+TEST_CASE("R14-LVS-9: a quote with no closing partner stays part of the name (NG-REP-04)",
+          "[cap:lvs-netlist-input][req:SPICE lexical structure]") {
+  Reading r;
+  REQUIRE(r.read(".subckt top a%%d b\"q\nR1 a%%d b\"q 1k\n.ends\n").ok());
+  CHECK(port_names(r.cell("top")) == Names{"a%%d", "b\"q"});
+}
+
+TEST_CASE("R14-LVS-8: a call of a cell using a global it has no port for, netgen-compat ON (NG-HIER-09)",
+          "[cap:lvs-netlist-input][req:Globals, includes and parameters]") {
+  const std::string text = ".global VDD\n.subckt inv A Y\nM1 Y A VDD VDD pmos\n.ends\n"
+                           ".subckt top A Y VDD\nX1 A Y inv\n.ends\n";
+  Reading on;
+  REQUIRE(on.read(text).ok());
+  CHECK(on.texts(codes::kGlobalNotPassed) == Names{"No node 'inv:1/VDD' found in current cell 'top'"});
+  CHECK(on.texts(codes::kSummary).empty());
+  Reading off;
+  off.options.netgen_compat = false;
+  REQUIRE(off.read(text).ok());
+  CHECK(off.texts(codes::kGlobalNotPassed).empty());
 }

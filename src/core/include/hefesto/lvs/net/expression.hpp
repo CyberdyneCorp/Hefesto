@@ -42,7 +42,8 @@ struct ParameterScope {
 };
 
 /// Whether `text` is written as an expression: quoted with ' or ", or in
-/// braces.
+/// braces, or holding a quoted section after other text (`y'1+2'`,
+/// R14-LVS-9).
 [[nodiscard]] bool is_expression_text(std::string_view text) noexcept;
 
 /// Evaluates `text` (a number with SI suffix, or an expression of numbers,

@@ -62,6 +62,8 @@ class PlaceholderReplacement {
 
   void finish(NetlistDb& db) const;
   [[nodiscard]] CellId cell() const noexcept { return cell_; }
+  /// The placeholder's port names, in its order.
+  [[nodiscard]] const std::vector<std::string>& old_ports() const noexcept { return old_ports_; }
 
  private:
   CellId cell_;

@@ -250,7 +250,7 @@ A definition with no ports SHALL receive a single unnamed proxy port. Global net
 
 **Replacing a placeholder.** If `name` was created earlier as a placeholder for an undefined subcircuit, the placeholder SHALL be replaced:
 - If its ports are named `1`, `2`, …, it SHALL be deleted and redefined.
-- Otherwise (a Verilog placeholder) the SPICE definition SHALL be read into a temporary cell. After `.ENDS`, the pins of the placeholder and all its instances SHALL be reordered to the SPICE order using the pin-matching procedure of capability `lvs-hierarchy`. The reader SHALL print `Verilog placeholder <name> replaced by SPICE definition`.
+- Otherwise (a Verilog placeholder) the SPICE definition SHALL be read into a temporary cell. After `.ENDS`, the pins of the placeholder and all its instances SHALL be reordered to the SPICE order using the pin-matching procedure of capability `lvs-hierarchy`. The reader SHALL print `Verilog placeholder <name> replaced by SPICE definition`. With `netgen-compat` ON an empty line and the pin table (capability `lvs-reports`) of `_PLACEHOLDER_` against `<name>` SHALL follow: each placeholder port against the definition's port of the same name, or `(no matching pin)`, then the definition's other ports against `(no matching pin)` (NG-READ-09; R14-LVS-7).
 Compatibility: exact
 (netgen ref: base/spice.c:436-486, base/spice.c:560-760)
 
@@ -373,6 +373,8 @@ An `X` card SHALL be read as `X<name> n1 … nk cell [key=value …]`. The parsi
 **Connection count.** A connection count different from the port count SHALL print `Parameter list mismatch in <inst>: ` followed by `Too many parameters in call!` or `Not enough parameters in call!`, and count as a warning of the file. The instance SHALL still be created: connections past the last port SHALL be ignored, and ports past the last connection SHALL be connected to no net.
 
 **Pin names on calls.** At the end of the file, the pin names of instances whose class was a placeholder SHALL be rewritten to the class's final port names.
+
+**Globals a called cell has no port for (R14-LVS-8).** With `netgen-compat` ON, a call of a defined subcircuit SHALL print, for each global net the subcircuit uses but has no port for, the line `No node '<instance>/<net>' found in current cell '<parent>'` on stdout, not counted as a warning (`LVS-READ-031`; NG-HIER-09's `No node 'inv:1/VDD' found in current cell 'top'`). With it OFF no line is printed. The connection is unchanged either way.
 Compatibility: exact
 (netgen ref: base/spice.c:1703-1940, base/spice.c:394-430, base/spice.c:1985)
 
@@ -409,7 +411,7 @@ Compatibility: exact
 - through the parent cell's property defaults
 - through instance properties
 
-An unresolved expression SHALL remain an expression-typed value. An expression-typed value never matches in property comparison (capability `lvs-property-matching`).
+A value written in quotes or braces, or holding a quoted section after other text (`x"1+2"`, `y'1+2'`; NG-READ-14, R14-LVS-9), SHALL be an expression. An unresolved expression SHALL remain an expression-typed value. An expression-typed value never matches in property comparison (capability `lvs-property-matching`).
 Compatibility: behavioral
 (netgen ref: base/spice.c:775-850, base/spice.c:2087-2140, base/netgen.c:868-900)
 
@@ -490,7 +492,7 @@ The Verilog reader SHALL accept the structural subset used for gate-level and an
 
 `primitive`…`endprimitive`, `reg`, `always`, `initial`, `specify` blocks and other backtick directives SHALL be skipped.
 
-Bus bits SHALL be named `name[i]`. Matching SHALL be case-sensitive. A module instanced before it is defined SHALL become a placeholder marked as read from Verilog. An escaped identifier `\name ` SHALL keep its backslash and trailing space, and SHALL match the unescaped name under the rule in Requirement "Name matching and case sensitivity".
+Bus bits SHALL be named `name[i]`. Matching SHALL be case-sensitive. A module instanced before it is defined SHALL become a placeholder marked as read from Verilog. With `netgen-compat` ON its creation SHALL print the one line `Creating placeholder cell definition for module <m>.` on stdout, not counted as a warning; with it OFF the two warnings of Requirement "SPICE subcircuit calls and placeholders" (NG-READ-09; R14-LVS-7). An escaped identifier `\name ` SHALL keep its backslash and trailing space, and SHALL match the unescaped name under the rule in Requirement "Name matching and case sensitivity".
 Compatibility: behavioral
 (netgen ref: base/verilog.c:1092-2300, base/verilog.c:3004-3110, base/netfile.c:740-760)
 
@@ -516,7 +518,7 @@ The `.sim` reader SHALL create one cell named after the file, with case-sensitiv
 | `r a b [R]` | R in Ω | `r` |
 | `z …` | | 3-terminal resistor |
 
-When the position fields are present, the instance name SHALL be `<type>@<x>,<y>`. Lines starting with `|` are otherwise comments.
+When the position fields are present, the instance name SHALL be `<type>@<x>,<y>`; otherwise it SHALL be `<type><k>`, k counting the records of that type in the file (`p1`, `c1`, `r1`), in both `netgen-compat` modes. A record SHALL create its nets in field order (gate first for `n` and `p`), which is the order `contents` lists them. With `netgen-compat` ON an `e` record SHALL keep no length and width; with it OFF it keeps them as `n` and `p` do (NG-READ-11; R14-LVS-5). Lines starting with `|` are otherwise comments.
 Compatibility: exact
 (netgen ref: base/ext.c:924-1240, base/netgen.c:1787-1870)
 

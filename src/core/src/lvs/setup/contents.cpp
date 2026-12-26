@@ -101,7 +101,12 @@ class RowBuilder {
   }
 
   void add_instance(const Instance& instance) {
-    for (const NetId net : instance.connections) {
+    // The nets this instance reaches first, in creation order (R14-LVS-5:
+    // a `.sim` record names its nets in field order, gate first, not in pin
+    // order; NG-READ-11). A SPICE card creates them in pin order.
+    std::vector<NetId> nets = instance.connections;
+    std::sort(nets.begin(), nets.end());
+    for (const NetId net : nets) {
       add_net(net);
     }
     const Cell& klass = db_.cells.at(instance.cell);
