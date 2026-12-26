@@ -142,7 +142,7 @@ Compatibility: native
 - `workers <n>`
 - `state <state of each instance, comma-separated>`
 - `features <comma-separated list of xspice, osdi, klu, openmp, as built>`
-- `osdi <comma-separated built-in OSDI module names>`
+- `osdi <comma-separated built-in OSDI module names>`: the modules compiled into this build's engine, sorted by name, empty when none is (decision row R14-SIM-1)
 
 `sim engine workers <n>` SHALL set the desktop worker count, `1 ≤ n ≤ physical cores`. On iPadOS, any `n` other than 1 SHALL fail with `sim engine workers: only 1 engine is available on this platform`. `sim engine reset` SHALL be refused while a job is running, and SHALL otherwise reinitialise every engine instance as in Requirement "Cancellation and fault states" of capability `simulation-engine-embedding`.
 
