@@ -217,6 +217,19 @@ struct SetupContext {
 /// The command names run_setup_console_command accepts.
 [[nodiscard]] std::vector<std::string_view> setup_console_command_names();
 
+/// M9 R13: one cell that a `valid_cellname` argument names at the console's
+/// top level (the console's `compare`).
+struct ConsoleCell {
+  Circuit* circuit = nullptr;
+  CellId cell = 0;
+};
+
+/// Resolves `reference` as the console's netgen commands do; the error is
+/// netgen's message. A reference that names the cell in more than one
+/// netlist is refused as `No such cell!`.
+[[nodiscard]] diag::Outcome<ConsoleCell> resolve_console_cell(SetupContext& context, SetupState& state,
+                                                              std::string_view reference);
+
 /// Evaluates `setup` against the two circuits ("Setup file evaluation").
 /// An empty name with no bytes is the trivial default setup; a name that
 /// contains `nosetup` and does not exist continues without a setup.

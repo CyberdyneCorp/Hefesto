@@ -26,6 +26,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "hefesto/shell/lvs_browser.hpp"
@@ -58,6 +59,9 @@ class LvsPanel {
   /// (a new result), so the selection survives commands.
   void refresh(const LvsPanelState& state, bool rows_changed);
   void focus() { table_->focus(); }
+  /// The block sign-off evidence lines shown under comp.out; takes effect
+  /// with the next refresh whose rows change (M10 digital task 13.4).
+  void set_evidence(std::vector<std::string> lines) { evidence_ = std::move(lines); }
 
  private:
   void build_header();
@@ -83,6 +87,7 @@ class LvsPanel {
   std::unique_ptr<ui::Table> table_;
   std::unique_ptr<ui::Table> log_;
   std::vector<std::string> log_lines_;
+  std::vector<std::string> evidence_;
 };
 
 }  // namespace hefesto::shell

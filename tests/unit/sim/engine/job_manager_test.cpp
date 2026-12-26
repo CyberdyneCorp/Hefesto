@@ -144,6 +144,15 @@ class FakeEngine final : public sim::Engine {
       callbacks_.on_error("Error: OSDI model 'psp103' is not built into this app");
       callbacks_.on_error("Error: Library psp103.osdi couldn't be loaded!");
       callbacks_.on_state(sim::EngineState::loaded);
+    } else if (script_ == "* meas-failed") {
+      // ngspice's lines for a `.meas` it cannot evaluate, after a run that
+      // succeeded (M9 R13, SIMADV-MEAS-04).
+      callbacks_.on_error("Error: measure  e1 failed:");
+      callbacks_.on_error("function 'err' currently not supported");
+      callbacks_.on_error(".meas tran e1 err v(in) v(out) failed!");
+      callbacks_.on_state(sim::EngineState::loaded);
+    } else if (script_ == "* op-tran") {
+      callbacks_.on_state(sim::EngineState::loaded);
     } else if (script_ == "* timestep-aborted") {
       // ngspice's own lines for a transient that stops on a too-small step:
       // no line starts with `Error` (M9 R11, SIM-RES-03).
@@ -257,6 +266,12 @@ class FakeEngine final : public sim::Engine {
     }
     if (script_ == "* big") {
       return std::vector<sim::Vector>{sim::Vector{"v(out)", "voltage", false, std::vector<double>(2000, 1.0), {}}};
+    }
+    if (script_ == "* op-tran") {  // two plots, as a reused engine numbers them (op3, tran7)
+      return std::vector<sim::Vector>{
+          sim::Vector{"v(out)", "voltage", false, {0.5}, {}, "op3"},
+          sim::Vector{"time", "time", false, {0.0, 1e-9}, {}, "tran7"},
+          sim::Vector{"v(out)", "voltage", false, {0.0, 0.9}, {}, "tran7"}};
     }
     return std::vector<sim::Vector>{sim::Vector{"v(out)", "voltage", false, {1.0, 2.0}, {}}};
   }
@@ -431,6 +446,64 @@ TEST_CASE("Convergence failure: ngspice's Timestep too small and aborted lines f
   CHECK(has_code(*rec, "SIM-ENGINE-032", "doAnalyses: TRAN:  Timestep too small; time = 1.2e-09: trouble with node out"));
   CHECK(has_code(*rec, "SIM-ENGINE-032", "run simulation(s) aborted"));
   CHECK(sim::result_vectors(*rec).size() == 1);
+}
+
+TEST_CASE("A failed .meas statement is logged and does not fail the job",
+          "[cap:simulation-analyses-and-results][req:Job lifecycle]") {
+  // Regression (M9 R13, row R13-SIM-1; SIMADV-MEAS-04): ngspice's
+  // `Error: measure ... failed:` after a successful run failed the job.
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* meas-failed");
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  CHECK(rec->job.state == sim::JobState::completed);
+  CHECK_FALSE(rec->first_error.has_value());
+  CHECK(rec->errors.front() == "Error: measure  e1 failed:");
+  CHECK(sim::result_vectors(*rec).size() == 1);
+}
+
+TEST_CASE("Final vector retrieval: every plot of the run is kept, the last as result_vectors",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  // Regression (M9 R13): a job kept only the run's last plot (SIM-RES-01,
+  // SIM-RUN-03: op1 and tran1).
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* op-tran");
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(rec->job.state == sim::JobState::completed);
+  REQUIRE(rec->earlier_plots.size() == 1);
+  CHECK(rec->earlier_plots.front().front().plot == "op3");
+  const auto plots = sim::result_plots(*rec);
+  REQUIRE(plots.size() == 2);
+  CHECK(plots[0].size() == 1);
+  CHECK(plots[1].front().name == "time");
+  CHECK(sim::result_vectors(*rec).size() == 2);
+  CHECK(sim::result_vectors(*rec).back().real == std::vector<double>{0.0, 0.9});
+}
+
+TEST_CASE("retain_vectors keeps only what a finished job's caller still needs",
+          "[cap:simulation-sweeps][req:Run set storage]") {
+  // R10-PERF-3 (M9 R13): a run set point's vectors are freed once its
+  // retention and measurements are done.
+  FakeHost host;
+  sim::JobManager jobs(options(host));
+  const sim::JobId id = submit(jobs, "* op-tran");
+  CHECK_FALSE(jobs.retain_vectors(id, {}));  // not ended yet: nothing changes
+  settle(jobs);
+  const sim::JobRecord* rec = jobs.record(id);
+  REQUIRE(sim::result_plots(*rec).size() == 2);
+  std::vector<sim::Vector> scale{sim::result_vectors(*rec).front()};
+  CHECK(jobs.retain_vectors(id, std::move(scale)));
+  CHECK(rec->earlier_plots.empty());
+  REQUIRE(sim::result_vectors(*rec).size() == 1);
+  CHECK(sim::result_vectors(*rec).front().name == "time");
+  CHECK(jobs.retain_vectors(id, {}));
+  CHECK(sim::result_vectors(*rec).empty());
+  CHECK(sim::result_plots(*rec).empty());
+  CHECK(rec->job.state == sim::JobState::completed);
+  CHECK_FALSE(jobs.retain_vectors("no-such-job", {}));
 }
 
 TEST_CASE("OSDI compact models: a descriptor module the engine lacks is logged and does not fail the job",

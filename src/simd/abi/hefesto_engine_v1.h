@@ -30,8 +30,10 @@ extern "C" {
 
 /* 2 (M9 R2): hefesto_engine_callbacks gained on_data.
  * 3 (M9 R10, Q-SIM-33): hefesto_engine_vector gained plot and the table
- * gained stored_vectors. */
-#define HEFESTO_ENGINE_ABI_VERSION 3u
+ * gained stored_vectors.
+ * 4 (M9 R13): vectors sends every plot the run created, not only the
+ * current one. */
+#define HEFESTO_ENGINE_ABI_VERSION 4u
 #define HEFESTO_ENGINE_ENTRY "hefesto_engine_v1"
 
 /* Engine states, in sim::EngineState's order. */
@@ -107,7 +109,9 @@ typedef struct hefesto_engine_api {
   int (*cancel)(hefesto_engine* engine);
   /* Clears the circuit and every plot ("remcirc", "destroy all"). */
   int (*clear)(hefesto_engine* engine);
-  /* Calls `sink` once per vector of the current plot, in the plot's order. */
+  /* Calls `sink` once per vector of every plot the run of the loaded deck
+   * created (ABI 4), oldest plot first, each plot's vectors in its order
+   * with its scale first; `plot` names the vector's plot. */
   int (*vectors)(hefesto_engine* engine, void* user, hefesto_engine_vector_sink sink);
   /* The message of the last failed call; valid until the next call. */
   const char* (*last_error)(hefesto_engine* engine);

@@ -554,14 +554,14 @@ outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); the Hefesto side needs m9 task 16.2 (operating-point annotation, embedded graphs, results interchange with xschem, tabulate/to_eng pinned from these captures)"
 
 [SCHEM-SIM-08]
-deferred = "M9"
-outputs = ["sim08.raw", "ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time free_rawfile line"
+decisions = ["R13-SIM-5"]
+outputs = ["ngspice.txt"]
+reason = "ngspice.txt is the console of the reference's `ngspice -b` run (its batch-mode lines, `binary raw file`, `Note: Simulation executed from .control section`); Hefesto runs the deck in its embedded engine, whose console is the job's log.txt (the shared library's banner and notes): row R13-SIM-5"
 
 [SCHEM-SIM-09]
-deferred = "M9"
-outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]
-reason = "captured with simulation results loaded (m9-lvs-simulation task 3.9); xschem-compat ON copies the xschem raw, raw_read and simulate results of the capture (R7-GOLDEN-1..3, M9 R10; unit tests on the captured raw file), but replay.hef reads out/<case>.raw, which the Hefesto side does not simulate yet (the deck through the embedded engine), and stderr adds xschem's exit-time free_rawfile line"
+decisions = ["R13-SIM-5"]
+outputs = ["ngspice.txt"]
+reason = "ngspice.txt is the console of the reference's `ngspice -b` run (its batch-mode lines, `binary raw file`, `Note: Simulation executed from .control section`); Hefesto runs the deck in its embedded engine, whose console is the job's log.txt (the shared library's banner and notes): row R13-SIM-5"
 
 [SCHEM-SIM-10]
 deferred = "M9"
@@ -886,11 +886,6 @@ reason = "Q-TECH-10: a failed load is atomic in Hefesto. Magic keeps the failed 
 
 # --- LVS deferrals (m9-lvs-simulation task 3.5; tools/golden/authoring/lvs_cases.py) ---
 
-[NG-ALG-07]
-deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the interactive comparison commands (compare, iterate, run, verify, restart and equate nodes or elements on a compared pair) are not imported into the --netgen console yet (lvs/cmd console); stderr.txt: the interactive comparison commands (compare, iterate, run, verify, restart and equate nodes or elements on a compared pair) are not imported into the --netgen console yet (lvs/cmd console)"
-
 [NG-CMD-01]
 decisions = ["Q-LVS-37"]
 deferred = "M9"
@@ -928,7 +923,7 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed 
 [NG-HIER-12]
 deferred = "M9"
 outputs = ["stdout.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: as NG-HIER-11: netgen lists the nets B, Y and VDD as one mismatch class, the comparison refines them into three (decision table R6-15), so the pin table, which pairs the nets of a class in order (R13-LVS-3), pairs them by name"
 
 [NG-HIER-17]
 decisions = ["Q-LVS-28"]
@@ -959,20 +954,10 @@ deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2)"
 
-[NG-PIN-02]
-deferred = "M9"
-outputs = ["comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
-
 [NG-PIN-04]
 deferred = "M9"
 outputs = ["stdout.txt", "comp.out"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: pin matching of a Verilog top against an empty SPICE top: netgen pairs VDD with VDD!, lists circuit 2's unmatched A twice and ends with the no-elements verdict; lvs/hier pairs VDD with VDD only by name and reports failed pin matching (lvs/hier pins.cpp)"
-
-[NG-PIN-05]
-deferred = "M9"
-outputs = ["comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); comp.out: the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6)"
 
 [NG-PIN-08]
 deferred = "M9"
@@ -994,30 +979,20 @@ deferred = "M9"
 outputs = ["stdout.txt", "comp.out"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: a second lvs in the same session: the setup now sees every file of netgen's session database (M9 R11), but the second run's result still differs; the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)"
 
-[NG-READ-03]
-deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7); stderr.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)"
-
 [NG-READ-04]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7); stderr.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)"
+outputs = ["stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stderr.txt: netgen does not resume the enclosing definition after the .ENDS of a .SUBCKT nested in it: the second .ENDS (line 14) is reported outside of a subcircuit, where lvs-netlist-input 'Nesting' resumes the enclosing definition (spec gap raised in M9 R13)"
 
 [NG-READ-06]
 deferred = "M9"
 outputs = ["stdout.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: 'cells list -all' returns the cells in netgen's hash order inside one Tcl result line, and netgen's contents dump names the voltage, current and controlled sources after the transmission line t:1 (R8-2)"
 
-[NG-READ-07]
-deferred = "M9"
-outputs = ["stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stderr.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7)"
-
 [NG-READ-08]
 deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen prints no 'File <f> read with <n> warnings.' summary and no 'Too many warnings' cap, and adds 'line number <n> = <line>' after the .ENDS, parameter-mismatch and self-instance warnings; the lvs-netlist-input spec prints the summary and the cap (row R11-LVS-7); stderr.txt: the capture's absolute include /work/input/inc2.spice names the capture image's folder"
+outputs = ["stderr.txt"]
+reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stderr.txt: the capture's absolute include /work/input/inc2.spice names the capture image's folder"
 
 [NG-READ-09]
 deferred = "M9"
@@ -1039,29 +1014,19 @@ deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "comp.out"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: netgen reads the quoted expressions differently (lvs/read quotes; COMP_DEFERRED); stderr.txt: netgen reports no 'Token \"+\" is not a parameter!' for a quoted expression (lvs/read quotes); comp.out: netgen reads p=x\"1 + 2\" and q=y'1 + 2' as unresolved expressions, Hefesto as the strings x\"1 and y'1+2' (lvs/read quotes, LVSREAD)"
 
-[NG-RED-03]
-deferred = "M9"
-outputs = ["stdout.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: a second lvs in the same session: the setup now sees every file of netgen's session database (M9 R11), but the second run's result still differs; the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)"
-
-[NG-RED-09]
-deferred = "M9"
-outputs = ["stdout.txt", "comp.out"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: with property parallel none the top pair is not equivalent and netgen pairs its pins a | a, b | b; Hefesto lists circuit 1's pins as (no matching pin) (the pin table of a pair that is not equivalent, lvs/hier pins.cpp; see NG-PIN-02)"
-
 [NG-REP-04]
 decisions = ["Q-LVS-12", "Q-LVS-13"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9" }
-outputs = ["stdout.txt", "comp.out", "comp.json"]
-reason = "comp.out, comp.json: names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid JSON (Q-LVS-13 fix); also the pin table of a pair that is not equivalent pairs the nets of its illegal classes (netgen: '(no pin, node is a)' | 'b'); lvs/hier pin matching gets only the matched nets until it uses lvs/cmp's class partition (illegal_net_classes, LVSCORE M9 R6); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED)"
+deferred_outputs = {  }
+outputs = ["comp.out", "comp.json"]
+reason = "comp.out, comp.json: names are written literally, not as printf formats (Q-LVS-12 fix), and the JSON file is valid JSON (Q-LVS-13 fix); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2)"
 
 [NG-REP-07]
 decisions = ["Q-LVS-13"]
 deferred = "M9"
-deferred_outputs = { "stdout.txt" = "M9", "comp.out" = "M9" }
-outputs = ["stdout.txt", "comp.out", "comp.json"]
-reason = "comp.json: netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED); comp.out: without % in the names netgen still writes an empty pin table for the top pair and 'Netlists do not match.' as its final result (lvs/hier pins, LVSFLOW; settles NG-REP-04's empty pin table as not caused by %)"
+deferred_outputs = {  }
+outputs = ["comp.json"]
+reason = "comp.json: netgen writes the net b\"q unescaped, so its comp.json is not valid JSON (Q-LVS-13 fix); captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2)"
 
 [NG-REP-08]
 deferred = "M9"
@@ -1082,11 +1047,6 @@ reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed 
 deferred = "M9"
 outputs = ["stdout.txt", "stderr.txt", "exitcode.txt"]
 reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2)"
-
-[NG-SET-11]
-deferred = "M9"
-outputs = ["stdout.txt", "stderr.txt"]
-reason = "captured from netgen 1.5.327 (m9-lvs-simulation design D19); replayed through hefesto-cli --netgen (M9 R10: the console texts of lvs/hier, lvs/report, lvs/setup and lvs/read replay; stdout compares through lvs-canonical, Q-LVS-2); stdout.txt: the interactive comparison commands (compare, iterate, run, verify, restart and equate nodes or elements on a compared pair) are not imported into the --netgen console yet (lvs/cmd console); stderr.txt: the interactive comparison commands (compare, iterate, run, verify, restart and equate nodes or elements on a compared pair) are not imported into the --netgen console yet (lvs/cmd console)"
 
 [NG-SET-13]
 decisions = ["Q-LVS-16"]
@@ -1209,11 +1169,6 @@ deferred = "M9"
 outputs = ["inv-before.spice", "inv-after.spice", "magic.txt"]
 reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
 
-[SIM-RES-01]
-deferred = "M9"
-outputs = ["noise.raw", "tf.raw"]
-reason = "a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11); tf: a one-point plot is named op1 and the tf vectors keep ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"
-
 [SIM-RES-02]
 decisions = ["R11-SIM-7"]
 outputs = ["messages.txt"]
@@ -1235,14 +1190,14 @@ outputs = ["exit.csv"]
 reason = "the reference's `load` run: ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-RES-11]
-deferred = "M9"
-outputs = ["acnopad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"]
-reason = "sim export writes padded files (no `unpadded` flag) and a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11); trunc.raw and the plot names of ngspice's `load` (numbered across its session) are reference-side; ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
+decisions = ["R11-SIM-7", "R13-SIM-4"]
+outputs = ["trunc.raw", "values.csv", "messages.txt", "exit.csv"]
+reason = "the reference's `load` run is reference-side: its plot names are numbered across ngspice's session (tran1, tran2, ac3, ...), where a Hefesto import names its plots per job, and its `bad rawfile` and batch-mode lines have no Hefesto counterpart; trunc.raw is the first 3000 bytes of ngspice's own write, whose `Command:` line Hefesto does not copy (Q-SIM-17), so the truncation point differs (Hefesto truncates its own export and refuses it on import): row R13-SIM-4; the multi run's `Error: no data saved for Transient analysis; analysis not run` and exit status 1 come from ngspice's batch mode after the control block's `op` and `tran` (the embedded library runs both and prints no such line): ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-RUN-03]
-deferred = "M9"
-outputs = ["optran.raw", "exit.csv"]
-reason = "a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final vector retrieval\", open item of M9 R11)"
+decisions = ["R11-SIM-7"]
+outputs = ["exit.csv"]
+reason = "the reference's exit status 1 after the control block's `op` and `tran` (`Error: no data saved for Transient analysis; analysis not run`, printed by ngspice's batch mode; the embedded library runs both and prints no such line): ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
 [SIM-UI-03]
 deferred = "M9"
@@ -1324,11 +1279,6 @@ reason = "its Hefesto side writes no rows yet: the synthetic inputs of the compu
 deferred = "M14"
 outputs = ["values.csv", "exit.csv"]
 reason = "needs the iPadOS in-process engine (M14)"
-
-[SIMADV-MEAS-04]
-deferred = "M9"
-outputs = ["values.csv", "exit.csv"]
-reason = "the deck's failing .meas (`Error: measure e1 failed`) fails the job: the job manager fails a job on any error line starting with Error (open item of M9 R11 for the job manager: a failed measurement is not a failed run)"
 
 [SIMADV-MEAS-05]
 deferred = "M9"

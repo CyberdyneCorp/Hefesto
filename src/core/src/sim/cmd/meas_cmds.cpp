@@ -606,6 +606,17 @@ bool store_point(Call& call, const RunSet& rs, std::size_t i, const RunSetEvalua
 
 }  // namespace
 
+std::optional<std::vector<Vector>> point_vectors_to_keep(Call& call, const RunSet& rs, std::size_t index,
+                                                         const std::vector<Vector>& vectors) {
+  const Retention keep = rs.keep.value_or(default_retention(rs.points.size()));
+  const bool whole_raw = index < rs.points.size() && keep == Retention::none &&
+                         keeps_raw(keep, rs.points[index], false, false);  // point 0, a nominal point
+  if ((keep != Retention::none && keep != Retention::measured) || whole_raw) {
+    return std::nullopt;
+  }
+  return retained_vectors(Retention::measured, vectors, measured_vectors(extras_for(call, rs).measurements));
+}
+
 bool store_run_set_files(Call& call, RunSet& rs) {
   if (rs.stored || !all_final(call, rs)) {
     return true;

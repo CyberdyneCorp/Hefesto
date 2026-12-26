@@ -2,11 +2,14 @@
 // Copyright 2026 The Hefesto Authors
 
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "hefesto/app/startup.hpp"
+#include "hefesto/digital/run/session.hpp"
+#include "hefesto/platform/session_log.hpp"
 #include "hefesto/shell/options.hpp"
 
 using namespace hefesto::shell;
@@ -143,4 +146,17 @@ TEST_CASE("captures can show the menu bar in the window, an open menu and a util
   for (const char* name : {"main", "pcell", "texthelper", "reorder"}) CHECK(is_capture_window(name));
   CHECK_FALSE(parse({"--capture-window", "console"}).options);
   for (const char* bad : {"1", "1,2,3", "a,b", ""}) CHECK_FALSE(parse_press_option(bad).has_value());
+}
+
+// m10-digital-flow round 4: the desktop startup did not load the user
+// preferences, so the flow installations and consents that the flow screens
+// persist there were forgotten at the next start (hefesto-cli loaded them).
+// The desktop now loads the file the flow writes.
+TEST_CASE("the desktop loads the preferences file the flow writes",
+          "[cap:digital-flow-run][req:Flow installation][req:Consent and isolation]") {
+  const DesktopStorageFiles files = desktop_storage_files();
+  const std::filesystem::path storage = hefesto::platform::default_storage_dir();
+  CHECK(files.preferences == (storage / "preferences.json").string());
+  CHECK(files.recent_projects == (storage / "recent-projects.json").string());
+  CHECK(files.preferences == hefesto::digital::run::flow_runtime().preferences_path().string());
 }

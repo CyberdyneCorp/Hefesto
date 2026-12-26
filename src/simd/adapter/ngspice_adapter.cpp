@@ -50,6 +50,9 @@ struct hefesto_engine {
   std::mutex stored_mutex;
   std::string stored_plot;
   std::vector<std::pair<std::string, int>> stored_points;
+  // ABI 4 (M9 R13): the plots that existed when the deck was loaded; every
+  // other plot is the run's ("Final vector retrieval").
+  std::vector<std::string> plots_at_load;
 };
 
 namespace {
@@ -103,6 +106,7 @@ int ng_char(char* text, int /*id*/, void* user) {
 }
 
 void note_stored_points(hefesto_engine* engine);
+std::vector<std::string> all_plots();
 
 void forget_stored_points(hefesto_engine* engine) {
   std::lock_guard lock{engine->stored_mutex};
@@ -335,6 +339,7 @@ int api_load(hefesto_engine* engine, const char* const* lines, std::size_t count
   if (!has_end) {
     copies.emplace_back(".end");
   }
+  engine->plots_at_load = all_plots();
   std::vector<char*> circ;
   circ.reserve(copies.size() + 1);
   for (std::string& line : copies) {
@@ -452,9 +457,7 @@ void send_vector(const std::string& plot, const std::string& name, int limit, Co
 // list, to which ngspice prepends every new vector (vec_new), so its order is
 // the reverse and its scale comes last; a 1 000-node `tran` was stored as
 // plot "dc1" with `vin#branch` as its scale (PR #190).
-std::vector<std::string> vector_names(std::string& plot) {
-  const char* current = ngSpice_CurPlot();
-  plot = current != nullptr ? current : "";
+std::vector<std::string> plot_vector_names(std::string plot) {
   std::vector<std::string> names;
   if (plot.empty() || plot == "const") {
     return names;
@@ -465,6 +468,38 @@ std::vector<std::string> vector_names(std::string& plot) {
   }
   std::reverse(names.begin(), names.end());
   return names;
+}
+
+std::vector<std::string> vector_names(std::string& plot) {
+  const char* current = ngSpice_CurPlot();
+  plot = current != nullptr ? current : "";
+  return plot_vector_names(plot);
+}
+
+// Every plot of the engine's session, oldest first: ngSpice_AllPlots lists
+// them newest first (ngspice prepends each new plot), `const` last.
+std::vector<std::string> all_plots() {
+  std::vector<std::string> plots;
+  char** all = ngSpice_AllPlots();
+  for (std::size_t i = 0; all != nullptr && all[i] != nullptr; ++i) {
+    plots.emplace_back(all[i]);
+  }
+  std::reverse(plots.begin(), plots.end());
+  return plots;
+}
+
+// The plots the job created, oldest first: those that did not exist when its
+// deck was loaded ("Final vector retrieval": ngSpice_AllPlots before and
+// after the job), `const` never.
+std::vector<std::string> job_plots(const hefesto_engine* engine) {
+  std::vector<std::string> plots;
+  for (std::string& plot : all_plots()) {
+    const auto& before = engine->plots_at_load;
+    if (plot != "const" && std::find(before.begin(), before.end(), plot) == before.end()) {
+      plots.push_back(std::move(plot));
+    }
+  }
+  return plots;
 }
 
 // On ngspice's background thread, at a transient's progress report (Q-SIM-33):
@@ -492,10 +527,11 @@ int api_vectors(hefesto_engine* engine, void* user, hefesto_engine_vector_sink s
   if (faulted(engine)) {
     return fail(engine, "the engine is faulted");
   }
-  std::string plot;
   ComplexSplit split;
-  for (const std::string& vector : vector_names(plot)) {
-    send_vector(plot, vector, -1, split, user, sink);
+  for (const std::string& plot : job_plots(engine)) {
+    for (const std::string& vector : plot_vector_names(plot)) {
+      send_vector(plot, vector, -1, split, user, sink);
+    }
   }
   return HEFESTO_ENGINE_OK;
 }

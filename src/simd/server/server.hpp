@@ -35,6 +35,10 @@
 // the analysis goes on instead of after it. The chunks of one send are
 // gathered into whole-frame writes of up to 1 MiB (FrameBatch).
 //
+// Every plot of a run (ABI 4, protocol 3, M9 R13): the final send holds every
+// plot the run created, oldest first, and each chunk names its plot; what was
+// streamed is voided only when the final send does not start with its plot.
+//
 // Exit statuses: 0 quit or end of input, 3 engine fault, 5 protocol error.
 //
 // Owner: SIMD.
@@ -58,7 +62,7 @@
 namespace hefesto::simd {
 
 /// What the current run has sent of its vectors (Q-SIM-33): their plot and
-/// the values sent of each vector, by name.
+/// the values sent of each vector, by plot and name (protocol 3).
 struct SentVectors {
   std::string plot;
   std::unordered_map<std::string, std::size_t> values;

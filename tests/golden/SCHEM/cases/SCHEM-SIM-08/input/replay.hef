@@ -1,5 +1,13 @@
 file mkdir out
 if 1 {
+sim testbench new sim08
+sim dut none input/sim08-hefesto.cir
+set ::hv_job [sim run -wait]
+sim export $::hv_job out/op.raw -format raw -plot op1
+sim export $::hv_job out/dc.raw -format raw -plot dc1
+set out [open out/sim08.raw wb]
+foreach part {out/op.raw out/dc.raw} { set in [open $part rb]; fcopy $in $out; close $in; file delete $part }
+close $out
 proc file_texts {path} {
   set f [open $path]; set lines [split [read $f] \n]; close $f
   set out {}; set acc {}
@@ -26,7 +34,7 @@ probe "raw loaded (nothing)" {xschem raw loaded}
 probe "raw rawfile (nothing)" {xschem raw rawfile}
 probe "raw vars (nothing)" {xschem raw vars}
 probe "raw value (nothing)" {xschem raw value v(out) 0}
-probe "raw_read dc" {xschem raw_read out/sim08.raw dc}
+probe "raw_read dc" {xschem raw_read [pwd]/out/sim08.raw dc}
 probe "raw loaded" {xschem raw loaded}
 probe "raw rawfile" {xschem raw rawfile}
 probe "raw sim_type" {xschem raw sim_type}
@@ -51,13 +59,13 @@ probe "raw value v(out) 99" {xschem raw value v(out) 99}
 probe "raw value nosuch 0" {xschem raw value nosuch 0}
 probe "raw frob" {xschem raw frob}
 probe "raw_read (no file)" {xschem raw_read}
-probe "raw_read op" {xschem raw_read out/sim08.raw op}
+probe "raw_read op" {xschem raw_read [pwd]/out/sim08.raw op}
 probe "raw sim_type" {xschem raw sim_type}
 probe "raw points" {xschem raw points}
 probe "raw value v(out) 0" {xschem raw value v(out) 0}
-probe "raw_read (no type)" {xschem raw_read out/sim08.raw}
+probe "raw_read (no type)" {xschem raw_read [pwd]/out/sim08.raw}
 probe "raw sim_type" {xschem raw sim_type}
-probe "raw_read missing" {xschem raw_read out/missing.raw}
+probe "raw_read missing" {xschem raw_read [pwd]/out/missing.raw}
 probe "raw loaded" {xschem raw loaded}
 probe "raw_clear" {xschem raw_clear}
 probe "raw loaded" {xschem raw loaded}

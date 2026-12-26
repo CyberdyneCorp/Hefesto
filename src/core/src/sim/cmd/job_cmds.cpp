@@ -13,12 +13,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <map>
 #include <string>
 #include <utility>
 
 #include "hefesto/sim/cmd/codes.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
+#include "hefesto/sim/meas/import.hpp"
 #include "hefesto/sim/result/raw.hpp"
 #include "sim/cmd/sim_command.hpp"
 
@@ -36,6 +38,37 @@ std::string plot_name(std::span<const Vector> vectors) {
     return vectors.size() > 1 && ascii_lower(vectors[1].name).starts_with("onoise") ? "noise1" : "ac1";
   }
   return vectors.front().real.size() <= 1 ? "op1" : "dc1";
+}
+
+namespace {
+
+/// A plot name without its trailing number (`tran12` -> `tran`).
+std::string plot_type(std::string_view name) {
+  const std::size_t end = name.find_last_not_of("0123456789");
+  return std::string{name.substr(0, end == std::string_view::npos ? 0 : end + 1)};
+}
+
+}  // namespace
+
+std::vector<std::string> result_plot_names(const JobRecord& rec) {
+  std::vector<std::string> names;
+  std::map<std::string, int, std::less<>> counts;
+  for (const std::span<const Vector> vectors : result_plots(rec)) {
+    const std::string& engine_name = vectors.front().plot;
+    const std::string type = plot_type(engine_name.empty() ? plot_name(vectors) : engine_name);
+    names.push_back(type + std::to_string(++counts[type]));
+  }
+  return names;
+}
+
+std::vector<Plot> result_plot_list(const JobRecord& rec) {
+  std::vector<Plot> out;
+  std::vector<std::string> names = result_plot_names(rec);
+  std::size_t index = 0;
+  for (const std::span<const Vector> vectors : result_plots(rec)) {
+    out.push_back(Plot{std::move(names[index++]), {vectors.begin(), vectors.end()}});
+  }
+  return out;
 }
 
 namespace {
@@ -63,32 +96,40 @@ diag::Diagnostic no_job(const std::string& id) {
   return diag::make(cmd_codes::kNoJob, "sim: no job " + id);
 }
 
-/// The result of a job: the manager's record, else the stored raw file.
-diag::Outcome<Plot> job_plot(Call& call, const std::string& id) {
+/// The plots of a job, oldest first (M9 R13: every plot of the run): the
+/// manager's record, else the stored raw file.
+diag::Outcome<std::vector<Plot>> job_plots(Call& call, const std::string& id) {
   if (const JobRecord* rec = call.jobs().record(id)) {
-    const std::vector<Vector>& vectors = result_vectors(*rec);
-    if (vectors.empty()) {
+    std::vector<Plot> plots = result_plot_list(*rec);
+    if (plots.empty()) {
       return diag::make(cmd_codes::kNoJob, "sim: job " + id + " has no results (" + state_name(rec->job.state) + ")");
     }
-    return Plot{plot_name(vectors), vectors};
+    return plots;
   }
   ResultStore& store = call.results();
   const platform::Path path = store.root / id / "result.raw";
   if (!is_safe_job_id(id) || !store.files->exists(path)) {
     return no_job(id);
   }
-  return store.read_raw(path);
+  return store.read_raw_plots(path);
 }
 
+/// The plot named `plot` of a job; without a name its last plot (the plot
+/// ngspice's run leaves current).
 diag::Outcome<Plot> named_plot(Call& call, const std::string& id, const std::string& plot) {
-  auto p = job_plot(call, id);
-  if (!p.ok()) {
-    return p;
+  auto plots = job_plots(call, id);
+  if (!plots.ok()) {
+    return plots.error();
   }
-  if (!plot.empty() && ascii_lower(p.value().name) != ascii_lower(plot)) {
-    return diag::make(cmd_codes::kNoJob, "sim: job " + id + " has no plot " + plot);
+  if (plot.empty()) {
+    return std::move(plots.value().back());
   }
-  return p;
+  for (Plot& p : plots.value()) {
+    if (ascii_lower(p.name) == ascii_lower(plot)) {
+      return std::move(p);
+    }
+  }
+  return diag::make(cmd_codes::kNoJob, "sim: job " + id + " has no plot " + plot);
 }
 
 const Vector* find_vector(const Plot& plot, std::string_view name) {
@@ -150,6 +191,31 @@ std::string job_diagnostic(const JobRecord& rec) {
   return rec.diagnostics.empty() ? std::string{"no diagnostic"} : rec.diagnostics.front().text;
 }
 
+/// "Import of ngspice measure statements" (M9 R13, row R13-SIM-1): the
+/// `.meas` statements and `.control` `meas` commands of the deck a run
+/// regenerated become the current testbench's imported measurements (the
+/// earlier imported ones are replaced; a user measurement of the same name
+/// wins). An unchanged list is left alone, so a run adds no undo step when
+/// the statements did not change. The warnings of forms Hefesto does not map
+/// (SIM-MEAS-005) go to `warnings`.
+void import_deck_measurements(Call& call, const PreparedDeck& deck, std::vector<diag::Diagnostic>& warnings) {
+  MeasImport imported = import_measure_statements(deck.lines);
+  warnings.insert(warnings.end(), imported.warnings.begin(), imported.warnings.end());
+  const auto current = call.require_testbench();
+  if (!current.ok()) {
+    return;
+  }
+  const Testbench* tb = current.value();
+  std::vector<Measurement> merged = merge_imported(extras_of(*tb).measurements, imported.measurements);
+  if (merged == extras_of(*tb).measurements) {
+    return;
+  }
+  (void)call.edit([&](Testbench&, TestbenchExtras& e) {
+    e.measurements = std::move(merged);
+    return diag::Status{diag::Done{}};
+  });
+}
+
 Result run_single(Call& call, const Testbench& base, const std::optional<std::string>& corner, bool wait) {
   Testbench tb = base;
   if (corner) {
@@ -159,6 +225,8 @@ Result run_single(Call& call, const Testbench& base, const std::optional<std::st
   if (!deck.ok()) {
     return Call::fail(deck.error());
   }
+  std::vector<diag::Diagnostic> warnings;
+  import_deck_measurements(call, deck.value(), warnings);  // `base` may be replaced from here on
   PreparedDeck kept = deck.value();
   auto id = call.jobs().submit(std::move(deck.value()), JobOptions{tb.name, tb.corner.empty() ? "default" : tb.corner,
                                                                    std::nullopt, 1, layout_dut(tb)});
@@ -177,7 +245,9 @@ Result run_single(Call& call, const Testbench& base, const std::optional<std::st
       return *failed;
     }
   }
-  return Result::success(list_value({id.value()}));
+  Result result = Result::success(list_value({id.value()}));
+  result.diagnostics = std::move(warnings);
+  return result;
 }
 
 std::vector<JobId> target_jobs(Call& call, const std::string& word) {
@@ -285,9 +355,9 @@ Result status_cmd(Call& call) {
       return Result::success(status_value(*rec));
     }
     // A stored job (an earlier session's or an import) is completed.
-    auto plot = job_plot(call, call.args[0]);
-    return plot.ok() ? Result::success(cmd::Value{cmd::Value::List{cmd::Value{"completed"}, cmd::Value{1.0}}})
-                     : Call::fail(plot.error());
+    auto plots = job_plots(call, call.args[0]);
+    return plots.ok() ? Result::success(cmd::Value{cmd::Value::List{cmd::Value{"completed"}, cmd::Value{1.0}}})
+                      : Call::fail(plots.error());
   }
   cmd::Value::List rows;
   for (const JobId& id : jobs.ids()) {
@@ -337,8 +407,15 @@ Result plots_cmd(Call& call) {
   if (call.args.size() != 1) {
     return call.usage();
   }
-  auto plot = job_plot(call, call.args[0]);
-  return plot.ok() ? Result::success(list_value({plot.value().name})) : Call::fail(plot.error());
+  auto plots = job_plots(call, call.args[0]);
+  if (!plots.ok()) {
+    return Call::fail(plots.error());
+  }
+  std::vector<std::string> names;
+  for (const Plot& plot : plots.value()) {
+    names.push_back(plot.name);
+  }
+  return Result::success(list_value(names));
 }
 
 Result vectors_cmd(Call& call) {
@@ -416,38 +493,64 @@ Result measure_cmd(Call& call) {
   return value.ok() ? Result::success(cmd::Value{value.value()}) : Call::fail(value.error());
 }
 
+/// `sim export -format raw|rawascii`: each plot as ngspice's `write` gives
+/// it (M9 R11, R11-SIM-2: its plot name, its vectors in ngspice's order and
+/// its scale's grid type), one after the other as ngspice's `write` with
+/// `appendwrite` (M9 R13).
+diag::Outcome<std::string> export_raw_text(std::vector<Plot> plots, RawWriteOptions raw) {
+  raw.ngspice_plot_names = true;
+  std::string text;
+  for (Plot& plot : plots) {
+    raw.scale_grid = frequency_grid(plot);
+    sort_ngspice_order(plot.vectors);
+    auto one = render_raw({plot}, raw);
+    if (!one.ok()) {
+      return one;
+    }
+    text += one.value();
+  }
+  return text;
+}
+
+/// The text `sim export` writes: CSV of the chosen plot (the last without
+/// `-plot`), or a raw file of the chosen plot (every plot without `-plot`).
+diag::Outcome<std::string> export_text(Call& call, const Options& opts, std::size_t kind) {
+  const auto& w = opts.positional;
+  const std::string* chosen = opts.get("plot");
+  if (kind == 2) {
+    auto plot = named_plot(call, w[0], chosen != nullptr ? *chosen : std::string{});
+    if (!plot.ok()) {
+      return plot.error();
+    }
+    CsvOptions csv;
+    csv.dbphase = opts.get("mode") != nullptr && ascii_lower(*opts.get("mode")) == "dbphase";
+    csv.vectors.assign(w.begin() + 2, w.end());
+    return render_csv(plot.value(), csv);
+  }
+  RawWriteOptions raw;
+  raw.binary = kind == 0;
+  raw.title = export_title(call, w[0]);
+  raw.unpadded = opts.has("unpadded");
+  if (chosen != nullptr) {
+    auto plot = named_plot(call, w[0], *chosen);
+    return plot.ok() ? export_raw_text({std::move(plot.value())}, raw) : diag::Outcome<std::string>{plot.error()};
+  }
+  auto plots = job_plots(call, w[0]);
+  return plots.ok() ? export_raw_text(std::move(plots.value()), raw) : diag::Outcome<std::string>{plots.error()};
+}
+
 Result export_cmd(Call& call) {
-  const auto opts = parse_options(call.args, 0, {"format", "plot", "mode"}, {});
+  const auto opts = parse_options(call.args, 0, {"format", "plot", "mode"}, {"unpadded"});
   if (!opts || opts->positional.size() < 2) {
     return call.usage();
   }
   const auto& w = opts->positional;
-  auto plot = named_plot(call, w[0], opts->get("plot") ? *opts->get("plot") : std::string{});
-  if (!plot.ok()) {
-    return Call::fail(plot.error());
-  }
   const std::string* format = opts->get("format");
   const auto kind = format ? Call::keyword(*format, {"raw", "rawascii", "csv"}) : std::optional<std::size_t>{0};
   if (!kind) {
     return Call::fail(diag::make(cmd_codes::kValue, "sim export: bad format \"" + *format + "\""));
   }
-  diag::Outcome<std::string> text = std::string{};
-  if (*kind == 2) {
-    CsvOptions csv;
-    csv.dbphase = opts->get("mode") != nullptr && ascii_lower(*opts->get("mode")) == "dbphase";
-    csv.vectors.assign(w.begin() + 2, w.end());
-    text = render_csv(plot.value(), csv);
-  } else {
-    RawWriteOptions raw;
-    raw.binary = *kind == 0;
-    raw.title = export_title(call, w[0]);
-    // M9 R11 (R11-SIM-2): the plot as ngspice's `write` gives it: its
-    // plot name, its vectors in ngspice's order and the scale's grid type.
-    raw.ngspice_plot_names = true;
-    raw.scale_grid = frequency_grid(plot.value());
-    sort_ngspice_order(plot.value().vectors);
-    text = render_raw({plot.value()}, raw);
-  }
+  const diag::Outcome<std::string> text = export_text(call, *opts, *kind);
   if (!text.ok()) {
     return Call::fail(text.error());
   }

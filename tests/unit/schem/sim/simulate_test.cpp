@@ -431,6 +431,8 @@ TEST_CASE("xschem raw formats with xschem-compat ON", XSCHEM) {
   CHECK(b.caught("xschem raw datasets") == "0 1");  // the nested sweep is one dataset
   CHECK(b.caught("xschem raw points") == "0 9");
   CHECK(b.caught("xschem raw points 0") == "0 9");
+  // M9 R13 regression: one name per line as captured, not a Tcl list.
+  CHECK(b.caught("xschem raw list") == "0 {v(v-sweep)\nv(b)\nv(in)\nv(out)\ni(v1)\ni(v2)}");
   CHECK(b.caught("xschem raw index v(out)") == "0 3");
   CHECK(b.caught("xschem raw index out") == "0 3");
   CHECK(b.caught("xschem raw index nosuch") == "0 -1");
@@ -450,6 +452,46 @@ TEST_CASE("xschem raw formats with xschem-compat ON", XSCHEM) {
   CHECK(b.caught("xschem raw sim_type") == "0 op");
   CHECK(b.caught("xschem raw points") == "0 1");
   CHECK(b.caught("xschem raw value v(out) 0") == "0 1.0285714");
+}
+
+// M9 R13 (row R13-SCHEM-2): xschem frees loaded results when it exits and
+// prints `free_rawfile(): clearing data` (SCHEM-SIM-01, -09 stderr); the
+// headless session's end does the same with xschem-compat ON, and prints
+// nothing with it OFF or with nothing loaded.
+TEST_CASE("The session's end unloads the xschem results", XSCHEM) {
+  for (const bool compat : {true, false}) {
+    Bench b(kOp, compat);
+    stage_sim08(b);
+    std::string err;
+    b.s.script().write_stderr = [&](std::string_view text) { err += text; };
+    (void)b.caught("xschem raw_read sim08.raw dc");
+    err.clear();
+    REQUIRE(b.s.editor().schem.at_session_end);
+    b.s.editor().schem.at_session_end();
+    CHECK(err == (compat ? "free_rawfile(): clearing data\n" : ""));
+    CHECK(b.tcl("xschem raw loaded") == "-1");
+    err.clear();
+    b.s.editor().schem.at_session_end();  // nothing loaded now
+    CHECK(err.empty());
+    b.s.script().write_stderr = nullptr;
+  }
+}
+
+// M9 R13 (row R13-SCHEM-1; SCHEM-SIM-09): with xschem-compat ON, `xschem
+// simulate` also writes the job's result where xschem's simulator leaves
+// its raw file, `<netlist folder>/<schematic name>.raw`, so the callback's
+// `xschem raw_read` of that file loads it. OFF writes nothing there.
+TEST_CASE("xschem simulate leaves the raw file in the netlist folder with xschem-compat ON", XSCHEM LAUNCHERS) {
+  for (const bool compat : {true, false}) {
+    Bench b(kOp, compat);
+    const std::string raw = b.s.folder().str("w/tb.raw");
+    (void)b.caught("xschem simulate {set ::read [xschem raw_read " + raw + " op]}");
+    CHECK(std::filesystem::exists(raw) == compat);
+    if (compat) {
+      CHECK(b.tcl("set ::read") == "1");
+      CHECK(b.tcl("xschem raw value v(out) 0") == "1.2");
+    }
+  }
 }
 
 // R7-GOLDEN-1 (approved 2026-12-02; M9 R10): with xschem-compat ON,

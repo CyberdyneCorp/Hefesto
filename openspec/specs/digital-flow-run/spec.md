@@ -59,6 +59,11 @@ Compatibility: native
 - **WHEN** it is registered
 - **THEN** after 60 s its process group SHALL be killed and the installation SHALL be marked unusable with `DIGITAL-RUN-002`
 
+#### Scenario: Installations and consent kept across a desktop restart
+- **GIVEN** an installation registered and a run consented to in an earlier session, stored in the user preferences file
+- **WHEN** the desktop app starts again and the same design is run with the same installation version
+- **THEN** the installation SHALL be listed and the run SHALL start without asking for consent again; the desktop startup SHALL load the user preferences into the user settings layer as `hefesto-cli` does (Q-DIGITAL-121)
+
 ### Requirement: Design directory and configuration file
 A flow design SHALL be a directory that contains one LibreLane configuration file, `config.json`, `config.yaml`, `config.yml` or a legacy `config.tcl`; a directory with more than one of these (a `config.tcl` next to a JSON or YAML file counts, Q-DIGITAL-61) SHALL require the user to pick one (`DIGITAL-CONFIG-002` listing them). Legacy `config.tcl` files SHALL be launchable but SHALL be read-only in the editor. Run directories SHALL be created by LibreLane under `<design dir>/runs/`.
 
@@ -499,6 +504,11 @@ Compatibility: native
 #### Scenario: Digital windows opened by command
 - **WHEN** a desktop script runs `hefesto::digital_flow_designs`, `hefesto::digital_flow_installations`, `hefesto::digital_flow_run`, `hefesto::digital_runs`, `hefesto::digital_compare_runs` or `hefesto::digital_export_macro`
 - **THEN** the window the Digital menu item of the same script opens SHALL open, and the command SHALL return "<window> window opened"; in `hefesto-cli` these commands SHALL not exist (Q-DIGITAL-105)
+
+#### Scenario: Design selected by command
+- **GIVEN** a project folder holding the design `spm` with a run of `spm` going
+- **WHEN** a desktop script runs `hefesto::digital_flow_designs spm`
+- **THEN** Flow Designs SHALL open with `spm` selected as a click on its row selects it, the live run SHALL be re-attached and its progress view SHALL open, and the command SHALL return "Flow Designs window opened; design spm selected; progress window opened for run <tag>"; a name that is not a design of the project SHALL fail with `CMD-USAGE-001`, and the other Digital window commands SHALL take no argument (Q-DIGITAL-120)
 
 ### Requirement: LibreLane mechanisms (informative)
 Hefesto SHALL treat this requirement as a description of LibreLane, not as a constraint on Hefesto. LibreLane is a Python package (entry point `librelane`) distributed through Nix and PyPI, with an option to re-run itself in a container. Each step invokes its tool as a subprocess; Magic steps run `magic -dnull -noconsole -rcfile <MAGICRC> <wrapper.tcl>` with the step script passed in an environment variable; Netgen LVS runs `lvs` with `-blackbox -json`. Tools report metrics to LibreLane by printing lines `%OL_METRIC`, `%OL_METRIC_I` or `%OL_METRIC_F` followed by a name and value. Hefesto MAY differ from these mechanisms; they are recorded so that Hefesto's parsing and future compatibility work (Q-DIGITAL-7) have a reference.

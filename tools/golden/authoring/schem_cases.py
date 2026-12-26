@@ -162,6 +162,7 @@ class Spec:
     timeout_s: int | None = None
     externals: list[dict] = field(default_factory=list)
     prepare: list[str] = field(default_factory=list)     # netlist cases: run.sh lines before the first run
+    requires_engine: bool = False                        # M9 R13: replay.hef runs the embedded engine
 
 
 # The sky130 symbol generators (Q-SCHEM-11) of sky130_tests/test_generators.sch, placed by SCHEM-NL-05, NL-21
@@ -1317,12 +1318,13 @@ def sim_specs() -> list[Spec]:
         "SCHEM-SIM-08", COMMAND, ["xschem compatibility command"],
         "xschem raw <what> queries, raw_read (with and without a type), raw_clear, on the raw file of a Hefesto-authored "
         "deck (op, and a nested dc sweep giving three datasets), before and after loading.", ["hefesto"], [],
-        {"sim08.cir": SIM08_DECK, "sim08-query.tcl": SIM08_QUERY},
+        {"sim08.cir": SIM08_DECK, "sim08-query.tcl": SIM08_QUERY, "sim08-hefesto.cir": SIM08_HEFESTO_DECK},
         shell=sim_shell("SCHEM-SIM-08", ["cp /work/input/sim08.cir /work/out/sim08.cir",
                                          "spice simulate sim08.cir", "rm -f out/sim08.cir",
                                          xs_script("query", "sim08-query.tcl")]),
         outputs=[("sim08.raw", "out/sim08.raw", "raw-tolerance", []), NGSPICE_LOG] + STREAMS,
-        hefesto=hefesto_paths(SIM08_QUERY), replay=hefesto_paths(SIM08_QUERY)))
+        hefesto=hefesto_paths(SIM08_QUERY), replay=SIM08_HEFESTO_RUN + hefesto_work_paths(SIM08_QUERY),
+        requires_engine=True))
     out.append(Spec(
         "SCHEM-SIM-09", COMMAND, ["xschem compatibility command"],
         "xschem simulate with a callback on a Hefesto-drawn divider (the 'Ngspice batch' simulator entry run in the "
@@ -1330,7 +1332,7 @@ def sim_specs() -> list[Spec]:
         "v(out)) and the state after it.", ["hefesto"], [], {"sim09.sch": SIM09_SCH, "sim09-sim.tcl": SIM09_TCL},
         shell=sim_shell("SCHEM-SIM-09", [xs_script("simulate", "sim09-sim.tcl")]),
         outputs=[NGSPICE_LOG] + STREAMS,
-        hefesto=hefesto_paths(SIM09_TCL), replay=hefesto_paths(SIM09_TCL)))
+        hefesto=hefesto_paths(SIM09_TCL), replay=hefesto_work_paths(SIM09_HEFESTO), requires_engine=True))
     out.append(Spec(
         "SCHEM-SIM-10", SYMBOLS, ["tcleval values"],
         "sky130 test_customplot.sch simulated by the image's ngspice (its control block writes delay.raw); then "
@@ -1396,6 +1398,30 @@ probe "raw loaded" {xschem raw loaded}
 probe "raw rawfile" {xschem raw rawfile}
 """
 
+# M9 R13 (task 16.2): the Hefesto side of SCHEM-SIM-08 simulates the same circuit through the embedded engine. A
+# simulation deck may not `write` (simulation-netlist-preparation, Q-SIM-9) and its `.control` section is removed
+# (allowControl off), so the analyses are dot cards and `sim export` writes the two plots in the reference's order
+# (op, then the dc sweep; ngspice's `run` does the dc first).
+SIM08_HEFESTO_DECK = """* SCHEM-SIM-08 (Hefesto-authored): an op plot and a nested dc sweep (three datasets) in one raw file
+V1 in 0 1.8
+V2 b 0 0
+R1 in out 1k
+R2 out 0 2k
+R3 b out 4k
+.op
+.dc V1 0 1 0.5 V2 0 1 0.5
+.end
+"""
+SIM08_HEFESTO_RUN = """sim testbench new sim08
+sim dut none input/sim08-hefesto.cir
+set ::hv_job [sim run -wait]
+sim export $::hv_job out/op.raw -format raw -plot op1
+sim export $::hv_job out/dc.raw -format raw -plot dc1
+set out [open out/sim08.raw wb]
+foreach part {out/op.raw out/dc.raw} { set in [open $part rb]; fcopy $in $out; close $in; file delete $part }
+close $out
+"""
+
 # SCHEM-SIM-09: a divider drawn with xschem's system symbols referenced by name (res.sym pins at (0,-30) and
 # (0,30), as schematic-command's divider; vsource.sym and gnd.sym joined through labels) and a code block.
 SIM09_SCH = sch(lab(0, -30, "l1", "in"), res(0, 0, "name=R1 value=1k"), lab(0, 30, "l2", "out"),
@@ -1420,6 +1446,11 @@ puts "callback done: $::done"
 probe "after raw loaded" {xschem raw loaded}
 probe "after raw sim_type" {xschem raw sim_type}
 """
+
+# M9 R13: the Hefesto side leaves out xschem's simulator settings (set_sim_defaults and the sim array, which
+# Hefesto's embedded simulator ignores: schematic-simulation-integration "Simulation launchers").
+SIM09_HEFESTO = SIM09_TCL.replace("set_sim_defaults\nset sim(spice,default) 2\nset sim(spice,2,fg) 1\n", "")
+assert SIM09_HEFESTO != SIM09_TCL
 
 SIM10_QUERY = SIM_TCL_HELPERS + """set path /pdk/sky130A/libs.tech/xschem/sky130_tests/test_customplot.sch
 xschem load $path
@@ -1537,6 +1568,8 @@ def manifest(spec: Spec) -> str:
     if spec.timeout_s:
         lines.append(f"timeout_s = {spec.timeout_s}")
     lines += ["", "[hefesto]", f"args = {_toml_list(hefesto_args)}", f"requires_commands = {_toml_list(requires)}"]
+    if spec.requires_engine:
+        lines.append("requires_engine = true")
     if spec.timeout_s:
         lines.append(f"timeout_s = {spec.timeout_s}")
     for ext in spec.externals:
@@ -1559,6 +1592,12 @@ XSCHEM_PROLOGUE = "file mkdir /work/out\n"
 def hefesto_paths(text: str) -> str:
     """``text`` with the container paths of the capture made relative to the replay's work folder."""
     return text.replace("/work/", "").replace("/pdk/", "pdk/")
+
+
+def hefesto_work_paths(text: str) -> str:
+    """``text`` with the capture's /work/<x> written [pwd]/<x>: the replay's work folder, which replay.py writes
+    back as /work in the compared streams (xschem prints the absolute names it was given; M9 R13)."""
+    return text.replace("/work/", "[pwd]/").replace("/pdk/", "pdk/")
 
 
 def hefesto_script(body: str) -> str:
@@ -1639,6 +1678,10 @@ DIAG_CASES = ("SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-05", "SCHEM-NL-06", "SCHEM
 # reason). The entry stays after the case is replayed; it then keeps only the decided outputs and what
 # REPLAYED_OPEN lists, and names those deferred outputs (deferred_outputs) so the decision does not cover
 # them at the exit.
+NGSPICE_CONSOLE_REASON = ("ngspice.txt is the console of the reference's `ngspice -b` run (its batch-mode lines, "
+                          "`binary raw file`, `Note: Simulation executed from .control section`); Hefesto runs the "
+                          "deck in its embedded engine, whose console is the job's log.txt (the shared library's "
+                          "banner and notes): row R13-SIM-5")
 DECIDED: dict[str, tuple[list[str], list[str], str]] = {
     "SCHEM-PR-05": (["Q-SCHEM-30"], ["stdout.txt", "stderr.txt"],
                     "./ and ../ references and the search-path element . resolve against the containing "
@@ -1661,6 +1704,9 @@ DECIDED: dict[str, tuple[list[str], list[str], str]] = {
                     "for each of its three loads of the symbols (SR9-2)"),
     # Q-SCHEM-82 (records R9-SCHEM-3, approved 2026-12-02): the capture's consoles are Magic's, xschem's and
     # netgen's; layout.spice, inv_1.spice and the exit status replay (M9 R9, task 16.3).
+    # M9 R13 (task 16.2): the Hefesto side runs the deck through the embedded engine (replay on the engine leg,
+    # requires_engine); the raw file, stdout, stderr and the exit status replay.
+    **{case_id: (["R13-SIM-5"], ["ngspice.txt"], NGSPICE_CONSOLE_REASON) for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09")},
     "SCHEM-LVS-01": (["Q-SCHEM-82"], ["stdout.txt", "stderr.txt"],
                      "schematic-driven LVS replays (layout.spice and inv_1.spice match); stdout.txt and stderr.txt "
                      "are the consoles of Magic, xschem and netgen (banners, extraction and netgen texts), which "
@@ -1686,10 +1732,6 @@ LATER: dict[str, tuple[str, str]] = {
                            "texts and ngspice::get_voltage; operating-point annotation is m9 task 16.2"),
     **{case_id: ("M9", SIM_RESULTS_REASON) for case_id in (
         "SCHEM-SIM-04", "SCHEM-SIM-05", "SCHEM-SIM-06", "SCHEM-SIM-07", "SCHEM-SIM-10")},
-    # M9 R10 (R7-GOLDEN-1..3): xschem-compat ON copies these captures' xschem raw, raw_read and simulate results,
-    # checked by unit tests on the captured raw file (tests/unit/schem/sim/simulate_test.cpp); the replay still
-    # needs the Hefesto side to run the deck through its engine first (replay.hef reads out/<case>.raw).
-    **{case_id: ("M9", SIM_GOLDEN_REASON) for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09")},
     # Q-SCHEM-39, approved 2026-11-22.
     "SCHEM-LVS-01": ("M9", "schematic-driven LVS (lvs.out, the match result and the cross-probe map) needs the lvs-* "
                            "capabilities, which m8-schematic design D13 places in M9 (Q-SCHEM-39, approved 2026-11-22); "
@@ -1784,7 +1826,9 @@ def deviation_block(all_specs: list[Spec]) -> str:
 # integration: top-flat.spice, gain_stage-flat.spice, stdout.txt and the exit status match; SCHEM-NL-05 and
 # NL-23 in M8 round 10, with Q-SCHEM-73 (a) approved 2026-11-29 (generator references substituted per
 # instance), which also makes NL-21's generator stderr lines match: NL-05 and NL-21 keep only approved
-# Q-SCHEM-60 for stderr.txt, NL-14 approved Q-SCHEM-74 for its stdout.txt folder).
+# Q-SCHEM-60 for stderr.txt, NL-14 approved Q-SCHEM-74 for its stdout.txt folder); SCHEM-SIM-08 and -09 in
+# M9 R13 (task 16.2) on the engine leg: the raw file, stdout, stderr and the exit status match, ngspice.txt is
+# decided (R13-SIM-5).
 REPLAYED: frozenset[str] = frozenset({
     "SCHEM-CMD-01", "SCHEM-CMD-02", "SCHEM-LVS-01",
     "SCHEM-NL-01", "SCHEM-NL-02", "SCHEM-NL-03", "SCHEM-NL-04", "SCHEM-NL-05", "SCHEM-NL-06", "SCHEM-NL-07",
@@ -1793,7 +1837,7 @@ REPLAYED: frozenset[str] = frozenset({
     "SCHEM-NL-22", "SCHEM-NL-23",
     "SCHEM-PR-01", "SCHEM-PR-02", "SCHEM-PR-03", "SCHEM-PR-04", "SCHEM-PR-05",
     "SCHEM-RT-01", "SCHEM-RT-02", "SCHEM-RT-03", "SCHEM-RT-04", "SCHEM-RT-05", "SCHEM-RT-06", "SCHEM-RT-07", "SCHEM-RT-08",
-    "SCHEM-SIM-01", "SCHEM-SIM-03",
+    "SCHEM-SIM-01", "SCHEM-SIM-03", "SCHEM-SIM-08", "SCHEM-SIM-09",
 })
 
 

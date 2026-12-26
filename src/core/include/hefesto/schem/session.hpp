@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -90,6 +91,11 @@ struct Session {
   // operating-point annotation (`schematic annotate on`, `xschem
   // annotate_op`); nullptr while annotation is off. View-only, never saved.
   std::shared_ptr<const OpValues> annotation;
+  // Added in M9 R13 (row R13-SCHEM-2): called once when a headless session
+  // ends (hefesto-cli after its scripts); the `xschem` command sets it to
+  // unload its results, which with xschem-compat ON prints xschem's
+  // exit-time `free_rawfile(): clearing data` when results are loaded.
+  std::function<void()> at_session_end;
 
   // EDIT: selection, snap, per-document undo history, hierarchy and
   // highlights (schem/edit/edit_state.hpp); never saved.

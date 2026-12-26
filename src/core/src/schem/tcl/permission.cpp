@@ -22,8 +22,10 @@ namespace {
 constexpr std::string_view kSkippedCode = "SCHEM-SIM-003";
 
 // Installed before a launcher runs: `xschem` and `simulate` go through
-// ::hefesto_launcher::run, which records a command that is not supported (or
-// not available until M9) and goes on; the `sim` array is saved.
+// ::hefesto_launcher::run, which records a command that is not supported and
+// goes on; the `sim` array is saved. `simulate` runs `schematic simulate`
+// (M9 R5); in an interpreter without the `schematic` command it is a command
+// that is not supported there (M9 R13: no longer M8's `not implemented yet`).
 constexpr std::string_view kPrologue = R"tcl(
 namespace eval ::hefesto_launcher {
   variable skipped {}
@@ -59,7 +61,7 @@ proc ::xschem {args} {
 if {$::hefesto_launcher::own_simulate} {
   proc ::simulate {args} {
     if {[info commands ::magic::schematic] eq {}} {
-      lappend ::hefesto_launcher::skipped "not implemented yet: simulate (M9)"
+      lappend ::hefesto_launcher::skipped "command 'simulate' is not supported without the schematic command"
       return {}
     }
     ::hefesto_launcher::run ::magic::schematic simulate {*}$args

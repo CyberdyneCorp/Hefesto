@@ -42,6 +42,7 @@
 #include "hefesto/schem/sim/annotate.hpp"
 #include "hefesto/schem/sim/simulate.hpp"
 #include "hefesto/schem/sym/tokens.hpp"
+#include "hefesto/sim/result/raw.hpp"
 #include "hefesto/script/interp.hpp"
 #include "internal.hpp"
 
@@ -171,6 +172,9 @@ class Xschem {
     if (it == handlers().end()) return unsupported(sub);
     return (this->*(it->second))(Args(inv.args).subspan(1));
   }
+
+  // The end of a headless session (Session::at_session_end, M9 R13).
+  void end_session() { unload_raw(); }
 
  private:
   using Method = cmd::CommandResult (Xschem::*)(Args);
@@ -353,6 +357,7 @@ class Xschem {
     const bool compat = session_compat(session_);
     if (compat) {
       console_stdout("Simulation started: execution ID: " + std::to_string(state_.executions++) + "\n");
+      write_xschem_rawfile();
     } else if (cmd::CommandResult loaded = load_stored_result(); !loaded.ok()) {
       return loaded;
     }
@@ -364,6 +369,22 @@ class Xschem {
       }
     }
     return compat ? done() : done(id);
+  }
+
+  // M9 R13 (row R13-SCHEM-1, xschem-compat ON; SCHEM-SIM-09): the job's
+  // stored result is also written where xschem's simulator leaves its raw
+  // file, `<netlist folder>/<schematic name>.raw`, for the callback's
+  // `xschem raw_read`. Nothing is written when the job stored no result
+  // or no schematic is open; a failed copy is not an error (the callback's
+  // `raw_read` then returns 0, as for a run that wrote nothing).
+  void write_xschem_rawfile() {
+    const Document* doc = document();
+    if (session_.last_simulation_result.empty() || doc == nullptr || doc->path.empty()) return;
+    platform::FileSystem& fs = session_files(session_);
+    auto data = fs.read_at_most(session_.last_simulation_result, static_cast<std::size_t>(sim::kMaxRawImportBytes));
+    if (!data.ok()) return;
+    const platform::Path target = netlist_dir() / (doc->path.stem().generic_string() + ".raw");
+    (void)fs.write_atomic(target, data.value());
   }
 
   // Fix pass (review of PR #155): the job's stored result, where the store
@@ -1097,6 +1118,11 @@ cmd::CommandResult rel_sym_path(Session& session, const cmd::Invocation& inv) {
 void register_xschem_command(script::Interpreter& interpreter, Session& session) {
   auto xschem = std::make_shared<Xschem>(interpreter, session);
   interpreter.define_command("xschem", [xschem](const cmd::Invocation& inv) { return xschem->run(inv); });
+  // M9 R13 (R13-SCHEM-2): the results are unloaded when the session ends,
+  // as xschem frees them at exit; a later interpreter replaces this.
+  session.at_session_end = [weak = std::weak_ptr<Xschem>{xschem}] {
+    if (const auto alive = weak.lock()) alive->end_session();
+  };
   Session* s = &session;
   script::Interpreter* interp = &interpreter;
   // "Seen by scripts": a script's XSCHEM_LIBRARY_PATH applies from the next lookup on.

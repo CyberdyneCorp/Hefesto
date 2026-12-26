@@ -10,7 +10,10 @@
 //     follow the deck's hash;
 //   - a line holding `fail-timestep` writes the error-stream line
 //     `Error: Timestep too small` (the job ends `failed`);
-//   - a line holding `hold-run` keeps the run going until cancelled.
+//   - a line holding `hold-run` keeps the run going until cancelled;
+//   - a line holding `two-plots` gives two plots as a reused engine names
+//     them: `op4` (`out` = 0.5 V) then `tran9` (`time`, `out`, `V(Ab)` of two
+//     points) (M9 R13, "Final vector retrieval").
 //
 // Owner: SIMCMD.
 
@@ -75,6 +78,12 @@ class FakeEngine final : public sim::Engine {
     return diag::Done{};
   }
   diag::Outcome<std::vector<sim::Vector>> vectors() const override {
+    if (has("two-plots")) {
+      return std::vector<sim::Vector>{sim::Vector{"out", "voltage", false, {0.5}, {}, "op4"},
+                                      sim::Vector{"time", "time", false, {0, 1e-9}, {}, "tran9"},
+                                      sim::Vector{"out", "voltage", false, {0.0, 0.9}, {}, "tran9"},
+                                      sim::Vector{"V(Ab)", "voltage", false, {0.1, 0.2}, {}, "tran9"}};
+    }
     if (has(".op")) {
       return std::vector<sim::Vector>{sim::Vector{"out", "voltage", false, {1.2}, {}}};
     }
@@ -98,7 +107,7 @@ class FakeEngine final : public sim::Engine {
   // projects then has another digit count).
   void report_points() const {
     auto held = vectors();
-    if (!callbacks_.on_points || has(".op") || !held.ok()) {
+    if (!callbacks_.on_points || has(".op") || has("two-plots") || !held.ok()) {
       return;
     }
     for (sim::Vector& v : held.value()) {

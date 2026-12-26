@@ -262,6 +262,11 @@ struct JobRecord {
   /// M9 R11 (VIEWS): the points streamed so far while the job loads, runs
   /// or is paused; emptied when it reaches a final state.
   LivePoints live;
+  /// Added in M9 R13: the plots the run created before its last one, oldest
+  /// first, each plot's vectors in order with its scale first (`op1` of an
+  /// `op` then `tran` deck). The last plot's vectors are result_vectors();
+  /// read every plot through result_plots(). Empty for a run of one plot.
+  std::vector<std::vector<Vector>> earlier_plots;
 };
 
 /// Added in M9 R10 (sim-bench): a job's final vectors, Job::vectors once it
@@ -270,6 +275,11 @@ struct JobRecord {
 [[nodiscard]] inline const std::vector<Vector>& result_vectors(const JobRecord& rec) noexcept {
   return rec.job.vectors != nullptr ? *rec.job.vectors : rec.vectors;
 }
+
+/// Added in M9 R13 ("Final vector retrieval"): every plot of a job's
+/// result, oldest first: JobRecord::earlier_plots, then result_vectors()
+/// when it holds any vector. Borrowed from the record.
+[[nodiscard]] std::vector<std::span<const Vector>> result_plots(const JobRecord& rec);
 
 class JobManager {
  public:
@@ -344,6 +354,16 @@ class JobManager {
   [[nodiscard]] diag::Status reset_engines();
   /// Added in M9 R4: every job id, in submission order.
   [[nodiscard]] std::vector<JobId> ids() const;
+
+  /// Added in M9 R13 (R10-PERF-3): replaces the result of job `id`, once it
+  /// reached a final state, with `kept` (a subset of its last plot that the
+  /// caller still needs, e.g. the scale and the vectors a run set's
+  /// measurements read; empty frees the whole result), so the memory of the
+  /// other vectors and of the earlier plots is freed. result_vectors() is
+  /// then `kept` and result_plots() its one plot; the state, log and
+  /// diagnostics stay. False for an unknown id or a job that has not ended
+  /// (nothing changes).
+  bool retain_vectors(const JobId& id, std::vector<Vector> kept);
 
   /// Added for Q-SIM-40: the points job `id`'s engine reports while the job
   /// runs (EngineCallbacks::on_points, on the engine's reader thread) go to

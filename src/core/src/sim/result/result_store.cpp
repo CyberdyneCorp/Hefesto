@@ -31,6 +31,33 @@ diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name
   return write_raw(job, plot_name, vectors, nullptr);
 }
 
+diag::Status ResultStore::write_raw(const JobId& job, const std::vector<Plot>& plots) const {
+  if (plots.size() == 1) {
+    return write_raw(job, plots.front());
+  }
+  if (files == nullptr) {
+    return no_files();
+  }
+  if (!is_safe_job_id(job)) {
+    return diag::make("SIM-RESULT-009", "job id '" + job + "' is not a single path component");
+  }
+  RawWriteOptions options;
+  options.title = job;
+  auto text = render_raw(plots, options);  // SIM-RESULT-004 for an empty or ragged plot
+  if (!text.ok()) {
+    return text.error();
+  }
+  const platform::Path dir = root / job;
+  if (diag::Status made = files->create_directories(dir); !made.ok()) {
+    return diag::make("SIM-RESULT-009", "cannot create " + dir.generic_string() + ": " + made.error().text);
+  }
+  if (diag::Status written = files->write_atomic(dir / "result.raw", text.value()); !written.ok()) {
+    return diag::make("SIM-RESULT-009", "cannot write " + (dir / "result.raw").generic_string() + ": " +
+                                            written.error().text);
+  }
+  return diag::Done{};
+}
+
 std::shared_ptr<RawStream> ResultStore::open_raw_stream(const JobId& job,
                                                         std::function<std::string(std::span<const Vector>)> name) const {
   if (files == nullptr || !files->positioned_writes() || !is_safe_job_id(job)) {
@@ -74,6 +101,14 @@ diag::Status ResultStore::write_raw(const JobId& job, std::string_view plot_name
 }
 
 diag::Outcome<Plot> ResultStore::read_raw(const platform::Path& path) const {
+  auto plots = read_raw_plots(path);
+  if (!plots.ok()) {
+    return plots.error();
+  }
+  return std::move(plots.value().front());
+}
+
+diag::Outcome<std::vector<Plot>> ResultStore::read_raw_plots(const platform::Path& path) const {
   if (files == nullptr) {
     return no_files();
   }
@@ -87,11 +122,7 @@ diag::Outcome<Plot> ResultStore::read_raw(const platform::Path& path) const {
   if (!data.ok()) {
     return diag::make("SIM-RESULT-009", "cannot read " + path.generic_string() + ": " + data.error().text);
   }
-  auto plots = parse_raw(data.value(), name, kDesktopResultBudget);
-  if (!plots.ok()) {
-    return plots.error();
-  }
-  return std::move(plots.value().front());
+  return parse_raw(data.value(), name, kDesktopResultBudget);
 }
 
 diag::Status ResultStore::export_csv(const Plot& plot, const platform::Path& path) const {

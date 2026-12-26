@@ -360,7 +360,10 @@ def hef_run(deck: Deck, label: str = "", run_options: str = "") -> list[str]:
              f"set job [hv_run {label or deck.name}{' ' + run_options if run_options else ''}]"]
     raw = deck.raw or f"{deck.name}.raw"
     if deck.plots and raw != "-":
-        lines.append(f"catch {{sim export $job out/{raw} -format {'rawascii' if deck.ascii else 'raw'}}}")
+        # `set nopadding` in the reference's control block: ngspice writes the `unpadded` flag (M9 R13).
+        unpadded = " -unpadded" if "set nopadding" in deck.control else ""
+        fmt = "rawascii" if deck.ascii else "raw"
+        lines.append(f"catch {{sim export $job out/{raw} -format {fmt}{unpadded}}}")
     return lines + hef_echoes(deck)
 
 
@@ -1002,6 +1005,11 @@ def res11() -> Case:
     c.files["ref/load.cir"] = f"* load the raw files\n{DECK_HEADER}{load}\n.end\n"
     c.run += ["head -c 3000 out/tran47.raw > out/trunc.raw", "ng load load"]
     c.outputs = [*(raw_out(f"{n}.raw") for n in imports[:-1]), ("trunc.raw", "out/trunc.raw", "bytes", [DATE_MASK]), VALUES, MESSAGES, EXITS]
+    # M9 R13: the Hefesto side truncates its own exported tran47.raw as run.sh does (head -c 3000).
+    c.hefesto = [*c.hefesto, *compared_runs(c),
+                 "file copy -force out/tran47.raw out/trunc.raw",
+                 "set f [open out/trunc.raw r+]; chan truncate $f 3000; close $f",
+                 "catch {sim import out/trunc.raw} r; puts $r"]
     return c
 
 
@@ -1200,9 +1208,6 @@ BATCH = ("ngspice's batch mode (ngspice -b) prints lines the embedded library do
          "netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7")
 OSDI = ("needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without "
         "them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg)")
-ONE_PLOT = ("a job keeps one plot (the run's last), while the reference writes every plot of the run (noise1 and "
-            "noise2, op1 and tran1): needs a job result of several plots (simulation-analyses-and-results \"Final "
-            "vector retrieval\", open item of M9 R11)")
 LAYOUT_LEFT = ("the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run "
                "testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): "
                "needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister "
@@ -1219,15 +1224,22 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-NET-08": (["messages.txt"], "$MYLIB: " + VALIDATION + " (SIM-DECK-023)"),
     "SIM-NET-11": (["exit.csv"], "the deck without an analysis (noan, exit 0 in ngspice): " + VALIDATION +
                    " (SIM-DECK-008, \"Raw decks\")"),
-    "SIM-RES-01": (["noise.raw", "tf.raw"], ONE_PLOT + "; tf: a one-point plot is named op1 and the tf vectors keep "
-                   "ngspice's internal names (v(Transfer_function), output_impedance_at_V(out))"),
     "SIM-RES-02": (["messages.txt"], BATCH),
     "SIM-RES-03": (["messages.txt"], BATCH + " (the job's failed state matches since the M9 R11 integration)"),
     "SIM-RES-09": (["exit.csv"], "the reference's `load` run: " + BATCH),
-    "SIM-RES-11": (["acnopad.raw", "multi.raw", "trunc.raw", "values.csv", "messages.txt", "exit.csv"],
-                   "sim export writes padded files (no `unpadded` flag) and " + ONE_PLOT + "; trunc.raw and the "
-                   "plot names of ngspice's `load` (numbered across its session) are reference-side; " + BATCH),
-    "SIM-RUN-03": (["optran.raw", "exit.csv"], ONE_PLOT),
+    "SIM-RES-11": (["trunc.raw", "values.csv", "messages.txt", "exit.csv"],
+                   "the reference's `load` run is reference-side: its plot names are numbered across ngspice's "
+                   "session (tran1, tran2, ac3, ...), where a Hefesto import names its plots per job, and its "
+                   "`bad rawfile` and batch-mode lines have no Hefesto counterpart; trunc.raw is the first 3000 "
+                   "bytes of ngspice's own write, whose `Command:` line Hefesto does not copy (Q-SIM-17), so the "
+                   "truncation point differs (Hefesto truncates its own export and refuses it on import): row "
+                   "R13-SIM-4; the multi run's "
+                   "`Error: no data saved for Transient analysis; analysis not run` and exit status 1 come from "
+                   "ngspice's batch mode after the control block's `op` and `tran` (the embedded library runs both "
+                   "and prints no such line): " + BATCH),
+    "SIM-RUN-03": (["exit.csv"], "the reference's exit status 1 after the control block's `op` and `tran` (`Error: "
+                   "no data saved for Transient analysis; analysis not run`, printed by ngspice's batch mode; the "
+                   "embedded library runs both and prints no such line): " + BATCH),
     "SIM-UI-03": (["values.csv"], "the column maximum of a 1 000 000-point trace needs the waveform viewer's rendering "
                   "(task 17.2, views workstream)"),
 }
@@ -1242,6 +1254,8 @@ DECIDED: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "SIM-RES-02": (("R11-SIM-7",), ("messages.txt",)),
     "SIM-RES-03": (("R11-SIM-7",), ("messages.txt",)),
     "SIM-RES-09": (("R11-SIM-7",), ("exit.csv",)),
+    "SIM-RES-11": (("R11-SIM-7", "R13-SIM-4"), ("trunc.raw", "values.csv", "messages.txt", "exit.csv")),
+    "SIM-RUN-03": (("R11-SIM-7",), ("exit.csv",)),
 }
 for _id in ("SIM-NET-01", "SIM-NET-02", "SIM-NET-03", "SIM-NET-04", "SIM-NET-12", "SIM-RES-06", "SIM-UI-04",
             "SIM-UI-05", "SIM-UI-06"):
@@ -1342,7 +1356,8 @@ proc hv_channel {kind} {
 }
 proc hv_put {name value} { puts [hv_channel values] "$name,$value" }
 proc hv_exit {label code} { puts [hv_channel exits] "$label,$code" }
-proc hv_plot {job} { lindex [sim plots $job] 0 }
+# hv_plot <job>: the job's last plot, the one ngspice's run leaves current (where an echoed expression is evaluated)
+proc hv_plot {job} { lindex [sim plots $job] end }
 proc hv_vec {job vec {mode mag}} { sim vector $job [hv_plot $job] $vec -mode $mode }
 proc hv_at {job vec index {mode mag}} { lindex [hv_vec $job $vec $mode] $index }
 proc hv_last {job vec} { lindex [hv_vec $job $vec] end }

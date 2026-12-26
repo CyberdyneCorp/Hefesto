@@ -14,6 +14,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/diag/codes.hpp"
@@ -21,6 +22,32 @@
 #include "main_window.hpp"
 
 namespace hefesto::shell {
+
+namespace {
+
+/// The window command's optional argument (round 4, Q-DIGITAL-120): only
+/// Flow Designs takes one, a design name, selected as a click on its row
+/// does (a live run of the design re-attaches and its progress view opens).
+cmd::CommandResult select_argument(digital::DigitalScreens& screens, const std::string& name,
+                                   const std::vector<std::string>& args, const std::string& opened) {
+  if (args.empty()) return cmd::CommandResult::success(opened);
+  const bool designs = name == digital::kFlowDesignsScript;
+  if (!designs || args.size() != 1) {
+    return cmd::CommandResult::failure(
+        diag::make(diag::codes::kCmdUsage, "Usage: " + name + (designs ? " ?design?" : "")));
+  }
+  const std::string& design = args.front();
+  const auto reattached = screens.select_flow_design(design);
+  if (!reattached) {
+    return cmd::CommandResult::failure(
+        diag::make(diag::codes::kCmdUsage, name + ": no flow design named '" + design + "' in the project"));
+  }
+  const std::string selected = opened + "; design " + design + " selected";
+  if (reattached->empty()) return cmd::CommandResult::success(selected);
+  return cmd::CommandResult::success(selected + "; progress window opened for run " + *reattached);
+}
+
+}  // namespace
 
 void MainWindow::build_m10_digital() {
   digital_screens_ = std::make_unique<digital::DigitalScreens>(
@@ -38,12 +65,12 @@ void MainWindow::build_m10_digital() {
     const std::string opened = std::string{label} + " window opened";
     const auto added = ctx_.core.registry().add(
         {name, name, "Opens the Digital menu's " + std::string{label} + " window (as the menu item does).",
-         [this, name, opened](cmd::CommandContext&, const cmd::Invocation&) {
+         [this, name, opened](cmd::CommandContext&, const cmd::Invocation& inv) {
            if (!digital_screens_ || !digital_screens_->choose(name)) {
              return cmd::CommandResult::failure(diag::make(diag::codes::kCmdSession, name + ": no desktop window"));
            }
            window_.request_redraw();
-           return cmd::CommandResult::success(opened);
+           return select_argument(*digital_screens_, name, inv.args, opened);
          }});
     if (added) std::fprintf(stderr, "hefesto: the %s command is already registered\n", name.c_str());
   }

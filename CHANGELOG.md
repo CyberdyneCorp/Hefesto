@@ -4,6 +4,41 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 13 (SIM), 2026-12-25)
+
+### Added
+
+- **`sim export -unpadded`** writes the `unpadded` flag on a raw file's `Flags:` line, as ngspice's `write` does after `set nopadding`.
+
+### Changed
+
+- **A job keeps every plot of its run.** A deck that runs `op` and then `tran` (or a `.noise` analysis, which makes two plots) now keeps both plots: `sim plots` lists them (`op1 tran1`, named per job as a fresh ngspice names them), `result.raw` and `job.json` hold them all, and `sim export` without `-plot` writes every plot to a raw file and the last plot to a CSV file. Before, a job kept only its last plot.
+- **`sim run` imports the deck's `.meas` statements** as the testbench's measurements, so `sim meas eval <job>` returns their values; a form Hefesto does not compute is reported once (`SIM-MEAS-005`).
+- **Exported raw files use ngspice's variable names** (lower case; a `tf` plot's vectors as `v(...)`), so an exported `tf` plot equals ngspice's.
+- **`xschem simulate` with `xschem-compat` ON** also leaves the run's raw file in the netlist folder as `<schematic>.raw`, where an xschem callback reads it, and `xschem raw list` prints one name per line; at the end of a headless session loaded results are unloaded with xschem's `free_rawfile(): clearing data` line.
+- A launcher's `simulate` in an interpreter without the `schematic` command is reported as not supported (it said `not implemented yet: simulate (M9)`).
+
+### Fixed
+
+- **A `.meas` statement ngspice cannot evaluate no longer fails the job.** Its `Error: measure ... failed` line is kept in the log; the run is `completed`.
+- **Long run sets hold less memory.** With `-keep none` or `measured`, each point keeps only its scale and measured vectors in memory once it ends (a point of the 1 000-element ladder held about 83 MB until the run set ended).
+- `xschem raw_read` and the other `xschem` result commands print their console lines (xschem-compat ON) also when no `schematic` command ran before them in `hefesto-cli`.
+
+## Unreleased (M10: digital flow, round 4)
+
+### Added
+
+- **`hefesto::digital_flow_designs <design>` selects a design.** With a design name the Flow Designs window opens with that design selected, as a click on its row does: a live run of the design is re-attached and its progress window opens, and the result names the run. An unknown name fails with `CMD-USAGE-001`; the other Digital window commands take no argument (Q-DIGITAL-120).
+- **The LVS results show the blocks' sign-off evidence.** After an LVS run, the comp.out tab of the LVS results ends with "Block sign-off evidence:" and, for each block placed in the edit cell, its LVS and DRC error counts from the block's metrics ("no sign-off evidence" or "not available" when missing), because black-box comparison checks only the block's pins (task 13.4, Q-DIGITAL-84). Nothing is added when the cell has no block.
+
+### Fixed
+
+- **The desktop app remembers flow installations and consents.** The desktop startup did not load the user preferences file, so LibreLane installations registered in an earlier session were missing and every design asked for consent again after a restart. It now loads the file into the user settings layer as `hefesto-cli` does (Q-DIGITAL-121).
+
+### Changed
+
+- **The nightly fuzz shards may run 240 minutes** (was 150): the fuzz build alone now takes about 80 minutes, and seven of sixteen shards were cancelled with a target still running. Every target still runs 10 minutes.
+
 ## Unreleased (M11: MCP server for external agents, round 3)
 
 ### Added
@@ -25,6 +60,18 @@ release notices.
 - **A degenerate read polygon gives up sooner.** A polygon whose diagonal edges split about once per unit stops after 2^22 + 16 n^2 edge visits (was 2^24 + 16 n^2) and is reported as `non-manhattan polygon.`, as before; real layouts stay far below the bound (security.md M5-S11).
 - **Huge cell arrays no longer overflow.** An array read from a file whose step times its element count is past the plane's edge (for example an OASIS or GDS array of three million elements 3000 units apart) used to wrap its element offsets when an edit marked it for DRC or when it was drawn; the offsets now stop at the plane's edge (±1073741820). Arrays that fit on the plane are unchanged (security.md M5-S12).
 
+
+## Unreleased (M9 round 13, 2026-12-25)
+
+### Added
+
+- **Interactive comparison at the `hefesto-cli --netgen` console:** `compare <cell1> <cell2>`, `iterate`, `run`, `verify`, `restart` and `equate nodes|elements` step through a comparison by hand, as netgen's console does.
+
+### Changed
+
+- With `netgen-compat` ON the SPICE reader reports every warning (no `Too many warnings` cap), prints no `File <f> read with <n> warnings.` summary, and follows the `.ENDS`, parameter-list and self-instance messages with `line number <n> = '<line>'`, as netgen does. With it OFF nothing changes.
+- The pin table of a compared pair that is not equivalent pairs the nets of each mismatched class in order, so pins on such nets are listed against each other (with `**Mismatch**` when their names differ) instead of as `(no matching pin)`. With `netgen-compat` ON a pair whose circuit 1 has more nets than circuit 2 gets netgen's empty pin table, and its final result is `Netlists do not match.`.
+- `ports` prints `(no pins)` for a cell defined without ports.
 
 ## Unreleased (M9 round 12, 2026-12-25)
 

@@ -43,6 +43,12 @@ struct Vector {
   bool complex = false;
   std::vector<double> real;
   std::vector<double> imag;  // empty unless `complex`
+  /// Added in M9 R13: the engine's name of the vector's plot (`op1`,
+  /// `tran2`; ngspice numbers them across its session); empty when the
+  /// source does not say (a raw import, a test engine). The final vectors of
+  /// a run hold every plot it created, oldest first, each plot's vectors
+  /// together ("Final vector retrieval").
+  std::string plot{};
 };
 
 /// Called on the engine's reader thread; each callback copies what it keeps

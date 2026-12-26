@@ -71,7 +71,7 @@ constexpr std::array<OptionRow, 38> kOptions{{
     {"spec", "spec add <measurement> min <lo>|max <hi>|range <lo> <hi>|target <t> <tol> [-scale <x>] [-corners <globs>] | spec override <measurement> <glob> <limit...> | spec delete <measurement> | spec list"},
     {"stats", "stats <run set id> [<measurement>] [-group <g>] | stats yield <run set id> | stats corr <run set id> <col1> <col2> [-spearman] | stats export <run set id> <file> [-format points|statistics|matrix|json]"},
     {"opt", "opt <subcommand> ..."},
-    {"export", "export <job> <file> [-format raw|rawascii|csv] [-plot <p>] [-mode reim|dbphase] [<vector...>]"},
+    {"export", "export <job> <file> [-format raw|rawascii|csv] [-plot <p>] [-mode reim|dbphase] [-unpadded] [<vector...>]"},
     {"import", "import <file> [-cell <cell>]"},
     {"probe", "probe [<net>|-selection|-device]"},
     {"view", "view panel add|remove <k> | view trace add|remove <job> <plot> <vector> [-panel <k>] [-mode <m>] | "

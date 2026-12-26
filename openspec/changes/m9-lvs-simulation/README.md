@@ -25,3 +25,5 @@ The plan depends on the M7 entry points (`extract::ensure_extracted`, `netlist::
 All of these, with the approved option, are in `docs/decisions/m9-decision-table.md`. Sections 2–20 of `tasks.md` start under design D1 once G0 is merged.
 
 **Status (2026-12-05): round 10 (Beta exit).** The M9 exit table (design "As landed (INTEGRATION/BETA, M9 R10)") lists each exit item with its status; the security sign-off is recorded, the post-layout Beta step and the LVS and simulation benches are in place. Still open: the SIM/SIMADV goldens, measurements and statistics (15.4), the waveform viewer (17.2), the PERF baselines, `CORE-NOTIMPL-009`, the IHP Beta simulation, and the user's items (legal review, 2.1, 20.5). Not archived.
+
+**Status (2026-12-25): round 13, simulation half (branch `m9-round13-sim`).** Every plot of a run kept, `.meas` failures and import, R10-PERF-3, SCHEM-SIM-08/-09 replay; rows R13-SIM-1..7 and R13-SCHEM-1..2. Task 15.1 ticked. SIM-side blockers of 20.4 are listed in design "As landed (SIM, M9 R13)".

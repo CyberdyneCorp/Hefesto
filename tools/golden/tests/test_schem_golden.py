@@ -199,10 +199,21 @@ class AuthoredCasesTest(unittest.TestCase):
         self.assertIn('deferred = "M9"', sim02)
         self.assertIn('outputs = ["ngspice.txt", "stdout.txt", "stderr.txt", "exitcode.txt"]', sim02)
         self.assertNotIn("no simulation loaded", (REPO / "tests" / "golden" / "deviations.toml").read_text(encoding="utf-8"))
-        for number in range(4, 11):
+        for number in (4, 5, 6, 7, 10):
             entry = schem_cases.deviation_entry(next(s for s in self.specs if s.id == f"SCHEM-SIM-{number:02d}"))
             with self.subTest(case=f"SCHEM-SIM-{number:02d}"):
                 self.assertIn('deferred = "M9"', entry)
+        # M9 R13 (task 16.2): SCHEM-SIM-08 and -09 replay on the engine leg (requires_engine); only the reference's
+        # ngspice -b console stays, decided by R13-SIM-5.
+        for case_id in ("SCHEM-SIM-08", "SCHEM-SIM-09"):
+            spec = next(s for s in self.specs if s.id == case_id)
+            entry = schem_cases.deviation_entry(spec)
+            with self.subTest(case=case_id):
+                self.assertTrue(spec.requires_engine)
+                self.assertIn("requires_engine = true", schem_cases.manifest(spec))
+                self.assertIn('decisions = ["R13-SIM-5"]', entry)
+                self.assertIn('outputs = ["ngspice.txt"]', entry)
+                self.assertFalse(any(line.startswith("deferred") for line in entry))
 
     def test_replayed_deck_of_a_later_case_has_no_entry(self):
         # SCHEM-SIM-01's deck replays; since m9 task 3.9 its simulation results (the raw file, the xschem raw

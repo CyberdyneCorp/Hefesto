@@ -71,13 +71,14 @@ std::string header(const PlotView& plot, const RawWriteOptions& options, bool co
     out += "Command: " + options.command + "\n";
   }
   out += "Plotname: " + (options.ngspice_plot_names ? ngspice_plot_name(plot.name) : std::string{plot.name}) + "\n";
-  out += std::string{"Flags: "} + (complex ? "complex" : "real") + "\n";
+  out += std::string{"Flags: "} + (complex ? "complex" : "real") + (options.unpadded ? " unpadded" : "") + "\n";
   out += "No. Variables: " + std::to_string(plot.vectors.size()) + "\n";
   out += "No. Points: " + std::to_string(points) + "\n";
   out += "Variables:\n";
   for (std::size_t i = 0; i < plot.vectors.size(); ++i) {
     const Vector& v = plot.vectors[i];
-    out += "\t" + std::to_string(i) + "\t" + display_name(v) + "\t" + (v.type.empty() ? "notype" : v.type);
+    const std::string name = options.ngspice_plot_names ? ngspice_write_name(v) : display_name(v);
+    out += "\t" + std::to_string(i) + "\t" + name + "\t" + (v.type.empty() ? "notype" : v.type);
     out += i == 0 && options.scale_grid != 0 ? " grid=" + std::to_string(options.scale_grid) + "\n" : "\n";
   }
   return out;
@@ -462,6 +463,23 @@ void sort_ngspice_order(std::vector<Vector>& vectors) {
     std::stable_sort(vectors.begin() + 1, vectors.end(),
                      [](const Vector& a, const Vector& b) { return name_compare(a.name, b.name) < 0; });
   }
+}
+
+std::string ngspice_write_name(const Vector& vector) {
+  std::string name = vector.name;
+  for (char& c : name) {
+    if (c >= 'A' && c <= 'Z') {
+      c = static_cast<char>(c - 'A' + 'a');
+    }
+  }
+  constexpr std::string_view kBranch = "#branch";
+  if (name.size() > kBranch.size() && name.ends_with(kBranch)) {
+    return "i(" + name.substr(0, name.size() - kBranch.size()) + ")";
+  }
+  if (vector.type == "voltage" && !name.starts_with("v(")) {
+    return "v(" + name + ")";
+  }
+  return name;
 }
 
 std::string display_name(const Vector& vector) {

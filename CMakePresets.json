@@ -228,6 +228,14 @@
       }
     },
     {
+      "name": "ipados-simulator",
+      "displayName": "iPadOS simulator Xcode project (core only; the simulator probes)",
+      "inherits": "ipados",
+      "cacheVariables": {
+        "CMAKE_OSX_SYSROOT": "iphonesimulator"
+      }
+    },
+    {
       "name": "ci-linux",
       "displayName": "CI Linux (compiler from CC/CXX)",
       "inherits": [

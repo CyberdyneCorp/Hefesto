@@ -89,6 +89,11 @@ struct ResultStore {
   [[nodiscard]] std::shared_ptr<RawStream> open_raw_stream(
       const JobId& job, std::function<std::string(std::span<const Vector>)> name) const;
   [[nodiscard]] diag::Outcome<Plot> read_raw(const platform::Path& path) const;
+  /// Added in M9 R13: every plot of the raw file at `path`, in file order
+  /// (read_raw gives the first).
+  [[nodiscard]] diag::Outcome<std::vector<Plot>> read_raw_plots(const platform::Path& path) const;
+  /// Added in M9 R13: write_raw of a job result of several plots, in order.
+  [[nodiscard]] diag::Status write_raw(const JobId& job, const std::vector<Plot>& plots) const;
   [[nodiscard]] diag::Status export_csv(const Plot& plot, const platform::Path& path) const;
   [[nodiscard]] diag::Outcome<double> measure_waveform(const Plot& plot, const WaveformMeasure& measure) const;
 };
