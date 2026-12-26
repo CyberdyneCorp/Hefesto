@@ -479,6 +479,11 @@ std::string ngspice_write_name(const Vector& vector) {
   if (vector.type == "voltage" && !name.starts_with("v(")) {
     return "v(" + name + ")";
   }
+  // M9 R15 (row R15-SIM-4): a device current that `savecurrents` saves
+  // (`@m.xdut.m1000[id]`) is written `i(@m.xdut.m1000[id])`.
+  if (vector.type == "current" && !name.starts_with("i(")) {
+    return "i(" + name + ")";
+  }
   return name;
 }
 
