@@ -52,8 +52,13 @@ bool RawStream::complete(std::string_view name, const std::vector<Vector>& vecto
   const std::size_t points = vectors.front().real.size();
   const std::string header = raw_binary_header(name, vectors, points, options_);
   // The guess held when the final header has the length of the first one;
-  // the shape check catches another name, flag or variable list.
-  const bool fits = points >= written_ && header.size() == header_bytes_ && shape(name, vectors) == shape_;
+  // the shape check catches another name, flag or variable list. A plot
+  // with a vector of another length is padded (raw.hpp): written whole.
+  const auto other_length = [points](const Vector& v) {
+    return v.real.size() != points || (v.complex && v.imag.size() != points);
+  };
+  const bool fits = points >= written_ && header.size() == header_bytes_ && shape(name, vectors) == shape_ &&
+                    std::none_of(vectors.begin(), vectors.end(), other_length);
   if (!fits || !append(vectors, written_, points) || !files_.write_at(part_, 0, header).ok() ||
       !files_.rename(part_, path_).ok()) {
     give_up();

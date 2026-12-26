@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -99,6 +100,32 @@ TEST_CASE("No default substrate type or no shield paint: no replacement plane",
   const auto no_shield = extract_texts(tech_with_extract("    substrate *psd,space,pwell well $SUB -thkox\n"),
                                        "<< metal1 >>\nrect 0 0 4 4\n");
   CHECK_FALSE(extract::isolated_substrate_plane(*no_shield->cell, *no_shield->tech, no_shield->style));
+}
+
+TEST_CASE("security fix M5-S12: an array element of shield paint past the plane does not wrap onto it",
+          "[cap:extract-substrate][req:Isolated substrate regions]") {
+  // 2 * 2147483640 wrapped to -16 in the old 32-bit product (signed
+  // overflow), painting the third element's shield over x = -16..-6.
+  for (const bool magic_compat : {true, false}) {
+    CAPTURE(magic_compat);
+    Options o;
+    o.magic_compat = magic_compat;
+    std::unique_ptr<db::CellDef> child;
+    const auto c = extract_texts(tech_with_extract("    substrate *psd,space,pwell well $SUB -thkox\n"),
+                                 "<< metal1 >>\nrect -100 0 -90 10\n", o);
+    child = std::make_unique<db::CellDef>("child", c->tech->plane_count());
+    read_mag(*child, *c->tech, "<< thkox >>\nrect 0 0 10 10\n");
+    db::recompute_bbox(*child);
+    db::PlaceOptions place;
+    place.array = db::ArrayInfo{0, 2, 0, 0, 2147483640, 0};
+    REQUIRE(db::place(*c->cell, *child, place).ok());
+    db::recompute_bbox(*c->cell);
+    const auto plane = extract::isolated_substrate_plane(*c->cell, *c->tech, c->style);
+    REQUIRE(plane);
+    const tech::TileType pwell = type_of(*c->tech, "pwell");
+    CHECK(plane->type_at({5, 5}) == pwell);  // element 0
+    CHECK(plane->type_at({-11, 5}) == tech::kSpace);
+  }
 }
 
 // --- Global substrate node discovery -----------------------------------------------------

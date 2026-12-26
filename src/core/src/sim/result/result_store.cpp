@@ -43,7 +43,7 @@ diag::Status ResultStore::write_raw(const JobId& job, const std::vector<Plot>& p
   }
   RawWriteOptions options;
   options.title = job;
-  auto text = render_raw(plots, options);  // SIM-RESULT-004 for an empty or ragged plot
+  auto text = render_raw(plots, options);  // SIM-RESULT-004 for an empty plot
   if (!text.ok()) {
     return text.error();
   }

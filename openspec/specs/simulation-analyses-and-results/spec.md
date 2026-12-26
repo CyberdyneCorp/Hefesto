@@ -272,6 +272,7 @@ Rules for writing:
 - Variable names SHALL be the display names: `v(<node>)`, `i(<src>)`, others as reported.
 - ASCII values SHALL use C `%.15e`.
 - A file written by `sim export` (rows R11-SIM-1 and R11-SIM-2, M9 R11) SHALL hold each plot as ngspice's `write` gives it: `Title:` from the first line of the job's stored deck, with `magic-compat` ON as ngspice writes it (the leading `*` kept, ASCII letters in lower case, a double quote written as a space with the text between quotes kept, any other byte that is not printable written as `_`), with `magic-compat` OFF without its leading `*` and blanks as above (the job id for an imported job, which has no stored deck); `Plotname:` the name of ngspice's analysis for a plot named by its type (`op` `Operating Point`, `tran` `Transient Analysis`, `ac` `AC Analysis`, `dc` `DC transfer characteristic`, `tf` `Transfer Function`, `noise1` `Noise Spectral Density Curves`, `noise2` `Integrated Noise`, `pz` `Pole-Zero Analysis`, `disto` `Distortion Analysis`, `sp` `SP Analysis`, `pss` `Periodic Steady State Analysis`); the vectors after the scale sorted by name with runs of digits compared as numbers; and ` grid=3` after the type of a `frequency` scale of at least three points in geometric progression (ngspice's logarithmic scale of an `ac` or `noise` sweep by `dec` or `oct`). The stored `result.raw` keeps the job id as its title and the plot's type name. Since M9 R13 such a file also writes the variable names as ngspice's `write` does: ASCII letters in lower case, `i(<src>)` for `<src>#branch`, and `v(<name>)` for any other voltage vector whose name does not start with `v(` (a `tf` plot's `output_impedance_at_V(out)` is written `v(output_impedance_at_v(out))`; row R13-SIM-3), and since M9 R15 `i(<name>)` for any other current vector whose name does not start with `i(` (a device current that `savecurrents` saves, `@m.xdut.m1000[ib]`, is written `i(@m.xdut.m1000[ib])`; row R15-SIM-4, transcribed from the decision row for the spec team's review); `sim vectors` keeps the display names. `sim export -unpadded` writes ` unpadded` after the type on the `Flags:` line, as ngspice does with `set nopadding`; the data is the same, since every vector of a plot Hefesto writes has the scale's length (row R13-SIM-2).
+- Since M9 R15, `No. Points:` SHALL be the length of the plot's longest vector, and a shorter vector SHALL be written padded with 0.0 and with ` dims=<its own length>` after its type, as ngspice's `write` does (`raw_padding`, `writedims`). A `savecurrents` device current that the device model cannot report (BSIM4 has no `is`, `ig` or `ib` parameter) keeps no points in ngspice's plot, and ngspice's raw file still lists it, all zeros; such a plot is written, not refused with `SIM-RESULT-004`, in both compatibility modes (SIM-UI-04). The stored vector keeps its own length (`sim vector` returns no values for it).
 
 Rules for reading:
 - Hefesto SHALL accept the header lines in any order up to `Variables:`, and ignore header lines it does not know.
@@ -292,6 +293,11 @@ Compatibility: native
 - **WHEN** `sim export <job> out.raw -format rawascii` runs with `magic-compat` ON
 - **THEN** the file SHALL start with `Title: * my  Q  deck`, hold `Plotname: Transient Analysis`, and list `time`, `v(in)`, `v(out)` in that order
 - **AND** with `magic-compat` OFF its first line SHALL be `Title: My "Q" Deck`
+
+#### Scenario: A device current without points is written padded
+- **GIVEN** a `tran` plot of 3 points whose `savecurrents` vector `@m.x1.m1[is]` holds no points (a BSIM4 device)
+- **WHEN** the plot is written as a raw file
+- **THEN** `No. Points:` SHALL be 3, the vector's variable line SHALL end with ` dims=0`, and its 3 values SHALL be 0.0
 
 #### Scenario: Round trip through ngspice
 - **GIVEN** a `result.raw` written by Hefesto
