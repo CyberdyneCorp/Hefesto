@@ -1222,8 +1222,6 @@ VALIDATION = ("Hefesto refuses the deck before the engine runs (its own coded di
               "so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5")
 BATCH = ("ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty "
          "netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7")
-OSDI = ("needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without "
-        "them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg)")
 LAYOUT_LEFT = ("the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run "
                "testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): "
                "needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister "
@@ -1235,8 +1233,6 @@ LEFT: dict[str, tuple[list[str], str]] = {
                    "never reads it (\"Deterministic engine initialisation\"), so its side has no such run: row "
                    "R11-SIM-4"),
     "SIM-ENG-06": (["messages.txt"], "the unbalanced .subckt: " + VALIDATION + " (SIM-DECK-006)"),
-    "SIM-ENG-13": (["inv.raw", "values.csv", "exit.csv"], OSDI),
-    "SIM-NET-07": (["values.csv", "exit.csv"], "the sg13g2 run: " + OSDI),
     "SIM-NET-08": (["messages.txt"], "$MYLIB: " + VALIDATION + " (SIM-DECK-023)"),
     "SIM-NET-11": (["exit.csv"], "the deck without an analysis (noan, exit 0 in ngspice): " + VALIDATION +
                    " (SIM-DECK-008, \"Raw decks\")"),

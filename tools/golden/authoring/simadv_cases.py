@@ -709,7 +709,9 @@ for base, i in ((1, 0), (1, 1), (1, 2), (1, 99), (42, 0), (42, 1), (2147483647, 
     c.decks.append(Deck("tb", body.replace("mos_tt_mismatch", "mos_tt"), [], raw="-"))
     c.hefesto = ["sim testbench new ihp", "sim dut none input/tb.cir", "sim pdk sg13g2", "sim meas add vgs op op v(d)",
                  "sim mc set -mode mismatch -runs 1 -seed 1", "set rs [sim mc run -wait]",
-                 *tcl_values(["puts $f \"vgs_s1,[dict get [sim meas eval [lindex [lindex [sim runset points $rs] 1] 1]] vgs]\""])]
+                 # M9 R14: the point's exit row as the reference's run label (s1), as MC-06 writes it.
+                 *tcl_values(["set p [lindex [sim runset points $rs] 1]", POINT_EXIT.format(label="s1"),
+                              "puts $f \"vgs_s1,[dict get [sim meas eval [lindex $p 1]] vgs]\""])]
     cases.append(c)
 
     c = Case("SIMADV-MC-08", MC, ["Monte Carlo dimension"],
@@ -1205,22 +1207,15 @@ DEFERRAL_END = "# --- END SIMADV deferrals ---\n"
 # M9 R11: the SIMADV outputs still differing on the engine-enabled leg (ci.yml engine-boundary-release) and why;
 # every other case replays there (or on the golden legs, REPLAYS) with nothing deferred.
 # The cases re-authored in M9 R11 (Monte Carlo sample index from 0; a supply factor scales the supply stimulus only)
-# were captured by golden-capture.yml run 51168898394 at the round-11 integration; MC-04, MC-05 and MC-07 still
-# differ (local engine replay at the integration).
+# were captured by golden-capture.yml run 51168898394 at the round-11 integration; MC-04 and MC-05 were
+# re-authored in M9 R14 (mismatch at section tt_mm); MC-07 and CO-04 replay since M9 R14 (sg13g2 OSDI on the
+# engine leg, ci.yml run 51926412456; R14-SIM-3).
 MC_SEED = ("captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner "
            "tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; {what}); re-authored in M9 R14 to "
            "tt_mm, capture pending")
 LEFT: dict[str, tuple[list[str], str]] = {
     "SIMADV-MC-04": (["values.csv"], MC_SEED.format(what="first tpd 8.634e-11 s against 9.43343e-11 s")),
     "SIMADV-MC-05": (["values.csv"], MC_SEED.format(what="vos_mismatch -0.02205 V against 0.00263641 V")),
-    "SIMADV-MC-07": (["values.csv", "exit.csv"],
-                     "captured in M9 R11; the sg13g2 run set needs the sg13g2 OSDI modules compiled into the engine "
-                     "(psp103), which the engine-enabled golden leg does not build (task 20.2 builds them for "
-                     "beta-e2e only)"),
-    "SIMADV-CO-04": (["values.csv", "exit.csv"],
-                     "the sg13g2 descriptor writes only its always-used <mos> library line, and the deck's rppd "
-                     "resistor needs cornerRES.lib (simulation-corners \"Bundled corner tables\": optional variables "
-                     "when the testbench uses those devices, not detected yet)"),
     "SIMADV-MC-10": (["values.csv"], "sample 233's worker is killed by a test hook that hefesto-cli does not have "
                      "(the unit tests kill a worker); the replay completes 500 samples"),
 }

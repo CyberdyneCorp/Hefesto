@@ -1124,10 +1124,9 @@ outputs = ["values.csv", "messages.txt", "exit.csv"]
 reason = "needs the iPadOS in-process engine (M14)"
 
 [SIM-ENG-13]
-deferred = "M9"
-deferred_outputs = { "ipados-inv.raw" = "M14" }
-outputs = ["inv.raw", "values.csv", "exit.csv", "ipados-inv.raw"]
-reason = "needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg); ipados-inv.raw is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
+deferred = "M14"
+outputs = ["ipados-inv.raw"]
+reason = "ipados-inv.raw is the iPadOS leg of design D19: needs the iPadOS in-process engine (M14)"
 
 [SIM-NET-01]
 decisions = ["R14-SIM-4"]
@@ -1152,11 +1151,6 @@ reason = "magic.txt is the reference's Magic session that wrote the DUT texts (i
 deferred = "M9"
 outputs = ["inv.spice", "magic.txt", "op.raw", "messages.txt", "exit.csv"]
 reason = "the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister output compared to Magic's (tasks 13.4, 14.2)"
-
-[SIM-NET-07]
-deferred = "M9"
-outputs = ["values.csv", "exit.csv"]
-reason = "the sg13g2 run: needs the sg13g2 OSDI modules compiled into the engine (psp103: `Unknown model type psp103va` without them; task 20.2 builds them for beta-e2e, open item of M9 R11 for this leg)"
 
 [SIM-NET-08]
 decisions = ["R11-SIM-5"]
@@ -1256,11 +1250,6 @@ reason = "captured from the reference; the IHP deck reports rules LBE.i and Slt.
 
 # --- SIMADV deferrals (m9-lvs-simulation task 3.6; tools/golden/authoring/simadv_cases.py) ---
 
-[SIMADV-CO-04]
-deferred = "M9"
-outputs = ["values.csv", "exit.csv"]
-reason = "the sg13g2 descriptor writes only its always-used <mos> library line, and the deck's rppd resistor needs cornerRES.lib (simulation-corners \"Bundled corner tables\": optional variables when the testbench uses those devices, not detected yet)"
-
 [SIMADV-MC-04]
 deferred = "M9"
 deferred_outputs = { "ipados-values.csv" = "M14" }
@@ -1271,11 +1260,6 @@ reason = "captured in M9 R11 with the mismatch sample in section mc, where Hefes
 deferred = "M9"
 outputs = ["values.csv"]
 reason = "captured in M9 R11 with the mismatch sample in section mc, where Hefesto composes mode mismatch at corner tt as section tt_mm (simulation-monte-carlo \"Monte Carlo modes\"; vos_mismatch -0.02205 V against 0.00263641 V); re-authored in M9 R14 to tt_mm, capture pending"
-
-[SIMADV-MC-07]
-deferred = "M9"
-outputs = ["values.csv", "exit.csv"]
-reason = "captured in M9 R11; the sg13g2 run set needs the sg13g2 OSDI modules compiled into the engine (psp103), which the engine-enabled golden leg does not build (task 20.2 builds them for beta-e2e only)"
 
 [SIMADV-MC-10]
 deferred = "M9"
