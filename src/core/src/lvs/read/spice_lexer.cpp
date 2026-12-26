@@ -23,15 +23,15 @@ bool is_digit(char c) noexcept {
   return c >= '0' && c <= '9';
 }
 
-/// Whether `c` opens a quoted string after the token text `current`, `rest`
-/// being the line after it (lvs-netlist-input "Quotes"): only when a closing
-/// quote of the same kind follows in the line (NG-REP-04's `b"q` stays one
-/// name), and a single quote directly after a digit opens none; a double
-/// quote after a letter does (NG-READ-14's `p=x"1 + 2"`, R14-LVS-9).
-bool opens_quote(char c, const std::string& current, std::string_view rest) noexcept {
+/// Whether `c` opens a quoted string after the token text `current`, given
+/// whether a quote of the same kind follows in the line (lvs-netlist-input
+/// "Quotes"): only then (NG-REP-04's `b"q` stays one name), and a single
+/// quote directly after a digit opens none; a double quote after a letter
+/// does (NG-READ-14's `p=x"1 + 2"`, R14-LVS-9).
+bool opens_quote(char c, const std::string& current, bool closed_later) noexcept {
   const char before = current.empty() ? '\0' : current.back();
   const bool kind = c == '"' || (c == '\'' && !is_digit(before));
-  return kind && rest.find(c) != std::string_view::npos;
+  return kind && closed_later;
 }
 
 }  // namespace
@@ -121,7 +121,10 @@ namespace {
 /// are dropped, so the string stays in its token).
 class Tokenizer {
  public:
-  explicit Tokenizer(std::string_view line) : line_(line) {}
+  // The last quote of each kind, found once, so a quote's partner is known
+  // in constant time (a line of many unclosed quotes stays linear).
+  explicit Tokenizer(std::string_view line)
+      : line_(line), last_double_(line.rfind('"')), last_single_(line.rfind('\'')) {}
 
   std::vector<std::string> run() {
     for (std::size_t i = 0; i < line_.size(); ++i) {
@@ -144,7 +147,8 @@ class Tokenizer {
       end_token();
       return;
     }
-    if (opens_quote(c, current_, line_.substr(i + 1))) {
+    const std::size_t last = c == '"' ? last_double_ : last_single_;
+    if (opens_quote(c, current_, last != std::string_view::npos && last > i)) {
       quote_ = c;
     }
     current_.push_back(c);
@@ -158,6 +162,8 @@ class Tokenizer {
   }
 
   std::string_view line_;
+  std::size_t last_double_;
+  std::size_t last_single_;
   std::vector<std::string> tokens_;
   std::string current_;
   char quote_ = 0;
