@@ -711,6 +711,27 @@ TEST_CASE("Result vectors while a transient runs: vectors_reset drops what the r
   CHECK(vectors.value()[0].name == "frequency");
 }
 
+TEST_CASE("Final vector retrieval: vectors of the same name in two plots stay apart (protocol 3)",
+          "[cap:simulation-analyses-and-results][req:Final vector retrieval]") {
+  // Regression (M9 R13): the chunks were keyed by name only, so `v(out)` of
+  // `op1` and of `tran1` made one inconsistent vector set (a fault).
+  FakeHost host{healthy};
+  const auto engine = start(host);
+  host.channel_->emit(frames::VecChunk{"v(out)", "voltage", false, 1, 0, {0.5}, {}, "op1"});
+  host.channel_->emit(frames::VecChunk{"time", "time", false, 2, 0, {0.0, 1.0}, {}, "tran1"});
+  host.channel_->emit(frames::VecChunk{"v(out)", "voltage", false, 2, 0, {0.0}, {}, "tran1"});
+  host.channel_->emit(frames::VecChunk{"v(out)", "voltage", false, 2, 1, {0.9}, {}, "tran1"});
+  host.channel_->emit(frames::VectorsDone{3});
+  CHECK_FALSE(host.channel_->terminated_);
+  const auto vectors = engine->vectors();
+  REQUIRE(vectors.ok());
+  REQUIRE(vectors.value().size() == 3);
+  CHECK(vectors.value()[0].plot == "op1");
+  CHECK(vectors.value()[0].real == std::vector<double>{0.5});
+  CHECK(vectors.value()[2].plot == "tran1");
+  CHECK(vectors.value()[2].real == std::vector<double>{0.0, 0.9});
+}
+
 TEST_CASE("Result vectors while a transient runs: a chunk of a vector never started is a fault",
           "[cap:simulation-engine-embedding][req:Worker channel limits]") {
   FakeHost host{healthy};

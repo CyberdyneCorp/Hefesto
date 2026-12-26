@@ -1677,7 +1677,8 @@ jobs:
         run: ctest --test-dir build/linux-release -R 'hefesto_platform_tests' --output-on-failure
       # m9-lvs-simulation tasks 13.x-15.x (M9 R10): the SIM and SIMADV golden cases replay here, the one leg
       # whose hefesto-cli runs the embedded engine (the golden legs of `build` have no engine, so these cases
-      # stay deferred there). The PDK ngspice sets are fetched by scripts/fetch_pdk.py and cached.
+      # stay deferred there). The PDK ngspice sets are fetched by scripts/fetch_pdk.py and cached. M9 R13 (task
+      # 16.2): SCHEM-SIM-08 and -09 simulate their decks through the engine too (requires_engine).
       - uses: actions/cache@v4
         with:
           path: .cache/pdks
@@ -1709,6 +1710,7 @@ jobs:
           --require-inputs SIMADV-MC-04,SIMADV-MC-05,SIMADV-MC-06,SIMADV-MC-07,SIMADV-MEAS-08
           --require-inputs SIMADV-SW-03,SIMADV-SW-06,SIMADV-SW-10
           tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
+          tests/golden/SCHEM/cases/SCHEM-SIM-08 tests/golden/SCHEM/cases/SCHEM-SIM-09
       - uses: actions/upload-artifact@v4
         if: always()
         with:

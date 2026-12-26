@@ -22,17 +22,14 @@ proc probe {label script} {
   set code [catch {uplevel #0 $script} r]
   puts "$label -> [list $code $r]"
 }
-set_sim_defaults
-set sim(spice,default) 2
-set sim(spice,2,fg) 1
 set ::done 0
 proc sim09_done {} {
   probe "callback raw loaded" {xschem raw loaded}
-  probe "callback raw_read" {xschem raw_read out/sim09.raw op}
+  probe "callback raw_read" {xschem raw_read [pwd]/out/sim09.raw op}
   probe "callback v(out)" {xschem raw value v(out) 0}
   set ::done 1
 }
-xschem load input/sim09.sch
+xschem load [pwd]/input/sim09.sch
 probe "netlist" {xschem netlist}
 probe "simulate" {xschem simulate sim09_done}
 if {!$::done} { after 60000 {set ::done timeout}; vwait ::done }

@@ -216,6 +216,8 @@ Waveform retention SHALL follow the setting `keep`:
 
 The default SHALL be `all` when the run set has at most 100 points and `failing` otherwise. Every point SHALL keep its `job.json` and `log.txt` whatever the setting. The point with index 0 and any Monte Carlo nominal point SHALL always keep `result.raw`. Measurements SHALL be computed from a point's vectors before they are discarded.
 
+As implemented in M9 R13 (R10-PERF-3, row R13-SIM-7): with `keep` `none` or `measured`, a point's vectors in memory are cut, as soon as its job ends while `sim runset run -wait` (or `corners run -wait`) runs, to its last plot's scale and the vectors the testbench's measurements read (the `measured` set); a point that keeps its whole `result.raw` under `none` (index 0, a Monte Carlo nominal point) keeps them all. A 1 000-point `-keep none` run set of a large deck therefore no longer holds every point's result until it ends (about 83 MB per point of the 1 000-element ladder). `sim vector` of such a point job then reads the kept vectors only.
+
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-19) (See Q-SIMADV-11.)

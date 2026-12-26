@@ -130,6 +130,7 @@ struct CrossSpec {
   std::uint32_t k = 1;
   bool last = false;
   std::optional<double> td;
+  friend bool operator==(const CrossSpec&, const CrossSpec&) = default;  // M9 R13
 };
 
 struct Measurement {
@@ -153,6 +154,7 @@ struct Measurement {
   /// The cross-check tolerance: relative, with an absolute floor of 1e-15
   /// (R10-SIM-4: default 1e-3).
   double tolerance = 1e-3;
+  friend bool operator==(const Measurement&, const Measurement&) = default;  // M9 R13
 };
 
 /// A measurement's result: a value, or "no value" with the reason.

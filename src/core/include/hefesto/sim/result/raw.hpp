@@ -33,6 +33,12 @@ inline constexpr std::uint64_t kMaxRawImportBytes = std::uint64_t{4} << 30;
 /// vector named by its node, `i(<src>)` for `<src>#branch`, else the name.
 [[nodiscard]] std::string display_name(const Vector& vector);
 
+/// Added in M9 R13 (row R13-SIM-3): a variable name as ngspice's `write`
+/// gives it: ASCII letters in lower case, `i(<src>)` for `<src>#branch`,
+/// `v(<name>)` for any other voltage vector whose name does not start with
+/// `v(` (`v(output_impedance_at_v(out))` of a `tf` plot), else the name.
+[[nodiscard]] std::string ngspice_write_name(const Vector& vector);
+
 /// Added in M9 R11 (row R11-SIM-1): the `Title:` text of a raw file
 /// for a deck whose first line is `title_line`. With `ngspice_form` (the
 /// session's compatibility mode ON) the line as ngspice writes it: its
@@ -58,12 +64,18 @@ void sort_ngspice_order(std::vector<Vector>& vectors);
 
 struct RawWriteOptions {
   bool binary = true;
-  /// M9 R11: write `Plotname:` as ngspice_plot_name gives it (`sim export`).
+  /// M9 R11: write `Plotname:` as ngspice_plot_name gives it (`sim export`);
+  /// since M9 R13 also the variable names as ngspice_write_name gives them.
   bool ngspice_plot_names = false;
   /// M9 R11: ngspice's grid type of the scale, written as ` grid=<n>` after
   /// its type on the first variable line when not 0 (3: the logarithmic
   /// frequency scale of an `ac dec` or `ac oct` sweep).
   int scale_grid = 0;
+  /// Added in M9 R13 (`sim export -unpadded`): ` unpadded` after the plot's
+  /// type on its `Flags:` line, as ngspice writes with `set nopadding`. The
+  /// data is unchanged: every vector of a plot Hefesto writes has the
+  /// scale's length.
+  bool unpadded = false;
   std::string title;    // the testbench title line without its leading `* `
   std::string date;     // C asctime layout without the newline; empty: now (local time)
   std::string command;  // `hefesto-<ver> ngspice-<ver>`; empty: no Command: line

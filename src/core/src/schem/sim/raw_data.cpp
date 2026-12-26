@@ -167,7 +167,14 @@ Result query_index(const std::optional<RawResults>& loaded, Args args) {
   return cmd::Value{index ? static_cast<std::int64_t>(*index) : std::int64_t{-1}};
 }
 
-Result query_list(const RawResults& raw) {
+// `raw list`: the variable names, a list; with xschem's texts (R7-GOLDEN-3,
+// xschem-compat ON) one name per line, as SCHEM-SIM-01/-08 capture it (M9 R13).
+Result query_list(const RawResults& raw, const RawFormats& formats) {
+  if (formats.xschem_texts) {
+    std::string lines;
+    for (std::size_t i = 0; i < raw.plot.vectors.size(); ++i) lines += (i == 0 ? "" : "\n") + raw.plot.vectors[i].name;
+    return cmd::Value{std::move(lines)};
+  }
   cmd::Value::List names;
   for (const sim::Vector& v : raw.plot.vectors) names.emplace_back(v.name);
   return cmd::Value{std::move(names)};
@@ -181,7 +188,7 @@ std::optional<cmd::Value> simple_query(const RawResults& raw, std::string_view w
   if (what == "sim_type") return cmd::Value{raw_sim_type(raw.plot)};
   if (what == "vars") return count(raw.plot.vectors.size());
   if (what == "datasets") return count(raw.dataset_starts.size());
-  if (what == "list") return query_list(raw).value();
+  if (what == "list") return query_list(raw, formats).value();
   return std::nullopt;
 }
 

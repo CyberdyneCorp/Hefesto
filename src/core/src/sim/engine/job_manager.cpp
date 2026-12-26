@@ -20,6 +20,7 @@
 #include <ctime>
 #include <deque>
 #include <map>
+#include <span>
 #include <mutex>
 #include <string_view>
 #include <thread>
@@ -85,6 +86,35 @@ std::uint64_t result_cost(const std::vector<Vector>& vectors) {
   return cost;
 }
 
+// Every plot of a record's result (M9 R13).
+std::uint64_t result_cost(const JobRecord& rec) {
+  std::uint64_t cost = result_cost(rec.vectors);
+  for (const std::vector<Vector>& plot : rec.earlier_plots) {
+    cost += result_cost(plot);
+  }
+  return cost;
+}
+
+// M9 R13 ("Final vector retrieval"): a run's final vectors hold every plot
+// it created, oldest first, each plot's vectors together (Vector::plot). The
+// last plot's go to JobRecord::vectors, as before; the others, one group per
+// plot, to JobRecord::earlier_plots.
+void split_plots(JobRecord& rec, std::vector<Vector> all) {
+  rec.earlier_plots.clear();
+  std::size_t last = all.size();
+  while (last > 0 && all[last - 1].plot == all.back().plot) {
+    --last;
+  }
+  for (std::size_t i = 0; i < last; ++i) {
+    if (rec.earlier_plots.empty() || rec.earlier_plots.back().front().plot != all[i].plot) {
+      rec.earlier_plots.emplace_back();
+    }
+    rec.earlier_plots.back().push_back(std::move(all[i]));
+  }
+  all.erase(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(last));
+  rec.vectors = std::move(all);
+}
+
 // The first line of a diagnostic: WorkerEngine appends the engine's last
 // error-stream lines, which the job record already holds.
 diag::Diagnostic first_line(diag::Diagnostic d) {
@@ -107,12 +137,21 @@ bool is_missing_builtin_osdi(std::string_view line) noexcept {
          (line.starts_with("Error: Library ") && line.ends_with(".osdi couldn't be loaded!"));
 }
 
+// A `.meas` statement that cannot be evaluated: ngspice prints
+// `Error: measure  <name> failed:` (or another `Error: measure ...` line)
+// after the analysis ended, and the measurement has no value. The run
+// itself succeeded, so the line is logged and does not fail the job (M9 R13,
+// row R13-SIM-1; SIMADV-MEAS-04).
+bool is_measure_failure(std::string_view line) noexcept {
+  return line.starts_with("Error: measure ");
+}
+
 // "Convergence failure": an error-stream line that fails the job. ngspice
 // starts most with `Error`, but a transient that stops on a too-small step
 // prints `doAnalyses: TRAN:  Timestep too small; ...` and then
 // `run simulation(s) aborted`, with no `Error` line (M9 R11, SIM-RES-03).
 bool is_failure_line(std::string_view line) noexcept {
-  return (line.starts_with("Error") && !is_missing_builtin_osdi(line)) ||
+  return (line.starts_with("Error") && !is_missing_builtin_osdi(line) && !is_measure_failure(line)) ||
          line.find("Timestep too small") != std::string_view::npos || line == "run simulation(s) aborted";
 }
 
@@ -787,9 +826,10 @@ struct JobManager::Impl {
       fault(s, vectors.error());
       return;
     }
-    rec.vectors = std::move(vectors.value());
-    if (slot.over_budget == 0 && result_cost(rec.vectors) > options.result_budget) {
-      slot.over_budget = result_cost(rec.vectors);
+    split_plots(rec, std::move(vectors.value()));
+    const std::uint64_t cost = result_cost(rec);
+    if (slot.over_budget == 0 && cost > options.result_budget) {
+      slot.over_budget = cost;
     }
     if (slot.over_budget != 0) {
       exceed_budget(rec, slot.over_budget);
@@ -1233,6 +1273,40 @@ void JobManager::stream_points(const JobId& id,
   if (it != impl_->index.end() && impl_->records[it->second].job.state == JobState::queued) {
     impl_->point_sinks[it->second] = std::move(sink);
   }
+}
+
+bool JobManager::retain_vectors(const JobId& id, std::vector<Vector> kept) {
+  const auto it = impl_->index.find(id);
+  if (it == impl_->index.end()) {
+    return false;
+  }
+  JobRecord& rec = impl_->records[it->second];
+  const JobState state = rec.job.state;
+  if (state != JobState::completed && state != JobState::failed && state != JobState::cancelled) {
+    return false;
+  }
+  rec.earlier_plots = {};
+  if (rec.job.vectors != nullptr) {
+    // A reader that shares the old vectors keeps its copy until it lets go.
+    rec.job.vectors = kept.empty() ? nullptr : std::make_shared<const std::vector<Vector>>(std::move(kept));
+    rec.vectors = {};
+  } else {
+    rec.vectors = std::move(kept);
+    rec.vectors.shrink_to_fit();
+  }
+  return true;
+}
+
+std::vector<std::span<const Vector>> result_plots(const JobRecord& rec) {
+  std::vector<std::span<const Vector>> plots;
+  plots.reserve(rec.earlier_plots.size() + 1);
+  for (const std::vector<Vector>& plot : rec.earlier_plots) {
+    plots.emplace_back(plot);
+  }
+  if (const std::vector<Vector>& last = result_vectors(rec); !last.empty()) {
+    plots.emplace_back(last);
+  }
+  return plots;
 }
 
 std::vector<JobId> JobManager::ids() const {

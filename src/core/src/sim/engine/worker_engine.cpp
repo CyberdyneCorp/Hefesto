@@ -67,13 +67,22 @@ std::string exit_text(const platform::WorkerExit& exit) {
                        : "the worker was killed by signal " + std::to_string(exit.signal);
 }
 
+// Protocol 3 (M9 R13): a run's vectors are told apart by plot and name
+// (`v(out)` of `op1` and of `tran1`).
+std::string vector_key(const frames::VecChunk& chunk) {
+  std::string key = chunk.plot;
+  key += '\0';
+  key += chunk.name;
+  return key;
+}
+
 // What a vector of `length` points costs against the result budget: its
 // values and a fixed overhead per vector (so empty vectors count too).
 std::uint64_t result_bytes(const frames::VecChunk& chunk) {
   constexpr std::uint64_t kPerVector = 64;
   const std::uint64_t per_point = chunk.complex ? 2 * sizeof(double) : sizeof(double);
   const std::uint64_t cap = std::numeric_limits<std::uint64_t>::max() / per_point;
-  return kPerVector + chunk.name.size() + chunk.type.size() + std::min(chunk.length, cap) * per_point;
+  return kPerVector + chunk.name.size() + chunk.type.size() + chunk.plot.size() + std::min(chunk.length, cap) * per_point;
 }
 
 class WorkerEngine final : public Engine {
@@ -425,7 +434,8 @@ class WorkerEngine final : public Engine {
     const bool round_end = chunk.offset > 0 && !bad_chunk_ && continued_ + 1 == partial_.size();
     const double fraction = transient_percent_ > 0.0 ? transient_percent_ / 100.0 : 0.0;
     std::function<void(std::span<const Vector>, std::size_t, double)> report;
-    if ((fresh || round_end) && !closing_) {
+    // A final send of several plots (protocol 3) is no round of one run.
+    if ((fresh || round_end) && !closing_ && !mixed_plots_) {
       report = callbacks_.on_points;  // copied a round at a time, not per chunk
     }
     lock.unlock();
@@ -474,8 +484,8 @@ class WorkerEngine final : public Engine {
     if (!charge(result_bytes(chunk))) {
       return false;
     }
-    if (!partial_index_.try_emplace(chunk.name, partial_.size()).second) {
-      bad_chunk_ = true;  // a second vector of that name
+    if (!partial_index_.try_emplace(vector_key(chunk), partial_.size()).second) {
+      bad_chunk_ = true;  // a second vector of that plot and name
       return true;
     }
     Vector& v = partial_.emplace_back();
@@ -484,6 +494,8 @@ class WorkerEngine final : public Engine {
     v.complex = chunk.complex;
     v.real = std::move(chunk.real);
     v.imag = std::move(chunk.imag);
+    v.plot = std::move(chunk.plot);
+    mixed_plots_ = mixed_plots_ || v.plot != partial_.front().plot;
     partial_length_.push_back(chunk.length);
     return true;
   }
@@ -492,7 +504,7 @@ class WorkerEngine final : public Engine {
   // one counted so far is counted against the budget (a vector sent while
   // its run lasts grows). False past the result budget.
   bool continue_vector(const frames::VecChunk& chunk) {
-    const auto it = partial_index_.find(chunk.name);
+    const auto it = partial_index_.find(vector_key(chunk));
     if (it == partial_index_.end() || partial_[it->second].real.size() != chunk.offset ||
         partial_[it->second].complex != chunk.complex) {
       bad_chunk_ = true;
@@ -556,6 +568,7 @@ class WorkerEngine final : public Engine {
     partial_index_.clear();
     partial_bytes_ = 0;
     bad_chunk_ = false;
+    mixed_plots_ = false;
   }
 
   void handle(frames::VectorsDone& done) {
@@ -614,6 +627,7 @@ class WorkerEngine final : public Engine {
   std::unordered_map<std::string, std::size_t> partial_index_;
   std::uint64_t partial_bytes_ = 0;  // result_bytes of partial_
   bool bad_chunk_ = false;
+  bool mixed_plots_ = false;  // partial_ holds vectors of more than one plot
   double transient_percent_ = -1.0;  // the running transient's last progress report, -1 for none
   std::vector<Vector> results_;
   bool results_ready_ = false;

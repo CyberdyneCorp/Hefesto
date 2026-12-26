@@ -48,6 +48,7 @@ TEST_CASE("every frame kind survives encode and decode",
   vec.offset = 2;
   vec.real = {1.5, -0.0, std::numeric_limits<double>::infinity()};
   vec.imag = {0.25, 1e-300, -2.0};
+  vec.plot = "tran2";  // protocol 3 (M9 R13)
   const std::vector<frames::Message> messages = {
       frames::Hello{frames::kProtocolVersion, "ngspice 47-hefesto1"},
       frames::Load{frames::kLoadFirst, 7, {"set ngbehavior=hsa"}, {"* title", "R1 a b 1k", ".end"}},
@@ -116,13 +117,17 @@ TEST_CASE("a vec frame encoded from borrowed values equals the VecChunk encoding
   const std::vector<double> real{1.0, -0.0, 3e-300};
   const std::vector<double> imag{0.5, 2.0, -1.0};
   const frames::VecChunk complex_chunk{"v(out)", "voltage", true, 10, 4, real, imag};
-  CHECK(frames::encode_vec_chunk("v(out)", "voltage", true, 10, 4, real, imag) == frames::encode(complex_chunk));
+  CHECK(frames::encode_vec_chunk("v(out)", "voltage", "", true, 10, 4, real, imag) == frames::encode(complex_chunk));
   const frames::VecChunk real_chunk{"time", "time", false, 3, 0, real, {}};
-  CHECK(frames::encode_vec_chunk("time", "time", false, 3, 0, real, {}) == frames::encode(real_chunk));
+  CHECK(frames::encode_vec_chunk("time", "time", "", false, 3, 0, real, {}) == frames::encode(real_chunk));
   // imag is ignored for a real vector, as VecChunk's encoding ignores it.
-  CHECK(frames::encode_vec_chunk("time", "time", false, 3, 0, real, imag) == frames::encode(real_chunk));
+  CHECK(frames::encode_vec_chunk("time", "time", "", false, 3, 0, real, imag) == frames::encode(real_chunk));
   const frames::VecChunk empty{"v", "t", false, 0, 0, {}, {}};
-  CHECK(frames::encode_vec_chunk("v", "t", false, 0, 0, {}, {}) == frames::encode(empty));
+  CHECK(frames::encode_vec_chunk("v", "t", "", false, 0, 0, {}, {}) == frames::encode(empty));
+  // Protocol 3 (M9 R13): the plot name travels with the chunk.
+  frames::VecChunk named = real_chunk;
+  named.plot = "tran1";
+  CHECK(frames::encode_vec_chunk("time", "time", "tran1", false, 3, 0, real, {}) == frames::encode(named));
 }
 
 // M9 R10 (sim-bench overhead): hefesto-simd sends a vec frame as its header
@@ -134,14 +139,14 @@ TEST_CASE("a vec frame header followed by the raw values equals the VecChunk enc
   const std::vector<double> real{1.0, -0.0, 3e-300, 42.5};
   const std::vector<double> imag{0.5, 2.0, -1.0, 7.0};
   for (const bool complex : {false, true}) {
-    std::vector<std::byte> body = frames::encode_vec_header("v(n1)", "voltage", complex, 9, 5, real.size());
+    std::vector<std::byte> body = frames::encode_vec_header("v(n1)", "voltage", "op1", complex, 9, 5, real.size());
     const auto values = std::as_bytes(std::span{real});
     body.insert(body.end(), values.begin(), values.end());
     if (complex) {
       const auto parts = std::as_bytes(std::span{imag});
       body.insert(body.end(), parts.begin(), parts.end());
     }
-    CHECK(body == frames::encode_vec_chunk("v(n1)", "voltage", complex, 9, 5, real, imag));
+    CHECK(body == frames::encode_vec_chunk("v(n1)", "voltage", "op1", complex, 9, 5, real, imag));
     const frames::Decoded decoded = frames::decode(body);
     REQUIRE(decoded.error == frames::Error::none);
     const auto& chunk = std::get<frames::VecChunk>(*decoded.message);
