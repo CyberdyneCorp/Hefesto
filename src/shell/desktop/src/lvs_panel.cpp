@@ -7,7 +7,6 @@
 
 #include "lvs_panel.hpp"
 
-#include <sstream>
 #include <utility>
 
 #include "hefesto/shell/lvs_probe.hpp"
@@ -24,13 +23,6 @@ constexpr float kCardHeight = 480.0F;
 constexpr float kTitleHeight = 36.0F;
 constexpr float kLineHeight = 22.0F;
 constexpr float kNoticeHeight = 64.0F;
-
-std::vector<std::string> split_lines(const std::string& text) {
-  std::vector<std::string> out;
-  std::istringstream in{text};
-  for (std::string line; std::getline(in, line);) out.push_back(line);
-  return out;
-}
 
 }  // namespace
 
@@ -136,7 +128,7 @@ void LvsPanel::build_body() {
 void LvsPanel::reset_rows() {
   table_->set_rows(static_cast<int>(browser_.row_count()),
                    [this](int row, int column) { return browser_.cell_text(static_cast<std::size_t>(row), column); });
-  log_lines_ = split_lines(browser_.model().comp_out);
+  log_lines_ = lvs_log_lines(browser_.model().comp_out, evidence_);
   log_->set_rows(static_cast<int>(log_lines_.size()), [this](int row, int) {
     return static_cast<std::size_t>(row) < log_lines_.size() ? log_lines_[static_cast<std::size_t>(row)]
                                                              : std::string{};

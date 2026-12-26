@@ -9,6 +9,7 @@ release notices.
 ### Added
 
 - **`hefesto::digital_flow_designs <design>` selects a design.** With a design name the Flow Designs window opens with that design selected, as a click on its row does: a live run of the design is re-attached and its progress window opens, and the result names the run. An unknown name fails with `CMD-USAGE-001`; the other Digital window commands take no argument (Q-DIGITAL-120).
+- **The LVS results show the blocks' sign-off evidence.** After an LVS run, the comp.out tab of the LVS results ends with "Block sign-off evidence:" and, for each block placed in the edit cell, its LVS and DRC error counts from the block's metrics ("no sign-off evidence" or "not available" when missing), because black-box comparison checks only the block's pins (task 13.4, Q-DIGITAL-84). Nothing is added when the cell has no block.
 
 ### Fixed
 

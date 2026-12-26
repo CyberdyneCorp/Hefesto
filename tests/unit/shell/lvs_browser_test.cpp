@@ -179,3 +179,16 @@ TEST_CASE("Pair status shapes and the browser body", "[cap:lvs-command][req:Resu
   CHECK(browser.summary() == "● clean · 1 pair");
   CHECK_FALSE(browser.expanded(0));  // nothing failed: nothing opens
 }
+
+// M10 digital flow task 13.4: the block sign-off evidence lines follow the
+// log in the comp.out tab, after an empty line; with no block, the log alone.
+TEST_CASE("The comp.out tab ends with the block sign-off evidence",
+          "[cap:digital-flow-mixed-signal][req:LVS with black-boxed blocks]") {
+  const std::vector<std::string> evidence{"Block sign-off evidence:", "  blk: design__lvs_error__count 0"};
+  CHECK(lvs_log_lines("Circuits match.\nDone.\n", {}) == std::vector<std::string>{"Circuits match.", "Done."});
+  CHECK(lvs_log_lines("Circuits match.\n", evidence) ==
+        std::vector<std::string>{"Circuits match.", "", "Block sign-off evidence:",
+                                 "  blk: design__lvs_error__count 0"});
+  CHECK(lvs_log_lines("", evidence) == evidence);
+  CHECK(lvs_log_lines("", {}).empty());
+}

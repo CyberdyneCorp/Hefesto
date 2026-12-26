@@ -192,6 +192,7 @@ class MainWindow {
   void build_lvs_browser();
   void show_lvs_browser(bool on);
   void refresh_lvs_browser();
+  [[nodiscard]] std::vector<std::string> lvs_signoff_evidence();
   void probe_lvs_row(std::size_t row);
   void clear_lvs_probe();
   bool show_lvs_schematic(const netlist::SchematicRef& ref);

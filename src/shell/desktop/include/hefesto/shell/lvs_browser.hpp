@@ -72,6 +72,12 @@ struct LvsBrowserNotice {
 };
 [[nodiscard]] std::optional<LvsBrowserNotice> lvs_browser_notice(LvsBrowserState state, std::string_view document);
 
+/// The rows of the card's comp.out tab: the log's lines, then, after an
+/// empty line, the block sign-off evidence lines (M10 digital flow task
+/// 13.4, `digital::lvs_evidence_lines`; none when the cell has no block).
+[[nodiscard]] std::vector<std::string> lvs_log_lines(std::string_view comp_out,
+                                                     const std::vector<std::string>& evidence);
+
 class LvsBrowser {
  public:
   static constexpr int kColumnCount = 3;  // name, status, detail
