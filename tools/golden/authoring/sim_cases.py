@@ -757,7 +757,11 @@ def net_layout_cases() -> list[Case]:
                     ["sim testbench new net03", "sim dut layout buf", "sim save all", *BUF_HV_BINDS, *TRAN_HV_SOURCES,
                      *MODEL_EXTRAS, "sim analysis add tran 10p 10n", "set job [hv_run tran]",
                      "sim export $job out/tran.raw -format raw",
-                     "set f [open out/vectors.txt w]; puts $f [join [lsort [sim vectors $job tran1]] \\n]; close $f"],
+                     # ngspice's `display` lists the stored names: v(<node>) is <node>, i(<src>) is <src>#branch
+                     # (simulation-analyses-and-results "Final vector retrieval"; `sim vectors` gives display names)
+                     "set names [lmap n [sim vectors $job tran1] { if {[regexp {^v\\((.*)\\)$} $n -> x]} { set x } "
+                     "elseif {[regexp {^i\\((.*)\\)$} $n -> x]} { string cat $x #branch } else { set n } }]",
+                     "set f [open out/vectors.txt w]; puts $f [join [lsort $names] \\n]; close $f"],
                     files={"buf.mag": buf_mag()})
     tb_composed(c, composed_deck("tb", "net03", "Xdut in out GND vdd buf", TRAN_SOURCES, ".tran 1e-11 1e-08", "all",
                                  plots=["tran1"], raw="tran.raw", control=["run", "display"]), "buf.spice", "tran")
@@ -1286,10 +1290,6 @@ VALIDATION = ("Hefesto refuses the deck before the engine runs (its own coded di
               "so the reference's ngspice messages for that deck have no Hefesto counterpart: row R11-SIM-5")
 BATCH = ("ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty "
          "netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7")
-LAYOUT_LEFT = ("the layout DUT cases compare Magic's ext2spice netlists and console (magic.txt) byte for byte and run "
-               "testbench decks whose title is not Hefesto's composed title (`* hefesto testbench <tb> corner <c>`): "
-               "needs the reference testbench decks re-authored with Hefesto's composition and Hefesto's netlister "
-               "output compared to Magic's (tasks 13.4, 14.2)")
 LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-CMD-04": (["messages.txt"], "corner xx: " + VALIDATION + " (SIM-RUNSET-007 unknown corner)"),
     "SIM-ENG-02": (["messages.txt", "exit.csv"],
@@ -1350,18 +1350,19 @@ LEFT["SIM-NET-12"] = (["magic.txt"], MAGIC_SESSION)
 DECIDED["SIM-NET-12"] = (("R14-SIM-4", "R15-SIM-1"), ("magic.txt",))
 LEFT["SIM-NET-04"] = (["inv.spice", "magic.txt", "op.raw"], COLLISION + "; " + MAGIC_SESSION)
 DECIDED["SIM-NET-04"] = (("R14-SIM-4", "R15-SIM-3"), ("inv.spice", "magic.txt", "op.raw"))
-# SIM-NET-01's DUT texts before and after the edit replay too; its testbench run stays deferred.
-LAYOUT_RUN = (": the reference testbench deck was re-authored in M9 R15 as Hefesto's composed deck (its title, the "
-              "min tech's models as extra lines) with Magic's DUT text; the re-capture is pending (tasks 13.4, 14.2)")
-# M9 R14: the cases whose DUT text replays (SIM-NET-01, DUT_TEXT): magic.txt decided, the testbench run deferred.
-for _id, _run in (("SIM-NET-01", ["tran.raw", "values.csv", "exit.csv"]),
-                  ("SIM-NET-03", ["tran.raw", "vectors.txt", "exit.csv"]),
-                  ("SIM-RES-06", ["default.raw", "all.raw", "currents.raw", "list.raw", "exit.csv"]),
-                  ("SIM-UI-04", ["names.txt", "exit.csv"]),
-                  ("SIM-UI-05", ["op.raw", "values.csv", "exit.csv"]),
-                  ("SIM-UI-06", ["rc.raw", "values.csv", "exit.csv"])):
-    LEFT[_id] = (["magic.txt", *_run], MAGIC_SESSION + "; " + ", ".join(_run) + LAYOUT_RUN)
+# M9 R15: the layout DUT cases' testbench runs replay since their references are Hefesto's composed decks
+# (golden-capture run 51965832702); magic.txt stays decided (R14-SIM-4). SIM-UI-04's sky130 run is left: the embedded
+# engine returns the BSIM4 device currents [is], [ig] and [ib] that savecurrents saves with no points, so their
+# names are missing from the Hefesto side's exported raw file, where ngspice's own write lists them.
+DEVICE_CURRENTS = ("names.txt: the sky130 run's device currents @m...[is], [ig] and [ib] (savecurrents, BSIM4) come back "
+                   "from the embedded engine with no points (ngGet_Vec_Info), so `sim export` refuses that plot "
+                   "(SIM-RESULT-004) and their names are missing; ngspice's own write lists them with data (open item "
+                   "of the engine adapter, task 13.3)")
+for _id in ("SIM-NET-01", "SIM-NET-03", "SIM-RES-06", "SIM-UI-05", "SIM-UI-06"):
+    LEFT[_id] = (["magic.txt"], MAGIC_SESSION)
     DECIDED[_id] = (("R14-SIM-4",), ("magic.txt",))
+LEFT["SIM-UI-04"] = (["magic.txt", "names.txt"], MAGIC_SESSION + "; " + DEVICE_CURRENTS)
+DECIDED["SIM-UI-04"] = (("R14-SIM-4",), ("magic.txt",))
 
 
 PDK_NAMES = {"sky130": "sky130A", "gf180": "gf180mcuD", "ihp": "sg13g2"}

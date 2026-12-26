@@ -1654,8 +1654,8 @@ jobs:
           --require-inputs SIMADV-CO-01,SIMADV-CO-02,SIMADV-CO-03,SIMADV-CO-04,SIMADV-CO-05,SIMADV-CO-07,SIMADV-CO-08
           --require-inputs SIMADV-MC-04,SIMADV-MC-05,SIMADV-MC-06,SIMADV-MC-07,SIMADV-MEAS-08
           --require-inputs SIMADV-SW-03,SIMADV-SW-06,SIMADV-SW-10
-          tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
           --require-inputs SCHEM-SIM-01
+          tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
           tests/golden/SCHEM/cases/SCHEM-SIM-01 tests/golden/SCHEM/cases/SCHEM-SIM-08 tests/golden/SCHEM/cases/SCHEM-SIM-09
       - uses: actions/upload-artifact@v4
         if: always()

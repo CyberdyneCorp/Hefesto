@@ -79,5 +79,6 @@ sim extra add {.model pfet pmos level=1 vto=-0.5 kp=100u}
 sim analysis add tran 10p 10n
 set job [hv_run tran]
 sim export $job out/tran.raw -format raw
-set f [open out/vectors.txt w]; puts $f [join [lsort [sim vectors $job tran1]] \n]; close $f
+set names [lmap n [sim vectors $job tran1] { if {[regexp {^v\((.*)\)$} $n -> x]} { set x } elseif {[regexp {^i\((.*)\)$} $n -> x]} { string cat $x #branch } else { set n } }]
+set f [open out/vectors.txt w]; puts $f [join [lsort $names] \n]; close $f
 hv_close
