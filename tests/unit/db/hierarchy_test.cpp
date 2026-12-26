@@ -309,6 +309,30 @@ TEST_CASE("array element placement", HI "[req:Arrays]") {
   CHECK(db::apply(db::element_transform(*u, 0, 0), db::Point{0, 0}) == db::Point{60, 0});
 }
 
+TEST_CASE("security fix M5-S12: an element offset past the plane is held to infinity", HI "[req:Arrays]") {
+  // fuzz_oasis_reader (nightly run 51708722142): ysep -3000 over 3022905
+  // rows overflowed the 32-bit product (UBSan).
+  const db::ArrayInfo big{0, 0, 0, 3022905, 0, -3000};
+  CHECK(db::element_offset(big, 0, 3022905) == db::Point{0, db::kMinusInfinity});
+  CHECK(db::element_offset(big, 0, 2) == db::Point{0, -6000});
+  const db::ArrayInfo reversed{2147483647, -2147483647 - 1, 0, 0, 2147483647, 0};
+  CHECK(db::element_offset(reversed, -2147483647 - 1, 0) == db::Point{db::kInfinity, 0});
+  CHECK(db::element_offset(reversed, 2147483646, 0) == db::Point{db::kInfinity, 0});
+  CHECK(db::element_offset(reversed, 2147483647, 0) == db::Point{0, 0});
+  // An offset inside the plane is the plain product, either direction.
+  const db::ArrayInfo in_plane{5, 0, 0, 0, 1000, 0};
+  CHECK(db::element_offset(in_plane, 0, 0) == db::Point{5000, 0});
+
+  db::CellLibrary lib;
+  auto* top = make(lib, "top");
+  auto* child = make(lib, "child");
+  db::PlaceOptions o;
+  o.transform = db::translation(100, 0);
+  o.array = big;
+  auto* u = add_use(*top, *child, o);
+  CHECK(db::apply(db::element_transform(*u, 0, 3022905), db::Point{0, 0}) == db::Point{100, db::kMinusInfinity});
+}
+
 TEST_CASE("arrays from root-coordinate parameters", HI "[req:Arrays]") {
   db::CellLibrary lib;
   auto* top = make(lib, "top");

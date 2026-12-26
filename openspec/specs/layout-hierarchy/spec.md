@@ -82,6 +82,7 @@ Compatibility: exact
 
 - The element offset is `dx = xsep * (x - xlo)` when `xlo <= xhi` and `dx = xsep * (xlo - x)` when `xlo > xhi` (same for y). Separations are in child coordinates and may be negative or zero.
 - Element transform: `T_elem(p) = T_use(p + (dx, dy))`.
+- The product `dx` (and `dy`) SHALL be computed without overflow and held to `[MINFINITY, INFINITY]` (layout-geometry-model): a file's separation times its index range need not fit 32 bits, where Magic's `int` product overflows. An offset inside that range is the plain product, so every array whose elements lie on the plane is unchanged. The DRC engine's moved check areas (DBComputeArrayArea) use the same offset and hold each moved corner to the same range, in both magic-compat modes (security.md M5-S12).
 - Creating an array from root-coordinate parameters `(xlo,ylo,xhi,yhi,xsep,ysep)` through the root-to-child rotation matrix `M`: `xsep_child = M.a*xsep + M.b*ysep`, `ysep_child = M.d*xsep + M.e*ysep`; if `M.a == 0` (90/270-degree orientations) the x and y index ranges are swapped. This keeps indices running left-to-right and bottom-to-top as seen in the root.
 - Element enumeration order for hierarchical searches: rows `y` ascending over the numeric index range, and within a row `x` ascending. Only elements that can overlap the search area `S` (mapped into child coordinates as `S'`) are visited: with indices canonicalized so that `lo <= hi`, and coordinates of `S'` and the child box `B` negated on an axis whose separation is negative (making `sep > 0`), `first = lo + (S'.xbot - B.xtop + sep - 1) / sep` and `last = lo + (S'.xtop - B.xbot) / sep` using C truncating division, then clipped to `[lo, hi]` and mapped back to the original index direction. A separation of 0 visits all elements.
 
@@ -96,6 +97,11 @@ Compatibility: exact
 - **GIVEN** an array with `xlo=3, xhi=0, xsep=20`, identity transform
 - **WHEN** element `x=3` and element `x=0` are located
 - **THEN** element 3 SHALL be at offset 0 and element 0 at offset 60
+
+#### Scenario: Element offset past the plane
+- **GIVEN** an array with `xlo=0, xhi=3022905, xsep=-3000`, identity transform
+- **WHEN** element `x=3022905` is located
+- **THEN** its offset SHALL be `MINFINITY` (`-1073741820`), not a wrapped 32-bit product
 
 ### Requirement: Array element naming
 

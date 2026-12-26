@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <map>
 
+#include "hefesto/db/hierarchy.hpp"
+
 namespace hefesto::display {
 
 ResolvedStyle resolve_style(const StyleSet& set, std::size_t index) {
@@ -351,13 +353,10 @@ void SceneBuilder::visit_use(const db::CellUse& use, const db::Transform& to_roo
     return;
   }
   const db::ArrayInfo& a = use.array;
-  const db::Coord xsep = a.xlo > a.xhi ? -a.xsep : a.xsep;
-  const db::Coord ysep = a.ylo > a.yhi ? -a.ysep : a.ysep;
   for (std::int32_t y = std::min(a.ylo, a.yhi); y <= std::max(a.ylo, a.yhi); ++y) {
     for (std::int32_t x = std::min(a.xlo, a.xhi); x <= std::max(a.xlo, a.xhi); ++x) {
       // GeoTransTranslate: the element offset is applied before the use transform.
-      const db::Transform element = db::compose(use.transform, db::translation(xsep * (x - a.xlo), ysep * (y - a.ylo)));
-      visit(*use.def, db::compose(to_root, element), depth + 1);
+      visit(*use.def, db::compose(to_root, db::element_transform(use, x, y)), depth + 1);
     }
   }
 }
