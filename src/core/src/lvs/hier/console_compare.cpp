@@ -8,6 +8,7 @@
 
 #include "hefesto/lvs/hier/console_compare.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "hefesto/lvs/report/format.hpp"
@@ -32,6 +33,28 @@ void print_log(ConsoleOutput& out, const std::vector<LogLine>& lines) {
 bool is_disconnected_node_line(const std::string& text) {
   return text.starts_with("Cell ") && text.find(") disconnected node: ") != std::string::npos &&
          text.ends_with("\n");
+}
+
+/// One class of `print`: its kind, legality and members (`(1)` circuit 1,
+/// `(2)` circuit 2), or with `list` its names appended as one Tcl list.
+void print_class(ConsoleOutput& out, const ListedClass& listed, bool nets, std::string* list) {
+  if (list != nullptr) {
+    std::string group;
+    for (const auto* side : {&listed.first, &listed.second}) {
+      for (const auto& name : *side) {
+        group += (group.empty() ? "" : " ") + name;
+      }
+    }
+    *list += (list->empty() ? "{" : " {") + group + "}";
+    return;
+  }
+  print(out, std::string{nets ? "Net" : "Element"} + " class (" + (listed.legal ? "legal" : "illegal") + "):");
+  for (const auto& name : listed.first) {
+    print(out, "  (1) " + name);
+  }
+  for (const auto& name : listed.second) {
+    print(out, "  (2) " + name);
+  }
 }
 
 std::size_t connected_net_count(const Cell& cell) {
@@ -163,6 +186,101 @@ ConsoleOutput ConsoleComparison::equate(bool nodes, std::string_view a, std::str
     out.errors.push_back(equated.message);
   }
   out.result = std::to_string(equated.value);
+  return out;
+}
+
+ConsoleOutput ConsoleComparison::exhaustive(std::optional<bool> on) {
+  ConsoleOutput out;
+  print(out, comparison_->exhaustive(on));
+  return out;
+}
+
+ConsoleOutput ConsoleComparison::symmetries() const {
+  if (!comparison_->initialized()) {
+    return uninitialized();
+  }
+  ConsoleOutput out;
+  const auto classes = comparison_->symmetries();
+  if (classes.empty()) {
+    print(out, "No symmetries found.");
+    return out;
+  }
+  for (std::size_t c = 0; c < classes.size(); ++c) {
+    print(out, "Symmetry group " + std::to_string(c + 1) + ":");
+    for (const auto& member : classes[c]) {
+      print(out, "  " + member);
+    }
+  }
+  return out;
+}
+
+std::optional<std::string> ConsoleComparison::partner(bool nodes, std::string_view name) const {
+  const Cell& first = db1_.cells[cell1_];
+  const Cell& second = db2_.cells[cell2_];
+  const Matching matched = comparison_->matching();
+  if (nodes) {
+    for (const auto& [a, b] : matched.nets) {
+      if (first.net(a).name == name) {
+        return second.net(b).name;
+      }
+      if (second.net(b).name == name) {
+        return first.net(a).name;
+      }
+    }
+    return std::nullopt;
+  }
+  for (const auto& [a, b] : matched.devices) {
+    if (first.instances[a].name == name) {
+      return second.instances[b].name;
+    }
+    if (second.instances[b].name == name) {
+      return first.instances[a].name;
+    }
+  }
+  return std::nullopt;
+}
+
+ConsoleOutput ConsoleComparison::matching(std::optional<bool> nodes, std::string_view name) const {
+  ConsoleOutput out;
+  std::optional<std::string> found;
+  for (const bool kind : {true, false}) {
+    if (!found && nodes.value_or(kind) == kind) {
+      found = partner(kind, name);
+    }
+  }
+  if (!found) {
+    out.errors.push_back("No matching node or element for " + std::string{name} + ".");
+    return out;
+  }
+  out.result = *found;
+  return out;
+}
+
+ConsoleOutput ConsoleComparison::print_classes(const std::vector<std::string>& args) const {
+  if (!comparison_->initialized()) {
+    return uninitialized();
+  }
+  const auto has = [&](std::string_view word) { return std::find(args.begin(), args.end(), word) != args.end(); };
+  const bool list = has("-list");
+  ConsoleOutput out;
+  if (has("queue")) {
+    return out;  // the console's pair is the last one: the queue is empty
+  }
+  for (const bool nets : {false, true}) {
+    if ((nets && has("elements")) || (!nets && has("nodes"))) {
+      continue;
+    }
+    std::string words;
+    for (const auto& listed : comparison_->classes(nets)) {
+      if ((has("legal") && !listed.legal) || (has("illegal") && listed.legal)) {
+        continue;
+      }
+      print_class(out, listed, nets, list ? &words : nullptr);
+    }
+    if (list) {
+      out.result += (out.result.empty() || words.empty() ? "" : " ") + words;
+    }
+  }
   return out;
 }
 

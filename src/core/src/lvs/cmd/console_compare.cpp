@@ -27,7 +27,9 @@ namespace hefesto::lvs::console_detail {
 
 namespace {
 
-constexpr std::array<std::string_view, 5> kComparisonCommands{"compare", "iterate", "run", "verify", "restart"};
+constexpr std::array<std::string_view, 11> kComparisonCommands{
+    "compare",    "iterate",       "run",      "verify", "restart",     "exhaustive",
+    "symmetries", "automorphisms", "matching", "print",  "reinitialize"};
 
 cmd::CommandResult error(std::string text) {
   return cmd::CommandResult::failure(diag::make(cmd_codes::kOutput, std::move(text)));
@@ -107,14 +109,53 @@ cmd::CommandResult verify_command(ConsoleComparison& comparison, ConsoleEnvironm
   return finish(environment, comparison.verify(option));
 }
 
+/// `reinitialize` (lvs-command "netgen command namespace"; M9 R14,
+/// R14-LVS-1): clears the console's LVS database, its netlists, setup state
+/// and comparison, and numbers the next file read 0 again.
+cmd::CommandResult reinitialize(ConsoleEnvironment& environment) {
+  Session& session = environment.session;
+  session.console_comparison.reset();
+  session.loaded.clear();
+  session.next_file = 0;
+  session.console_setup.reset();
+  session.console_circuits.clear();
+  return cmd::CommandResult::success();
+}
+
+/// `exhaustive [on|off]`, `symmetries`, `automorphisms`, `matching` and
+/// `print` on the kept comparison (M9 R14, R14-LVS-1).
+cmd::CommandResult inspect_command(ConsoleComparison& comparison, ConsoleEnvironment& environment,
+                                   std::string_view name, const std::vector<std::string>& args) {
+  if (name == "exhaustive") {
+    if (!args.empty() && args[0] != "on" && args[0] != "off") {
+      return error("Usage: exhaustive [on|off]");
+    }
+    return finish(environment, comparison.exhaustive(args.empty() ? std::nullopt : std::optional{args[0] == "on"}));
+  }
+  if (name == "symmetries" || name == "automorphisms") {
+    return finish(environment, comparison.symmetries());
+  }
+  if (name == "print") {
+    return finish(environment, comparison.print_classes(args));
+  }
+  if (args.empty() || args.size() > 2 || (args.size() == 2 && args[0] != "node" && args[0] != "element")) {
+    return error("Usage: matching [node|element] <name>");
+  }
+  const std::optional<bool> nodes = args.size() == 2 ? std::optional{args[0] == "node"} : std::nullopt;
+  return finish(environment, comparison.matching(nodes, args.back()));
+}
+
 /// A comparison command with no compared pair (lvs-comparison-algorithm
 /// "verify command" "No partition exists", "Forced equivalences", "Reset
 /// and stepping commands").
 cmd::CommandResult no_comparison(ConsoleEnvironment& environment, std::string_view name,
                                  const std::vector<std::string>& args) {
   ConsoleOutput out;
-  if (name == "equate") {
+  if (name == "equate" || name == "matching") {
     return error("Circuits not being compared, must specify netlists.");
+  }
+  if (name == "print" && std::find(args.begin(), args.end(), "queue") != args.end()) {
+    return finish(environment, std::move(out));  // lvs-comparison-algorithm: `print queue` is empty
   }
   const auto option = name == "verify" && !args.empty() ? parse_verify_option(args.back()) : std::nullopt;
   if (option == VerifyOption::equivalent || option == VerifyOption::unique) {
@@ -141,6 +182,9 @@ cmd::CommandResult comparison_command(ConsoleEnvironment& environment, std::stri
   if (name == "compare") {
     return compare_command(environment, args);
   }
+  if (name == "reinitialize") {
+    return reinitialize(environment);
+  }
   const auto comparison = environment.session.console_comparison;
   if (comparison == nullptr) {
     return no_comparison(environment, name, args);
@@ -156,6 +200,9 @@ cmd::CommandResult comparison_command(ConsoleEnvironment& environment, std::stri
   }
   if (name == "restart") {
     return finish(environment, comparison->restart());
+  }
+  if (name != "equate") {
+    return inspect_command(*comparison, environment, name, args);
   }
   if (args.size() != 3) {
     return error("Usage: equate " + args[0] + " <name1> <name2>");

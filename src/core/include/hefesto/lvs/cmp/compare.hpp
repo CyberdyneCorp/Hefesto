@@ -148,6 +148,16 @@ struct EquateOutput {
   std::string message;
 };
 
+/// One class of a partition as `print` lists it (M9 R14, R14-LVS-1): the
+/// names of its circuit-1 and circuit-2 vertices in vertex order and
+/// whether the class is legal (as many vertices of each circuit, not marked
+/// illegal).
+struct ListedClass {
+  std::vector<std::string> first;
+  std::vector<std::string> second;
+  bool legal = true;
+};
+
 /// Counts of `summary`.
 struct PartitionSummary {
   std::size_t device_vertices = 0;  // both circuits
@@ -194,6 +204,9 @@ class Comparison {
   /// `symmetry`: deprecated.
   [[nodiscard]] static std::string symmetry_command();
   [[nodiscard]] PartitionSummary summary() const;
+  /// `print nodes|elements` (M9 R14): the net or device classes in class
+  /// order; empty when the pair is not initialized.
+  [[nodiscard]] std::vector<ListedClass> classes(bool nets) const;
 
   [[nodiscard]] VerifyOutput verify(VerifyOption option, bool list);
   EquateOutput equate_nodes(std::string_view net1, std::string_view net2);

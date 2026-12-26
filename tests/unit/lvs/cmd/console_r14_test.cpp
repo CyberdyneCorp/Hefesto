@@ -206,3 +206,58 @@ TEST_CASE("A second lvs on the same kept databases does not compare a matched pa
   CHECK(log.value().find("Device classes sub and sub are equivalent.") == std::string::npos);
   CHECK(log.value().find("Device classes top and top are equivalent.") != std::string::npos);
 }
+
+// ---- R14-LVS-1: print, exhaustive, symmetries, matching and reinitialize -------------------------
+
+namespace {
+
+constexpr std::string_view kSym = ".subckt sym a g b s\nM1 a g m s nmos W=1u L=0.15u\nM2 m g b s nmos W=1u L=0.15u\n"
+                                  "M3 a g n s nmos W=1u L=0.15u\nM4 n g b s nmos W=1u L=0.15u\n.ends\n";
+
+void compare_sym(Console& console) {
+  console.file("a.spice", kSym);
+  console.file("b.spice", kSym);
+  REQUIRE(console.run("readnet", {"a.spice"}).ok());
+  REQUIRE(console.run("readnet", {"b.spice"}).ok());
+  REQUIRE(console.run("compare", {"a.spice sym", "b.spice sym"}).ok());
+  console.clear();
+}
+
+}  // namespace
+
+TEST_CASE("R14-LVS-1: exhaustive, symmetries, matching and print on a compared pair (NG-ALG-09)",
+          "[cap:lvs-comparison-algorithm][req:Reset and stepping commands]") {
+  for (const bool compat : {true, false}) {
+    Console console{compat};
+    compare_sym(console);
+    // Before M9 R14 these were not console commands.
+    REQUIRE(console.run("exhaustive", {"off"}).ok());
+    CHECK(console.lines(false) == Lines{"Exhaustive subdivision DISABLED."});
+    console.clear();
+    REQUIRE(console.run("exhaustive", {"on"}).ok());
+    CHECK(console.lines(false) == Lines{"Exhaustive subdivision ENABLED."});
+    REQUIRE(console.run("run", {"converge"}).ok());
+    console.clear();
+    REQUIRE(console.run("symmetries", {}).ok());
+    CHECK(console.row("  (1)m", ""));
+    CHECK(console.row("  (2)n", ""));
+    CHECK(text_of(console.run("matching", {"node", "a"})) == "a");
+    CHECK(text_of(console.run("matching", {"g"})) == "g");
+    CHECK(text_of(console.run("print", {"queue"})).empty());
+    CHECK(text_of(console.run("print", {"-list", "nodes"})).find("{m n m n}") != std::string::npos);
+  }
+}
+
+TEST_CASE("R14-LVS-1: reinitialize clears the console's LVS database (NG-ALG-09)",
+          "[cap:lvs-command][req:netgen command namespace]") {
+  for (const bool compat : {true, false}) {
+    Console console{compat};
+    compare_sym(console);
+    REQUIRE(console.run("reinitialize", {}).ok());
+    CHECK(console.editor.lvs.loaded.empty());
+    CHECK(console.editor.lvs.console_comparison == nullptr);
+    REQUIRE(console.run("iterate", {}).ok());
+    CHECK(console.lines(false) == Lines{"Need to initialize data structures first!"});
+    CHECK_FALSE(console.run("matching", {"a"}).ok());
+  }
+}

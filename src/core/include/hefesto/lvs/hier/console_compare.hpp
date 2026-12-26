@@ -59,12 +59,25 @@ class ConsoleComparison {
   /// `equate nodes|elements <a> <b>`: the message on stdout when it
   /// succeeds, on stderr when it fails; the result is 1 or 0.
   [[nodiscard]] ConsoleOutput equate(bool nodes, std::string_view a, std::string_view b);
+  /// `exhaustive [on|off]` (M9 R14, R14-LVS-1): sets the mode when given and
+  /// prints `Exhaustive subdivision ENABLED.` or `... DISABLED.`.
+  [[nodiscard]] ConsoleOutput exhaustive(std::optional<bool> on);
+  /// `symmetries`: each class that still holds more than one vertex of
+  /// each circuit, its members one per line.
+  [[nodiscard]] ConsoleOutput symmetries() const;
+  /// `matching [node|element] <name>`: the name of the partner of
+  /// circuit 1's (else circuit 2's) node or element `name` as the result.
+  [[nodiscard]] ConsoleOutput matching(std::optional<bool> nodes, std::string_view name) const;
+  /// `print [-list] [nodes|elements] [legal|illegal]`: the classes of the
+  /// partition, or with `-list` their names as a Tcl list.
+  [[nodiscard]] ConsoleOutput print_classes(const std::vector<std::string>& args) const;
 
  private:
   ConsoleComparison(NetlistDb& db1, CellId cell1, NetlistDb& db2, CellId cell2, ColumnWidths widths)
       : db1_(db1), db2_(db2), cell1_(cell1), cell2_(cell2), widths_(widths) {}
 
   [[nodiscard]] ConsoleOutput uninitialized() const;
+  [[nodiscard]] std::optional<std::string> partner(bool nodes, std::string_view name) const;
   void reports(const VerifyOutput& verified, ConsoleOutput& out);
 
   NetlistDb& db1_;

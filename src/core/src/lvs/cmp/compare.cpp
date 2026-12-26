@@ -131,6 +131,23 @@ PartitionSummary Comparison::summary() const {
   return summary;
 }
 
+std::vector<ListedClass> Comparison::classes(bool nets) const {
+  const State& s = *state_;
+  std::vector<ListedClass> out;
+  if (!s.initialized) {
+    return out;
+  }
+  const cmp::Partition& partition = nets ? s.nets : s.devices;
+  for (std::size_t c = 0; c < partition.classes.size(); ++c) {
+    ListedClass& listed = out.emplace_back();
+    listed.legal = partition.legal(c) && !partition.classes[c].illegal;
+    for (const auto v : partition.classes[c].members) {
+      (v < partition.boundary ? listed.first : listed.second).push_back(nets ? s.net_name(v) : s.device_name(v));
+    }
+  }
+  return out;
+}
+
 Matching Comparison::matching() const {
   return state_->matching();
 }
