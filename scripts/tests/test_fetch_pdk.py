@@ -336,6 +336,31 @@ class XschemDataSets(unittest.TestCase):
         self.assertIn("already present and verified", out)
 
 
+class StdcellSchematicSet(unittest.TestCase):
+    """ihp-xschem-sc: the sg13g2 standard-cell schematics (m9-lvs-simulation task 20.2, the sg13g2_inv_1.sch
+    cross-check of the Desktop Beta flow)."""
+
+    def test_same_release_own_pdk_root(self):
+        data, tech = fetch.DATA_SETS["ihp-xschem-sc"], fetch.DATA_SETS["ihp"]
+        self.assertEqual((data.family, data.variant, data.version), (tech.family, tech.variant, fetch.IHP_PIN))
+        self.assertEqual(data.libraries, ("sg13g2_stdcell",))
+        self.assertEqual(data.subset, ("ihp-sg13g2/libs.ref/sg13g2_stdcell/sch/xschem",))
+        # Not ihp-xschem's version directory: `pdk install` skips sg13g2_stdcell where libs.ref/sg13g2_stdcell exists.
+        self.assertNotEqual(data.version_dir(Path("/r")), fetch.DATA_SETS["ihp-xschem"].version_dir(Path("/r")))
+        self.assertEqual(data.version_dir(Path("/r")),
+                         Path("/r/xschem-sc/ciel/ihp-sg13/versions") / fetch.IHP_PIN)
+
+    def test_pinned_digest_and_cache_key(self):
+        self.assertEqual(fetch.DATA_SETS["ihp-xschem-sc"].tree_sha256,
+                         "c11088478aa16779d7e81a006a63b1e5be7aeb8aff55a8267bfabdae2e35bfdd")
+        info = dict(line.split("=", 1) for line in fetch.cache_info(fetch.REPO / ".cache" / "pdks"))
+        self.assertEqual(info["ihp_xschem_sc_key"], "pdk-ihp-xschem-sc-5e6d592e4002-c11088478aa16779")
+
+    def test_only_when_named(self):
+        self.assertNotIn("ihp-xschem-sc", fetch.selected_steps([]))
+        self.assertEqual(fetch.selected_steps(["ihp-xschem-sc", "ihp-xschem"]), ["ihp-xschem", "ihp-xschem-sc"])
+
+
 class ToolDataSets(unittest.TestCase):
     """The netgen and ngspice data sets of openspec/changes/m9-lvs-simulation design D19 (task 3.1)."""
 

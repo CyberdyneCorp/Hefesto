@@ -296,6 +296,8 @@ python3 scripts/fetch_pdk.py sky130-xschem gf180mcu-xschem ihp-xschem --cli buil
 python3 scripts/fetch_pdk.py --print-digest ihp-xschem
 ```
 
+`ihp-xschem-sc` holds `ihp-sg13g2/libs.ref/sg13g2_stdcell/sch/xschem`, the sg13g2 standard-cell schematics of the same release (84 files, 0.5 MB kept; equal to IHP-Open-PDK @ `5e6d592e`), for the `sg13g2_inv_1.sch` cross-check of the Desktop Beta flow (`e2e.beta.ihp.lvs-pdkcell`). It installs under its own PDK root `.cache/pdks/xschem-sc/`, because `pdk install` skips `sg13g2_stdcell` in `ihp-xschem`'s version directory, where that library's `libs.ref` folder already exists. Cache key `pdk-ihp-xschem-sc-5e6d592e4002-c11088478aa16779`.
+
 ### netgen and ngspice data sets (M9)
 
 LVS and simulation (M9: the LVS NG-PDK cases, the SIM and SIMADV captures, the capture image's OSDI build) use the netgen setup files and the ngspice model trees of the same three releases (design D19 of `openspec/changes/m9-lvs-simulation`). They come in five more data sets, fetched only when named:
@@ -409,14 +411,17 @@ cmake --preset macos-release -DHEFESTO_BUILD_NGSPICE=ON -DHEFESTO_NGSPICE_OSDI_D
 ### Desktop Beta steps and the M9 benchmarks
 
 The Beta chain of task 20.2 runs per PDK as CTests `e2e.beta.<pdk>.<step>` (`tests/e2e/beta/run_beta.py`):
-`layout`, `schematic`, `simulate`, `extract`, `lvs`, `lvs-sch`, `lvs-broken` and `postlayout` (the drawn
-`beta_inv` with `rc` parasitics in the FO4 testbench, `tpd` within 30 % of the schematic run). `simulate`
+`layout`, `schematic`, `simulate`, `extract`, `lvs`, `lvs-sch`, `lvs-broken`, `lvs-broken-sch` (the clean
+layout against a `beta_inv.sch` whose pfet drain is cut from Y: the mismatch and its schematic cross-probe) and
+`postlayout` (the drawn `beta_inv` with `rc` parasitics in the FO4 testbench, `tpd` within 30 % of the schematic
+run), plus `e2e.beta.ihp.lvs-pdkcell` (the drawn IHP `beta_inv` against the PDK's own `sg13g2_inv_1.sch`, from
+the `ihp-xschem-sc` set). `simulate`
 and `postlayout` need an engine build (`-DHEFESTO_BUILD_NGSPICE=ON`, targets `hefesto-simd` and
 `hefesto-ngspice-adapter`) and the `<pdk>-ngspice` sets; a step whose engine or data set is missing
 exits 77 (skipped):
 
 ```sh
-python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem \
+python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem ihp-xschem-sc \
     gf180mcu-netgen ihp-netgen sky130-ngspice gf180mcu-ngspice ihp-ngspice --cli build/macos-debug/src/cli/hefesto-cli
 ctest --test-dir build/macos-debug -L beta --output-on-failure
 ```

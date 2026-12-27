@@ -56,6 +56,11 @@ xschem data sets (openspec/changes/m8-schematic design D17), same pins, under th
                      170 MB downloaded (common), 0.5 MB kept, 269 files
 ``ihp-xschem``       ihp-sg13g2/libs.tech/xschem and ihp-sg13g2/libs.ref/sg13g2_stdcell/sym/xschem
                      441 MB downloaded (common 434 MB, sg13g2_stdcell 6.4 MB), 3.2 MB kept, 362 files
+``ihp-xschem-sc``    ihp-sg13g2/libs.ref/sg13g2_stdcell/sch/xschem, the standard-cell schematics (the
+                     sg13g2_inv_1.sch cross-check of the Desktop Beta flow, m9-lvs-simulation task 20.2),
+                     under its own PDK root ``<root>/xschem-sc/``: `pdk install` skips a library whose
+                     libs.ref/<library> exists, which ihp-xschem's sg13g2_stdcell install creates
+                     441 MB downloaded (common 434 MB, sg13g2_stdcell 6.4 MB), 0.5 MB kept, 84 files
 
 netgen and ngspice data sets (openspec/changes/m9-lvs-simulation design D19, task 3.1), same pins, under
 their own PDK roots ``<root>/netgen/`` and ``<root>/ngspice/``:
@@ -259,6 +264,15 @@ DATA_SETS.update({
                              ("ihp-sg13g2/libs.tech/xschem", "ihp-sg13g2/libs.ref/sg13g2_stdcell/sym/xschem"),
                              "a38b0850a131fbe4f169b7332541da0012281765419523d7fad255af6a36498b"),
 })
+
+# The sg13g2 standard-cell schematics of the same release (m9-lvs-simulation task 20.2, design D19 "Beta flow
+# inputs": the PDK's own sg13g2_inv_1.sch is the IHP cross-check netlist). They are in the sg13g2_stdcell archive
+# of ciel ihp-sg13g2-5e6d592e; all 84 files equal IHP-Open-PDK @ 5e6d592e's git blobs. Own PDK root, because
+# `pdk install` would skip sg13g2_stdcell in ihp-xschem's version directory.
+DATA_SETS["ihp-xschem-sc"] = DataSet(
+    "ihp-xschem-sc", "ihp-sg13", "ihp-sg13g2", IHP_PIN, ("sg13g2_stdcell",),
+    ("ihp-sg13g2/libs.ref/sg13g2_stdcell/sch/xschem",),
+    "c11088478aa16779d7e81a006a63b1e5be7aeb8aff55a8267bfabdae2e35bfdd", "xschem-sc")
 
 
 def tool_set(name: str, tech: DataSet, library: str, subset: tuple[str, ...], digest: str, pdk_dir: str) -> DataSet:

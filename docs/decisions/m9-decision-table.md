@@ -2057,3 +2057,14 @@ Recorded by the simulation workstream of M9 round 15 (branch `m9-round15-sim`), 
 - Resolution: (A): SCHEM-SIM-01 now simulates `dc_lv_nmos.sch` through the embedded engine on the engine leg (task 16.1); its `ngspice.txt` is the reference's `ngspice -b` console and is decided as SCHEM-SIM-08's and -09's are under R13-SIM-5. Its raw file, `stdout.txt` (the `xschem raw` queries), `stderr.txt` and exit status are compared (`ci.yml` engine-boundary-release run 51971466240: stdout, stderr and the exit status matched; the raw file's `Title:` kept the replay folder in lower case, which `replay.py` now writes as `/pdk` too).
 - Options: (A) decided deviation on `ngspice.txt`; (B) keep the case deferred.
 - Recommendation: (A).
+
+## Desktop Beta close-out (2026-12-26)
+
+Recorded by the Beta close-out of task 20.2 (branch `m9-beta-e2e-close`; on neither LVS team, no netgen or xschem source read). The row is approved 2026-12-26 (user's standing rule of 2026-12-02: follow the recommendation).
+
+#### BETA-CLOSE-1: what the IHP `sg13g2_inv_1.sch` cross-check requires
+- Status: approved 2026-12-26 (user's standing rule of 2026-12-02: follow the recommendation).
+- Finding: `sg13g2_inv_1.sch` is in the pinned release (ciel `ihp-sg13g2-5e6d592e…`, archive `sg13g2_stdcell`, `libs.ref/sg13g2_stdcell/sch/xschem/`; its 84 schematics equal IHP-Open-PDK @ `5e6d592e`'s git blobs), now staged as set `ihp-xschem-sc`. The schematic declares only A (`ipin`) and Y (`opin`) as ports; VDD and VSS are `lab_pin` labels, and its symbol passes them as `extra` attributes. `lvs -layout beta_inv sg13g2_inv_1.sch ihp-sg13g2` therefore reports `Netlists match uniquely with port errors.`: the same two devices, four nets, no bad nets, bad elements or property errors, and pin rows `VDD | (no pin, node is VDD)` and `VSS | (no pin, node is VSS)`, then `Top level cell failed pin matching.` (exit 1).
+- Options: (A) `e2e.beta.ihp.lvs-pdkcell` requires `Netlists match uniquely`, a `comp.json` without bad nets, bad elements or property errors, and a pin table that may differ only by VDD and VSS shown as labelled nodes of circuit 2; any other pin difference, mismatch or property error fails. (B) Require `Circuits match uniquely.`: it needs the PDK file changed or the supplies netlisted as ports of a top-level `.sch` from its symbol's `extra`, a schematic-netlister behaviour that would first need an xschem reference capture. (C) Keep the cross-check as a NOTE.
+- Recommendation: (A): D19 uses the PDK cell "only as a cross-check netlist"; the devices, connectivity and sizes are what it cross-checks, and the supply difference is the PDK schematic's own convention, bounded to the two supply nets.
+- Resolution: (A).
