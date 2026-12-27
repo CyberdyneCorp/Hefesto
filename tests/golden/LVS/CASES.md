@@ -220,3 +220,16 @@ Written from the specs only by `lvs_cases.py` (`r10_cases()`, provenance `hefest
 ## Re-authored in M9 R15 (LVS implementation team)
 
 NG-SET-10: `golden-capture.yml` run 51986905993 captured each `ignore` line of the case on its own (probe cases on branch `m9-round15-lvs-probe`, not committed): netgen 1.5.327 exits 139 on `ignore shorted "-circuit1 decap"` (which removes circuit 1's shorted `X3 vss vss decap`), alone, with the other lines and as `ignore shorted decap`; `ignore class "-circuit1 fill_2"`, `ignore shorted "-circuit2 decap"` and the one-word `ignore decap` complete. The case keeps those three lines (decision row R15-LVS-6) and is captured by `golden-capture.yml` run 51994601620 (exit 0) and replays.
+
+## Added in M9 R16 (LVS implementation team)
+
+Written from the specs only by `lvs_cases.py` (`r16_cases()`, provenance `hefesto`): six of the fourteen probe variants of NG-PIN-08, -09 and NG-PROP-05 that `golden-capture.yml` run 52021737409 captured on a temporary branch (deleted) to settle decision rows R16-LVS-1 to -3 of `docs/decisions/m9-decision-table.md`. Each case runs `lvs` once (NG-PROP-24, -25: twice, on the kept databases).
+
+| ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
+|---|---|---|---|---|
+| NG-PIN-11 | lvs-hierarchy | NG-PIN-08 with circuit 2's dangling resistor first (R16-LVS-2) | resolution stages, pin table | Pin matching |
+| NG-PIN-12 | lvs-hierarchy | NG-PIN-09 with circuit 1's dangling net on the resistor's first pin (R16-LVS-1) | pin-connection lines | Pin matching |
+| NG-PIN-13 | lvs-hierarchy | a dangling resistor in both circuits, second in circuit 1 and first in circuit 2 (R16-LVS-2) | resolution stages, no pin-connection error | Pin matching |
+| NG-PIN-14 | lvs-hierarchy | NG-PIN-09's files compared at `sub`, a top cell (R16-LVS-1) | pin-connection lines | Pin matching |
+| NG-PROP-24 | lvs-property-matching | fingers `W=1u` x2 against `W=3u` with `{W add}{L critical}`, then `property default` on the kept databases (R16-LVS-3) | the second run's summary and values | Series/parallel network reconciliation |
+| NG-PROP-25 | lvs-property-matching | NG-PROP-05 with the circuits swapped (R16-LVS-3) | the second run's summary | Series/parallel network reconciliation |
