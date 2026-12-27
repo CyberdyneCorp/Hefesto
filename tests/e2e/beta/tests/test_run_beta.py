@@ -81,3 +81,83 @@ class SchematicProbe(unittest.TestCase):
 
     def test_other_instance_fails(self):
         self.assertEqual(len(self.check("{schematic beta_inv.sch instance 2}")), 1)
+
+
+class BrokenSchematic(unittest.TestCase):
+    """lvs-broken-sch (task 20.2): the schematic half of the broken-variant cross-probe."""
+    PARAMS = "set NMOS_MODEL sg13_lv_nmos\nset PMOS_MODEL sg13_lv_pmos\n"
+    SCH = "v {xschem version=3.4.5}\nC {nmos.sym} 0 0 0 0 {name=M1}\nC {pmos.sym} 0 0 0 0 {name=M2}\n" \
+          "C {lab_pin.sym} 0 0 0 0 {name=p1 lab=Y}\n"
+
+    def test_netlist_with_the_cut_passes(self):
+        text = "XM1 Y A VSS VSS sg13_lv_nmos w=0.74u\nXM2 Y_CUT A VDD VDD sg13_lv_pmos w=1.12u\n"
+        self.assertEqual(BETA.check_broken_netlist(text, self.PARAMS), [])
+
+    def test_netlist_without_the_cut_fails(self):
+        text = "XM1 Y A VSS VSS sg13_lv_nmos w=0.74u\nXM2 Y A VDD VDD sg13_lv_pmos w=1.12u\n"
+        self.assertEqual(len(BETA.check_broken_netlist(text, self.PARAMS)), 1)
+
+    def check(self, place: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "broken").mkdir()
+            (Path(tmp) / BETA.BROKEN_SCH).write_text(self.SCH, encoding="utf-8")
+            return BETA.check_schematic_probe(Path(tmp), f"BETA probe2 {place}\n", BETA.BROKEN_SCH,
+                                              BETA.BROKEN_SCH_DEVICES)
+
+    def test_probe_on_the_nfet_or_a_label_of_y_passes(self):
+        self.assertEqual(self.check("{schematic /w/broken/beta_inv.sch instance 0}"), [])
+        self.assertEqual(self.check("{schematic /w/broken/beta_inv.sch instance 2}"), [])
+
+    def test_probe_on_the_cut_pfet_fails(self):
+        self.assertEqual(len(self.check("{schematic /w/broken/beta_inv.sch instance 1}")), 1)
+
+    def test_probe_in_the_clean_schematic_fails(self):
+        self.assertEqual(len(self.check("{schematic /w/beta_inv.sch instance 0}")), 1)
+
+
+class PdkCellCrossCheck(unittest.TestCase):
+    """lvs-pdkcell (task 20.2): the IHP sg13g2_inv_1.sch cross-check."""
+
+    def test_only_ihp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(BETA.lvs_pdkcell_step("cli", Path(tmp), "sky130", Path(tmp)), 1)
+
+    def test_skips_without_the_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            touch(Path(tmp), "scripts/fetch_pdk.py").write_text('IHP_PIN = "5e6d592e"\n', encoding="utf-8")
+            self.assertEqual(BETA.lvs_pdkcell_step("cli", Path(tmp), "ihp", Path(tmp)), BETA.SKIP)
+
+    def test_the_cell_path_is_in_the_pinned_set(self):
+        self.assertTrue(BETA.PDK_CELL_SCHEMATIC.startswith("ihp-sg13g2/libs.ref/sg13g2_stdcell/sch/xschem/"))
+
+
+class PdkCellComparison(unittest.TestCase):
+    """check_pdkcell: only the supplies sg13g2_inv_1.sch labels instead of declaring as pins may differ."""
+    HEAD = "Netlists match uniquely with port errors.\n\nSubcircuit pins:\n" \
+           "Circuit 1: beta_inv            |Circuit 2: sg13g2_inv_1\n--------------|--------------\n"
+    TAIL = "--------------------------------\nFinal result: Top level cell failed pin matching.\n"
+    CLEAN = '[{"name": ["beta_inv", "sg13g2_inv_1"], "badnets": [], "badelements": []}]'
+
+    def check(self, rows: str, comp_json: str = CLEAN) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "comp.out").write_text(self.HEAD + rows + self.TAIL, encoding="utf-8")
+            (Path(tmp) / "comp.json").write_text(comp_json, encoding="utf-8")
+            return BETA.check_pdkcell(Path(tmp))
+
+    def test_supplies_as_labelled_nodes_pass(self):
+        rows = "A   |A\nY   |Y\nVDD |(no pin, node is VDD)\nVSS |(no pin, node is VSS)\n"
+        self.assertEqual(self.check(rows), [])
+
+    def test_a_signal_pin_missing_fails(self):
+        rows = "A   |(no pin, node is A)\nY   |Y\n"
+        self.assertEqual(len(self.check(rows)), 1)
+
+    def test_bad_nets_fail(self):
+        bad = '[{"name": ["beta_inv", "sg13g2_inv_1"], "badnets": [["Y"]], "badelements": []}]'
+        self.assertEqual(len(self.check("A |A\n", bad)), 1)
+
+    def test_no_match_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "comp.out").write_text("Netlists do not match.\n", encoding="utf-8")
+            (Path(tmp) / "comp.json").write_text(self.CLEAN, encoding="utf-8")
+            self.assertEqual(BETA.check_pdkcell(Path(tmp)), ["comp.out has no `Netlists match uniquely`"])

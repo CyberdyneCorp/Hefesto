@@ -496,6 +496,9 @@ jobs:
   # simulation-engine-embedding "OSDI compact models"), built by .github/actions/ihp-osdi (as ngspice.yml job
   # `openvaf` builds them; cached per runner) and passed as HEFESTO_NGSPICE_OSDI_DIR, so the IHP simulate and
   # postlayout steps run. OpenVAF is a GPL-3.0 build-time tool: it is never linked or shipped.
+  # Task 20.2: lvs-broken-sch (the clean layout against a broken beta_inv.sch, the schematic half of the
+  # broken-variant cross-probe) on every PDK, and e2e.beta.ihp.lvs-pdkcell (the drawn beta_inv against the PDK's
+  # sg13g2_inv_1.sch, from the ihp-xschem-sc set at the IHP pin).
   beta-e2e:
     name: Desktop Beta e2e (${{ matrix.name }})
     # Legs with self_hosted run on the project's own Mac (runner label hefesto-mac) while the repository
@@ -562,13 +565,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem \
+          python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-xschem gf180mcu-xschem ihp-xschem ihp-xschem-sc \
             gf180mcu-netgen ihp-netgen sky130-ngspice gf180mcu-ngspice ihp-ngspice \
             --cli build/${{ matrix.preset }}/src/cli/hefesto-cli
-      - name: Beta e2e (layout, schematic, simulate, extract, lvs, lvs-sch, lvs-broken, postlayout)
+      - name: Beta e2e (layout, schematic, simulate, extract, lvs, lvs-sch, lvs-broken, lvs-broken-sch, lvs-pdkcell, postlayout)
         run: |
           ctest --test-dir build/${{ matrix.preset }} -L beta \
-            -R '\.(layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken|postlayout)$' \
+            -R '\.(layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken|lvs-broken-sch|lvs-pdkcell|postlayout)$' \
             --output-on-failure --no-tests=error
       - name: No Beta step skipped
         shell: bash

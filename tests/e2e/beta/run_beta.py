@@ -4,7 +4,8 @@
 """Desktop Beta flow steps (Q-SIM-27; m9-lvs-simulation task 20.2): layout to post-layout simulation.
 
     run_beta.py --cli <hefesto-cli> --source-dir <Hefesto checkout> --pdk sky130|gf180mcu|ihp
-                --work <dir> [--step layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken|postlayout]
+                --work <dir> [--step layout|schematic|simulate|extract|lvs|lvs-sch|lvs-broken|lvs-broken-sch|
+                       lvs-pdkcell|postlayout]
 
 layout (default): runs tests/e2e/beta/<pdk>/beta_inv.tcl with the PDK's Magic rc file (so its tech
 file and DRC rules) from the pinned data set in <source>/.cache/pdks/ciel (scripts/fetch_pdk.py, the
@@ -38,14 +39,24 @@ lvs-sch (M9 R9): the layout and schematic steps in one folder, then, in one Magi
 PDK root that joins the Magic, xschem and netgen sets (<work>/pdk, copies of their libs.tech folders),
 `lvs -layout beta_inv beta_inv.sch <setup> comp.out -json`: the layout is extracted and the schematic
 netlisted in memory (not the pre-written beta_inv.spice). Passes on exit 0, `Circuits match
-uniquely.` and a comp.json without bad nets, bad elements or property errors. For ihp it also runs
-the PDK's sg13g2_inv_1.sch against beta_inv when the ihp-xschem set holds it (a match is expected:
-the same two transistors; reported, not required, when the PDK cell's sizes differ).
+uniquely.` and a comp.json without bad nets, bad elements or property errors.
 
 lvs-broken (M9 R9): as lvs-sch with the layout beta_inv_broken (beta_inv with the drain strip cut,
 <pdk>/beta_inv_broken.tcl). Passes when the run reports the mismatch (exit 1, `Netlists do not
 match.`), comp.json lists Y among the bad nets, and, when `lvs probe` is available, every layout
 reference of net Y lies on Y's drawn geometry (BROKEN_Y_BOXES, in microns).
+
+lvs-broken-sch (task 20.2, the schematic half of the broken-variant cross-probe): as lvs-sch with the clean
+layout beta_inv against the broken schematic <work>/broken/beta_inv.sch (beta_inv_broken_sch.tcl: the pfet
+drain on a net of its own, Y_CUT). Passes when its netlist has the cut, the run reports the mismatch (exit 1,
+`Netlists do not match.`, Y among comp.json's bad nets), and every schematic place of `lvs probe net 2 Y`
+is a wire, a label of Y or the nfet of the broken schematic.
+
+lvs-pdkcell (ihp only; task 20.2, the PDK cross-check of design D19): as lvs-sch with the PDK's own
+sg13g2_inv_1.sch (the ihp-xschem-sc set, fetch_pdk.py ihp-xschem-sc) in place of beta_inv.sch: the drawn
+beta_inv must match it: `Netlists match uniquely`, a comp.json without bad nets, bad elements or property
+errors, and a pin table that differs only where the PDK schematic has VDD and VSS as labelled nodes instead of
+pins (`(no pin, node is VDD)`; its symbol passes them as `extra` attributes; decision row BETA-CLOSE-1).
 
 postlayout (M9 R10): the simulate step in <work>/schematic, the layout step in <work>/layout, then, in
 one Magic-mode session on a PDK root that joins the Magic and ngspice sets, beta_tb rebuilt around the
@@ -622,20 +633,65 @@ def lvs_sch_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     problems = check_clean(work)
     if "BETA lvs 0" not in output:
         problems.append("lvs -layout beta_inv beta_inv.sch raised an error")
-    if pdk == "ihp":
-        ihp_cross_check(cli, work, root, variant)
     return report(problems, code)
 
 
-def ihp_cross_check(cli: str, work: Path, root: Path, variant: str) -> None:
-    """The PDK's sg13g2_inv_1.sch against beta_inv, when the ihp-xschem set holds it (reported only)."""
-    found = sorted(root.glob(f"{variant}/libs.tech/xschem/**/sg13g2_inv_1.sch"))
-    if not found:
-        print("NOTE: sg13g2_inv_1.sch is not in the ihp-xschem set; the IHP cross-check is not run")
-        return
-    _, output = run_lvs_sch(cli, work, root, variant, "beta_inv", str(found[0]))
+# The PDK's own inverter schematic (design D19: the IHP cross-check netlist), in the ihp-xschem-sc set.
+PDK_CELL_SCHEMATIC = "ihp-sg13g2/libs.ref/sg13g2_stdcell/sch/xschem/sg13g2_inv_1.sch"
+# sg13g2_inv_1.sch labels its supplies with lab_pin, not port pins (its symbol passes VDD and VSS as `extra`
+# attributes), so the comparison reports them as "(no pin, node is VDD)" on circuit 2 (decision row BETA-CLOSE-1).
+PDK_CELL_SUPPLIES = ("VDD", "VSS")
+
+
+def pin_rows(comp_out: str) -> list[tuple[str, str]]:
+    """The (circuit 1, circuit 2) rows of comp.out's "Subcircuit pins:" table."""
+    rows, inside = [], False
+    for line in comp_out.splitlines():
+        if line.startswith("Subcircuit pins:"):
+            inside = True
+        elif inside and "|" in line and not line.startswith(("Circuit 1:", "-")):
+            left, right = (cell.strip() for cell in line.split("|", 1))
+            rows.append((left, right))
+        elif inside and rows and not line.startswith("-"):
+            break
+    return rows
+
+
+def check_pdkcell(work: Path) -> list[str]:
+    """Devices, nets and properties match uniquely; the pin table differs at most by the supplies that
+    sg13g2_inv_1.sch has as labelled nodes instead of pins."""
     text = (work / "comp.out").read_text(encoding="utf-8", errors="replace") if (work / "comp.out").is_file() else ""
-    print(f"NOTE: IHP cross-check sg13g2_inv_1.sch: {'match' if 'Circuits match uniquely.' in text else 'differs'}")
+    problems = [] if "Netlists match uniquely" in text else ["comp.out has no `Netlists match uniquely`"]
+    for left, right in pin_rows(text):
+        if left != right and not (left in PDK_CELL_SUPPLIES and right == f"(no pin, node is {left})"):
+            problems.append(f"pin row {left} | {right} is not a supply node of sg13g2_inv_1.sch")
+    data = comp_json(work)
+    if data is None:
+        return problems + ["no valid comp.json"]
+    for pair in data:
+        if pair.get("badnets") or pair.get("badelements") or pair.get("properties"):
+            problems.append(f"comp.json pair {pair.get('name')} has bad nets, elements or properties")
+    return problems
+
+
+def lvs_pdkcell_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    """The drawn beta_inv against the PDK's sg13g2_inv_1.sch (ihp only); the match (check_pdkcell) is required."""
+    if pdk != "ihp":
+        return report([f"lvs-pdkcell is the IHP cross-check; {pdk} has no PDK cell schematic in D19"], 1)
+    cell = pdk_root(source, pdk, "xschem-sc")[0] / PDK_CELL_SCHEMATIC
+    if not cell.is_file():
+        print(f"SKIP: ihp-xschem-sc data set not installed ({cell}); run scripts/fetch_pdk.py ihp-xschem-sc")
+        return SKIP
+    status, root, variant = prepare_lvs(cli, source, pdk, work, "beta_inv")
+    if status != 0 or root is None:
+        return status
+    shutil.copyfile(cell, work / cell.name)  # the session's file service reads below its folder
+    code, output = run_lvs_sch(cli, work, root, variant, "beta_inv", cell.name)
+    problems = check_pdkcell(work)
+    if "BETA lvs 0" not in output:
+        problems.append(f"lvs -layout beta_inv {cell.name} raised an error")
+    # Exit 1 is the supply pins' "Top level cell failed pin matching."; check_pdkcell bounds it to them.
+    return report(problems, 0 if code in (0, 1) else code)
 
 
 # `lvs probe` places (lvs/cmd): {layout <cell> {<use path>} <x> <y> <type>} and
@@ -671,8 +727,9 @@ def schematic_object(sch: Path, kind: str, index: int) -> str:
     return records[index] if 0 <= index < len(records) else ""
 
 
-def check_schematic_probe(work: Path, output: str) -> list[str]:
-    """`lvs probe net 2 Y` names an object of beta_inv.sch on net Y: a wire, a label of Y or a device M1/M2."""
+def check_schematic_probe(work: Path, output: str, sch: str = "beta_inv.sch", devices: str = "M[12]") -> list[str]:
+    """`lvs probe net 2 Y` names an object of `sch` (relative to `work`) on net Y: a wire, a label of Y or one
+    of the devices `devices` (a pattern of instance names)."""
     text, error = probe_text(output, 2)
     if error:
         return [f"lvs probe net 2 Y: {error}"]
@@ -685,10 +742,10 @@ def check_schematic_probe(work: Path, output: str) -> list[str]:
         return []
     problems = []
     for file, kind, index in places:
-        record = schematic_object(work / "beta_inv.sch", kind, int(index))
-        if not file.strip("{}").endswith("beta_inv.sch") or not record:
-            problems.append(f"schematic place {file} {kind} {index} is not an object of beta_inv.sch")
-        elif kind == "instance" and not (re.search(r"\blab=Y\b", record) or re.search(r"\bname=M[12]\b", record)):
+        record = schematic_object(work / sch, kind, int(index))
+        if not file.strip("{}").endswith(sch) or not record:
+            problems.append(f"schematic place {file} {kind} {index} is not an object of {sch}")
+        elif kind == "instance" and not (re.search(r"\blab=Y\b", record) or re.search(rf"\bname={devices}\b", record)):
             problems.append(f"schematic place {kind} {index} is not a label or device of Y: {record}")
     return problems
 
@@ -736,6 +793,60 @@ def lvs_broken_step(cli: str, source: Path, pdk: str, work: Path) -> int:
     # The cross-probe runs in a second session, so its exit status does not replace the one above.
     _, output = run_lvs_sch(cli, work, root, variant, "beta_inv_broken", "beta_inv.sch", probe=True)
     problems += check_probe(pdk, work, output)
+    return report(problems, 0)
+
+
+# ----------------------------------------------------------- lvs-broken-sch step
+
+BROKEN_SCH = "broken/beta_inv.sch"
+# After the cut only the nfet (the first device beta_inv_broken_sch.tcl places, M1) has a pin on Y.
+BROKEN_SCH_DEVICES = "M1"
+
+
+def check_broken_netlist(text: str, params: str) -> list[str]:
+    """The broken schematic's netlist: the nfet drain on Y, the pfet drain on Y_CUT and not on Y."""
+    lines = device_lines(text)
+    problems = []
+    for kind, on, off in (("NMOS", "Y", "Y_CUT"), ("PMOS", "Y_CUT", "Y")):
+        model = tcl_value(params, f"{kind}_MODEL").lower()
+        found = [t for t in lines if model in (tok.lower() for tok in t)]
+        if len(found) != 1 or on not in found[0] or off in found[0]:
+            problems.append(f"broken beta_inv.spice: the {kind.lower()} is not on {on} alone: {found}")
+    return problems
+
+
+def draw_broken_schematic(cli: str, source: Path, pdk: str, work: Path) -> tuple[int, list[str]]:
+    """Draws beta_inv_broken_sch.tcl into <work>/broken (beta_inv.sch with the pfet drain cut from Y)."""
+    root, variant = pdk_root(source, pdk, "xschem")
+    xschem = root / variant / "libs.tech" / "xschem"
+    broken = work / "broken"
+    broken.mkdir(exist_ok=True)
+    for old in broken.glob("beta_inv.*"):
+        old.unlink()
+    script = schematic_script(broken, pdk, "beta_inv_broken_sch.tcl", [broken, xschem, SYSTEM_SYMBOLS])
+    code, _ = run_cli([cli, "--no-log", f"--pdk-root={root}", str(script)], broken,
+                      dict(os.environ, PDK_ROOT=str(root), PDK=variant))
+    netlist = broken / "beta_inv.spice"
+    if not netlist.is_file() or not (work / BROKEN_SCH).is_file():
+        return code or 1, [f"no broken schematic or netlist in {broken}"]
+    params = (HERE / pdk / "beta_sch.tcl").read_text(encoding="utf-8")
+    return code, check_broken_netlist(netlist.read_text(encoding="utf-8"), params)
+
+
+def lvs_broken_sch_step(cli: str, source: Path, pdk: str, work: Path) -> int:
+    status, root, variant = prepare_lvs(cli, source, pdk, work, "beta_inv")
+    if status != 0 or root is None:
+        return status
+    status, problems = draw_broken_schematic(cli, source, pdk, work)
+    if status != 0 or problems:
+        return report(problems, status)
+    code, _ = run_lvs_sch(cli, work, root, variant, "beta_inv", BROKEN_SCH)
+    problems = check_broken(work)
+    if code != 1:
+        problems.append(f"exit status {code}, expected 1 (a completed comparison that does not match)")
+    # The cross-probe runs in a second session, so its exit status does not replace the one above.
+    _, output = run_lvs_sch(cli, work, root, variant, "beta_inv", BROKEN_SCH, probe=True)
+    problems += check_schematic_probe(work, output, BROKEN_SCH, BROKEN_SCH_DEVICES)
     return report(problems, 0)
 
 
@@ -894,7 +1005,8 @@ def report(problems: list[str], status: int) -> int:
 
 
 STEPS = {"layout": layout_step, "schematic": schematic_step, "simulate": simulate_step, "extract": extract_step,
-         "lvs": lvs_step, "lvs-sch": lvs_sch_step, "lvs-broken": lvs_broken_step, "postlayout": postlayout_step}
+         "lvs": lvs_step, "lvs-sch": lvs_sch_step, "lvs-broken": lvs_broken_step,
+         "lvs-broken-sch": lvs_broken_sch_step, "lvs-pdkcell": lvs_pdkcell_step, "postlayout": postlayout_step}
 
 
 def main(argv: list[str]) -> int:
