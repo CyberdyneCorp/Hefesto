@@ -155,6 +155,21 @@ Matching Comparison::matching() const {
   return state_->matching();
 }
 
+std::vector<FoldedRecords> Comparison::folded_records() const {
+  const State& s = *state_;
+  std::vector<FoldedRecords> out;
+  for (const auto a : s.checked_order) {
+    const State::CheckedPair& pair = s.checked.at(a);
+    if (!pair.check.folded1.empty()) {
+      out.push_back(FoldedRecords{true, s.graph.dev_instance[a], pair.check.folded1});
+    }
+    if (!pair.check.folded2.empty()) {
+      out.push_back(FoldedRecords{false, s.graph.dev_instance[pair.partner], pair.check.folded2});
+    }
+  }
+  return out;
+}
+
 bool Comparison::State::touches_illegal_device(std::size_t c) const {
   for (const auto n : nets.classes[c].members) {
     for (std::uint32_t p = graph.net_offset[n]; p < graph.net_offset[n + 1]; ++p) {

@@ -177,6 +177,15 @@ struct PartitionSummary {
   std::size_t illegal_net_classes = 0;
 };
 
+/// R16-LVS-3: the property records the check of a matched pair left an
+/// instance with, when it combined several of the instance's records into
+/// fewer (`first`: circuit 1's cell; `instance`: its index in the cell).
+struct FoldedRecords {
+  bool first = true;
+  std::uint32_t instance = 0;
+  std::vector<PropertyRecord> records;
+};
+
 /// The comparison state of one pair. The databases must outlive it and
 /// must not change while it exists.
 class Comparison {
@@ -222,6 +231,10 @@ class Comparison {
   EquateOutput equate_elements(std::string_view device1, std::string_view device2);
 
   [[nodiscard]] Matching matching() const;
+
+  /// R16-LVS-3: the records the last property check of each matched pair
+  /// combined, circuit 1's then circuit 2's per pair, in check order.
+  [[nodiscard]] std::vector<FoldedRecords> folded_records() const;
 
   /// M9 R6 (R3-9): the classes the mismatch reports list, in class order
   /// (lvs-reports "Net mismatch report", "Device mismatch report"): every

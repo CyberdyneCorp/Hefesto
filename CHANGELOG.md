@@ -4,6 +4,14 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 round 16 (LVS), 2026-12-27)
+
+### Changed
+
+- With `netgen-compat` ON, a device that was not merged in parallel but has a pin on an unconnected internal net in the layout netlist is reported as netgen reports it (`Parallelized instances disagree on pin connections.`, `no connects (1)` against `tied together (0)`); the same net in the schematic only is not an error.
+- With `netgen-compat` ON, symmetric devices on an unconnected internal net are told apart by `Resolving symmetries by property value.` in the cases where netgen does so, so the log no longer adds `Resolving symmetries by pin name.` there.
+- With `netgen-compat` ON, a second `lvs` at the console on the netlists the first one kept sees each parallel-merged device as one record with the combined values, as netgen does: two `W=1u` fingers combined with `{W add}` compare as one `W=2u` device in the next run.
+
 ## Unreleased (M9 Desktop Beta close-out, 2026-12-26)
 
 ### Added

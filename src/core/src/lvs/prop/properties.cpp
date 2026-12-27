@@ -16,6 +16,7 @@
 #include <string>
 #include <utility>
 
+#include "hefesto/lvs/net/names.hpp"
 #include "hefesto/lvs/net/permute.hpp"
 #include "lvs/prop/records.hpp"
 
@@ -33,15 +34,38 @@ std::string_view printed_name(std::string_view name) {
   return !name.empty() && name.front() == '/' ? name.substr(1) : name;
 }
 
+/// A pin without a flag (R16-LVS-1, netgen-compat ON) prints as netgen
+/// prints its flag 0: `tied together (0)` (NG-PIN-09's circuit-2 pin Y).
 std::string_view open_pin_text(OpenPin state) {
-  return state == OpenPin::tied_together ? "tied together" : "no connects";
+  return state == OpenPin::no_connects ? "no connects" : "tied together";
 }
 
 /// The `(<flag>)` of a pin-connection line (R3-7 d, approved 2026-11-28):
-/// 0 for tied together, non-zero for no connects. The NG-* captures do not
-/// show the no-connect value, so it stays 1 until a capture fixes it.
+/// 0 for tied together (and, R16-LVS-1, no flag), 1 for no connects.
 int open_pin_flag(OpenPin state) {
-  return state == OpenPin::tied_together ? 0 : 1;
+  return state == OpenPin::no_connects ? 1 : 0;
+}
+
+/// Whether the flags `a` (first device) and `b` (second device) disagree
+/// under `rule`.
+bool flags_disagree(OpenPin a, OpenPin b, PropertySettings::OpenPinRule rule) {
+  using Rule = PropertySettings::OpenPinRule;
+  switch (rule) {
+    case Rule::both:
+      return a != OpenPin::none && b != OpenPin::none && a != b;
+    case Rule::first:
+      return a != OpenPin::none && open_pin_flag(a) != open_pin_flag(b);
+    case Rule::second:
+      return b != OpenPin::none && open_pin_flag(a) != open_pin_flag(b);
+    case Rule::none:
+      break;
+  }
+  return false;
+}
+
+bool has_flags(const Instance& instance) {
+  return std::any_of(instance.open_pins.begin(), instance.open_pins.end(),
+                     [](OpenPin state) { return state != OpenPin::none; });
 }
 
 /// A value of a type-mismatch line: integer %d, double %g, a string in
@@ -177,9 +201,7 @@ class Checker {
       } else if (swap && i == swap->second) {
         j = swap->first;
       }
-      const OpenPin a = open_pin(*first_.instance, i);
-      const OpenPin b = open_pin(*second_.instance, j);
-      if (a != OpenPin::none && b != OpenPin::none && a != b) {
+      if (flags_disagree(open_pin(*first_.instance, i), open_pin(*second_.instance, j), settings_.open_pin_rule)) {
         return i;
       }
     }
@@ -196,10 +218,11 @@ class Checker {
       return;
     }
     const std::size_t pin = *straight;
-    const auto line = [&](int circuit, const DeviceSide& side) {
-      const OpenPin state = open_pin(*side.instance, pin);
+    const std::size_t pin2 = second_pin(pin, pairs);
+    const auto line = [&](int circuit, const DeviceSide& side, std::size_t at) {
+      const OpenPin state = open_pin(*side.instance, at);
       return "    Circuit" + std::to_string(circuit) + " instance " + std::string{printed_name(side.name)} +
-             " pin " + pin_label(side, pin) + " connections are " + std::string{open_pin_text(state)} + " (" +
+             " pin " + pin_label(side, at) + " connections are " + std::string{open_pin_text(state)} + " (" +
              std::to_string(open_pin_flag(state)) + ")";
     };
     // R8-9 (NG-PROP-12, NG-PROP-18): netgen-compat ON
@@ -207,8 +230,23 @@ class Checker {
     // pin by its net; OFF keeps the header and the class's pin name.
     const bool header = !settings_.netgen_compat;
     mismatch("  Parallelized instances disagree on pin connections.", pin_name(first_, pin), header);
-    out_.report.push_back(line(1, first_));
-    out_.report.push_back(line(2, second_));
+    out_.report.push_back(line(1, first_, pin));
+    out_.report.push_back(line(2, second_, pin2));
+  }
+
+  /// The circuit-2 pin a pin-connection line names for circuit 1's `pin`:
+  /// the same pin, except (R16-LVS-1, netgen-compat ON) on a second device
+  /// without flags, where it is the pin's partner in the first permutable
+  /// pair (NG-PIN-09: circuit 1's r:2 pin n against circuit 2's r:2 pin Y;
+  /// NG-PROP-12 and -18, merged devices, name the same pin).
+  template <typename Pairs>
+  [[nodiscard]] std::size_t second_pin(std::size_t pin, const Pairs& pairs) const {
+    if (!settings_.netgen_compat || pairs.empty() || has_flags(*second_.instance)) {
+      return pin;
+    }
+    const std::size_t p = pairs.front().first;
+    const std::size_t q = pairs.front().second;
+    return pin == p ? q : (pin == q ? p : pin);
   }
 
   static std::string pin_name(const DeviceSide& side, std::size_t i) {
@@ -407,6 +445,8 @@ class Checker {
       fold_counts(two, sum2_);
       outcome = compare_networks(one, two);
     }
+    out_.folded1 = folded_records(*first_.instance, one);
+    out_.folded2 = folded_records(*second_.instance, two);
     if (one.size() != two.size()) {
       const bool first_larger = one.size() > two.size();
       mismatch(first_larger ? "Circuit 1 parallel/series network does not match Circuit 2"
@@ -419,6 +459,48 @@ class Checker {
     for (auto& line : outcome.lines) {
       mismatch(std::move(line.text), line.key);
       note_compared(line);
+    }
+  }
+
+  /// R16-LVS-3: the records `network` holds as instance records, when the
+  /// check combined the instance's records into fewer; empty otherwise. Each
+  /// is the instance's first record without its `_tag` markers, with every
+  /// compared key set to the combined value (or removed when it has none).
+  [[nodiscard]] std::vector<PropertyRecord> folded_records(const Instance& instance, const Network& network) const {
+    std::vector<PropertyRecord> records;
+    if (network.empty() || network.size() >= instance.properties.size()) {
+      return records;
+    }
+    PropertyRecord base = instance.properties.front();
+    std::erase_if(base, [](const Property& property) { return property.key == "_tag"; });
+    for (const auto& record : network) {
+      PropertyRecord raw = base;
+      for (std::size_t i = 0; i < keys_.list.size(); ++i) {
+        set_property(raw, keys_.list[i].name, record.values[i]);
+      }
+      records.push_back(std::move(raw));
+    }
+    return records;
+  }
+
+  void set_property(PropertyRecord& raw, const std::string& key, const Value& value) const {
+    const auto same = [&](const Property& property) {
+      return names_equal(property.key, key, settings_.case_insensitive);
+    };
+    const auto it = std::find_if(raw.begin(), raw.end(), same);
+    if (!value.present) {
+      if (it != raw.end()) {
+        raw.erase(it);
+      }
+      return;
+    }
+    // Doubles keep every digit, so a value read back compares as computed.
+    const bool real = value.numeric() && value.type != PropertyType::integer;
+    const std::string text = real ? format_g(value.number, 17) : prop::value_text(value);
+    if (it == raw.end()) {
+      raw.push_back(Property{key, text});
+    } else {
+      it->value = text;
     }
   }
 

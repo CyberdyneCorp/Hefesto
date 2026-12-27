@@ -160,6 +160,8 @@ Compatibility: exact
 
 After each of a–c, the engine SHALL re-partition, enable exhaustive mode, refine until convergence or a mismatch appears, and verify again.
 
+**Stage (a) with pin-connection flags (R16-LVS-2).** With `netgen-compat` ON, stage (a) SHALL take as reference the first circuit-1 device of the class not yet grouped; the other circuit-1 devices join its set when their property values match (pin-connection flags are not compared), and circuit 2's devices join it in class order up to the first that does not match, where a circuit-2 device matches when its values match and each of its pins that carries a pin-connection flag (capability `lvs-property-matching`, "When properties are checked") agrees with the reference's pin. With `netgen-compat` OFF every matching device of each circuit joins the set, as stated in (a) (NG-PIN-08: with ON circuit 2's second resistor, on a dangling net, ends the set after the first, so stage (a) pairs the first resistors and no `Resolving symmetries by pin name.` follows; R16-LVS-2).
+
 **Messages.** After resolution:
 - On −1: `Netlists do not match.`
 - On −2: `Netlists match uniquely with port errors.`, or `Netlists match uniquely with port and property errors.` followed by the property report
@@ -168,6 +170,11 @@ After each of a–c, the engine SHALL re-partition, enable exhaustive mode, refi
 With `netgen-compat` ON, the message SHALL be chosen from the last verification made before the arbitrary stage (d): stage d breaks the symmetries that remain, but its own result SHALL NOT change the message. A pair whose symmetries only stage d resolves therefore prints `Netlists match with <k> symmetry|symmetries`, with the `<k>` of that earlier verification, and then verifies as a unique match (`verify unique` returns 1) (NG-ALG-04). With `netgen-compat` OFF the message SHALL be chosen from the verification after stage d, so that pair prints `Netlists match uniquely.` (R6-16).
 Compatibility: exact
 (netgen ref: tcltk/tclnetgen.c:2502-2568, base/netcmp.c:6623-6877)
+
+#### Scenario: Property stage stops at a flagged circuit-2 device
+- **GIVEN** a cell `sub` with `R1 A Y 1k` and `R2 Y C 1k` (port C) in circuit 1 and `R1 A Y 1k` and `R2 Y n 1k` (n dangling) in circuit 2
+- **WHEN** `run resolve` runs with `netgen-compat` ON
+- **THEN** the log SHALL contain `Resolving symmetries by property value.` and SHALL NOT contain `Resolving symmetries by pin name.`, and with circuit 2's resistors in the other order it SHALL contain both (NG-PIN-08, NG-PIN-11; R16-LVS-2)
 
 #### Scenario: Symmetry broken by pin name
 - **GIVEN** a two-input cell whose input pins A and B are symmetric in topology, and both netlists name them A and B

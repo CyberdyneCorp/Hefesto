@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "case": "NG-PIN-11",
+  "area": "LVS",
+  "tool": "netgen",
+  "tool_repo": "https://github.com/RTimothyEdwards/netgen",
+  "tool_version": "1.5.327",
+  "tool_commit": "93dcda14d36349d0b0ca63168d3cbbab20fe2ece",
+  "runner": "container",
+  "reference_captured": true,
+  "image": "hefesto-golden:ci",
+  "image_id": "sha256:816b343c2c761d1a6824f1012ecfc84d6b2276c071012887f7394ce88c00686a",
+  "image_repo_digests": [],
+  "image_manifest": {
+    "schema": 1,
+    "glibc": {
+      "ldd_version": "ldd (Debian GLIBC 2.41-12+deb13u4) 2.41",
+      "gnu_libc_version": "2.41",
+      "getconf": "glibc 2.41"
+    },
+    "magic": {
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "extcheck": {
+      "build": "unavailable",
+      "reason": "tcl-tree: link failed: 152 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit ;tcl-free: link failed: 147 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit "
+    }
+  },
+  "command": [
+    "netgen",
+    "-batch",
+    "source",
+    "input/run.tcl"
+  ],
+  "environment": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-27T00:07:30Z",
+  "outputs": {
+    "comp.out": "abc24ea8077a1f0933f28676f90864eae165d4eb2b46e596157fe0c99b020cd1",
+    "exitcode.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout.txt": "dec3156773bac6361282e929aa681c2165fe009becb6ce827d66ec4dfae2e350"
+  }
+}

@@ -1,0 +1,29 @@
+
+Subcircuit summary:
+Circuit 1: sub                             |Circuit 2: sub                             
+-------------------------------------------|-------------------------------------------
+r (2)                                      |r (2)                                      
+Number of devices: 2                       |Number of devices: 2                       
+Number of nets: 3                          |Number of nets: 3                          
+---------------------------------------------------------------------------------------
+Resolving symmetries by property value.
+Resolving symmetries by pin name.
+Netlists match uniquely with port and property errors.
+  Parallelized instances disagree on pin connections.
+    Circuit1 instance r:2 pin n connections are no connects (1)
+    Circuit2 instance r:2 pin Y connections are tied together (0)
+
+Subcircuit pins:
+Circuit 1: sub                             |Circuit 2: sub                             
+-------------------------------------------|-------------------------------------------
+Y                                          |Y                                          
+A                                          |A                                          
+(no pin, node is n)                        |C                                          
+---------------------------------------------------------------------------------------
+Cell pin lists for sub and sub altered to match.
+Device classes sub and sub are equivalent.
+
+Final result: Top level cell failed pin matching.
+
+The following cells had property errors:
+ sub

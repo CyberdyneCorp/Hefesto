@@ -127,6 +127,10 @@ Before comparing two devices, the engine SHALL check that pins connected to no-c
 
 `<flag>` SHALL be `0` with `tied together` and `1` with `no connects` (R3-7 d): a net that stands for the cell's no-connects carries the no-connect flag 1, and any other net carries 0. NG-PROP-18 shows both: `    Circuit1 instance nmos:1 pin x connections are tied together (0)` and `    Circuit2 instance nmos:1 pin n1 connections are no connects (1)`.
 
+**Unmerged devices and circuit 1's flags (R16-LVS-1).** With `netgen-compat` ON a primitive device that no parallel merge combined SHALL also carry the no-connect flag on each pin whose net has one connection and is not a port, where reduction reads no-connects as one net (subcircuit calls are not flagged), and the check of a matched pair SHALL read circuit 1's flags: a circuit-1 pin that carries a flag disagrees when circuit 2's pin has another flag value, a pin without a flag counting 0 and printing as `tied together (0)`; a circuit-2 pin's flag alone is no disagreement. When circuit 2's device carries no flag, its line SHALL name the partner of circuit 1's pin in the class's first permutable pair (NG-PIN-09: `    Circuit1 instance r:2 pin n connections are no connects (1)` and `    Circuit2 instance r:2 pin Y connections are tied together (0)`); NG-PIN-08, where only circuit 2's net dangles, reports none. With `netgen-compat` OFF only merged devices carry flags and a pin disagrees when both devices carry different flags.
+
+**Records after the run (R16-LVS-3).** With `netgen-compat` ON, when an `lvs` run ends, each device of an equivalent pair whose last property check combined several of its records into fewer SHALL keep the combined records (its first record without series markers, each compared key set to the combined value), whether the check passed or failed; a later `lvs` on the console's kept databases compares those records (NG-PROP-05: circuit 1's two `W=1u` fingers, combined with `{W add}`, are one `W=2u` device in the second run, which matches under `property default`). The run's own checks SHALL see the records reduction left. With `netgen-compat` OFF the records reduction left SHALL be kept, so each run combines them under its own setup.
+
 Symmetric device classes SHALL use property matching only to break symmetries, never to report errors (capability `lvs-comparison-algorithm`, Requirement "Symmetry resolution").
 
 **Report check.** The property-error result of the comparison SHALL be the one the checks made during verification remembered. After the result, the report SHALL check each matched pair again with printing on, and SHALL print only the failures that this check finds. A pair whose check failed during verification but passes in the report check SHALL leave the result `… with property errors.` and its cell in `The following cells had property errors:`, and SHALL print no line, not even `<i1> vs. <i2>:` (NG-RED-04 and NG-PROP-06 show such a result; why their verification-time checks fail is R6-4 and R6-5 of `docs/decisions/m9-decision-table.md`). The header `<i1> vs. <i2>:` SHALL be printed only just before the first detail line of a pair; the lines `Circuit <n> <cell> instance <inst> property "<k>" has no match in circuit <m>.` and `Circuit <n> parallel/series network does not match Circuit <m>` SHALL be printed without it.
@@ -142,6 +146,16 @@ Compatibility: exact
 - **GIVEN** two parallel-merged devices whose pin `drain` is on the cell's no-connect net in circuit 1 and on an ordinary net in circuit 2, with no permutable alternative that agrees
 - **WHEN** the pair is compared with printing on
 - **THEN** the report SHALL contain `    Circuit1 instance <i> pin drain connections are no connects (1)` and `    Circuit2 instance <i> pin drain connections are tied together (0)`
+
+#### Scenario: Dangling pin of an unmerged circuit-1 device
+- **GIVEN** a cell `sub` with `R1 A Y 1k` and `R2 Y n 1k` (n dangling) in circuit 1 and `R1 A Y 1k` and `R2 Y C 1k` (port C) in circuit 2
+- **WHEN** `lvs` compares them with `netgen-compat` ON
+- **THEN** the log SHALL contain `Netlists match uniquely with port and property errors.`, `    Circuit1 instance r:2 pin n connections are no connects (1)` and `    Circuit2 instance r:2 pin Y connections are tied together (0)`, and with the circuits swapped no pin-connection line (NG-PIN-09, NG-PIN-08; R16-LVS-1)
+
+#### Scenario: Combined records seen by a later run
+- **GIVEN** circuit 1 with two parallel `nmos` fingers `W=1u` and circuit 2 with one `W=2u`, compared with `property {* nmos} parallel {W add} {L critical}`
+- **WHEN** a second `lvs` on the console's kept databases compares them with `property default`
+- **THEN** with `netgen-compat` ON the second summary SHALL list `nmos (1)` for circuit 1 and the result SHALL be `Circuits match uniquely.` with no property errors; with OFF it SHALL list `nmos (2->1)` (NG-PROP-05; R16-LVS-3)
 
 #### Scenario: Failed pair checked at every verification
 - **GIVEN** a pair whose `W` differs beyond tolerance and a comparison that verifies three times before its result

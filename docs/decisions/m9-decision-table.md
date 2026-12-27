@@ -2058,6 +2058,36 @@ Recorded by the simulation workstream of M9 round 15 (branch `m9-round15-sim`), 
 - Options: (A) decided deviation on `ngspice.txt`; (B) keep the case deferred.
 - Recommendation: (A).
 
+## Round 16 (2026-12-27)
+
+### Rows of round 16 (lvs)
+
+Raised by the LVS implementation workstream of round 16 (branch `m9-round16-lvs`, no netgen reader; written from the specs, the approved rows, the committed captures, the probe captures of `golden-capture.yml` run 52021737409 and netgen's public reference manual only) and recorded with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); behaviours that no row covers copy the reference tool with the compat mode ON and do the intended thing with it OFF.
+
+The probe run captured ten variants of NG-PIN-08/-09 (which circuit holds the dangling net, which resistor holds it, on which pin, distinct values, both circuits dangling, the pair compared as top cells) and four of NG-PROP-05 (`property default` first, both circuits merged, a failed first run, the circuits swapped). The temporary branch was deleted; six variants are kept as NG-PIN-11..14 and NG-PROP-24, -25.
+
+#### R16-LVS-1: pin-connection flags of unmerged devices (NG-PIN-08, NG-PIN-09)
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): with `netgen-compat` ON (1) a primitive device that no parallel merge touched also carries the no-connect flag on each pin whose net has one connection and is not a port, where reduction reads no-connects as one net (a subcircuit call is not flagged: its proxy pin's `dummy_<n>` net would be); (2) the check of a matched pair reads circuit 1's flags: a pin of circuit 1 that carries a flag disagrees with circuit 2's pin when their flag values differ, a pin without a flag counting 0, so circuit 2's dangling net alone is no error (NG-PIN-08, probes P02, P04, P06, P10) and circuit 1's is (NG-PIN-09, P03, P05, P07, P09), also in a top cell (P09); (3) a pin without a flag prints as `tied together (0)`; (4) when circuit 2's device carries no flag, its line names the partner of circuit 1's pin in the first permutable pair (NG-PIN-09: circuit 1's r:2 pin n against circuit 2's r:2 pin Y; P05: pin n on the first pin against pin C), while merged devices name the same pin (NG-PROP-12, -18). OFF is unchanged: only merged devices carry flags and a pin disagrees when both sides carry different flags. Tests: "R16-LVS-1: ..." (`tests/unit/lvs/cmd/console_r16_test.cpp`, both modes).
+- Options: (A) as above; (B) leave NG-PIN-08 and -09 deviations.
+- Recommendation: (A): the only rule found that replays both captures and the ten probes.
+
+#### R16-LVS-2: the property stage of symmetry resolution with pin-connection flags (NG-PIN-08)
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): with `netgen-compat` ON, stage (a) of "Symmetry resolution" compares a circuit-1 reference with the other circuit-1 devices of its class by their property values only, and with a circuit-2 device by the values and the circuit-2 device's flags (the mirror of R16-LVS-1's rule); circuit 2's devices join the reference's group in class order up to the first that does not match. So NG-PIN-08's stage pairs the resistors whose flags agree first (no `Resolving symmetries by pin name.`), while with circuit 2's flagged resistor first (P02, NG-PIN-11) or a flag on circuit 1's side only (NG-PIN-09, P03, P05, P08, P09) the stage pairs nothing and pin names resolve the class, as netgen logs. P01 (both circuits flagged on their second resistor) and the distinct values of P06, P07 resolve in the stage. OFF is unchanged (lvs-comparison-algorithm stage (a) as specified: every matching device of each circuit). Test: "R16-LVS-2: ..." (`console_r16_test.cpp`, both modes).
+- Options: (A) as above; (B) leave NG-PIN-08 a deviation.
+- Recommendation: (A): every variant of the probe run agrees with it; the simpler rules tried (flag equality with every matching candidate, in-order pairing) each contradict at least one probe.
+
+#### R16-LVS-3: combined property records kept for a later run (NG-PROP-05)
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation).
+- Resolution: (A): with `netgen-compat` ON, when an `lvs` run ends, each device of an equivalent pair whose property check combined several of its records into fewer keeps the combined records (the instance's first record, without series markers, with each compared key set to the combined value), whether the check passed or failed, so a later `lvs` on the console's kept databases sees one device with the combined values: NG-PROP-05's second run compares circuit 1's W=2u record (no `2->1` in the summary) and matches; the probe of a failed first run (P3, NG-PROP-24) and of the circuits swapped (P4, NG-PROP-25) agree. The records are written after the final result, so the run's own later checks see the records reduction left (a check written back at once changed NG-RED-04 and -08's verdicts). OFF keeps the records reduction left, so each run combines them under its own setup, as a first run would. The probe that ran `property default` first (P1) is not settled: Hefesto's default check does not fold the multiplier into W, netgen's later run sees a record that matches W=2u; left as a finding, no golden. Test: "R16-LVS-3: ..." (`console_r16_test.cpp`, both modes).
+- Options: (A) as above; (B) both modes (the spec says nothing of the records after a run); (C) leave NG-PROP-05 a deviation.
+- Recommendation: (A): the spec is silent, so ON copies netgen and OFF keeps runs independent of each other.
+
+### Findings for other workstreams (no decision needed)
+- Spec text for the LVS spec team (cleanroom.md, SPEC workstream): this round transcribed the approved rows above into `lvs-property-matching` "When properties are checked" (R16-LVS-1, R16-LVS-3) and `lvs-comparison-algorithm` "Symmetry resolution" (R16-LVS-2), with no netgen source involved; the spec team reviews the wording.
+- Spec gap (NG-READ-04, lvs-netlist-input "Nesting") unchanged: left to the LVS spec team; it is the last LVS deviation that is neither replayed nor decided.
+
 ## Desktop Beta close-out (2026-12-26)
 
 Recorded by the Beta close-out of task 20.2 (branch `m9-beta-e2e-close`; on neither LVS team, no netgen or xschem source read). The row is approved 2026-12-26 (user's standing rule of 2026-12-02: follow the recommendation).

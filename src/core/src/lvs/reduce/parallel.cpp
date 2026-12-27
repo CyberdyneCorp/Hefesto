@@ -120,6 +120,7 @@ class ParallelPass {
       }
       begin = end;
     }
+    mark_unmerged_open_pins(dead);
     reduce_detail::erase_dead(cell_, dead);
     if (merged > 0) {
       summary_.parallel_merged += merged;
@@ -147,11 +148,13 @@ class ParallelPass {
 
   void build_signatures() {
     fanout_ = reduce_detail::net_fanout(cell_);
-    const auto ports = reduce_detail::port_nets(cell_);
+    ports_ = reduce_detail::port_nets(cell_);
+    const auto& ports = ports_;
     // Q-LVS-26 (replicate): no-connects are one net in "open" mode, outside
     // top cells; `property parallel connected` turns it off. A port's net is
     // never a no-connect (Hefesto choice where the spec is silent).
     const bool open = options_.parallel_open && !cell_.flags.top;
+    open_ = open;
     offsets_.assign(cell_.instances.size() + 1, 0);
     for (std::uint32_t i = 0; i < cell_.instances.size(); ++i) {
       const Instance& instance = cell_.instances[i];
@@ -194,6 +197,31 @@ class ParallelPass {
     return cell_.instances[a].cell == cell_.instances[b].cell && std::equal(sa.begin(), sa.end(), sb.begin(), sb.end());
   }
 
+  /// R16-LVS-1 (netgen-compat ON): a device that no merge touched still
+  /// records the pins it has on a no-connect net, as a merged device does
+  /// (NG-PIN-09: circuit 1's unmerged r:2 has its pin on the dangling net n
+  /// flagged `no connects (1)`). Only primitive devices: the call of a
+  /// subcircuit whose proxy pin is on a `dummy_<n>` net is not flagged
+  /// (NG-PIN-09's top pair). OFF flags merged devices only.
+  void mark_unmerged_open_pins(const std::vector<bool>& dead) {
+    if (!options_.netgen_compat || !open_) {
+      return;
+    }
+    for (const auto i : order_) {
+      Instance& instance = cell_.instances[i];
+      if (dead[i] || !instance.open_pins.empty() || !is_primitive(db_.cells.at(instance.cell).device_class)) {
+        continue;  // merged away, the survivor of a merge, or a subcircuit call
+      }
+      for (std::size_t pin = 0; pin < instance.connections.size(); ++pin) {
+        const NetId net = instance.connections[pin];
+        if (net != kNoNet && fanout_[net] == 1 && !ports_[net]) {
+          instance.open_pins.resize(instance.connections.size(), OpenPin::none);
+          instance.open_pins[pin] = OpenPin::no_connects;
+        }
+      }
+    }
+  }
+
   void merge_group(std::span<const std::uint32_t> group, std::vector<bool>& dead) {
     Instance& survivor = cell_.instances[group.front()];
     const auto sig = signature(group.front());
@@ -225,6 +253,8 @@ class ParallelPass {
   std::vector<NetId> signatures_;
   std::vector<std::uint32_t> offsets_;
   std::vector<std::uint32_t> order_;
+  std::vector<bool> ports_;
+  bool open_ = false;
 };
 
 }  // namespace

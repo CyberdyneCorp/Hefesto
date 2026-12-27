@@ -36,7 +36,14 @@ std::vector<std::uint32_t> pin_keys(const Comparison::State& state, std::uint32_
   return keys;
 }
 
-PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint32_t b) {
+/// The pin-connection rule of a check (R16-LVS-1, R16-LVS-2): netgen-compat
+/// OFF reads both sides' flags; ON, a matched pair reads circuit 1's.
+PropertySettings::OpenPinRule matched_pair_rule(const Comparison::State& state) {
+  return state.options.netgen_compat ? PropertySettings::OpenPinRule::first : PropertySettings::OpenPinRule::both;
+}
+
+PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint32_t b,
+                     PropertySettings::OpenPinRule rule) {
   const auto keys_a = pin_keys(state, a);
   const auto keys_b = pin_keys(state, b);
   const Instance& ia = state.instance_of(a);
@@ -44,6 +51,7 @@ PairCheck check_pair(const Comparison::State& state, std::uint32_t a, std::uint3
   const DeviceSide first{ia.name, &state.class_of_device(a), &ia, keys_a, &state.cell_of_device(a)};
   const DeviceSide second{ib.name, &state.class_of_device(b), &ib, keys_b, &state.cell_of_device(b)};
   PropertySettings settings = property_settings(state);
+  settings.open_pin_rule = rule;
   if (!state.options.netgen_compat) {
     return check_device_pair(first, second, settings);
   }
@@ -87,7 +95,15 @@ void record_check(Comparison::State& s, const PairCheck& check) {
 }  // namespace
 
 bool Comparison::State::properties_match(std::uint32_t a, std::uint32_t b) const {
-  return check_pair(*this, a, b).outcome == PropertyOutcome::match;
+  // R16-LVS-2 (netgen-compat ON; NG-PIN-08, -09 and the round-16 probes):
+  // the property stage compares two devices of circuit 1 by their values
+  // only, and a circuit-1 reference with a circuit-2 candidate by the
+  // candidate's pin-connection flags.
+  auto rule = matched_pair_rule(*this);
+  if (options.netgen_compat) {
+    rule = graph.first_device(b) ? PropertySettings::OpenPinRule::none : PropertySettings::OpenPinRule::second;
+  }
+  return check_pair(*this, a, b, rule).outcome == PropertyOutcome::match;
 }
 
 void Comparison::State::check_properties() {
@@ -105,7 +121,7 @@ void Comparison::State::check_properties() {
     if (added) {
       checked_order.push_back(a);
     }
-    PairCheck check = check_pair(*this, a, b);
+    PairCheck check = check_pair(*this, a, b, matched_pair_rule(*this));
     if (!same_partner) {
       // Console lines are printed when the pair is first checked; checking a
       // failed pair again prints nothing new (the NG-* captures show one
