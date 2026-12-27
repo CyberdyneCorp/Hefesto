@@ -1697,6 +1697,12 @@ jobs:
         run: >-
           build/linux-release/tests/unit/sim/deck/hefesto_sim_deck_tests
           "The pinned ngspice sets pass the descriptor command check"
+      # M9 exit (task 13.2): the bundled descriptors' always-used model lines and process sections are in the
+      # pinned sets. Run alone, so a skip (no set found) makes Catch2 exit non-zero instead of passing.
+      - name: Check the bundled descriptors against the pinned ngspice sets
+        run: >-
+          build/linux-release/tests/unit/sim/deck/hefesto_sim_deck_tests
+          "Bundled descriptors match the pinned ngspice data sets"
       # M9 R11: the PDK cases must find their ngspice sets here (--require-inputs: a missing set fails the case
       # instead of skipping it); the list is every SIM/SIMADV case with [[external]] PDK inputs. The case list
       # lives in tools/golden/replay_sim_engine.sh, shared with the `sim-engine-golden` legs (M9 exit).
