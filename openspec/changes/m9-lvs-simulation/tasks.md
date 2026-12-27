@@ -667,6 +667,15 @@ The G2-SIM critical path is 5.1 → 3.2 → 3.3 and 3.6 → 3.7 (SIM, SIMADV) �
   - `flat50k` (19.1) is open.
   - The scheduled nightly fuzz waits on PR #204.
   - The user's items 20.1, 2.1 and 20.5 are open.
+  Exit review (2026-12-27, origin/main 6bdc22943): the M9 exit table in design.md ("M9 exit table (design D25), as of the exit review (2026-12-27, origin/main 6bdc22943)") is refreshed with one row per D25 item and its run and job ids (`ci.yml` run 52080616082 on 4141709f5, the same tree as 6bdc22943; main `ci.yml` run 52076676698; Performance runs 52076676648 and 52080616044; Fuzz (nightly) 52043769485). PASS: requirement coverage (76 of 76 exact/behavioral, 209 of 211 over all classes, 1 deferred to M14, 2 informative; `schematic-simulation-integration` 11 of 11), `check_milestone_readiness.py --milestone M9` (ready), unit and property tests, the M9 fuzz targets (60 s on PRs, 600 s clean in the nightly), LVS and non-numeric identity on the seven compared legs, both-mode tests, `check_engine_boundary.py`, `check_cleanroom.py`, `check_third_party_notices.py`, the security sign-off (agent review, D22), the PERF gates (`cells` 0.54 x, `hier1m` 0.19 x, `flat50k` 0.74 x netgen; `sim-bench` overheads under 10 %, Monte Carlo met), the retirement of `CORE-NOTIMPL-009`, `openspec validate --all --strict` (182 passed) and `beta-e2e` (28 of 28 on Linux x86_64 and macOS arm64). Not ticked; OPEN:
+  - NG-READ-04 (spec gap, LVS spec team; blocks 6.2).
+  - NG-PDK-02/-03: console streams never replayed in CI (no golden leg stages the gf180mcu-netgen and ihp-netgen sets; INTEGRATION/GOLDEN, then the LVS implementation team).
+  - SIM-UI-03 (viewer rendering, views workstream, 17.2).
+  - SCHEM-SIM-02, -04..-07, -10 (the `to_eng`, `tabulate` and `ngspice::` texts, M8 spec team; then 16.2).
+  - Simulation results within tolerance across the three platforms (D20): the engine replay runs on Linux x86_64 only (INTEGRATION).
+  - The re-recorded M3 Pro `sim-bench` baseline (19.2; PERF on the user's M3 Pro).
+  - Outside M9, the scheduled nightly fuzz is red on `fuzz_maze_route` (router-maze) and `fuzz_oasis_reader` (DRC/OASIS).
+  - USER, pending and not recorded by an agent: the legal review (20.1, D-28), the clean-room roster attestation and outside reviewer (2.1), the Desktop Beta sign-off (20.5).
 - [ ] 20.5 The user's Desktop Beta sign-off on Linux and macOS with real pointer and keyboard input (Q-SIM-27), redrawing `beta_inv.sch` and `beta_inv` by hand. Verify that the sign-off is recorded with its date in the roadmap.
   - Moved from the Desktop Alpha (user decision 2026-12-05, m4-scripting task 11.1): the Beta checks also cover live mouse, keyboard and trackpad input on Linux under X11 and Wayland, and an Orca screen-reader run on Linux.
 - [ ] 20.6 Archive the change with `openspec archive m9-lvs-simulation`. The deltas were synced at G0 and `skip_specs: true` is set (task 1.2), so the archive moves the change folder only. Verify that `git diff --stat openspec/specs/` is empty after the archive, that no requirement heading appears twice in any living spec, and `openspec validate --all --strict`.
