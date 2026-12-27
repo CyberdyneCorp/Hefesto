@@ -12,6 +12,13 @@ release notices.
 - With `netgen-compat` ON, symmetric devices on an unconnected internal net are told apart by `Resolving symmetries by property value.` in the cases where netgen does so, so the log no longer adds `Resolving symmetries by pin name.` there.
 - With `netgen-compat` ON, a second `lvs` at the console on the netlists the first one kept sees each parallel-merged device as one record with the combined values, as netgen does: two `W=1u` fingers combined with `{W add}` compare as one `W=2u` device in the next run.
 
+## Unreleased (M9 Desktop Beta close-out, 2026-12-26)
+
+### Added
+
+- The Desktop Beta flow checks the drawn IHP inverter against the PDK's own `sg13g2_inv_1.sch` (`e2e.beta.ihp.lvs-pdkcell`), staged from the pinned IHP release as the new `ihp-xschem-sc` data set (`scripts/fetch_pdk.py ihp-xschem-sc`).
+- The Desktop Beta flow checks a broken schematic too (`e2e.beta.<pdk>.lvs-broken-sch`): the clean inverter layout against a `beta_inv.sch` whose pfet drain is cut from Y must report the mismatch on Y, and the schematic cross-probe of Y must land on Y in that schematic.
+
 ## Unreleased (M9 round 15 (LVS), 2026-12-26)
 
 ### Changed
