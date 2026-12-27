@@ -49,6 +49,7 @@
 
 #include "hefesto/sim/engine/engine.hpp"
 #include "hefesto/sim/engine/job_manager.hpp"
+#include "hefesto/sim/result/decimate.hpp"
 
 namespace hefesto::shell {
 
@@ -104,29 +105,11 @@ struct WaveformTrace {
 [[nodiscard]] std::optional<double> interpolate(const std::vector<double>& x, const std::vector<double>& y,
                                                 double at);
 
-/// One pixel column of a decimated trace: the minimum and maximum of the
-/// samples whose x falls in it (Requirement "Waveform rendering
-/// performance"). Adjacent columns are joined by the renderer.
-struct ColumnSpan {
-  std::size_t column = 0;
-  double lo = 0.0;
-  double hi = 0.0;
-
-  friend bool operator==(const ColumnSpan&, const ColumnSpan&) = default;
-};
-
-/// What to draw of a trace in [x0, x1] over `columns` pixel columns: the
-/// samples themselves (`points`, as x, y pairs in data units) when there are
-/// no more of them in the range than columns, else one ColumnSpan per
-/// column that holds samples.
-struct TraceDrawing {
-  bool decimated = false;
-  std::vector<std::pair<double, double>> points;
-  std::vector<ColumnSpan> spans;
-};
-
-[[nodiscard]] TraceDrawing decimate(const std::vector<double>& x, const std::vector<double>& y, double x0, double x1,
-                                    std::size_t columns);
+/// Decimated drawing (Requirement "Waveform rendering performance"): the
+/// core's, shared with `sim vector -columns` (hefesto/sim/result/decimate.hpp).
+using sim::ColumnSpan;
+using sim::decimate;
+using sim::TraceDrawing;
 
 /// One line of the cursor readout.
 struct TraceReadout {

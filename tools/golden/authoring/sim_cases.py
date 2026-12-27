@@ -1100,6 +1100,30 @@ def res12() -> Case:
 
 # --- SIM-UI: simulation-ui-and-crossprobe --------------------------------------------------------------
 
+# SIM-UI-03, Hefesto side (M9, task 17.2): the trace of the reference deck `big` (1 000 000 points, 0 V but sample
+# 400 000 at 1.8 V) written by the script as an ASCII raw file, imported, and drawn as the waveform viewer draws it in
+# an 800-pixel-wide panel (`sim vector -columns 800`: one `{column lo hi}` span per pixel column); column_max is the
+# highest span drawn.
+UI03_TRACE = [
+    "# the trace: written as an ASCII raw file (blocks of 10 000 points) and imported (sim import); its spans at",
+    "# 800 px (sim vector -columns)",
+    "set f [open trace.raw w]",
+    'puts -nonewline $f "Title: SIM-UI-03\\nDate: Thu Jan  1 00:00:00 1970\\nPlotname: Transient Analysis\\n'
+    'Flags: real\\nNo. Variables: 2\\nNo. Points: 1000000\\nVariables:\\n\\t0\\ttime\\ttime\\n'
+    '\\t1\\tv(a)\\tvoltage\\nValues:\\n"',
+    "for {set i 0} {$i < 1000000} {incr i} {",
+    "  append block \" $i\\t${i}e-12\\n\\t[expr {$i == 400000 ? 1.8 : 0}]\\n\\n\"",
+    "  if {$i % 10000 == 9999} { puts -nonewline $f $block; set block {} }",
+    "}",
+    "close $f",
+    "set trace [sim import trace.raw]",
+    "set spans [sim vector $trace [hv_plot $trace] v(a) -columns 800]",
+    "set top [lindex $spans 0 2]",
+    "foreach span $spans { if {[lindex $span 2] > $top} { set top [lindex $span 2] } }",
+    "hv_put column_max $top",
+]
+
+
 def ui_cases() -> list[Case]:
     out = []
     out.append(Case(
@@ -1119,13 +1143,17 @@ def ui_cases() -> list[Case]:
                        Deck("ac", ANALYSIS_CIRCUIT + "\n.ac dec 10 1 1g", ["ac1"])],
                       [*hef_raw("ui02", "tran"), "catch {sim view trace add $job tran1 v(out)}", "catch {sim view fit}"],
                       SPECFIXED))
+    # M9 (task 17.2): the reference echoes vecmax(v) through `extra`, so the Hefesto side's column_max is the
+    # viewer's rendering (UI03_TRACE), not an echo of the engine's.
     big = Deck("big", "V1 a 0 0\nR1 a 0 1\n.op", raw="-",
-               control=["let v = vector(1000000) * 0", "let v[400000] = 1.8"], echoes=[("column_max", "vecmax(v)")])
-    out.append(single("SIM-UI-03", UI, ["Waveform rendering performance"],
-                      "A 1 000 000-point trace with a single 1.8 V sample at 800 px: the rendered column max (1.8) "
-                      "must be drawn; the reference computes the trace's maximum.", [big],
-                      ["# the trace is imported from a Hefesto-written raw file (viewer task 17.2)"], SPECFIXED,
-                      outputs=[VALUES, EXITS]))
+               control=["let v = vector(1000000) * 0", "let v[400000] = 1.8"],
+               extra=["let hv_column_max = vecmax(v)", 'echo "CSV column_max,$&hv_column_max"'])
+    ui03 = single("SIM-UI-03", UI, ["Waveform rendering performance"],
+                  "A 1 000 000-point trace with a single 1.8 V sample at 800 px: the rendered column max (1.8) "
+                  "must be drawn; the reference computes the trace's maximum.", [big], UI03_TRACE, SPECFIXED,
+                  outputs=[VALUES, EXITS])
+    ui03.hefesto += compared_runs(ui03)  # exit.csv: the reference run of `big` (all_cases adds none: hv_ lines)
+    out.append(ui03)
     out += ui_layout_cases()
     out.append(single("SIM-UI-07", UI, ["Viewer state persistence"],
                       "A saved view referencing a deleted job: the restored placeholder text is Hefesto's; the "
@@ -1316,8 +1344,6 @@ LEFT: dict[str, tuple[list[str], str]] = {
     "SIM-RUN-03": (["exit.csv"], "the reference's exit status 1 after the control block's `op` and `tran` (`Error: "
                    "no data saved for Transient analysis; analysis not run`, printed by ngspice's batch mode; the "
                    "embedded library runs both and prints no such line): " + BATCH),
-    "SIM-UI-03": (["values.csv"], "the column maximum of a 1 000 000-point trace needs the waveform viewer's rendering "
-                  "(task 17.2, views workstream)"),
 }
 # Outputs that differ by an approved decision row: case -> (rows, decided outputs). The other outputs of the
 # case's LEFT entry stay deferred to M9.

@@ -50,6 +50,9 @@ inline constexpr std::size_t kMaxNumberChars = 256;
 /// ... and a list argument (comma list or script list) with more items is
 /// refused with SIM-CMD-010 before anything is parsed or allocated.
 inline constexpr std::size_t kMaxListItems = 100'000;
+/// M9 (SIM-UI-03): the widest panel `sim vector -columns <n>` draws, in
+/// pixel columns; a larger `<n>` is `sim: bad number` (SIM-CMD-004).
+inline constexpr std::size_t kMaxVectorColumns = 100'000;
 
 /// Adds `sim` to `registry`; false on a duplicate (CMD-REGISTRY-001).
 [[nodiscard]] bool register_sim_command(cmd::CommandRegistry& registry);

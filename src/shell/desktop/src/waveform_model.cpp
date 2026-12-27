@@ -167,34 +167,6 @@ std::optional<double> interpolate(const std::vector<double>& x, const std::vecto
   return y[i - 1] + t * (y[i] - y[i - 1]);
 }
 
-TraceDrawing decimate(const std::vector<double>& x, const std::vector<double>& y, double x0, double x1,
-                      std::size_t columns) {
-  TraceDrawing out;
-  const std::size_t n = std::min(x.size(), y.size());
-  if (n == 0 || columns == 0 || !(x1 > x0)) return out;
-  const auto first = static_cast<std::size_t>(std::lower_bound(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n), x0) -
-                                              x.begin());
-  const auto last = static_cast<std::size_t>(std::upper_bound(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n), x1) -
-                                             x.begin());
-  if (last - first <= columns) {
-    for (std::size_t i = first; i < last; ++i) out.points.emplace_back(x[i], y[i]);
-    return out;
-  }
-  out.decimated = true;
-  const double scale = static_cast<double>(columns) / (x1 - x0);
-  for (std::size_t i = first; i < last; ++i) {
-    const auto column = std::min(columns - 1, static_cast<std::size_t>((x[i] - x0) * scale));
-    if (out.spans.empty() || out.spans.back().column != column) {
-      out.spans.push_back(ColumnSpan{column, y[i], y[i]});
-      continue;
-    }
-    ColumnSpan& span = out.spans.back();
-    span.lo = std::min(span.lo, y[i]);
-    span.hi = std::max(span.hi, y[i]);
-  }
-  return out;
-}
-
 std::string CursorReadout::delta_text() const {
   return delta_x ? "ΔX = " + si_label(*delta_x, x_unit) : std::string{};
 }
