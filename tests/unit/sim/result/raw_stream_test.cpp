@@ -258,3 +258,21 @@ TEST_CASE("Result file written while the run lasts: complex values", STREAM_TAGS
   CHECK(from_plotname(files.read(platform::Path{kRaw}).value()) == from_plotname(whole_file(final)));
   CHECK(files.streamed[std::string{kRaw}] == 0);
 }
+
+// M9 R15 (SIM-UI-04): a plot whose final vectors differ in length is
+// written padded (raw.hpp); the part file, streamed while every vector had
+// one length, is not completed with it but replaced by the whole write.
+TEST_CASE("Result file written while the run lasts: a vector shorter at the end falls back to a whole write",
+          STREAM_TAGS) {
+  CountingFileSystem files;
+  const sim::ResultStore store{&files, platform::Path{kRoot}};
+  std::vector<sim::Vector> final = transient(4, 400);
+  const std::shared_ptr<sim::RawStream> stream = store.open_raw_stream("job1", &tran_name);
+  run_rounds(*stream, final, {{100, 0.25}});
+  REQUIRE(files.exists(platform::Path{kPart}));
+  final[2].real.resize(200);
+  REQUIRE(store.write_raw("job1", "tran1", final, stream.get()).ok());
+  CHECK(from_plotname(files.read(platform::Path{kRaw}).value()) == from_plotname(whole_file(final)));
+  CHECK(files.streamed[std::string{kRaw}] == 1);  // written whole
+  CHECK_FALSE(files.exists(platform::Path{kPart}));
+}

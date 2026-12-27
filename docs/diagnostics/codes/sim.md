@@ -230,8 +230,10 @@ Codes of result storage, raw files, CSV export and waveform measurements
   counts each variable's vector object and its name and type as well as its
   values (M9 R2 fix pass): `<file>: <v> variables of <p> points exceed ...`
   or `<file>: the names of <k> variables exceed ...`.
-- `SIM-RESULT-004`: a plot without vectors, or with vectors of different
-  lengths, cannot be written as raw or CSV.
+- `SIM-RESULT-004`: a plot without vectors, or with a complex vector whose
+  real and imaginary parts differ in length, cannot be written as raw or
+  CSV. Since M9 R15 a vector shorter than the plot's longest is written
+  padded with zeros, as ngspice's `write` does, not refused.
 - `SIM-RESULT-005`: no such vector in the plot.
 - `SIM-RESULT-006`: invalid measurement arguments (`value_at` outside the
   scale, an empty range, a missing argument).
@@ -524,7 +526,7 @@ fails when the two disagree.
 | `SIM-RESULT-001` | error | Malformed raw file: a line does not hold the expected token. |
 | `SIM-RESULT-002` | error | Truncated raw file: the binary data ends before the declared points. |
 | `SIM-RESULT-003` | error | Raw import above the import limit or the result budget. |
-| `SIM-RESULT-004` | error | A plot cannot be written: no vectors, or vectors of different lengths. |
+| `SIM-RESULT-004` | error | A plot cannot be written: no vectors, or a complex vector whose parts differ in length. |
 | `SIM-RESULT-005` | error | No such vector in the plot. |
 | `SIM-RESULT-006` | error | Invalid waveform measurement arguments. |
 | `SIM-RESULT-007` | error | No crossing of the level for the measurement. |

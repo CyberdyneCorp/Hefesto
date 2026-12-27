@@ -14,7 +14,7 @@
 HEFESTO_SIM_CODE("SIM-RESULT-001", error, "Malformed raw file: a line does not hold the expected token.")
 HEFESTO_SIM_CODE("SIM-RESULT-002", error, "Truncated raw file: the binary data ends before the declared points.")
 HEFESTO_SIM_CODE("SIM-RESULT-003", error, "Raw import above the import limit or the result budget.")
-HEFESTO_SIM_CODE("SIM-RESULT-004", error, "A plot cannot be written: no vectors, or vectors of different lengths.")
+HEFESTO_SIM_CODE("SIM-RESULT-004", error, "A plot cannot be written: no vectors, or a complex vector whose parts differ in length.")
 HEFESTO_SIM_CODE("SIM-RESULT-005", error, "No such vector in the plot.")
 HEFESTO_SIM_CODE("SIM-RESULT-006", error, "Invalid waveform measurement arguments.")
 HEFESTO_SIM_CODE("SIM-RESULT-007", error, "No crossing of the level for the measurement.")

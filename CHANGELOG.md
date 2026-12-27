@@ -27,6 +27,13 @@ release notices.
 - Flattening no longer adds a subcircuit's unconnected internal nets to the parent's net count.
 - Pre-match flattening of a subcircuit present in one circuit only now counts only the child classes present in both circuits, so an extra decap cell in the layout is flattened as netgen does.
 
+## Unreleased (M9 simulation currents and substrate overflow fixes, 2026-12-26)
+
+### Fixed
+
+- **A plot with a device current that holds no points is written, padded with zeros.** A sky130 (BSIM4) run with `.options savecurrents` saves `[is]`, `[ig]` and `[ib]` currents the BSIM4 model cannot report, so they keep no points, in ngspice as in Hefesto; `sim export` and `result.raw` refused that plot (`SIM-RESULT-004`). A vector shorter than its plot is now written padded with zeros and marked ` dims=<length>`, as ngspice's `write` does, in both compatibility modes.
+- **Substrate extraction of a huge array no longer overflows.** The isolated-substrate pass computed an array element's offset as a 32-bit product, which wrapped for a step times index past 2^31 and could paint a far element's shield onto the plane; it is now a 64-bit product held to the plane's range, in both modes.
+
 ## Unreleased (M9 round 15 (SIM), 2026-12-26)
 
 ### Added

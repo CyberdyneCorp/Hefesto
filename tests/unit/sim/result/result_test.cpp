@@ -687,3 +687,37 @@ TEST_CASE("Exported raw names wrap a device current in i()", "[cap:simulation-an
   CHECK(sim::ngspice_write_name(sim::Vector{"out", "voltage", false, {}, {}}) == "v(out)");
   CHECK(sim::ngspice_write_name(sim::Vector{"time", "time", false, {}, {}}) == "time");
 }
+
+// Regression (M9 R15, SIM-UI-04): a `savecurrents` device current that the
+// device model cannot report (BSIM4 has no `is`, `ig` or `ib` parameter)
+// keeps no points in ngspice's plot; ngspice's `write` lists it padded with
+// zeros and ` dims=0`, where Hefesto refused the plot (SIM-RESULT-004).
+TEST_CASE("A vector shorter than the plot is written padded with zeros",
+          "[cap:simulation-analyses-and-results][req:Raw file format]") {
+  const std::vector<sim::Vector> vectors{real("time", "time", {0, 1e-9, 2e-9}),
+                                         real("@m.x1.m1[id]", "current", {1e-6, 2e-6, 3e-6}),
+                                         real("@m.x1.m1[is]", "current", {})};
+  const auto ascii = sim::render_raw("tran1", vectors, fixed(false));
+  REQUIRE(ascii.ok());
+  const std::string& text = ascii.value();
+  CHECK(text.find("No. Points: 3\n") != std::string::npos);
+  CHECK(text.find("\t1\t@m.x1.m1[id]\tcurrent\n") != std::string::npos);
+  CHECK(text.find("\t2\t@m.x1.m1[is]\tcurrent dims=0\n") != std::string::npos);
+  CHECK(text.ends_with(" 2\t2.000000000000000e-09\n\t3.000000000000000e-06\n\t0.000000000000000e+00\n\n"));
+
+  const auto binary = sim::render_raw("tran1", vectors, fixed(true));
+  REQUIRE(binary.ok());
+  CHECK(binary.value().size() == binary.value().find("Binary:\n") + 8 + 3 * 3 * 8);
+  const auto plots = sim::parse_raw(binary.value(), "result.raw");
+  REQUIRE(plots.ok());
+  REQUIRE(plots.value().front().vectors.size() == 3);
+  CHECK(plots.value().front().vectors[2].real == std::vector<double>{0.0, 0.0, 0.0});
+
+  CHECK(sim::check_raw_plot("tran1", vectors).ok());
+  platform::MemoryFileSystem files;
+  const sim::ResultStore store{&files, "/proj/simulations/tb"};
+  CHECK(store.write_raw("job1", "tran1", vectors).ok());
+  // A complex vector whose parts differ in length is still refused.
+  const std::vector<sim::Vector> broken{sim::Vector{"frequency", "frequency", true, {1, 2}, {0}}};
+  CHECK(sim::render_raw("ac1", broken, fixed(true)).error().code == "SIM-RESULT-004");
+}
