@@ -64,6 +64,18 @@ class LvsCasesTest(unittest.TestCase):
         names = {staged for _, _, staged in lvs_cases.PDK_SETUPS.values()}
         self.assertEqual(names, {"sky130A_setup.tcl", "gf180mcuD_setup.tcl", "ihp-sg13g2_setup.tcl"})
 
+    def test_pdk_cases_replay_with_their_sets_staged_on_the_xschem_legs(self):
+        # M9 exit: NG-PDK-02/-03 had no golden leg staging their netgen sets, so they were never replayed.
+        # Every NG-PDK case is compared (no deviation entry), and ci.yml's xschem legs verify each case's set.
+        block = lvs_cases.deferral_block(CASES)
+        ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        staged = re.search(r"\|\| xschem_sets=\(([^)]*)\)", ci)
+        self.assertIsNotNone(staged, "ci.yml no longer stages the xschem sets")
+        for case_id, (pdk_set, _, _) in lvs_cases.PDK_SETUPS.items():
+            with self.subTest(case=case_id):
+                self.assertNotIn(f"[{case_id}]", block)
+                self.assertIn(pdk_set, staged.group(1).split())
+
     def test_written_cases_load_and_match_the_driver(self):
         self.assertEqual(lvs_cases.write(CASES, check=True), [], "run tools/golden/authoring/lvs_cases.py")
         for case in CASES:
