@@ -1,7 +1,7 @@
 # Tasks
 
 How this plan runs:
-- **Section 1 is done except 1.3.** Every decision the specs cite was approved on 2026-12-25 under the user's standing rule (follow the recommendation); Q-RELIABILITY-21 (legal) and -28 (outside persons) stay open and block nothing. Task 1.3 syncs the deltas into the living specs; it is gate G0.
+- **Section 1 is done.** Task 1.3 (gate G0) synced the deltas on 2026-12-27 (4 capabilities: 3 added, 9 modified requirements) and dropped the delta folder. Every decision the specs cite was approved on 2026-12-25 under the user's standing rule (follow the recommendation); Q-RELIABILITY-21 (legal) and -28 (outside persons) stay open and block nothing. Task 1.3 syncs the deltas into the living specs; it is gate G0.
 - Gates and rounds follow design D1: R1 (scaffold, rules, networks, solver, golden authoring and captures, boards), R2 (IR runs, device-current maps, EM runs), R3 (co-simulation, views, sign-off item, desktop screens, the 3D binding), R4 (perf, fuzz runs, exit). Tasks whose verification replays a CI capture wait for G1-NET, G1-SPICE or G2-COSIM.
 - Each task ends with how it is verified.
 - Workstreams edit only what design D3 assigns them. Shared files and hooks R1 and R2 get additive edits in their own commit.
@@ -15,7 +15,7 @@ How this plan runs:
 
 - [x] 1.1 Resolve Q-RELIABILITY-1..12 and D-39, and raise Q-RELIABILITY-13..29, recorded as approved 2026-12-25 under the user's standing rule (Q-RELIABILITY-22 also as a pre-approved input-limit row); leave Q-RELIABILITY-21 (legal) and -28 (outside persons) open; amend P-21's solver sentence. Verify `check_milestone_readiness.py --milestone M10` lists no `reliability-*` entry.
 - [x] 1.2 Write `docs/decisions/m10-reliability-decision-table.md`, the spec deltas (`reliability-em-rules` one ADDED; `reliability-em-check` two MODIFIED; `reliability-ir-drop` five MODIFIED, one ADDED; `reliability-visualization` two MODIFIED, one ADDED) and the new rows of `tests/golden/RELIABILITY/CASES.md`. Verify `openspec validate --all --strict`.
-- [ ] 1.3 Gate G0: sync the deltas into `openspec/specs/` (openspec sync), set `skip_specs: true`, regenerate `docs/specs-index.md`. Verify `openspec validate --all --strict` and `python3 scripts/gen_specs_index.py`.
+- [x] 1.3 Gate G0: sync the deltas into `openspec/specs/` (openspec sync), set `skip_specs: true`, regenerate `docs/specs-index.md`. Verify `openspec validate --all --strict` and `python3 scripts/gen_specs_index.py`.
 
 ## 2. SCAFFOLD (R1; after G0)
 
