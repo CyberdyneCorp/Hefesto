@@ -123,7 +123,9 @@ jobs:
   # cache, 6 MB kept); the full GDS sets are fetched only by the jobs that use them (golden-capture.yml, perf.yml).
   # The three xschem sets (sky130-xschem, gf180mcu-xschem, ihp-xschem; openspec/changes/m8-schematic design D17)
   # are cached the same way, under .cache/pdks/xschem, for the schem-inventory job (about 0.6 GB more on a cold
-  # cache, 10 MB kept).
+  # cache, 10 MB kept). The gf180mcu and ihp netgen sets (gf180mcu-netgen, ihp-netgen; m9-lvs-simulation design
+  # D19) are cached the same way, under .cache/pdks/netgen, for the LVS cases NG-PDK-02 and -03 the xschem legs
+  # replay (about 0.6 GB more on a cold cache, 3 files kept).
   reference-data:
     name: reference data (PDK sets)
     runs-on: ubuntu-24.04
@@ -153,6 +155,10 @@ jobs:
       gf180mcu_xschem_path: ${{ steps.keys.outputs.gf180mcu_xschem_path }}
       ihp_xschem_key: ${{ steps.keys.outputs.ihp_xschem_key }}
       ihp_xschem_path: ${{ steps.keys.outputs.ihp_xschem_path }}
+      gf180mcu_netgen_key: ${{ steps.keys.outputs.gf180mcu_netgen_key }}
+      gf180mcu_netgen_path: ${{ steps.keys.outputs.gf180mcu_netgen_path }}
+      ihp_netgen_key: ${{ steps.keys.outputs.ihp_netgen_key }}
+      ihp_netgen_path: ${{ steps.keys.outputs.ihp_netgen_path }}
       magic_ref_key: ${{ steps.keys.outputs.magic_ref_key }}
       magic_ref_path: ${{ steps.keys.outputs.magic_ref_path }}
     steps:
@@ -253,6 +259,20 @@ jobs:
           path: ${{ steps.keys.outputs.ihp_xschem_path }}
           key: ${{ steps.keys.outputs.ihp_xschem_key }}
           lookup-only: true
+      - name: Look up gf180mcu-netgen
+        id: gf180mcu_netgen
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_netgen_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_netgen_key }}
+          lookup-only: true
+      - name: Look up ihp-netgen
+        id: ihp_netgen
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_netgen_path }}
+          key: ${{ steps.keys.outputs.ihp_netgen_key }}
+          lookup-only: true
 
       - name: List the sets to fetch
         id: missing
@@ -269,6 +289,8 @@ jobs:
           SKY130_XSCHEM_HIT: ${{ steps.sky130_xschem.outputs.cache-hit }}
           GF180MCU_XSCHEM_HIT: ${{ steps.gf180mcu_xschem.outputs.cache-hit }}
           IHP_XSCHEM_HIT: ${{ steps.ihp_xschem.outputs.cache-hit }}
+          GF180MCU_NETGEN_HIT: ${{ steps.gf180mcu_netgen.outputs.cache-hit }}
+          IHP_NETGEN_HIT: ${{ steps.ihp_netgen.outputs.cache-hit }}
         run: |
           sets=""
           [ "$SKY130_HIT" = "true" ] || sets="$sets sky130"
@@ -285,6 +307,8 @@ jobs:
           [ "$SKY130_XSCHEM_HIT" = "true" ] || sets="$sets sky130-xschem"
           [ "$GF180MCU_XSCHEM_HIT" = "true" ] || sets="$sets gf180mcu-xschem"
           [ "$IHP_XSCHEM_HIT" = "true" ] || sets="$sets ihp-xschem"
+          [ "$GF180MCU_NETGEN_HIT" = "true" ] || sets="$sets gf180mcu-netgen"
+          [ "$IHP_NETGEN_HIT" = "true" ] || sets="$sets ihp-netgen"
           echo "sets=${sets# }" >> "$GITHUB_OUTPUT"
           echo "::notice::reference data to fetch: ${sets:- none}"
 
@@ -384,6 +408,18 @@ jobs:
         with:
           path: ${{ steps.keys.outputs.ihp_xschem_path }}
           key: ${{ steps.keys.outputs.ihp_xschem_key }}
+      - name: Save gf180mcu-netgen
+        if: steps.gf180mcu_netgen.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_netgen_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_netgen_key }}
+      - name: Save ihp-netgen
+        if: steps.ihp_netgen.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_netgen_path }}
+          key: ${{ steps.keys.outputs.ihp_netgen_key }}
 
   # The PDK xschem inventory (openspec/changes/m8-schematic design D18, task 2.4): scripts/schem_inventory.py
   # re-runs on the cached xschem sets and fails when its result differs from tests/data/schem/inventory.json,
@@ -814,6 +850,20 @@ jobs:
         with:
           path: ${{ needs.reference-data.outputs.ihp_xschem_path }}
           key: ${{ needs.reference-data.outputs.ihp_xschem_key }}
+      # The gf180mcu and ihp netgen setup files (m9-lvs-simulation design D19, task 3.1) of the LVS cases NG-PDK-02
+      # and -03 (sky130's, of NG-PDK-01, comes with sky130-xschem), on the same legs as the xschem sets (M9 exit).
+      - name: Restore gf180mcu-netgen
+        if: matrix.xschem
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.gf180mcu_netgen_path }}
+          key: ${{ needs.reference-data.outputs.gf180mcu_netgen_key }}
+      - name: Restore ihp-netgen
+        if: matrix.xschem
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.ihp_netgen_path }}
+          key: ${{ needs.reference-data.outputs.ihp_netgen_key }}
       - uses: actions/cache@v4
         with:
           path: ${{ needs.reference-data.outputs.magic_ref_path }}
@@ -849,7 +899,7 @@ jobs:
           # The xschem legs are --must-run legs of the determinism job: a cache evicted under the 10 GB limit
           # (ccache churn) must not turn their xschem-backed golden cases into skips, so a miss installs the sets.
           xschem_sets=()
-          [ "${{ matrix.xschem || false }}" != "true" ] || xschem_sets=(sky130-xschem gf180mcu-xschem ihp-xschem)
+          [ "${{ matrix.xschem || false }}" != "true" ] || xschem_sets=(sky130-xschem gf180mcu-xschem ihp-xschem gf180mcu-netgen ihp-netgen)
           python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-gds-sc gf180mcu-gds-sc ihp-gds-sc \
             "${lef_sets[@]}" "${xschem_sets[@]}" --cli "build/${{ matrix.preset }}/src/cli/hefesto-cli"
 
@@ -1330,12 +1380,13 @@ jobs:
           # once its expected outputs exist (m5-mask-gds-cif task 15.4), and LEFDEF and OASIS
           # (m6-lef-def-oasis task 17.4), and EXTRACT and NETLIST (m7-extraction task 19.4).
           # The cases with xschem PDK inputs ([reference] xschem_sets in a case.toml: SCHEM, and OPS for the
-          # analog-block templates; or an [[external]] `set = "<pdk>-xschem"` in any area, e.g. LVS NG-PDK-01) run
-          # only on the legs that restore the xschem sets (matrix `xschem`); the other legs skip them as whole cases.
+          # analog-block templates; or an [[external]] `set = "<pdk>-xschem"` in any area, e.g. LVS NG-PDK-01, or
+          # `set = "<pdk>-netgen"`, LVS NG-PDK-02 and -03) run only on the legs that restore the xschem and netgen
+          # sets (matrix `xschem`); the other legs skip them as whole cases.
           # The reference and the other `xschem` legs must run them (--must-run; keep the list in step with the matrix).
           skip=()
           for toml in tests/golden/*/cases/*/case.toml; do
-            if grep -qE '^(xschem_sets *=|set *= *"[^"]*-xschem")' "$toml"; then
+            if grep -qE '^(xschem_sets *=|set *= *"[^"]*-(xschem|netgen)")' "$toml"; then
               case_dir="$(dirname "$toml")"
               skip+=(--may-skip "$(basename "$(dirname "$(dirname "$case_dir")")")/$(basename "$case_dir")")
             fi
@@ -1647,23 +1698,101 @@ jobs:
           build/linux-release/tests/unit/sim/deck/hefesto_sim_deck_tests
           "The pinned ngspice sets pass the descriptor command check"
       # M9 R11: the PDK cases must find their ngspice sets here (--require-inputs: a missing set fails the case
-      # instead of skipping it); the list is every SIM/SIMADV case with [[external]] PDK inputs.
+      # instead of skipping it); the list is every SIM/SIMADV case with [[external]] PDK inputs. The case list
+      # lives in tools/golden/replay_sim_engine.sh, shared with the `sim-engine-golden` legs (M9 exit).
       - name: Replay the SIM and SIMADV golden cases with the engine
-        run: >-
-          python3 tools/golden/replay.py --hefesto-cli build/linux-release/src/cli/hefesto-cli
-          --engine --json golden-sim-summary.json --output-dir golden-sim-out
-          --require-inputs SIM-CMD-02,SIM-CMD-04,SIM-ENG-02,SIM-ENG-11,SIM-ENG-13,SIM-NET-05,SIM-NET-07,SIM-NET-09
-          --require-inputs SIM-UI-01,SIM-UI-04,SIM-XP-01
-          --require-inputs SIMADV-CO-01,SIMADV-CO-02,SIMADV-CO-03,SIMADV-CO-04,SIMADV-CO-05,SIMADV-CO-07,SIMADV-CO-08
-          --require-inputs SIMADV-MC-04,SIMADV-MC-05,SIMADV-MC-06,SIMADV-MC-07,SIMADV-MEAS-08
-          --require-inputs SIMADV-SW-03,SIMADV-SW-06,SIMADV-SW-10
-          --require-inputs SCHEM-SIM-01
-          tests/golden/SIM/cases/* tests/golden/SIMADV/cases/*
-          tests/golden/SCHEM/cases/SCHEM-SIM-01 tests/golden/SCHEM/cases/SCHEM-SIM-08 tests/golden/SCHEM/cases/SCHEM-SIM-09
+        run: tools/golden/replay_sim_engine.sh build/linux-release/src/cli/hefesto-cli golden-sim-summary.json golden-sim-out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sim-engine-golden
+          path: |
+            golden-sim-out/
+            golden-sim-summary.json
+          if-no-files-found: ignore
+
+  # M9 exit (design D20 "Determinism", D25 "Simulation results within tolerance on the three platforms"): the SIM
+  # deck set that `engine-boundary-release` replays on Linux x86_64, replayed with the engine on Linux arm64 and
+  # macOS arm64 against the same committed references (captured on Linux x86_64, the reference platform of
+  # simulation-engine-embedding "Cross-platform result consistency"), each output through its case's comparator:
+  # raw-tolerance and meas-table within that requirement's tolerances, bytes for the texts. Same case list
+  # (tools/golden/replay_sim_engine.sh), same deviations.toml, same --require-inputs; a failing case fails the leg.
+  # The engine is built as in beta-e2e (release, HEFESTO_BUILD_NGSPICE=ON, the six sg13g2 OSDI modules built in by
+  # .github/actions/ihp-osdi), so on the project's Mac the two jobs share one build tree. The macOS leg runs on the
+  # project's own Mac (runner label hefesto-mac) while HEFESTO_MAC_RUNNER is 'on', as beta-e2e's does.
+  sim-engine-golden:
+    name: SIM goldens with the engine (${{ matrix.name }})
+    runs-on: ${{ matrix.self_hosted && vars.HEFESTO_MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","hefesto-mac"]') || matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-arm64, os: ubuntu-24.04-arm, preset: linux-release }
+          - { name: macos-arm64, os: macos-15, preset: macos-release, self_hosted: true }
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ""
+      CMAKE_CXX_COMPILER_LAUNCHER: ""
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        if: runner.environment != 'self-hosted'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Python venv on the project's Mac runner
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          py="$(command -v /opt/homebrew/bin/python3 || command -v python3)"
+          "$py" -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Install CMake, Ninja and the OpenSSL headers
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+            { echo "CC=gcc-14"; echo "CXX=g++-14"; } >> "$GITHUB_ENV"
+          fi
+          python3 -m pip install "cmake==${CMAKE_VERSION}" "ninja==${NINJA_VERSION}"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/deps
+          key: deps-sim-engine-golden-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**', 'third_party/ngspice/pin.json', 'third_party/ngspice/patches/**') }}
+          restore-keys: deps-sim-engine-golden-${{ matrix.name }}${{ runner.environment == 'self-hosted' && '-mac-runner' || '' }}-
+      - uses: ./.github/actions/ihp-osdi
+        with:
+          cache-name: ${{ matrix.name }}
+      - name: Build hefesto-cli, hefesto-simd and the ngspice adapter (Release, HEFESTO_BUILD_NGSPICE=ON, sg13g2 OSDI built in)
+        run: |
+          cmake --preset ${{ matrix.preset }} -DHEFESTO_BUILD_DESKTOP=OFF -DHEFESTO_BUILD_NGSPICE=ON \
+            -DHEFESTO_NGSPICE_OSDI_DIR="$PWD/build/osdi"
+          cmake --build --preset ${{ matrix.preset }} --target hefesto-cli hefesto-simd hefesto-ngspice-adapter ngspice-hefesto \
+            ngspice_hefesto_manifest
+      - name: The engine has the six sg13g2 OSDI modules built in, and sim engine lists them
+        shell: bash
+        run: |
+          mods="$(python3 -c "import json, sys; m = json.load(open(sys.argv[1])); mods = sorted(x['module'] for x in m['osdi_modules']); assert len(mods) == 6, mods; print(','.join(mods))" \
+            build/${{ matrix.preset }}/third_party/ngspice/ngspice-manifest.json)"
+          listed="$(build/${{ matrix.preset }}/src/cli/hefesto-cli --no-log -c 'puts [dict get [sim engine] osdi]; quit')"
+          echo "manifest: $mods"; echo "sim engine: $listed"
+          test "$listed" = "$mods"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/pdks
+          key: pdks-sim-engine-golden-${{ matrix.name }}-${{ hashFiles('scripts/fetch_pdk.py') }}
+          restore-keys: pdks-sim-engine-golden-${{ matrix.name }}-
+      - name: Verify or fetch the PDK ngspice sets
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/fetch_pdk.py sky130-ngspice gf180mcu-ngspice ihp-ngspice ihp-xschem
+          --cli build/${{ matrix.preset }}/src/cli/hefesto-cli
+      - name: Replay the SIM and SIMADV golden cases with the engine (against the Linux x86_64 references)
+        run: tools/golden/replay_sim_engine.sh build/${{ matrix.preset }}/src/cli/hefesto-cli golden-sim-summary.json golden-sim-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-engine-golden-${{ matrix.name }}
           path: |
             golden-sim-out/
             golden-sim-summary.json
