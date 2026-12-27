@@ -1,7 +1,7 @@
 # Tasks
 
 How this plan runs:
-- **Section 1 is done except 1.3.** Every decision this change cites was approved on 2026-12-25 under the user's standing rule (follow the recommendation). Task 1.3 syncs the deltas into the living specs; it is gate G0.
+- **Section 1 is done.** Task 1.3 (gate G0) synced the deltas on 2026-12-27 (2 capabilities: 2 added, 5 modified requirements) and dropped the delta folder. Every decision this change cites was approved on 2026-12-25 under the user's standing rule (follow the recommendation).
 - Gates and rounds follow design D1: R1 (scaffold, snapshot, diff, `diff` command and diff driver, golden authoring and Magic captures, boards), R2 (merge and its driver, setup, settings split, compare and overlay screens), R3 (git service, sync, Changes panel, conflict resolver, digital layout comparison, perf, fuzz runs, exit). Tasks whose verification replays a Magic capture wait for G1-MAGIC or G2-LOAD.
 - Each task ends with how it is verified.
 - Workstreams edit only what design D3 assigns them. Shared files and hook C1 get additive edits in their own commit.
@@ -15,7 +15,7 @@ How this plan runs:
 
 - [x] 1.1 Raise Q-COLLAB-1..22 in the new `docs/decisions/open-questions/COLLAB.md` with options and recommendations, recorded as approved 2026-12-25 under the user's standing rule (Q-COLLAB-21 also as a pre-approved input-limit row). Verify `check_milestone_readiness.py --milestone M10` lists no `hefesto-collaboration-and-diff` entry.
 - [x] 1.2 Write the decision table `docs/decisions/m10-diff-collab-decision-table.md`, the spec deltas (`hefesto-collaboration-and-diff`: four MODIFIED, two ADDED; `hefesto-settings`: "Project files" MODIFIED) and the golden inventory `tests/golden/COLLAB/CASES.md`. Verify `openspec validate --all --strict`.
-- [ ] 1.3 Gate G0: sync the deltas into `openspec/specs/` (openspec sync), set `skip_specs: true` in `.openspec.yaml`, regenerate `docs/specs-index.md`. Verify `openspec validate --all --strict` and `python3 scripts/gen_specs_index.py`.
+- [x] 1.3 Gate G0: sync the deltas into `openspec/specs/` (openspec sync), set `skip_specs: true` in `.openspec.yaml`, regenerate `docs/specs-index.md`. Verify `openspec validate --all --strict` and `python3 scripts/gen_specs_index.py`.
 
 ## 2. SCAFFOLD (R1; after G0)
 
