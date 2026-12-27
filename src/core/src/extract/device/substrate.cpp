@@ -17,6 +17,7 @@
 // Owner: EXTDEV.
 
 #include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -190,6 +191,14 @@ void own_tiles(const db::CellDef& cell, const db::Transform& t, const db::Rect& 
   }
 }
 
+// `(index - lo) * sep` in 64 bits, held to the plane's coordinate range as
+// db::element_offset holds it (security.md M5-S12). The sign is this file's
+// own: unlike db::element_offset it does not flip for a range counting down.
+db::Coord element_step(std::int64_t index, std::int32_t lo, db::Coord sep) noexcept {
+  const std::int64_t offset = std::int64_t{sep} * (index - lo);
+  return static_cast<db::Coord>(std::clamp<std::int64_t>(offset, db::kMinusInfinity, db::kInfinity));
+}
+
 // DBTreeSrTiles: the cell's tiles and its subcells' (every array element).
 void tree_tiles(const db::CellDef& cell, const db::Transform& t, const db::Rect& area, const tech::TypeMask& mask,
                 const std::function<void(const db::Rect&)>& fn, int depth) {
@@ -202,9 +211,10 @@ void tree_tiles(const db::CellDef& cell, const db::Transform& t, const db::Rect&
       continue;
     }
     const db::ArrayInfo& a = use->array;
-    for (std::int32_t x = std::min(a.xlo, a.xhi); x <= std::max(a.xlo, a.xhi); ++x) {
-      for (std::int32_t y = std::min(a.ylo, a.yhi); y <= std::max(a.ylo, a.yhi); ++y) {
-        const db::Transform elem = db::compose(db::translation((x - a.xlo) * a.xsep, (y - a.ylo) * a.ysep), use->transform);
+    for (std::int64_t x = std::min(a.xlo, a.xhi); x <= std::max(a.xlo, a.xhi); ++x) {
+      for (std::int64_t y = std::min(a.ylo, a.yhi); y <= std::max(a.ylo, a.yhi); ++y) {
+        const db::Transform elem = db::compose(
+            db::translation(element_step(x, a.xlo, a.xsep), element_step(y, a.ylo, a.ysep)), use->transform);
         tree_tiles(*use->def, db::compose(t, elem), area, mask, fn, depth + 1);
       }
     }

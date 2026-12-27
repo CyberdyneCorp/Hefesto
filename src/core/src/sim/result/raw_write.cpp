@@ -62,8 +62,12 @@ bool any_complex(const PlotView& plot) {
 
 double imag_at(const Vector& v, std::size_t i) { return v.complex && i < v.imag.size() ? v.imag[i] : 0.0; }
 
-// The header of `plot` with `points` points, before its data.
-std::string header(const PlotView& plot, const RawWriteOptions& options, bool complex, std::size_t points) {
+// The header of `plot` with `points` points, before its data. `lengths`,
+// when not empty, holds each vector's own length before padding (Padded):
+// a vector whose length is not `points` gets ` dims=<length>` after its
+// type, as ngspice's `write` gives it (rawfile.c, `writedims`).
+std::string header(const PlotView& plot, const RawWriteOptions& options, bool complex, std::size_t points,
+                   std::span<const std::size_t> lengths = {}) {
   std::string out;
   out += "Title: " + options.title + "\n";
   out += "Date: " + (options.date.empty() ? now_asctime() : options.date) + "\n";
@@ -79,7 +83,8 @@ std::string header(const PlotView& plot, const RawWriteOptions& options, bool co
     const Vector& v = plot.vectors[i];
     const std::string name = options.ngspice_plot_names ? ngspice_write_name(v) : display_name(v);
     out += "\t" + std::to_string(i) + "\t" + name + "\t" + (v.type.empty() ? "notype" : v.type);
-    out += i == 0 && options.scale_grid != 0 ? " grid=" + std::to_string(options.scale_grid) + "\n" : "\n";
+    out += i == 0 && options.scale_grid != 0 ? " grid=" + std::to_string(options.scale_grid) : "";
+    out += i < lengths.size() && lengths[i] != points ? " dims=" + std::to_string(lengths[i]) + "\n" : "\n";
   }
   return out;
 }
@@ -318,25 +323,80 @@ bool ascii_data(const PlotView& plot, bool complex, const platform::ChunkSink& s
   return sink(out);
 }
 
+// A plot can be written unless it has no vectors or a complex vector's
+// imaginary part differs in length from its real part. Vectors of
+// different lengths are padded (Padded).
 diag::Status check_plot(const PlotView& plot) {
   if (plot.vectors.empty()) {
     return diag::make("SIM-RESULT-004", "plot " + std::string{plot.name} + " has no vectors");
   }
-  const std::size_t points = plot.vectors.front().real.size();
   for (const Vector& v : plot.vectors) {
-    if (v.real.size() != points || (v.complex && v.imag.size() != points)) {
-      return diag::make("SIM-RESULT-004", "plot " + std::string{plot.name} + ": vector " + v.name + " has " +
-                                              std::to_string(v.real.size()) + " points, the scale " +
-                                              std::to_string(points));
+    if (v.complex && v.imag.size() != v.real.size()) {
+      return diag::make("SIM-RESULT-004", "plot " + std::string{plot.name} + ": complex vector " + v.name + " has " +
+                                              std::to_string(v.real.size()) + " real and " +
+                                              std::to_string(v.imag.size()) + " imaginary values");
     }
   }
   return diag::Done{};
 }
 
+// The length of the plot's longest vector: its point count in a raw file.
+std::size_t longest(std::span<const Vector> vectors) {
+  std::size_t points = 0;
+  for (const Vector& v : vectors) {
+    points = std::max(points, v.real.size());
+  }
+  return points;
+}
+
+// A checked plot with every vector as long as its longest, as ngspice's
+// `write` pads a shorter vector with zeros (rawfile.c, `raw_padding`): a
+// `savecurrents` device current the device model cannot report (BSIM4 has
+// no `is`, `ig` or `ib` parameter) keeps no points in ngspice's plot
+// (outitf.c, OUTpD_memory skips it), and ngspice's raw file still lists it,
+// all zeros (M9 R15, SIM-UI-04). A plot whose vectors are all of one length
+// is borrowed unchanged; only a ragged one is copied.
+class Padded {
+ public:
+  Padded(const Padded&) = delete;
+  Padded& operator=(const Padded&) = delete;
+  Padded(Padded&&) = delete;
+  Padded& operator=(Padded&&) = delete;
+  ~Padded() = default;
+
+  explicit Padded(const PlotView& plot) : view_(plot) {
+    const std::size_t points = longest(plot.vectors);
+    const auto ragged = [points](const Vector& v) { return v.real.size() != points; };
+    if (std::none_of(plot.vectors.begin(), plot.vectors.end(), ragged)) {
+      return;
+    }
+    copies_.assign(plot.vectors.begin(), plot.vectors.end());
+    for (Vector& v : copies_) {
+      lengths_.push_back(v.real.size());
+      v.real.resize(points, 0.0);
+      if (v.complex) {
+        v.imag.resize(points, 0.0);
+      }
+    }
+    view_.vectors = copies_;
+  }
+
+  [[nodiscard]] const PlotView& view() const noexcept { return view_; }
+  /// Each vector's length before padding; empty when nothing was padded.
+  [[nodiscard]] std::span<const std::size_t> lengths() const noexcept { return lengths_; }
+
+ private:
+  PlotView view_;
+  std::vector<Vector> copies_;
+  std::vector<std::size_t> lengths_;
+};
+
 // A checked plot into the sink; false when the sink refused a piece.
-bool stream_plot(const PlotView& plot, const RawWriteOptions& options, const platform::ChunkSink& sink) {
+bool stream_plot(const PlotView& checked, const RawWriteOptions& options, const platform::ChunkSink& sink) {
+  const Padded padded{checked};
+  const PlotView& plot = padded.view();
   const bool complex = any_complex(plot);
-  if (!sink(header(plot, options, complex, plot.vectors.front().real.size()))) {
+  if (!sink(header(plot, options, complex, plot.vectors.front().real.size(), padded.lengths()))) {
     return false;
   }
   return options.binary ? binary_data(plot, complex, sink) : ascii_data(plot, complex, sink);
@@ -502,7 +562,7 @@ namespace {
 
 // The binary size of a checked plot (no header), to size a rendered string once.
 std::size_t data_bytes(const PlotView& plot) {
-  return plot.vectors.front().real.size() * plot.vectors.size() * (any_complex(plot) ? 16U : 8U);
+  return longest(plot.vectors) * plot.vectors.size() * (any_complex(plot) ? 16U : 8U);
 }
 
 diag::Status append_plot(std::string& out, const PlotView& plot, const RawWriteOptions& options) {

@@ -1351,18 +1351,12 @@ DECIDED["SIM-NET-12"] = (("R14-SIM-4", "R15-SIM-1"), ("magic.txt",))
 LEFT["SIM-NET-04"] = (["inv.spice", "magic.txt", "op.raw"], COLLISION + "; " + MAGIC_SESSION)
 DECIDED["SIM-NET-04"] = (("R14-SIM-4", "R15-SIM-3"), ("inv.spice", "magic.txt", "op.raw"))
 # M9 R15: the layout DUT cases' testbench runs replay since their references are Hefesto's composed decks
-# (golden-capture run 51965832702); magic.txt stays decided (R14-SIM-4). SIM-UI-04's sky130 run is left: the embedded
-# engine returns the BSIM4 device currents [is], [ig] and [ib] that savecurrents saves with no points, so their
-# names are missing from the Hefesto side's exported raw file, where ngspice's own write lists them.
-DEVICE_CURRENTS = ("names.txt: the sky130 run's device currents @m...[is], [ig] and [ib] (savecurrents, BSIM4) come back "
-                   "from the embedded engine with no points (ngGet_Vec_Info), so `sim export` refuses that plot "
-                   "(SIM-RESULT-004) and their names are missing; ngspice's own write lists them with data (open item "
-                   "of the engine adapter, task 13.3)")
-for _id in ("SIM-NET-01", "SIM-NET-03", "SIM-RES-06", "SIM-UI-05", "SIM-UI-06"):
+# (golden-capture run 51965832702); magic.txt stays decided (R14-SIM-4). SIM-UI-04's sky130 run replays since `sim
+# export` writes a vector shorter than its plot padded with zeros, as ngspice's write does: the BSIM4 device currents
+# [is], [ig] and [ib] that savecurrents saves keep no points in ngspice's plot either (BSIM4 has no such parameter).
+for _id in ("SIM-NET-01", "SIM-NET-03", "SIM-RES-06", "SIM-UI-04", "SIM-UI-05", "SIM-UI-06"):
     LEFT[_id] = (["magic.txt"], MAGIC_SESSION)
     DECIDED[_id] = (("R14-SIM-4",), ("magic.txt",))
-LEFT["SIM-UI-04"] = (["magic.txt", "names.txt"], MAGIC_SESSION + "; " + DEVICE_CURRENTS)
-DECIDED["SIM-UI-04"] = (("R14-SIM-4",), ("magic.txt",))
 
 
 PDK_NAMES = {"sky130": "sky130A", "gf180": "gf180mcuD", "ihp": "sg13g2"}

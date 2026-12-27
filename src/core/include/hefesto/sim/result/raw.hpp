@@ -74,7 +74,7 @@ struct RawWriteOptions {
   /// Added in M9 R13 (`sim export -unpadded`): ` unpadded` after the plot's
   /// type on its `Flags:` line, as ngspice writes with `set nopadding`. The
   /// data is unchanged: every vector of a plot Hefesto writes has the
-  /// scale's length.
+  /// length of the plot's longest (a shorter one is padded, see render_raw).
   bool unpadded = false;
   std::string title;    // the testbench title line without its leading `* `
   std::string date;     // C asctime layout without the newline; empty: now (local time)
@@ -82,7 +82,11 @@ struct RawWriteOptions {
 };
 
 /// The plots as one raw file, binary data little-endian (Q-SIM-17).
-/// SIM-RESULT-004 when a plot is empty or its vectors differ in length.
+/// `No. Points:` is the length of a plot's longest vector; a shorter vector
+/// is written padded with zeros and ` dims=<its length>` after its type, as
+/// ngspice's `write` writes it (M9 R15: a `savecurrents` current the device
+/// model cannot report, BSIM4's `[is]`, keeps no points). SIM-RESULT-004
+/// when a plot is empty or a complex vector's parts differ in length.
 [[nodiscard]] diag::Outcome<std::string> render_raw(const std::vector<Plot>& plots, const RawWriteOptions& options);
 
 /// One plot named `name` with these vectors, rendered without copying them
