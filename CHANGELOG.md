@@ -4,6 +4,13 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M9 exit integration, 2026-12-27)
+
+### Changed
+
+- The LVS golden cases on the gf180mcuD and IHP sg13g2 setup files (NG-PDK-02, NG-PDK-03) now run in CI and match netgen 1.5.327's output; CI stages the `gf180mcu-netgen` and `ihp-netgen` data sets on the golden legs that stage the xschem sets.
+- The simulation golden cases run with the engine on Linux arm64 and macOS arm64 as well as Linux x86_64, compared against the same references within the cross-platform tolerances.
+
 ## Unreleased (M9 round 16 (LVS), 2026-12-27)
 
 ### Changed

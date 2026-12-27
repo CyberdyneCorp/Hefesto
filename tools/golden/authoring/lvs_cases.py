@@ -1341,9 +1341,9 @@ STDOUT_DEFERRED: dict[str, str] = {
 STDERR_DEFERRED: dict[str, str] = {
     "NG-READ-04": NESTING,
 }
-# Captured cases never replayed locally in M9 R9 (no capture yet, or a PDK set not staged): every console
-# stream stays deferred.
-STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03")
+# Captured cases never replayed (no capture yet, or a PDK set not staged): every console stream stays deferred.
+# M9 exit: NG-PDK-02 and -03 replay (their gf180mcu-netgen and ihp-netgen sets are staged on the xschem golden legs).
+STD_UNVERIFIED: tuple[str, ...] = ()
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     # M9 R15: NG-HIER-06 (R15-LVS-3), NG-HIER-11 (R15-LVS-1), NG-PIN-04 (R15-LVS-4) and NG-SET-09 (R15-LVS-5)
