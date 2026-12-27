@@ -302,7 +302,9 @@ leaves the testbench unchanged. The run-set options also report the
 - `SIM-CMD-003` `sim: unknown option "<w>". Use "sim help".`
 - `SIM-CMD-004` `sim: bad number "<w>"`: not a number of "Numeric argument
   syntax", or a numeric word longer than 256 bytes (crafted-input limit,
-  both compat modes; the message shows the first 64 bytes).
+  both compat modes; the message shows the first 64 bytes). Also `sim
+  vector: -columns must be a whole number from 1 to 100000` for a `sim
+  vector -columns <n>` width out of range (M9, SIM-UI-03).
 - `SIM-CMD-005`: no current testbench (`sim: no testbench; use "sim
   testbench new <name>"`), an unknown or existing testbench, or a name that
   is not one safe path component of at most 128 bytes (it names the folder

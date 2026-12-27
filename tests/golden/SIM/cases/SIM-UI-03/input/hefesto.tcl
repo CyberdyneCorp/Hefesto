@@ -54,10 +54,22 @@ proc hv_close {} {
     if {[info exists ::hv_$kind] || ![file exists $::hv_files($kind)]} { close [hv_channel $kind] }
   }
 }
-# the trace is imported from a Hefesto-written raw file (viewer task 17.2)
+# the trace: written as an ASCII raw file (blocks of 10 000 points) and imported (sim import); its spans at
+# 800 px (sim vector -columns)
+set f [open trace.raw w]
+puts -nonewline $f "Title: SIM-UI-03\nDate: Thu Jan  1 00:00:00 1970\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 2\nNo. Points: 1000000\nVariables:\n\t0\ttime\ttime\n\t1\tv(a)\tvoltage\nValues:\n"
+for {set i 0} {$i < 1000000} {incr i} {
+  append block " $i\t${i}e-12\n\t[expr {$i == 400000 ? 1.8 : 0}]\n\n"
+  if {$i % 10000 == 9999} { puts -nonewline $f $block; set block {} }
+}
+close $f
+set trace [sim import trace.raw]
+set spans [sim vector $trace [hv_plot $trace] v(a) -columns 800]
+set top [lindex $spans 0 2]
+foreach span $spans { if {[lindex $span 2] > $top} { set top [lindex $span 2] } }
+hv_put column_max $top
 # the compared files (values.csv, exit.csv, messages.txt, raw files): the reference runs
 sim testbench new ref1
 sim dut none input/big.cir
 set job [hv_run big]
-hv_put column_max [hv_at $job vecmax(v) 0 re]
 hv_close

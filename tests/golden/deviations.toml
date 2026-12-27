@@ -1130,11 +1130,6 @@ decisions = ["R11-SIM-7"]
 outputs = ["exit.csv"]
 reason = "the reference's exit status 1 after the control block's `op` and `tran` (`Error: no data saved for Transient analysis; analysis not run`, printed by ngspice's batch mode; the embedded library runs both and prints no such line): ngspice's batch mode (ngspice -b) prints lines the embedded library does not (`Error: incomplete or empty netlist` after a failed run, the exit status of a run without a circuit): row R11-SIM-7"
 
-[SIM-UI-03]
-deferred = "M9"
-outputs = ["values.csv"]
-reason = "the column maximum of a 1 000 000-point trace needs the waveform viewer's rendering (task 17.2, views workstream)"
-
 [SIM-UI-04]
 decisions = ["R14-SIM-4"]
 outputs = ["magic.txt"]

@@ -65,7 +65,7 @@ constexpr std::array<OptionRow, 38> kOptions{{
     {"jobs", "jobs [<testbench>]"},
     {"plots", "plots <job>"},
     {"vectors", "vectors <job> <plot>"},
-    {"vector", "vector <job> <plot> <name> [-mode re|im|mag|db|phase]"},
+    {"vector", "vector <job> <plot> <name> [-mode re|im|mag|db|phase] [-columns <n>]"},
     {"measure", "measure <job> <plot> <kind> <vector> <args...>"},
     {"meas", "meas add <name> <plot> <kind> <vector> <args...> [-from <a>] [-to <b>] | meas expr <name> <expression> | meas delete <name> | meas list | meas eval <job>"},
     {"spec", "spec add <measurement> min <lo>|max <hi>|range <lo> <hi>|target <t> <tol> [-scale <x>] [-corners <globs>] | spec override <measurement> <glob> <limit...> | spec delete <measurement> | spec list"},

@@ -24,6 +24,7 @@
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/deck/spice_text.hpp"
 #include "hefesto/sim/meas/import.hpp"
+#include "hefesto/sim/result/decimate.hpp"
 #include "hefesto/sim/result/raw.hpp"
 #include "sim/cmd/sim_command.hpp"
 
@@ -470,8 +471,67 @@ Result vectors_cmd(Call& call) {
   return Result::success(list_value(names));
 }
 
+namespace {
+
+/// The values of `v` in `mode` (an index into re, im, mag, db, phase).
+std::vector<double> mode_values(const Vector& v, std::size_t mode) {
+  std::vector<double> out;
+  out.reserve(v.real.size());
+  for (std::size_t i = 0; i < v.real.size(); ++i) {
+    const double re = v.real[i];
+    const double im = v.complex && i < v.imag.size() ? v.imag[i] : 0.0;
+    const double mag = std::hypot(re, im);
+    const std::array<double, 5> forms{re, im, v.complex ? mag : re, 20.0 * std::log10(mag),
+                                      std::atan2(im, re) * 180.0 / 3.14159265358979323846};
+    out.push_back(forms[mode]);
+  }
+  return out;
+}
+
+/// `-columns <n>`: a whole number from 1 to kMaxVectorColumns.
+diag::Outcome<std::size_t> vector_columns(const std::string& word) {
+  auto n = parse_sim_number(word);
+  if (!n.ok()) {
+    return n.error();
+  }
+  const double v = n.value();
+  if (v != std::floor(v) || v < 1.0 || v > static_cast<double>(kMaxVectorColumns)) {
+    return diag::make(cmd_codes::kBadNumber, "sim vector: -columns must be a whole number from 1 to " +
+                                                 std::to_string(kMaxVectorColumns));
+  }
+  return static_cast<std::size_t>(v);
+}
+
+/// M9 (SIM-UI-03, task 17.2): `y` over the plot's whole scale `x` as the
+/// waveform viewer draws it in a panel `columns` pixels wide (decimate,
+/// over the range `sim view fit` gives): one `{column lo hi}` triple per
+/// pixel column that holds samples when decimated, else one per sample
+/// (lo = hi = the sample).
+cmd::Value column_value(const std::vector<double>& x, const std::vector<double>& y, std::size_t columns) {
+  cmd::Value::List out;
+  if (x.empty()) {
+    return cmd::Value{std::move(out)};
+  }
+  const auto [lo, hi] = std::minmax_element(x.begin(), x.end());
+  const double x0 = *lo;
+  const double x1 = *hi > *lo ? *hi : *lo + 1.0;
+  const TraceDrawing d = decimate(x, y, x0, x1, columns);
+  const auto triple = [](std::size_t column, double a, double b) {
+    return cmd::Value{cmd::Value::List{cmd::Value{static_cast<std::int64_t>(column)}, cmd::Value{a}, cmd::Value{b}}};
+  };
+  for (const ColumnSpan& s : d.spans) {
+    out.push_back(triple(s.column, s.lo, s.hi));
+  }
+  for (const auto& [px, py] : d.points) {
+    out.push_back(triple(pixel_column(px, x0, x1, columns), py, py));
+  }
+  return cmd::Value{std::move(out)};
+}
+
+}  // namespace
+
 Result vector_cmd(Call& call) {
-  const auto opts = parse_options(call.args, 0, {"mode"}, {});
+  const auto opts = parse_options(call.args, 0, {"mode", "columns"}, {});
   if (!opts || opts->positional.size() != 3) {
     return call.usage();
   }
@@ -492,16 +552,16 @@ Result vector_cmd(Call& call) {
     }
     mode = *k;
   }
-  cmd::Value::List values;
-  for (std::size_t i = 0; i < v->real.size(); ++i) {
-    const double re = v->real[i];
-    const double im = v->complex && i < v->imag.size() ? v->imag[i] : 0.0;
-    const double mag = std::hypot(re, im);
-    const std::array<double, 5> forms{re, im, v->complex ? mag : re, 20.0 * std::log10(mag),
-                                      std::atan2(im, re) * 180.0 / 3.14159265358979323846};
-    values.emplace_back(forms[mode]);
+  std::vector<double> values = mode_values(*v, mode);
+  if (const std::string* c = opts->get("columns")) {
+    const auto columns = vector_columns(*c);
+    if (!columns.ok()) {
+      return Call::fail(columns.error());
+    }
+    return Result::success(column_value(plot.value().vectors.front().real, values, columns.value()));
   }
-  return Result::success(cmd::Value{std::move(values)});
+  cmd::Value::List list(values.begin(), values.end());
+  return Result::success(cmd::Value{std::move(list)});
 }
 
 Result measure_cmd(Call& call) {

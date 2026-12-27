@@ -11,12 +11,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "hefesto/sim/cmd/codes.hpp"
 #include "hefesto/sim/cmd/commands.hpp"
 #include "hefesto/sim/cmd/testbench_state.hpp"
+#include "hefesto/sim/result/raw.hpp"
 #include "sim_fixture.hpp"
 
 namespace {
@@ -243,6 +246,79 @@ TEST_CASE("Vector values in a script", "[cap:simulation-command][req:Return valu
   CHECK(r.value == hefesto::cmd::Value{hefesto::cmd::Value::List{hefesto::cmd::Value{1.2}}});
   CHECK(r.value.to_string() == "1.2");
   CHECK(c.ok({"vector", job, "OP1", "V(OUT)"}) == "1.2");  // vector names: any case
+}
+
+// M9 (SIM-UI-03, task 17.2): `sim vector -columns <n>` gives the spans the
+// waveform viewer draws for the vector in an n-pixel-wide panel (decimate,
+// shared with the desktop's WaveformPanel), so a script and the headless
+// golden replay can check the rendering.
+namespace {
+
+// A tran raw file of `points` samples (time 0, 1 ps, ...) of `v(a)`, all 0
+// but sample `glitch`, which is `peak`; imported with `sim import`.
+std::string import_trace(Console& c, std::size_t points, std::size_t glitch, double peak) {
+  sim::Vector time{"time", "time", false, std::vector<double>(points), {}};
+  sim::Vector a{"v(a)", "voltage", false, std::vector<double>(points, 0.0), {}};
+  for (std::size_t i = 0; i < points; ++i) {
+    time.real[i] = static_cast<double>(i) * 1e-12;
+  }
+  a.real[glitch] = peak;
+  sim::RawWriteOptions options;
+  options.title = "glitch";
+  options.date = "Thu Jan  1 00:00:00 1970";
+  c.file("glitch.raw", sim::render_raw("tran1", {time, a}, options).value());
+  return c.ok({"import", "glitch.raw"});
+}
+
+}  // namespace
+
+TEST_CASE("Glitch remains visible in sim vector -columns",
+          "[cap:simulation-ui-and-crossprobe][req:Waveform rendering performance]"
+          "[cap:simulation-command][req:Return values and errors in scripts]") {
+  Console c;
+  constexpr std::size_t kPoints = 1'000'000;
+  constexpr std::size_t kGlitch = 400'000;
+  const std::string job = import_trace(c, kPoints, kGlitch, 1.8);
+  auto r = c.sim({"vector", job, "tran1", "v(a)", "-columns", "800"});
+  REQUIRE(r.ok());
+  const auto& spans = std::get<hefesto::cmd::Value::List>(r.value.data());
+  REQUIRE(spans.size() == 800);
+  // x spans 0 .. 999 999 ps: sample 400 000 falls in column 320.
+  const std::size_t glitch_column = 320;
+  for (std::size_t k = 0; k < spans.size(); ++k) {
+    const auto& span = std::get<hefesto::cmd::Value::List>(spans[k].data());
+    REQUIRE(span.size() == 3);
+    CHECK(span[0] == hefesto::cmd::Value{static_cast<std::int64_t>(k)});
+    CHECK(span[1] == hefesto::cmd::Value{0.0});
+    CHECK(span[2] == hefesto::cmd::Value{k == glitch_column ? 1.8 : 0.0});
+  }
+  CHECK(spans[glitch_column].to_string() == "320 0.0 1.8");
+}
+
+TEST_CASE("sim vector -columns with few samples gives each sample",
+          "[cap:simulation-ui-and-crossprobe][req:Waveform rendering performance]") {
+  Console c;
+  const std::string job = import_trace(c, 4, 2, 0.5);
+  // Four samples at 0..3 ps in 8 columns: not decimated, one triple per
+  // sample in its column (x - x0) * 8 / 3 ps.
+  CHECK(c.ok({"vector", job, "tran1", "v(a)", "-columns", "8"}) == "{0 0.0 0.0} {2 0.0 0.0} {5 0.5 0.5} {7 0.0 0.0}");
+  // Two columns: decimated, the min and max of each.
+  CHECK(c.ok({"vector", job, "tran1", "v(a)", "-columns", "2"}) == "{0 0.0 0.0} {1 0.0 0.5}");
+  // Without -columns, the values as before.
+  CHECK(c.ok({"vector", job, "tran1", "v(a)"}) == "0.0 0.0 0.5 0.0");
+}
+
+TEST_CASE("sim vector -columns refuses a width that is not a whole number in range",
+          "[cap:simulation-command][req:Return values and errors in scripts]") {
+  Console c;
+  const std::string job = import_trace(c, 4, 2, 0.5);
+  for (const std::string bad : {"0", "1.5", "100001", "-3"}) {
+    INFO(bad);
+    CHECK(c.error({"vector", job, "tran1", "v(a)", "-columns", bad}) ==
+          "sim vector: -columns must be a whole number from 1 to 100000");
+    CHECK(c.code({"vector", job, "tran1", "v(a)", "-columns", bad}) == codes::kBadNumber);
+  }
+  CHECK(c.code({"vector", job, "tran1", "v(a)", "-columns", "wide"}) == codes::kBadNumber);
 }
 
 TEST_CASE("Failed run with wait", "[cap:simulation-command][req:Return values and errors in scripts]") {
