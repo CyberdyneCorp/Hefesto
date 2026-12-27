@@ -233,3 +233,5 @@ Written from the specs only by `lvs_cases.py` (`r16_cases()`, provenance `hefest
 | NG-PIN-14 | lvs-hierarchy | NG-PIN-09's files compared at `sub`, a top cell (R16-LVS-1) | pin-connection lines | Pin matching |
 | NG-PROP-24 | lvs-property-matching | fingers `W=1u` x2 against `W=3u` with `{W add}{L critical}`, then `property default` on the kept databases (R16-LVS-3) | the second run's summary and values | Series/parallel network reconciliation |
 | NG-PROP-25 | lvs-property-matching | NG-PROP-05 with the circuits swapped (R16-LVS-3) | the second run's summary | Series/parallel network reconciliation |
+
+Captures (netgen 1.5.327): `golden-capture.yml` run 52029305238 (NG-PIN-11..14, NG-PROP-24, -25); each replays through `hefesto-cli --netgen` (all outputs) with R16-LVS-1 to -3.
