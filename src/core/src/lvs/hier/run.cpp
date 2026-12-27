@@ -194,6 +194,7 @@ class PairRun {
   void summary();
   [[nodiscard]] CompareOptions compare_options() const;
   void compare(Comparison& comparison);
+  void keep_folded_records(const Comparison& comparison);
   void mismatch_reports(Comparison& comparison);
   void not_equivalent_reports();
   bool mismatched() const { return !equivalent_ || unique_ == 0 || unique_ == -2 || unique_ == -4; }
@@ -352,6 +353,23 @@ void PairRun::compare(Comparison& comparison) {
                                          pair_.property_errors.end());
   }
   report_.properties = property_pairs(cells_, pair_.property_errors);
+}
+
+/// R16-LVS-3: with netgen-compat ON an equivalent pair leaves its devices
+/// with the property records its checks combined, passed or failed, so a
+/// later `lvs` on the console's kept databases sees one record with the
+/// combined values (NG-PROP-05: circuit 1's two W=1u fingers are one W=2u
+/// device in the second run; probes NG-PROP-P1 and -P3: also after a failed
+/// check). They are written when the run ends (write_folded_records), so
+/// this run's later checks see the records reduction left. OFF keeps those
+/// records, so each run combines them under its own setup.
+void PairRun::keep_folded_records(const Comparison& comparison) {
+  if (!state_.options.netgen_compat || !equivalent_) {
+    return;
+  }
+  for (auto& folded : comparison.folded_records()) {
+    state_.folded.push_back(FoldedWrite{folded.first ? c1_ : c2_, std::move(folded)});
+  }
 }
 
 void PairRun::decide_flattening() {
@@ -561,6 +579,7 @@ bool PairRun::run(std::optional<Comparison>& top_comparison, int& top_unique) {
     state_.result.reports.push_back(std::move(report_));
     return false;
   }
+  keep_folded_records(comparison);
   decide_flattening();
   pins(comparison);
   flatten_pair();
@@ -816,6 +835,16 @@ LvsResult input_error(LvsResult result, diag::Diagnostic error) {
 
 /// Compares the queue's pairs in order, then writes the final result;
 /// false when the run was cancelled.
+/// R16-LVS-3 (netgen-compat ON): writes the records the run's checks
+/// combined into the instances, once the final result is written.
+void write_folded_records(RunState& state) {
+  for (auto& write : state.folded) {
+    Cell& cell = state.db(write.records.first).cells.at(write.cell);
+    cell.instances.at(write.records.instance).properties = std::move(write.records.records);
+  }
+  state.folded.clear();
+}
+
 bool run_pairs(RunState& state, const std::vector<std::pair<CellId, CellId>>& queue, ProgressSink& progress) {
   std::optional<Comparison> top;
   int top_unique = 0;
@@ -827,6 +856,7 @@ bool run_pairs(RunState& state, const std::vector<std::pair<CellId, CellId>>& qu
     }
   }
   final_result(state, *top, top_unique, queue.back().second);
+  write_folded_records(state);
   return true;
 }
 

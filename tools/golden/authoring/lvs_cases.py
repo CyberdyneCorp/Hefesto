@@ -1155,10 +1155,62 @@ def r14_cases() -> list[Case]:
     ]
 
 
+def _r16_sub(ports: str, first: str, second: str, values: tuple[str, str] = ("1k", "1k")) -> str:
+    """NG-PIN-08's sub with two resistors (and its top, which passes `c` only when sub has a port C)."""
+    call = "X1 a y c sub" if ports.endswith(" C") else "X1 a y sub"
+    return (f".subckt sub {ports}\nR1 {first} {values[0]}\nR2 {second} {values[1]}\n.ends\n"
+            f".subckt top a y c\n{call}\n.ends\n")
+
+
+def _r16_fingers(*widths: str) -> str:
+    body = "".join(f"M{i + 1} d g s b nmos W={w} L=0.15u\n" for i, w in enumerate(widths))
+    return f"* fingers\n.subckt top d g s b\n{body}.ends\n"
+
+
+def r16_cases() -> list[Case]:
+    """Variants of NG-PIN-08, -09 and NG-PROP-05 kept from the round-16 probe capture (golden-capture.yml run
+    52021737409; decision table R16-LVS-1 to -3), written from the specs only (M9 R16, LVS implementation team)."""
+    pin, prop = "lvs-hierarchy", "lvs-property-matching"
+    run = lvs("input/a.spice top", "input/b.spice top")
+    port_c = _r16_sub("A Y C", "A Y", "Y C")
+    dangling = _r16_sub("A Y", "A Y", "Y n")
+    add = "property {* nmos} parallel {W add} {L critical}\n"
+    two_runs = [lvs("input/a.spice top", "input/b.spice top", "input/setup.tcl"),
+                lvs("input/a.spice top", "input/b.spice top", "input/default.tcl")]
+    return [
+        Case("NG-PIN-11", pin, ["Pin matching"],
+             "NG-PIN-08 with circuit 2's dangling resistor first: the property stage of symmetry resolution "
+             "(R16-LVS-2) and the pin table.",
+             [run], {"a.spice": port_c, "b.spice": _r16_sub("A Y", "Y n", "A Y")}, lvs_outputs=True),
+        Case("NG-PIN-12", pin, ["Pin matching"],
+             "NG-PIN-09 with circuit 1's dangling net on the resistor's first pin: the pin-connection lines "
+             "(R16-LVS-1).",
+             [run], {"a.spice": _r16_sub("A Y", "A Y", "n Y"), "b.spice": port_c}, lvs_outputs=True),
+        Case("NG-PIN-13", pin, ["Pin matching"],
+             "A dangling resistor in both circuits, second in circuit 1 and first in circuit 2: the property "
+             "stage (R16-LVS-2) and no pin-connection error.",
+             [run], {"a.spice": dangling, "b.spice": _r16_sub("A Y", "Y n", "A Y")}, lvs_outputs=True),
+        Case("NG-PIN-14", pin, ["Pin matching"],
+             "NG-PIN-09's files compared at sub, a top cell: the pin-connection flags of an unmerged device in "
+             "a top cell (R16-LVS-1).",
+             [lvs("input/a.spice sub", "input/b.spice sub")], {"a.spice": dangling, "b.spice": port_c},
+             lvs_outputs=True),
+        Case("NG-PROP-24", prop, ["Series/parallel network reconciliation"],
+             "Fingers {W=1}x2 against {W=3} with {W add}{L critical}, then property default on the kept "
+             "databases: the combined record after a failed check (R16-LVS-3).",
+             two_runs, {"a.spice": _r16_fingers("1u", "1u"), "b.spice": _r16_fingers("3u"), "setup.tcl": add,
+                        "default.tcl": "property default\n"}, lvs_outputs=True),
+        Case("NG-PROP-25", prop, ["Series/parallel network reconciliation"],
+             "NG-PROP-05 with the circuits swapped: circuit 2's combined record in the second run (R16-LVS-3).",
+             two_runs, {"a.spice": _r16_fingers("2u"), "b.spice": _r16_fingers("1u", "1u"), "setup.tcl": add,
+                        "default.tcl": "property default\n"}, lvs_outputs=True),
+    ]
+
+
 def all_cases() -> list[Case]:
     return (set_cases() + pdk_cases() + read_cases() + name_cases() + hier_cases() + pin_cases() + rep_cases() +
             cmd_cases() + alg_cases() + red_cases() + prop_cases() + r8_cases() + r9_cases() + r10_cases() +
-            r14_cases())
+            r14_cases() + r16_cases())
 
 
 # --- writing ----------------------------------------------------------------------------------------------
@@ -1272,9 +1324,6 @@ DEFERRAL_REASON = ("captured from netgen 1.5.327 (m9-lvs-simulation design D19);
 NESTING = ("netgen does not resume the enclosing definition after the .ENDS of a .SUBCKT nested in it: the "
            "second .ENDS (line 14) is reported outside of a subcircuit, where lvs-netlist-input 'Nesting' resumes "
            "the enclosing definition (spec gap raised in M9 R13)")
-SECOND_RUN = ("a second lvs in the same session: the setup now sees every file of netgen's session database "
-              "(M9 R11), but the second run's result still differs")
-FOLLOWS_COMP = "the final result follows the comp.out difference of this case (COMP_DEFERRED or COMP_DECIDED)"
 # M9 R13: the interactive comparison commands (R13-LVS-2; NG-ALG-07, NG-SET-11), the reader texts of
 # R11-LVS-7 (NG-READ-03, -04, -07, -08's stdout), the pin tables of pairs that are not equivalent (R13-LVS-3,
 # R13-LVS-4; NG-PIN-02, -05, NG-RED-03, -09, NG-REP-04, -07) and `(no pins)` (R13-LVS-1) replay.
@@ -1282,9 +1331,8 @@ FOLLOWS_COMP = "the final result follows the comp.out difference of this case (C
 # NG-READ-09), the .sim names (R14-LVS-5; NG-READ-11), the global-net line (R14-LVS-8; NG-HIER-09) and the
 # quote rule (R14-LVS-9; NG-READ-14) replay; NG-READ-06, -10 and NG-SET-06 are decided (COMP_DECIDED).
 STDOUT_DEFERRED: dict[str, str] = {
-    "NG-PROP-05": SECOND_RUN + "; " + FOLLOWS_COMP,
     # M9 R15: NG-PIN-04 (R15-LVS-4) and NG-SET-09 (R15-LVS-5) replay; NG-HIER-04 and -12 are decided (R15-LVS-2).
-    "NG-PIN-09": FOLLOWS_COMP,
+    # M9 R16: NG-PIN-09 (R16-LVS-1, R16-LVS-2) and NG-PROP-05 (R16-LVS-3) replay.
     # M9 R11 integration: NG-READ-05 and NG-READ-07's 'Cell:' lines (netgen's hash order) compare as a set in
     # lvs-canonical, as lvs-setup-file states, so their stdout replays.
 }
@@ -1296,25 +1344,11 @@ STDERR_DEFERRED: dict[str, str] = {
 # Captured cases never replayed locally in M9 R9 (no capture yet, or a PDK set not staged): every console
 # stream stays deferred.
 STD_UNVERIFIED = ("NG-PDK-02", "NG-PDK-03")
-TWO_RUNS = ("comp.out is the second lvs run's, on the databases the first run left (netgen's session database, which "
-            "the --netgen console now keeps: Session::loaded, M9 R10); the second run's result still differs (the "
-            "pin table of a pair that is not equivalent, or the property check of the reused circuits; lvs/hier)")
 # comp.out/comp.json outputs that do not replay yet (M9 round 4 replay, LVSCORE), with the reason.
 COMP_DEFERRED: dict[str, tuple[tuple[str, ...], str]] = {
     # M9 R15: NG-HIER-06 (R15-LVS-3), NG-HIER-11 (R15-LVS-1), NG-PIN-04 (R15-LVS-4) and NG-SET-09 (R15-LVS-5)
     # replay; NG-HIER-04 and -12 are decided (R15-LVS-2).
-    "NG-PIN-08": (("comp.out",), "netgen does not log 'Resolving symmetries by pin name.' for the sub pair, "
-                  "where the mirror case NG-PIN-09 does: netgen's property-value stage splits the symmetric "
-                  "resistor class when the unconnected net is circuit 2's and not when it is circuit 1's; the two "
-                  "captures do not settle the pin-connection flags of unmerged devices (lvs/cmp symmetry "
-                  "resolution, lvs/prop; M9 R15)"),
-    "NG-PIN-09": (("comp.out",), "netgen reports the dangling pin of circuit 1's r:2 as a property error "
-                  "('Parallelized instances disagree on pin connections.' on an unmerged device), where the mirror "
-                  "case NG-PIN-08 reports none; the two captures do not settle the pin-connection flags of unmerged "
-                  "devices (lvs/prop; M9 R15)"),
-    "NG-PROP-05": (("comp.out",), TWO_RUNS + "; netgen's second run sees circuit 1's merged device as one "
-                   "record with the first run's combined W (2u, no '2->1' in the summary), where Hefesto keeps "
-                   "the two parallel records and combines them again under the second run's setup (M9 R15)"),
+    # M9 R16: NG-PIN-08, -09 (R16-LVS-1, R16-LVS-2) and NG-PROP-05 (R16-LVS-3) replay.
     # M9 R10: NG-RED-04 and -08 replay (R6-5 (A) ON, the verification-time parallel fold; capture run
     # 47605805010), NG-RED-07 through lvs-canonical:value-tolerance=1.0 (R10-BETA-2).
     # M9 R8 (LVSCORE) captures, run 46793954631: outputs that do not replay yet.

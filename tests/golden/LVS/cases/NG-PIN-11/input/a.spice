@@ -1,0 +1,7 @@
+.subckt sub A Y C
+R1 A Y 1k
+R2 Y C 1k
+.ends
+.subckt top a y c
+X1 a y c sub
+.ends

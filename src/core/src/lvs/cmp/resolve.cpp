@@ -30,15 +30,23 @@ std::pair<Vertices, Vertices> sides(const cmp::Partition& partition, std::size_t
 }
 
 /// The unused vertices of `candidates` whose properties match `reference`
-/// (always including `reference` itself), marked used.
+/// (always including `reference` itself), marked used. With `prefix` the
+/// group ends at the first unused candidate that does not match.
 Vertices take_matching(const Comparison::State& s, std::uint32_t reference, const Vertices& candidates,
-                       std::vector<bool>& used) {
+                       std::vector<bool>& used, bool prefix) {
   Vertices group;
   for (std::size_t j = 0; j < candidates.size(); ++j) {
-    if (!used[j] && (candidates[j] == reference || s.properties_match(reference, candidates[j]))) {
-      used[j] = true;
-      group.push_back(candidates[j]);
+    if (used[j]) {
+      continue;
     }
+    if (candidates[j] != reference && !s.properties_match(reference, candidates[j])) {
+      if (prefix) {
+        break;
+      }
+      continue;
+    }
+    used[j] = true;
+    group.push_back(candidates[j]);
   }
   return group;
 }
@@ -65,8 +73,11 @@ bool resolve_class_by_property(Comparison::State& s, std::size_t c) {
     if (used1[i]) {
       continue;
     }
-    const Vertices group1 = take_matching(s, one[i], one, used1);
-    const Vertices group2 = take_matching(s, one[i], two, used2);
+    // R16-LVS-2 (netgen-compat ON; NG-PIN-08, the round-16 probes NG-PIN-P02
+    // and -P08): circuit 2's devices join the reference's group in class
+    // order up to the first that does not match it.
+    const Vertices group1 = take_matching(s, one[i], one, used1, false);
+    const Vertices group2 = take_matching(s, one[i], two, used2, s.options.netgen_compat);
     const auto n = static_cast<std::ptrdiff_t>(std::min(group1.size(), group2.size()));
     Vertices moved(group1.begin(), group1.begin() + n);
     moved.insert(moved.end(), group2.begin(), group2.begin() + n);

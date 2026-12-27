@@ -20,6 +20,13 @@
 
 namespace hefesto::lvs::hier_detail {
 
+/// R16-LVS-3: the records a pair's checks combined for one instance of
+/// `cell` (of circuit 1 when records.first), written when the run ends.
+struct FoldedWrite {
+  CellId cell = 0;
+  FoldedRecords records;
+};
+
 struct RunState {
   RunState(const RunOptions& run_options, NetlistDb& first, NetlistDb& second, LvsResult& run_result)
       : options(run_options), db1(first), db2(second), result(run_result) {}
@@ -48,6 +55,8 @@ struct RunState {
   /// Set when a crafted-input limit ends the run (LVS-HIER-006); the run is
   /// then an input error.
   std::optional<diag::Diagnostic> stop;
+  /// R16-LVS-3 (netgen-compat ON): written after the final result.
+  std::vector<FoldedWrite> folded;
 
   /// True when the run ends now: cancelled, or stopped by a limit.
   [[nodiscard]] bool halted() const { return stop.has_value() || options.cancel.requested(); }

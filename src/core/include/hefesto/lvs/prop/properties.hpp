@@ -67,6 +67,16 @@ struct PropertySettings {
   /// property error even with a tolerance of 100 %). The report check does
   /// not set it, so a pair that fails only here prints no detail line.
   bool fold_series_parallel = false;
+  /// Which pin-connection flags the no-connect check reads ("When
+  /// properties are checked"). `both` (netgen-compat OFF): a pin disagrees
+  /// when both sides carry a flag and the flags differ. R16-LVS-1 (ON, the
+  /// check of a matched pair): `first`, a pin of the first device that
+  /// carries a flag disagrees with a second-device flag of another value
+  /// (a pin without a flag counts 0). R16-LVS-2 (ON, the property stage of
+  /// symmetry resolution): `second`, the mirror, read from the candidate of
+  /// the other circuit; `none` for two devices of one circuit.
+  enum class OpenPinRule : std::uint8_t { both, first, second, none };
+  OpenPinRule open_pin_rule = OpenPinRule::both;
 };
 
 /// A net key per pin that is equal for two pins exactly when their nets
@@ -96,6 +106,13 @@ struct PairCheck {
   std::vector<std::string> report;
   std::vector<std::string> console;
   std::vector<PropertyError> errors;
+  /// R16-LVS-3: the records a side was left with when the check combined
+  /// several of its property records into fewer (one per remaining record,
+  /// the combined values over the instance's first record); empty when the
+  /// check kept the side's records. netgen-compat ON writes them back into
+  /// the instance once the pair is equivalent (NG-PROP-05).
+  std::vector<PropertyRecord> folded1;
+  std::vector<PropertyRecord> folded2;
 };
 
 [[nodiscard]] PairCheck check_device_pair(const DeviceSide& first, const DeviceSide& second,
