@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <limits>
-#include <tuple>
 
 #include "hefesto/db/cell.hpp"
 #include "hefesto/tech/technology.hpp"
@@ -69,7 +68,7 @@ void Engine::load_style() {
     t.index = ref.index;
     t.width = std::min(src.width, kMaxRouteDistance);
     t.length = std::min(src.length, kMaxRouteDistance);
-    t.spacing.assign(kSubcell + 1, 0);
+    t.spacing.fill(0);
     std::transform(src.spacing.begin(), src.spacing.begin() + std::ptrdiff_t(std::min(src.spacing.size(), kSubcell)),
                    t.spacing.begin(), [](int d) { return std::min(d, kMaxRouteDistance); });
     t.spacing[kSubcell] = std::min(src.subcell_spacing, kMaxRouteDistance);
@@ -114,35 +113,45 @@ void Engine::link_contacts() {
 
 namespace {
 
-std::pair<int, int> bloat_pair(int width, int spacing) {
-  return spacing >= 0 ? std::make_pair(width + spacing - 1, spacing) : std::make_pair(-1, -1);
+// The bloats of one spacing row: bloatBot = width + spacing - 1 and
+// bloatTop = spacing, both -1 where no rule applies (spacing < 0). Plain
+// element-wise loops over fixed rows, so they vectorize.
+void bloat_rows(int width, const SpacingRow& spacing, SpacingRow& bot, SpacingRow& top) noexcept {
+  for (std::size_t u = 0; u < spacing.size(); ++u) {
+    bot[u] = spacing[u] >= 0 ? width + spacing[u] - 1 : -1;
+  }
+  for (std::size_t u = 0; u < spacing.size(); ++u) {
+    top[u] = spacing[u] >= 0 ? spacing[u] : -1;
+  }
+}
+
+void max_into(SpacingRow& into, const SpacingRow& other) noexcept {
+  for (std::size_t u = 0; u < into.size(); ++u) {
+    into[u] = std::max(into[u], other[u]);
+  }
 }
 
 }  // namespace
 
-// effWidth, bloatBot and bloatTop of every route type.
+// effWidth, bloatBot and bloatTop of every route type. A contact takes the
+// largest bloats of itself and its two layers.
 void Engine::compute_bloats() {
   for (EngineType& t : types_) {
-    t.bloat_bot.assign(kSubcell + 1, -1);
-    t.bloat_top.assign(kSubcell + 1, -1);
+    bloat_rows(t.width, t.spacing, t.bloat_bot, t.bloat_top);
     if (!t.contact) {
       t.eff_width = t.width;
-      for (std::size_t u = 0; u <= kSubcell; ++u) {
-        std::tie(t.bloat_bot[u], t.bloat_top[u]) = bloat_pair(t.width, t.spacing[u]);
-      }
       continue;
     }
     const EngineContact& c = contacts_[t.index];
-    const EngineType& t1 = layer_type(c.layer1);
-    const EngineType& t2 = layer_type(c.layer2);
-    t.eff_width = std::max({t1.width, t2.width, t.width});
-    for (std::size_t u = 0; u <= kSubcell; ++u) {
-      const auto own = bloat_pair(t.width, t.spacing[u]);
-      const auto one = bloat_pair(t1.width, t1.spacing[u]);
-      const auto two = bloat_pair(t2.width, t2.spacing[u]);
-      t.bloat_bot[u] = std::max({own.first, one.first, two.first});
-      t.bloat_top[u] = std::max({own.second, one.second, two.second});
+    for (const std::size_t layer : {c.layer1, c.layer2}) {
+      const EngineType& l = layer_type(layer);
+      SpacingRow bot;
+      SpacingRow top;
+      bloat_rows(l.width, l.spacing, bot, top);
+      max_into(t.bloat_bot, bot);
+      max_into(t.bloat_top, top);
     }
+    t.eff_width = std::max({layer_type(c.layer1).width, layer_type(c.layer2).width, t.width});
   }
 }
 
