@@ -42,10 +42,15 @@ std::tm utc_of(std::chrono::system_clock::time_point when) {
   return out;
 }
 
-std::string strftime_utc(std::chrono::system_clock::time_point when, const char* format) {
+enum class UtcFormat { run_id, iso8601 };
+
+// The formats are literals at the strftime call so -Wformat-nonliteral can check them.
+std::string strftime_utc(std::chrono::system_clock::time_point when, UtcFormat format) {
   const std::tm tm = utc_of(when);
   std::array<char, 64> buffer{};
-  const std::size_t n = std::strftime(buffer.data(), buffer.size(), format, &tm);
+  const std::size_t n = format == UtcFormat::run_id
+                            ? std::strftime(buffer.data(), buffer.size(), "%Y%m%d-%H%M%S", &tm)
+                            : std::strftime(buffer.data(), buffer.size(), "%Y-%m-%dT%H:%M:%SZ", &tm);
   return std::string(buffer.data(), n);
 }
 
@@ -97,7 +102,7 @@ std::string escape_cell(std::string_view cell) {
 std::string make_run_id(std::chrono::system_clock::time_point start, std::string_view cell, RunKind kind,
                         const std::function<bool(const std::string&)>& exists) {
   const std::string base =
-      strftime_utc(start, "%Y%m%d-%H%M%S") + "-" + escape_cell(cell) + "-" + std::string{to_string(kind)};
+      strftime_utc(start, UtcFormat::run_id) + "-" + escape_cell(cell) + "-" + std::string{to_string(kind)};
   if (!exists(base)) {
     return base;
   }
@@ -110,7 +115,7 @@ std::string make_run_id(std::chrono::system_clock::time_point start, std::string
 }
 
 std::string iso8601_utc(std::chrono::system_clock::time_point when) {
-  return strftime_utc(when, "%Y-%m-%dT%H:%M:%SZ");
+  return strftime_utc(when, UtcFormat::iso8601);
 }
 
 std::string sha256_hex(std::string_view data) {
