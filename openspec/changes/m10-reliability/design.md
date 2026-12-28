@@ -296,6 +296,8 @@ Approved 2026-12-25 under the user's standing rule of 2026-12-02 (follow the rec
 
 ## As landed (R1)
 
+- **Plugin command classes** (`src/core/src/plugin/perm/command_class_table.inc`): `emrules` and `emrules show|validate` are `read`; `emrules export <file>` is `file_write` with the file as its target (argument 1); `irdrop` and `emcheck` are `file_write` and refused to plugins (-1), as `extresist` is, until their report outputs land in R2.
+
 Round R1, 2026-12-27 (branch `m10-reliability-round1`). Gate G0 (task 1.3) was closed first: the deltas are in the living specs, the delta folder is gone and `skip_specs: true` is set.
 
 - **SCAFFOLD (D3, D17).** `src/core/{include/hefesto,src}/reliability/` with one `sources.cmake` and `codes.inc` per module, assembled by `reliability/codes.cpp` into the `reliability` area (prefix `REL`). Codes beyond the spec list: `REL-NET-001` (a network cannot be built), `REL-CMD-001..003` (command usage, files, console output) and `REL-VIS-001..003` (stale, no run, unreadable). The stub code is `CORE-NOTIMPL-017`; `CORE-NOTIMPL-015` is reserved by the m12-plowing plan and `CORE-NOTIMPL-016` by m10-diff-collab's round 1 (whichever merges second keeps both rows). `ir/`, `em/`, `store/`, `vis/`, `devcur/` and `signoff/` hold area-contract headers whose functions answer `CORE-NOTIMPL-017` (simplified from D4: `run_irdrop` and `run_emcheck` take the editor state and a `CancelToken`; the job host and progress sink join in R2). `irdrop`, `emcheck` and `emrules` are registered in the `*script` table, exact names only, so no Magic abbreviation changes (Q-RELIABILITY-32). Shared limits are `reliability::Limits` (`common.hpp`).

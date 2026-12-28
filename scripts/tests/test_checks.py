@@ -529,7 +529,7 @@ class ThirdPartyNoticesTest(unittest.TestCase):
         code, output = run_quiet(notices.main, [])
         self.assertEqual(code, 0, output)
         # 9 since cgltf (M10 task 11.2), 10 since libsodium (m13-operations): a module that goes missing fails here.
-        self.assertIn("10 dependencies checked, 0 problems", output)
+        self.assertIn("11 dependencies checked, 0 problems", output)
 
 
 if __name__ == "__main__":
