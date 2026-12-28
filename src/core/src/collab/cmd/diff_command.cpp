@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The Hefesto Authors
+//
+// The `diff` command (openspec/changes/m10-diff-collab design D6).
+//
+// Owner: DIFF.
+
+#include "hefesto/collab/cmd/diff_command.hpp"
+
+#include <charconv>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "hefesto/cmd/context.hpp"
+#include "hefesto/collab/cmd/sides.hpp"
+#include "hefesto/collab/codes.hpp"
+#include "hefesto/collab/diff/diff.hpp"
+#include "hefesto/collab/snapshot/cell_text.hpp"
+#include "hefesto/editor/editor_state.hpp"
+
+namespace hefesto::collab {
+
+namespace {
+
+using cmd::CommandContext;
+using cmd::CommandResult;
+using cmd::Invocation;
+
+constexpr std::string_view kSynopsis = "diff [-scope cell|hier|flat] [-metadata] [-json <file>] <a> [<b>]";
+
+struct Request {
+  DiffOptions options;
+  std::optional<std::string> json;
+  std::vector<std::string> sides;
+};
+
+CommandResult usage(std::string text) {
+  return CommandResult::failure(diag::make(codes::kDiffUsage, std::move(text) + "; usage: " + std::string{kSynopsis}));
+}
+
+std::optional<Scope> parse_scope(std::string_view word) {
+  if (word == "cell") {
+    return Scope::cell;
+  }
+  if (word == "hier") {
+    return Scope::hier;
+  }
+  return word == "flat" ? std::optional{Scope::flat} : std::nullopt;
+}
+
+// Fills `request`; an error result for a usage error.
+std::optional<CommandResult> parse(const Invocation& inv, Request& request) {
+  const auto& args = inv.args;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string& a = args[i];
+    const bool has_value = i + 1 < args.size();
+    if (a == "-metadata") {
+      request.options.metadata = true;
+    } else if (a == "-scope" && has_value) {
+      const auto scope = parse_scope(args[++i]);
+      if (!scope) {
+        return usage("Unknown scope \"" + args[i] + "\"");
+      }
+      request.options.scope = *scope;
+    } else if (a == "-json" && has_value) {
+      request.json = args[++i];
+    } else if (a.starts_with('-') && a.size() > 1) {
+      return usage("Unknown or incomplete option \"" + a + "\"");
+    } else {
+      request.sides.push_back(a);
+    }
+  }
+  if (request.sides.empty() || request.sides.size() > 2) {
+    return usage("Wrong number of sides");
+  }
+  return std::nullopt;
+}
+
+// The loaded cell `name`, or nullptr.
+db::CellDef* loaded(const CommandContext& ctx, std::string_view name) {
+  editor::EditorState* editor = ctx.editor();
+  if (editor == nullptr) {
+    return nullptr;
+  }
+  db::CellDef* def = editor->cells.find(name);
+  return def != nullptr && def->flags().available ? def : nullptr;
+}
+
+// Children of a loaded side: loaded cells of the same name, else their
+// files through the file resolver.
+ChildResolver loaded_resolver(CommandContext& ctx) {
+  ChildResolver files = file_resolver(ctx.services().files);
+  return [&ctx, files](const std::string& location, const UseRec& use) -> std::optional<SideCell> {
+    if (db::CellDef* def = loaded(ctx, use.child)) {
+      return SideCell{write_cell_text(*ctx.editor(), *def), def->file_path().parent_path().string()};
+    }
+    return files(location, use);
+  };
+}
+
+Side loaded_side(CommandContext& ctx, db::CellDef& def) {
+  Side side;
+  side.label = def.name();
+  side.cell = def.name();
+  side.top = SideCell{write_cell_text(*ctx.editor(), def), def.file_path().parent_path().string()};
+  side.resolve = loaded_resolver(ctx);
+  return side;
+}
+
+diag::Outcome<Side> saved_side(CommandContext& ctx, const std::string& word) {
+  const std::string name = word.substr(6);
+  db::CellDef* def = loaded(ctx, name);
+  if (def == nullptr || def->file_path().empty()) {
+    return diag::make(codes::kDiffSide, "Cell " + name + " is not loaded from a file; \"" + word + "\" names nothing");
+  }
+  return file_side(ctx.services().files, def->file_path().string(), word);
+}
+
+diag::Outcome<Side> resolve_side(CommandContext& ctx, const std::string& word) {
+  if (word.starts_with("git:")) {
+    return diag::make(codes::kGitUnavailable,
+                      "Git revisions (\"" + word + "\") need the desktop git service, which is not available here");
+  }
+  if (word.starts_with("saved:")) {
+    return saved_side(ctx, word);
+  }
+  if (db::CellDef* def = loaded(ctx, word)) {
+    return loaded_side(ctx, *def);
+  }
+  return file_side(ctx.services().files, word, word);
+}
+
+// With one side, `b` is the loaded cell of the side's name.
+diag::Outcome<Side> second_side(CommandContext& ctx, const Request& request, const Side& a) {
+  if (request.sides.size() == 2) {
+    return resolve_side(ctx, request.sides[1]);
+  }
+  db::CellDef* def = loaded(ctx, a.cell);
+  if (def == nullptr) {
+    return diag::make(codes::kDiffSide, "No loaded cell " + a.cell + " to compare \"" + request.sides[0] + "\" with");
+  }
+  return loaded_side(ctx, *def);
+}
+
+void print(CommandContext& ctx, std::string text) {
+  if (text.empty()) {
+    return;
+  }
+  if (text.ends_with('\n')) {
+    text.pop_back();
+  }
+  ctx.emit(diag::make(codes::kDiffReport, std::move(text)));
+}
+
+CommandResult run_diff(CommandContext& ctx, const Invocation& inv) {
+  Request request;
+  if (auto error = parse(inv, request)) {
+    return std::move(*error);
+  }
+  request.options.magic_compat = ctx.project().compat.magic_compat;
+  auto a = resolve_side(ctx, request.sides[0]);
+  if (!a.ok()) {
+    return CommandResult::failure(a.error());
+  }
+  auto b = second_side(ctx, request, a.value());
+  if (!b.ok()) {
+    return CommandResult::failure(b.error());
+  }
+  auto report = diff(a.value(), b.value(), request.options);
+  if (!report) {
+    return CommandResult::failure(diag::make(codes::kDiffCancelled, "diff cancelled; nothing is reported"));
+  }
+  for (const diag::Diagnostic& d : report->diagnostics) {
+    ctx.emit(d);
+  }
+  if (request.json) {
+    if (auto written = ctx.services().files.write_atomic(*request.json, to_json(*report)); !written.ok()) {
+      return CommandResult::failure(
+          diag::make(codes::kDiffWrite, "Cannot write the diff report " + *request.json + ": " + written.error().text));
+    }
+  }
+  print(ctx, to_text(*report));
+  return CommandResult::success(to_value(to_node(*report)));
+}
+
+cmd::Value number_value(const std::string& text) {
+  std::int64_t v = 0;
+  const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), v);
+  if (ec == std::errc{} && end == text.data() + text.size()) {
+    return cmd::Value{v};
+  }
+  return cmd::Value{text};
+}
+
+}  // namespace
+
+cmd::Value to_value(const Node& node) {
+  switch (node.kind) {
+    case Node::Kind::object: {
+      cmd::Value::List list;
+      for (const auto& [key, value] : node.fields) {
+        list.emplace_back(key);
+        list.push_back(to_value(value));
+      }
+      return cmd::Value{std::move(list)};
+    }
+    case Node::Kind::array: {
+      cmd::Value::List list;
+      for (const Node& item : node.items) {
+        list.push_back(to_value(item));
+      }
+      return cmd::Value{std::move(list)};
+    }
+    case Node::Kind::string:
+      return cmd::Value{node.text};
+    case Node::Kind::number:
+      return number_value(node.text);
+    case Node::Kind::boolean:
+      return cmd::Value{node.text == "true" ? 1 : 0};
+    case Node::Kind::null:
+      return cmd::Value{std::string{}};
+  }
+  return cmd::Value{};
+}
+
+bool register_diff_command(cmd::CommandRegistry& registry) {
+  return !registry
+              .add(cmd::CommandSpec{
+                  "diff", std::string{kSynopsis},
+                  "Compares two versions of a layout (a loaded cell, a cell file, saved:<cell> or "
+                  "git:<rev>:<path>) and reports paint, instance, label, property and element differences; "
+                  "-scope chooses one cell, the hierarchy or the flattened paint, -metadata also lists "
+                  "timestamps, boxes and paths, -json writes the JSON report.",
+                  run_diff})
+              .has_value();
+}
+
+}  // namespace hefesto::collab

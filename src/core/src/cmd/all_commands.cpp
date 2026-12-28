@@ -9,6 +9,7 @@
 #include "hefesto/cif/command/command.hpp"
 #include "hefesto/cmd/builtins.hpp"
 #include "hefesto/cmd/units.hpp"
+#include "hefesto/collab/cmd/diff_command.hpp"
 #include "hefesto/db/commands.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
@@ -125,6 +126,7 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = plugin::register_plugin_command(registry) && ok;  // m13-plugins design D4: `plugin`
   ok = plugin::io_cmd::register_import_command(registry) && ok;  // m13-plugins design D4: `import`
   ok = plugin::io_cmd::register_export_command(registry) && ok;  // m13-plugins design D4: `export`
+  ok = collab::register_diff_command(registry) && ok;  // m10-diff-collab design D6: `diff`
   return ok;
 }
 

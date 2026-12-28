@@ -47,6 +47,8 @@
 #   tapeout/ SCAFFOLD (M13 shared tests of the four tapeout changes); each
 #            change owns its subdirectory (openspec/changes/m13-tapeout-signoff
 #            design.md D3)                  (always)
+#   collab/  DIFF (m10-diff-collab shared tests; openspec/changes/m10-diff-collab
+#            design.md D3)                  (always)
 #   render/  VIEWER                        (desktop builds, if present)
 #   shell/   SHELL                          (desktop builds, if present)
 #   common/  INTEGRATION: header-only helpers shared by the area tests
@@ -107,7 +109,7 @@ endfunction()
 
 foreach(_area IN ITEMS tech db cell display view pdk app undo select connect ui wiring drc hints
                       script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
-                      netlist extresist antenna lvs sim plot route tapeout digital mcp ops)
+                      netlist extresist antenna lvs sim plot route tapeout digital mcp ops collab)
   add_subdirectory(${_area})
 endforeach()
 add_subdirectory(plugin)  # m13-plugins (design D3): one executable from plugin/<module>/*_test.cpp

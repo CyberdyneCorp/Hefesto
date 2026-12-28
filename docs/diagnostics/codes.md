@@ -116,6 +116,7 @@ between the markers below. Area codes follow the same steps in the area's
 | `CORE-NOTIMPL-012` | error | Retired in M10, never reused. Was: an M10 digital-flow command or function (block import, placement, flow runs, results, macro export) declared by the scaffold before its workstream landed it. |
 | `CORE-NOTIMPL-013` | error | Retired in M11, never reused. Was: an M11 MCP server function declared before its workstream landed it. |
 | `CORE-NOTIMPL-014` | error | Not implemented yet: an M13 plugin host function or command declared before its workstream landed it (retired at the m13-plugins exit). |
+| `CORE-NOTIMPL-016` | error | Not implemented yet: an M10 collaboration function (merge, git, sync) declared by the m10-diff-collab scaffold before its workstream landed it (retired at the change's exit). |
 | `PLATFORM-IO-001` | error | A file cannot be read. |
 | `PLATFORM-IO-002` | error | A file cannot be written. |
 | `PLATFORM-IO-003` | error | A directory cannot be created, listed or removed. |
