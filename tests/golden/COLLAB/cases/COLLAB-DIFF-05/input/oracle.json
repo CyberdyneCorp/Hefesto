@@ -1,0 +1,31 @@
+{
+  "case": "COLLAB-DIFF-05",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -json report.json input/a.mag input/b.mag"
+  ],
+  "expected": [
+    "one label removed: key (VDD, metal1, (0,0)-(10,10)) has multiplicity 2 in a and 1 in b; the first matches the first, the second has no partner (Q-COLLAB-5)",
+    "no paint change; exit 1"
+  ],
+  "replayed_by": "the DIFF workstream's tests of task 4.2-4.8 through hefesto-cli diff",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "labels": [
+      {
+        "change": "removed",
+        "text": "VDD",
+        "type": "metal1",
+        "box": [
+          0,
+          0,
+          10,
+          10
+        ]
+      }
+    ],
+    "exit": 1
+  }
+}

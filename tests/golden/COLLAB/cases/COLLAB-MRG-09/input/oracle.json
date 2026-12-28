@@ -1,0 +1,43 @@
+{
+  "case": "COLLAB-MRG-09",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli merge --tech input/drctest.tech input/base.mag input/ours.mag input/theirs.mag top.mag"
+  ],
+  "expected": [
+    "the three sides are merged in the common grid of 1/2 lambda (ours has magscale 1 2): ours adds (20.5,0)-(30.5,10) lambda, theirs adds (0,20)-(10,30) lambda; no conflict; exit 0",
+    "the result is written by the writer with its own reducer: ours' edge at 20.5 lambda keeps `magscale 1 2`, so metal1 is written in half-lambda units as (0,0)-(20,20), (41,0)-(61,20) and (0,40)-(20,60) (cell-file-format \"Writer header and scale reduction\")"
+  ],
+  "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
+  "requirements": [
+    "Git-friendly workflow",
+    "Structural layout diff"
+  ],
+  "data": {
+    "exit": 0,
+    "magscale": [
+      1,
+      2
+    ],
+    "metal1": [
+      [
+        0,
+        0,
+        20,
+        20
+      ],
+      [
+        41,
+        0,
+        61,
+        20
+      ],
+      [
+        0,
+        40,
+        20,
+        60
+      ]
+    ]
+  }
+}

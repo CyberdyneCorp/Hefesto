@@ -18,6 +18,7 @@ Mockups"), which is no longer updated.
 | M3 boards | `DRC-Browser.dc.html`, `M3-*.dc.html` | see below |
 | M4 boards | `M4-*.dc.html` | see below |
 | M10 plot/route boards | `PlotExport.dc.html`, `MazeHelper.dc.html` | see below |
+| M10 collaboration and diff boards | `CollabCompare.dc.html`, `CollabConflicts.dc.html` | File > Compare With ▸; Compare dialog (side A, scope, metadata); compare overlay (hatched `success`/`danger`, `warning` outlines, region stepping, Show A / Show B); Changes panel; iPad swipe intent (M14); merge-conflict resolver (sidecar), two-way sync resolver, change-on-disk prompt. Table and review in `docs/design/m10-diff-collab-ui-conformance.md`; signed off 2026-12-27 (delegated; rendered in headless Chrome at 1440 px in both themes, nothing clipped; the screens are not built yet) |
 | M13 fill and density board | `FillDensity.dc.html` | Tapeout > Fill & Density… panel (idle, running, results, stale), density heat map, fill overlay, "No fill over"; table and review in `docs/design/m13-tapeout-fill-ui-conformance.md`; signed off 2026-12-04 by the user (delegated; checked on the user's M3 Pro: the board rendered in WebKit in both themes with every state drawn; the panel is not built yet) |
 | M13 sign-off board | `Signoff.dc.html` | see below |
 | M13 seal ring board | `SealRing.dc.html` | see below |

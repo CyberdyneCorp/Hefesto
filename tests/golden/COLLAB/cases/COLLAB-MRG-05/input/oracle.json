@@ -1,0 +1,31 @@
+{
+  "case": "COLLAB-MRG-05",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli merge --tech input/drctest.tech input/base.mag input/ours.mag input/theirs.mag top.mag"
+  ],
+  "expected": [
+    "one instance conflict on key inv_0 (ours moved it by (100,0), theirs by (0,100)); the result keeps ours: transform 1 0 100 0 1 0; sidecar written; exit 1"
+  ],
+  "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "exit": 1,
+    "conflicts": [
+      {
+        "kind": "instance",
+        "key": "inv_0"
+      }
+    ],
+    "inv_0": [
+      1,
+      0,
+      100,
+      0,
+      1,
+      0
+    ]
+  }
+}

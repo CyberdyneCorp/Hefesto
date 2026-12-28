@@ -1,0 +1,52 @@
+{
+  "case": "COLLAB-DIFF-07",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -scope hier -json report.json input/a/top.mag input/b/top.mag"
+  ],
+  "expected": [
+    "cells sorted by name: `buf` added (only in b); `inv` changed: metal1 added (0,10)-(10,20), addedArea 100, nothing removed; `top` changed: instance `buf_0` added (child buf, transform 1 0 40 0 1 0)",
+    "inv_0's use timestamp and box in top differ (inv changed): metadata only, listed with -metadata; the header timestamps differ: metadata only",
+    "scale [1, 1] (no magscale on any side); truncated false; hefesto-cli exits 1 (differences)"
+  ],
+  "replayed_by": "the DIFF workstream's tests of task 4.2-4.8 through hefesto-cli diff",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "cells": [
+      {
+        "name": "buf",
+        "status": "added"
+      },
+      {
+        "name": "inv",
+        "status": "changed",
+        "paint": {
+          "metal1": {
+            "added": [
+              [
+                0,
+                10,
+                10,
+                20
+              ]
+            ],
+            "addedArea": 100
+          }
+        }
+      },
+      {
+        "name": "top",
+        "status": "changed",
+        "instances": [
+          {
+            "id": "buf_0",
+            "change": "added"
+          }
+        ]
+      }
+    ],
+    "exit": 1
+  }
+}

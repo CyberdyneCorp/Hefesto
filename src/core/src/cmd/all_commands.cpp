@@ -9,6 +9,7 @@
 #include "hefesto/cif/command/command.hpp"
 #include "hefesto/cmd/builtins.hpp"
 #include "hefesto/cmd/units.hpp"
+#include "hefesto/collab/cmd/diff_command.hpp"
 #include "hefesto/db/commands.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
@@ -129,6 +130,7 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   // M10 reliability (openspec/changes/m10-reliability/design.md D3): `irdrop`,
   // `emcheck`, `emrules` (exact names only, the `*script` table).
   ok = reliability::register_reliability_commands(registry) && ok;
+  ok = collab::register_diff_command(registry) && ok;  // m10-diff-collab design D6: `diff`
   return ok;
 }
 

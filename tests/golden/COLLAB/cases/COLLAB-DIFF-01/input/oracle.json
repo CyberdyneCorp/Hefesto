@@ -1,0 +1,41 @@
+{
+  "case": "COLLAB-DIFF-01",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -json report.json input/a.mag input/b.mag"
+  ],
+  "expected": [
+    "one instance change: inv_0 `moved`, from transform [1,0,0,0,1,0] to [1,0,100,0,1,0] (1 um = 100 lambda: drctest has 1 lambda = 0.01 um)",
+    "no paint, label, property or element change in the parent (Scenario \"Moved instance\"); hefesto-cli exits 1 (differences)"
+  ],
+  "replayed_by": "the DIFF workstream's tests of task 4.2-4.8 through hefesto-cli diff",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "instances": [
+      {
+        "id": "inv_0",
+        "change": "moved",
+        "from": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "to": [
+          1,
+          0,
+          100,
+          0,
+          1,
+          0
+        ]
+      }
+    ],
+    "paint": [],
+    "exit": 1
+  }
+}

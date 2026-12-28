@@ -226,3 +226,34 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Recommendation: (1).
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-diff-collab`)
 - Resolution: option (1). The M3 Pro run is the user's item.
+
+### Q-COLLAB-23: Triangles in the paint XOR
+- Kind: ambiguity
+- Finding: round R1 (2026-12-27). Design D5 keeps `tri` records as triangles, and "Paint XOR on one type" asks for geometric areas, but the strip sweep of D6 works on rectangles only. A triangle of one side may overlap a rectangle or another triangle of the other side.
+- Options:
+  1. Compare triangles as whole records per type. A triangle present on one side only is listed as added or removed, as a five-element entry `[l, b, r, t, "nw|sw|se|ne"]` in the JSON report. Areas stay exact: half units print as `.5`. Where a triangle partly overlaps the other side's paint of the same type, the listed area is larger than the true XOR. This is recorded in the user page. Two complementary triangles of one rectangle (COLLAB-XOR-04) give the true XOR.
+  2. An exact polygon XOR for split tiles in R1.
+  3. Treat a triangle as its bounding rectangle.
+- Recommendation: (1). Writers produce split tiles only on non-Manhattan paint. Option 1 is exact for added and removed triangles, and never misses a change. A polygon clipper can come later without changing the schema.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R1 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `collab/diff/paint.cpp` and the report.
+
+### Q-COLLAB-24: Lambda values without a finite decimal form in the text form
+- Kind: ambiguity
+- Finding: round R1 (2026-12-27). The text form gives lambda "as exact decimals" (Q-COLLAB-3). With `magscale 1 3`, one unit is 1/3 lambda, which has no finite decimal form.
+- Options:
+  1. Print an exact decimal when one exists, else the reduced fraction `p/q` (for example `1/3`).
+  2. Round to six decimal places.
+- Recommendation: (1). It stays exact. Exact decimals cover every grid Magic writes in practice.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R1 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `collab::lambda_text`.
+
+### Q-COLLAB-25: [input limits] Array placements in the flat scope
+- Kind: platform
+- Finding: round R1 (2026-12-27). A crafted file can place an empty child in an array of 2^62 elements. Flattening it reads no rectangle, so the 2^22 rectangle limit (Q-COLLAB-21) never stops the walk.
+- Options:
+  1. Count each placed array element (and each instance) as one record toward the rectangle limit of the flattened side (2^22, `COLLAB-LIMIT-001`), in both magic-compat modes.
+  2. A separate placement limit.
+- Recommendation: (1). It needs no new limit. A flattened side with 2^22 placements is far beyond any real layout the diff serves.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; input-limit row, pre-approved with the recommended value in both modes)
+- Resolution: option (1). Landed in the flat scope of `collab/diff/diff.cpp`.

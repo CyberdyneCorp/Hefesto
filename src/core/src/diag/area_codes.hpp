@@ -92,5 +92,7 @@ namespace hefesto::diag::area_codes {
 [[nodiscard]] std::span<const CodeInfo> plugin() noexcept;
 // M10 reliability area (openspec/changes/m10-reliability/design.md D3, D17).
 [[nodiscard]] std::span<const CodeInfo> reliability() noexcept;
+// M10 collaboration and diff area (openspec/changes/m10-diff-collab/design.md D3).
+[[nodiscard]] std::span<const CodeInfo> collab() noexcept;
 
 }  // namespace hefesto::diag::area_codes

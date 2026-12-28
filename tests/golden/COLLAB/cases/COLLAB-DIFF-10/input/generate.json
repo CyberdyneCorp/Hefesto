@@ -1,0 +1,8 @@
+{
+  "type": "metal1",
+  "count": 1048581,
+  "columns": 1024,
+  "pitch": 4,
+  "size": 2,
+  "rule": "rectangle i is (x, y, x+size, y+size) with x = (i % columns) * pitch and y = (i // columns) * pitch, for i in 0..count-1; written top first like Magic"
+}

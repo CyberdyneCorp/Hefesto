@@ -1,0 +1,29 @@
+{
+  "case": "COLLAB-DIFF-10",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "python3 tools/golden/authoring/collab_cases.py --generate COLLAB-DIFF-10 <dir>   # writes <dir>/b.mag",
+    "hefesto-cli diff -json report.json input/a.mag <dir>/b.mag"
+  ],
+  "expected": [
+    "b.mag has 1048581 metal1 squares 2 x 2 on a 4-lambda pitch, 1024 per row: no two touch, so each is one change (and under the 2^22 rectangles-per-side limit)",
+    "the report lists exactly 2^20 = 1048576 metal1 `added` rectangles, `truncated` is true, and a COLLAB-LIMIT diagnostic names the limit \"Reported changes per category\" and its value 2^20 (Scenario \"Too many changes\"); a.mag is empty, so nothing is removed"
+  ],
+  "replayed_by": "the limit tests of tasks 3.4 and 4.5 (the test generates b.mag)",
+  "requirements": [
+    "Diff and merge input limits"
+  ],
+  "data": {
+    "listed": 1048576,
+    "truncated": true,
+    "generated": "b.mag",
+    "parameters": {
+      "type": "metal1",
+      "count": 1048581,
+      "columns": 1024,
+      "pitch": 4,
+      "size": 2,
+      "rule": "rectangle i is (x, y, x+size, y+size) with x = (i % columns) * pitch and y = (i // columns) * pitch, for i in 0..count-1; written top first like Magic"
+    }
+  }
+}

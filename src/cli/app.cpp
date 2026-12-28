@@ -58,6 +58,7 @@
 #include "worker_host_posix.hpp"
 #include "hefesto/view3d/client/face_log.hpp"
 #include "interactive.hpp"
+#include "collab_diff.hpp"
 #include "mcp_command.hpp"
 #include "plugin_mode.hpp"
 #include "options.hpp"
@@ -1109,6 +1110,9 @@ std::optional<int> run_ops_flags(const Options& options, std::FILE* out, std::FI
 int run(std::span<const std::string_view> args, std::FILE* out, std::FILE* err) {
   if (is_mcp_command(args)) {
     return run_mcp(args.subspan(1), err);  // agent-mcp-server hook H3: `hefesto-cli mcp ...`
+  }
+  if (is_diff_command(args)) {
+    return run_diff(args.subspan(1), out, err);  // m10-diff-collab task 4.8: `hefesto-cli diff ...`
   }
   if (is_plugin_argv(args)) {
     return run_plugin_argv(args.subspan(1), out, err);  // m13-plugins task 6.7: `hefesto-cli plugin ...`
