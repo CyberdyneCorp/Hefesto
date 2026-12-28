@@ -11,9 +11,11 @@
 #include "hefesto/ui/magic_help.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <iterator>
+#include <span>
 
 #include "hefesto/script/binding/keyword_rule.hpp"
 
@@ -23,7 +25,7 @@ namespace {
 
 // A C array, not a deduced std::array: Clang 14 with libstdc++ rejects very
 // large deduced initializers.
-const MagicHelpEntry kEntries[] = {
+constexpr MagicHelpEntry kEntries[] = {
     {"*window", "*bypass", "*bypass command\trun command independently of the command line"},
     {"*window", "*crash", "*crash\t\t\tcause a core dump"},
     {"*window", "*files", "*files\t\t\tprint out currently open files"},
@@ -169,32 +171,81 @@ const MagicHelpEntry kEntries[] = {
     {"color", "save", "save [techStyle displayStyle monitorType]\n                        save color map to techStyle.displayStyle.monitorType"},
 };
 
+using Entries = std::span<const MagicHelpEntry>;
+
+// True when every client's entries form one run of kEntries.
+constexpr bool grouped_by_client() noexcept {
+  const Entries all{kEntries};
+  for (std::size_t i = 1; i < all.size(); ++i) {
+    const bool run_start = all[i].client != all[i - 1].client;
+    if (run_start && std::any_of(all.begin(), all.begin() + std::ptrdiff_t(i),
+                                 [&](const MagicHelpEntry& e) { return e.client == all[i].client; })) {
+      return false;
+    }
+  }
+  return true;
+}
+static_assert(grouped_by_client(), "kEntries keeps each client's entries together");
+
+struct ClientRun {
+  std::string_view client;
+  Entries entries;
+};
+constexpr std::size_t kClients = 3;  // `*window`, `layout`, `color`
+
+constexpr std::array<ClientRun, kClients> client_runs() noexcept {
+  const Entries all{kEntries};
+  std::array<ClientRun, kClients> runs{};
+  std::size_t n = 0;
+  for (std::size_t i = 0; i < all.size() && n < kClients;) {
+    std::size_t j = i;
+    while (j < all.size() && all[j].client == all[i].client) {
+      ++j;
+    }
+    runs[n++] = ClientRun{all[i].client, all.subspan(i, j - i)};
+    i = j;
+  }
+  return runs;
+}
+constexpr std::array<ClientRun, kClients> kRuns = client_runs();
+static_assert(kRuns.back().entries.end() == Entries{kEntries}.end(), "kClients counts every client of kEntries");
+
+// `client`'s entries in table order; none for an unknown client.
+Entries client_entries(std::string_view client) noexcept {
+  for (const ClientRun& r : kRuns) {
+    if (r.client == client) {
+      return r.entries;
+    }
+  }
+  return {};
+}
+
 enum class EntryMatch : std::uint8_t { none, prefix, exact };
+
+bool same_letter(char a, char b) noexcept {
+  return a == b || std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+}
 
 // One entry of Lookup(): letters match in either case, the name ends at a
 // space (not at a tab) with magic-compat ON, at any whitespace with it OFF
-// (Q-SCRIPT-14, cmd::keyword_of).
+// (Q-SCRIPT-14, cmd::keyword_of). The walk stops at the first letter that
+// differs, so the end of the name is only looked for under the letters
+// `word` matches (most entries cost one comparison).
 EntryMatch lookup_entry(std::string_view word, std::string_view entry) noexcept {
-  const std::string_view name = cmd::keyword_of(entry);
-  std::size_t i = 0;
-  while (i < word.size() && i < name.size() &&
-         std::tolower(static_cast<unsigned char>(name[i])) == std::tolower(static_cast<unsigned char>(word[i]))) {
-    ++i;
+  for (std::size_t i = 0; i < word.size(); ++i) {
+    if (i == entry.size() || !same_letter(entry[i], word[i]) || cmd::ends_keyword(entry[i])) {
+      return EntryMatch::none;  // a different letter, or `word` runs past the name
+    }
   }
-  if (i < word.size()) {
-    return EntryMatch::none;
-  }
-  return i == name.size() ? EntryMatch::exact : EntryMatch::prefix;
+  const bool name_ends = word.size() == entry.size() || cmd::ends_keyword(entry[word.size()]);
+  return name_ends ? EntryMatch::exact : EntryMatch::prefix;
 }
 
 }  // namespace
 
 MagicLookup magic_lookup(std::string_view client, std::string_view word) noexcept {
   MagicLookup out;
-  for (const MagicHelpEntry& e : kEntries) {
-    if (e.client != client) {
-      continue;
-    }
+  for (const MagicHelpEntry& e : client_entries(client)) {
     const EntryMatch m = lookup_entry(word, e.text);
     if (m == EntryMatch::exact) {
       return MagicLookup{MagicLookupStatus::found, e.name};
