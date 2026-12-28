@@ -7,13 +7,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "collab_fixture.hpp"
 #include "hefesto/collab/codes.hpp"
 #include "hefesto/collab/merge/merge.hpp"
 #include "hefesto/diag/codes.hpp"
+#include "hefesto/mask/gen/progress.hpp"
+#include "hefesto/mask/session.hpp"
+#include "hefesto/ui/state.hpp"
 
 namespace collab = hefesto::collab;
 namespace cmd = hefesto::cmd;
@@ -29,10 +34,12 @@ TEST_CASE("the collab area and its not-implemented code", "[m10-diff-collab-scaf
   CHECK(area->prefix == "COLLAB");
   CHECK(diag::find_code("CORE-NOTIMPL-016").has_value());
   CHECK(diag::find_code("COLLAB-LIMIT-007").has_value());
+  // Round R2 landed merge3(): it no longer answers the not-implemented
+  // code (an empty side is a read error).
   const auto tech = collab::test::tiny_tech();
-  const auto merged = collab::merge3("", "", "", *tech, {});
+  const auto merged = collab::merge3("", "", "", tech.get(), {});
   REQUIRE_FALSE(merged.ok());
-  CHECK(merged.error().code == diag::codes::kCollabNotImplemented);
+  CHECK(merged.error().code == collab::codes::kMergeRead);
 }
 
 TEST_CASE("diff is registered with help", "[m10-diff-collab-scaffold]" CMD_TAGS) {
@@ -134,4 +141,48 @@ TEST_CASE("diff -scope hier reads children next to the parent file", CMD_TAGS) {
   REQUIRE(r.ok());
   CHECK(Session::texts(r, collab::codes::kDiffReport) ==
         std::vector<std::string>{"mid: paint removed metal1 0 0 4 4\nmid: paint added metal2 0 0 4 4"});
+}
+
+TEST_CASE("diff runs in the session's job host with progress and cancellation", CMD_TAGS) {
+  // Task 4.7, design D6/D14: like the other long commands, `diff` runs in
+  // the job host when the session has one (the desktop's progress card),
+  // which ticks while the engine works and may cancel it.
+  for (const bool compat : {true, false}) {
+    Session s;
+    s.project.compat.magic_compat = compat;
+    s.write("/w/a.mag", mag("<< metal1 >>\nrect 0 0 10 10\n<< metal2 >>\nrect 0 0 4 4\n"));
+    s.write("/w/b.mag", mag("<< metal1 >>\nrect 5 0 15 10\n"));
+    std::atomic<bool> stop{false};
+    int ticks = 0;
+    std::vector<std::string> labels;
+    s.editor.mask.write_host = [&](std::string_view label, const hefesto::mask::ProgressWork& work) {
+      labels.emplace_back(label);
+      hefesto::mask::Progress progress;
+      progress.cancel = &stop;
+      progress.tick = [&] { ++ticks; };
+      return work(&progress);
+    };
+    const auto ran = s.run("diff /w/a.mag /w/b.mag");
+    REQUIRE(ran.ok());
+    CHECK(labels == std::vector<std::string>{"diff /w/a.mag"});
+    CHECK(ticks >= 2);  // per cell and per type
+    CHECK(Session::texts(ran, collab::codes::kDiffReport).size() == 1);
+    stop = true;
+    const auto stopped = s.run("diff /w/a.mag /w/b.mag");
+    REQUIRE_FALSE(stopped.ok());
+    CHECK(stopped.diagnostics.back().code == collab::codes::kDiffCancelled);
+    CHECK(Session::texts(stopped, collab::codes::kDiffReport).empty());
+  }
+}
+
+TEST_CASE("Ctrl-C interrupts diff", CMD_TAGS) {
+  Session s;
+  s.write("/w/a.mag", mag("<< metal1 >>\nrect 0 0 10 10\n"));
+  s.write("/w/b.mag", mag("<< metal1 >>\nrect 5 0 15 10\n"));
+  (void)hefesto::ui::request_interrupt(s.editor);
+  const auto r = s.run("diff /w/a.mag /w/b.mag");
+  REQUIRE_FALSE(r.ok());
+  CHECK(r.diagnostics.back().text == "[Interrupted]");
+  CHECK(Session::texts(r, collab::codes::kDiffReport).empty());
+  CHECK(s.run("diff /w/a.mag /w/b.mag").ok());  // the flag is cleared after the command
 }

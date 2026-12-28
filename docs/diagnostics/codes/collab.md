@@ -21,7 +21,8 @@ compiling (`src/core/src/diag/sorted_codes.hpp`):
 Until a workstream lands its part, its functions answer the core code
 `CORE-NOTIMPL-016` ([../codes.md](../codes.md); `CORE-NOTIMPL-015` is
 reserved by `openspec/changes/m12-plowing`), retired at the change's exit
-(task 14.1). After round R1 only `merge3()` (MERGE, R2) answers it.
+(task 14.1). Since round R2 no function answers it; the row stays until
+the exit.
 
 ## SNAPSHOT
 
@@ -47,13 +48,31 @@ cell-file-format:
   or saved file of that name (`diff`, `hefesto-cli diff`).
 - `COLLAB-DIFF-002`: usage of `diff` and `hefesto-cli diff` (exit 2).
 - `COLLAB-DIFF-003`: the text form of the report, printed by `diff`.
-- `COLLAB-DIFF-004`: the diff was cancelled.
+- `COLLAB-DIFF-004`: the diff was cancelled by the job host's Cancel (a
+  Ctrl-C reports `UI-INTERRUPT-001` `[Interrupted]` instead).
 - `COLLAB-DIFF-005`: `-json <file>` cannot be written.
 
 ## MERGE (round R2)
 
-`COLLAB-MERGE-001` (different technologies), `-002` (no technology) and
-`-003` (the result or sidecar cannot be written), design D7.
+The three-way merge, `hefesto-cli merge` and `hefesto-cli git setup`
+(design D7, Q-COLLAB-9..16):
+
+- `COLLAB-MERGE-001` and `-002` name the two conflicts that merge nothing
+  (`technology`, `no-technology`); they are sidecar entries and stderr
+  lines rather than emitted diagnostics, and the helper exits 1.
+- `COLLAB-MERGE-003`: the result, the sidecar, or the stale sidecar's
+  removal failed, or the merged cell cannot be built in the scratch
+  session of the technology (exit 2).
+- `COLLAB-MERGE-004`: a side cannot be read completely (a format error,
+  or a limit such as `COLLAB-LIMIT-001`, whose text is quoted); nothing
+  is merged or written (exit 2).
+- `COLLAB-MERGE-005`: usage of `hefesto-cli merge` or `hefesto-cli git
+  setup` (exit 2).
+- `COLLAB-MERGE-006`: one conflict line on stderr, `<file>: conflict
+  <kind> [<plane or key>] [at (l,b)-(r,t)]`.
+- `COLLAB-MERGE-007`: a sidecar read back is not schema 1.
+- `COLLAB-MERGE-008`: `git setup` outside a repository without
+  `--global`, or a git call or file change failed (exit 2).
 
 ## GIT (round R3)
 
@@ -90,6 +109,11 @@ codes of design D10 (round R3).
 | `COLLAB-MERGE-001` | error | The merged sides name different technologies; nothing is merged automatically and ours is kept (conflict `technology`). |
 | `COLLAB-MERGE-002` | error | No technology was found for the merge (project, PDK store, --tech); nothing is merged automatically and ours is kept (conflict `no-technology`). |
 | `COLLAB-MERGE-003` | error | The merge result or its conflict sidecar cannot be written. |
+| `COLLAB-MERGE-004` | error | A side of the merge cannot be read completely (format error or input limit); nothing is merged or written. |
+| `COLLAB-MERGE-005` | error | Usage of `hefesto-cli merge` or `hefesto-cli git setup`; nothing is written. |
+| `COLLAB-MERGE-006` | info | One conflict of the merge (its kind, where and box), as printed on standard error. |
+| `COLLAB-MERGE-007` | error | The conflict sidecar cannot be read back: not JSON of schema 1 (the resolver opens nothing). |
+| `COLLAB-MERGE-008` | error | `hefesto-cli git setup` cannot read or change a git file or configuration entry. |
 | `COLLAB-SNAP-001` | error | A compared side has a format error (cell-file-format's message); what was read before it is compared and the report says the side was read partially. |
 | `COLLAB-SNAP-002` | warning | A record of a compared side was skipped or a header line ignored (cell-file-format's message); reading continues. |
 | `COLLAB-SNAP-003` | error | The compared sides cannot be put on their common grid without overflowing 64-bit coordinates; nothing is compared. |

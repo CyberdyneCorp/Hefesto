@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "cell": "top",
+  "scale": [
+    1,
+    2
+  ],
+  "conflicts": [
+    {
+      "kind": "paint",
+      "plane": "active",
+      "box": [
+        5,
+        0,
+        10,
+        10
+      ],
+      "ours": {
+        "ndiffusion": [
+          [
+            5,
+            0,
+            10,
+            10
+          ]
+        ]
+      },
+      "theirs": {
+        "pdiffusion": [
+          [
+            5,
+            0,
+            10,
+            10
+          ]
+        ]
+      },
+      "base": {}
+    },
+    {
+      "kind": "label",
+      "key": "A metal1 0 0 10 10",
+      "box": [
+        0,
+        0,
+        10,
+        10
+      ],
+      "ours": null,
+      "theirs": "rlabel metal1 0 0 10 10 3 A",
+      "base": "rlabel metal1 0 0 10 10 0 A"
+    },
+    {
+      "kind": "technology",
+      "ours": "tiny",
+      "theirs": "scmos",
+      "base": "tiny"
+    }
+  ]
+}

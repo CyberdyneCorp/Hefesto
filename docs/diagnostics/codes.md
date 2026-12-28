@@ -63,6 +63,7 @@ document, so parallel work never edits the same table
 | mcp | MCP | `src/core/src/mcp/codes.cpp` (fragment `mcp/codes.inc`; M11, `openspec/changes/m11-agent-mcp-server/design.md` D3, D18) | [codes/mcp.md](codes/mcp.md) |
 | plugin | PLUGIN | `src/core/src/plugin/codes.cpp` (fragments `plugin/<module>/codes.inc`; M13, `openspec/changes/m13-plugins/design.md` D3) | [codes/plugin.md](codes/plugin.md) |
 | reliability | REL | `src/core/src/reliability/codes.cpp` (fragments `reliability/<module>/codes.inc`; M10, `openspec/changes/m10-reliability/design.md` D3, D17) | [codes/reliability.md](codes/reliability.md) |
+| collab | COLLAB | `src/core/src/collab/codes.cpp` (fragments `collab/<module>/codes.inc`; M10, `openspec/changes/m10-diff-collab/design.md` D3, D15) | [codes/collab.md](codes/collab.md) |
 
 Regenerate the core table with:
 
