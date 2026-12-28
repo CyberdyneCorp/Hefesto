@@ -10,11 +10,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "hefesto/cell/host.hpp"
 #include "hefesto/cmd/all_commands.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/diag/sink.hpp"
@@ -24,6 +26,7 @@
 #include "hefesto/plow/settings.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/ui/line.hpp"
+#include "plow_fixture.hpp"
 
 namespace cmd = hefesto::cmd;
 namespace diag = hefesto::diag;
@@ -137,4 +140,51 @@ TEST_CASE("options not landed yet answer CORE-NOTIMPL-015", CMD_TAGS) {
     CHECK(r.diagnostics.front().code == "CORE-NOTIMPL-015");
   }
   CHECK(s.editor.plow == plow::PlowSettings{});  // nothing changed
+}
+
+// LEG-PL-33 (tutorial tut3e): Magic 8.3.694 exits with SIGSEGV on every plow
+// tried that moves tut3e's polysilicon (the tutorial's full `select area`
+// then `plow selection right 22` / `down 5`, poly alone, a box plow over the
+// cell; golden-capture bisection run 52323660818), so the golden case plows
+// the metal1 only. Hefesto must answer those plows without crashing: a
+// result (or a diagnostic), and the session goes on.
+TEST_CASE("selection plows that crash Magic on tut3e end in a result", CMD_TAGS) {
+  Session s;
+  auto& fs = s.services.files();
+  std::string text = hefesto::plow::test::read_text(std::filesystem::path{HEFESTO_TEST_DATA_DIR} / "plow.tech");
+  text += "\nplowing\n    fixed nfet\n    covered nfet\n    drag nfet\nend\n"
+          "\ndrc\n    width poly 2 \"poly width\"\n    spacing poly ndiff 1 touching_illegal \"poly to ndiff\"\n"
+          "end\n\nextract\nend\n";
+  REQUIRE(fs.create_directories("/t").ok());
+  REQUIRE(fs.write_atomic("/t/plow.tech", text).ok());
+  REQUIRE(fs.create_directories("/work").ok());
+  REQUIRE(s.run("tech load /t/plow.tech -noprompt").ok());
+  (void)s.editor.windows.open_frame(nullptr);
+  s.editor.cell_session.host = hefesto::cell::make_memory_file_host(fs);
+  // tut3e's shape: poly gates crossing ndiff (nfet), poly running down out of
+  // the selection, metal1 straps; the selection box cuts through all of them.
+  const std::vector<std::string> layout = {
+      "load e1",
+      "box 1 14 15 17", "paint ndiff", "box 8 11 10 19", "paint poly",
+      "box 18 0 20 16", "paint poly", "box 16 14 20 16", "paint poly", "box 16 16 18 21", "paint poly",
+      "box 29 13 33 16", "paint ndiff", "box 30 0 32 21", "paint poly",
+      "box 17 7 41 10", "paint metal1", "box 0 0 47 4", "paint metal1"};
+  for (const auto& line : layout) {
+    INFO(line);
+    REQUIRE(s.run(line).ok());
+  }
+  for (const std::string_view plow_line :
+       {"plow selection right 22", "plow selection right 5", "plow selection down 5", "plow right"}) {
+    INFO(plow_line);
+    REQUIRE(s.run(plow_line == "plow right" ? "box 0 0 47 21" : "box 5 6 21 21").ok());
+    if (plow_line != "plow right") {
+      REQUIRE(s.run("select area").ok());
+    }
+    const cmd::CommandResult r = s.run(plow_line);
+    if (!r.ok()) {
+      CHECK_FALSE(r.diagnostics.empty());
+    }
+    (void)s.take();
+    CHECK(s.run("box values").ok());  // the session goes on
+  }
 }
