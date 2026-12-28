@@ -1,0 +1,7 @@
+magic
+tech scmos
+timestamp 0
+<< metal1 >>
+rect 0 0 3 10
+rect 2 10 5 20
+<< end >>

@@ -1,0 +1,8 @@
+magic
+tech scmos
+timestamp 0
+use blk blk_0
+timestamp 0
+transform 1 0 10 0 1 0
+box 0 0 10 10
+<< end >>
