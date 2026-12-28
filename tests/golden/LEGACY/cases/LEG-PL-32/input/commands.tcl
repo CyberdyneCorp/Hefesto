@@ -8,19 +8,23 @@ addpath input
 tech load input/scmos -noprompt
 if {[catch {
 load d1
+probe {box 0 0 1 1}
 probe {findlabel {Plow here}}
 probe {plow right metal2}
 probe {save d1_out}
 load d2
+probe {box 0 0 1 1}
 probe {findlabel {Plow here}}
 probe {plow right metal1}
 probe {save d2_out}
 load d3
+probe {box 0 0 1 1}
 probe {findlabel {Plow here}}
 probe {plow nojogs}
 probe {plow right}
 probe {save d3_out}
 load d4
+probe {box 0 0 1 1}
 probe {findlabel {Plow here}}
 probe {plow jogs}
 probe {plow up}

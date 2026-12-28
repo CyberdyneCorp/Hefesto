@@ -9,14 +9,17 @@ tech load input/scmos -noprompt
 if {[catch {
 load g1
 probe {plow straighten}
+probe {box 0 0 1 1}
 probe {findlabel {put box here}}
 probe {plow right}
 probe {save g1_out}
 load g2
+probe {box 0 0 1 1}
 probe {findlabel {put box here}}
 probe {straighten left}
 probe {save g2_out}
 load h1
+probe {box 0 0 1 1}
 probe {findlabel {put boundary here}}
 probe {plow boundary}
 probe {findlabel {put plow here}}

@@ -295,8 +295,14 @@ def tutorial(cell: str, *copies: str) -> list[dict]:
     return [{"source": "magic-doc", "path": TUTORIAL.format(cell), "to": f"{name}.mag"} for name in copies]
 
 
+def find(text: str) -> tuple[str, str]:
+    """Place the box on label `text`. CmdFindLabel needs a box already in the window of the loaded cell
+    (ToolGetBox, commands/CmdFI.c), and after `load` there is none, so a box is set first."""
+    return ("box 0 0 1 1", f"findlabel {{{text}}}")
+
+
 def tutorial_plow(copy: str, *commands: str) -> str:
-    return plowed(copy, "findlabel {Plow here}", *commands, out=f"{copy}_out")
+    return plowed(copy, *find("Plow here"), *commands, out=f"{copy}_out")
 
 
 def command_specs() -> list[TclCase]:
@@ -330,23 +336,28 @@ def command_specs() -> list[TclCase]:
                    tutorial_plow("d3", "plow nojogs", "plow right"), tutorial_plow("d4", "plow jogs", "plow up")),
              external=tutorial("tut3d", "d1", "d2", "d3", "d4"), outputs=mags("d1_out", "d2_out", "d3_out", "d4_out")),
         case("LEG-PL-33", ["Selection plow"],
-             "tutorial tut3e: the area under {select me} selected, the point at {point here}, plow selection; "
-             "plow selection down 5; tutorial tut3f: the tut3e use selected, the point at {Point here}, "
-             "plow selection",
-             lines(plowed("e1", "findlabel {select me}", "select area", "setpoint 27 6", "plow selection",
-                          "box values", out="e1_out"),
-                   plowed("e2", "findlabel {select me}", "select area", "plow selection down 5", "box values",
+             "tutorial tut3e: the area under {select me} selected, plowed to the point {point here} (plow "
+             "selection right 22); plow selection down 5; tutorial tut3f: the tut3e use selected, plowed to "
+             "{Point here} (plow selection right 69)",
+             lines(plowed("e1", *find("select me"), "select area", "plow selection right 22", "box values",
+                          out="e1_out"),
+                   plowed("e2", *find("select me"), "select area", "plow selection down 5", "box values",
                           out="e2_out"),
-                   plowed("tut3f", "select cell tut3e_0", "box 3 -6 50 15", "setpoint 72 4", "plow selection",
+                   plowed("tut3f", "box 3 -6 50 15", "select cell tut3e_0", "plow selection right 69",
                           "box values", out="f_out")),
+             notes=["The tutorial points with the cursor. `setpoint` takes screen coordinates and moved the "
+                    "pointer off the layout window in the batch run (the first capture: every later command, "
+                    "`save` and `load` included, failed), so the case gives the same displacement as an "
+                    "explicit distance: box lower left (5,6) to (27,6) is right 22; the use's lower left "
+                    "(3,-6) to (72,4) is right 69 (|dy| <= |dx|)."],
              external=[*tutorial("tut3e", "e1", "e2", "tut3e"), *tutorial("tut3f", "tut3f")],
              outputs=mags("e1_out", "e2_out", "f_out")),
         case("LEG-PL-34", ["Straightening", "Plow boundary"],
              "tutorial tut3g: plow straighten then plow right over {put box here}, and straighten left over it; "
              "tutorial tut3h: plow boundary over {put boundary here}, plow up over {put plow here} (reduced)",
-             lines(plowed("g1", "plow straighten", "findlabel {put box here}", "plow right", out="g1_out"),
-                   plowed("g2", "findlabel {put box here}", "straighten left", out="g2_out"),
-                   plowed("h1", "findlabel {put boundary here}", "plow boundary", "findlabel {put plow here}",
+             lines(plowed("g1", "plow straighten", *find("put box here"), "plow right", out="g1_out"),
+                   plowed("g2", *find("put box here"), "straighten left", out="g2_out"),
+                   plowed("h1", *find("put boundary here"), "plow boundary", "findlabel {put plow here}",
                           "plow up", "box values", out="h1_out")),
              external=[*tutorial("tut3g", "g1", "g2"), *tutorial("tut3h", "h1")],
              outputs=mags("g1_out", "g2_out", "h1_out")),
