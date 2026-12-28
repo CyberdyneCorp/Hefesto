@@ -63,7 +63,7 @@ Node boolean(bool v) {
 }
 
 void put(Node& o, std::string key, Node value) {
-  o.fields.emplace_back(std::move(key), std::move(value));
+  o.fields.push_back(NodeField{std::move(key), std::move(value)});
 }
 
 template <std::size_t N>
@@ -288,9 +288,9 @@ void print_object(const Node& n, std::size_t indent, std::string& out) {
   out += "{\n";
   for (std::size_t i = 0; i < n.fields.size(); ++i) {
     out.append(indent + 2, ' ');
-    quote(n.fields[i].first, out);
+    quote(n.fields[i].key, out);
     out += ": ";
-    print(n.fields[i].second, indent + 2, out);
+    print(n.fields[i].value, indent + 2, out);
     out += i + 1 < n.fields.size() ? ",\n" : "\n";
   }
   out.append(indent, ' ');

@@ -129,14 +129,24 @@ struct Report {
   [[nodiscard]] bool has_layout_differences() const noexcept;
 };
 
+struct NodeField;
+
 /// A JSON-like tree in the report's key order: the source of the JSON
 /// form and of the Tcl return value.
 struct Node {
   enum class Kind : std::uint8_t { object, array, string, number, boolean, null };
   Kind kind = Kind::null;
   std::string text;  // string value, number text, "true"/"false"
-  std::vector<std::pair<std::string, Node>> fields;
+  // NodeField, not std::pair<std::string, Node>: a pair needs Node complete
+  // here, which libstdc++ checks (Clang with libstdc++ refuses it).
+  std::vector<NodeField> fields;
   std::vector<Node> items;
+};
+
+/// One member of an object node.
+struct NodeField {
+  std::string key;
+  Node value;
 };
 
 [[nodiscard]] Node to_node(const Report& report);
