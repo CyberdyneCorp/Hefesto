@@ -584,7 +584,7 @@ def mrg_cases() -> list[HandCase]:  # noqa: PLR0915 (a table)
     common = {"metal1": [(0, 20, 30, 30)]}
     m1 = lambda *rects: {"metal1": list(rects)}  # noqa: E731
     label_a = "rlabel metal1 0 0 10 10 0 A"
-    sidecar = "input/ours.mag.conflicts.json"
+    sidecar = "top.mag.conflicts.json (beside the merged path, git's %P; Q-COLLAB-26)"
     return [
         merge_case("COLLAB-MRG-01", "min tech: branches painting metal1 in disjoint regions",
                    (mag(common), mag({"metal1": [*common["metal1"], (0, 0, 10, 10)]}),

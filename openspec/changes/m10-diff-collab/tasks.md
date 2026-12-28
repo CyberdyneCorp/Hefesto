@@ -19,8 +19,9 @@ How this plan runs:
 
 ## 2. SCAFFOLD (R1; after G0)
 
-- [ ] 2.1 The `collab` core area: `src/core/{include/hefesto,src}/collab/{snapshot,diff,regions,report,merge,git,cmd}/` with the interfaces of design D4 as area-contract headers, `sources.cmake`, `codes.cpp` with the codes of D15, `collab` in `HEFESTO_CORE_AREAS` and the test area list, the `CodeArea` row, `docs/diagnostics/codes/collab.md`, the next free `CORE-NOTIMPL` row (re-checked against main), in its own commit. Verify the build on the three CI legs and `scripts/check_core_includes.py`.
+- [x] 2.1 The `collab` core area: `src/core/{include/hefesto,src}/collab/{snapshot,diff,regions,report,merge,git,cmd}/` with the interfaces of design D4 as area-contract headers, `sources.cmake`, `codes.cpp` with the codes of D15, `collab` in `HEFESTO_CORE_AREAS` and the test area list, the `CodeArea` row, `docs/diagnostics/codes/collab.md`, the next free `CORE-NOTIMPL` row (re-checked against main), in its own commit. Verify the build on the three CI legs and `scripts/check_core_includes.py`.
   - Round note (2026-12-27): landed (`collab` area, module skeletons with `sources.cmake` and `codes.inc`, the `CodeArea` row, `docs/diagnostics/codes/collab.md`, `CORE-NOTIMPL-016`: 015 is reserved by `m12-plowing`); the macOS debug build and `check_core_includes.py` pass locally. Open: the build on the three CI legs (the round PR's CI).
+  - Round note (2026-12-28, R2): bookkeeping: round R1's PR #243 built and passed on the Linux x86_64, Linux aarch64 and macOS arm64 legs (CI run 52252915142); `scripts/check_core_includes.py` passes on this round's tree.
 - [x] 2.2 Register `diff` (one line in `cmd/all_commands.cpp`) answering the `CORE-NOTIMPL` code; `help diff`; a test that no existing command abbreviation becomes ambiguous with `magic-compat` ON and OFF (Q-COLLAB-8), registering `diff` as exact-name only with ON if one does. Verify the help and abbreviation tests.
   - Round note (2026-12-27): `diff` is registered in the layout table and gets the plugin command-class row (`file_write`, the `-json` output path cannot be determined statically). The abbreviation test (`tests/unit/collab/command_test.cpp`) found no prefix of `diff` that resolved before, so `diff` stays an ordinary name in both modes.
 
@@ -44,23 +45,33 @@ How this plan runs:
 - [x] 4.4 Regions and their order (Q-COLLAB-18). Verify "Region order" at engine level.
 - [ ] 4.5 JSON schema 1 and the text form (design D6), byte-identical on the three platforms; truncation (Q-COLLAB-21). Verify "Too many changes" and a cross-platform digest in CI.
   - Round note (2026-12-27): JSON schema 1 and the text form landed (own printer: two spaces, LF, scalar arrays on one line; lambda as exact decimals or `p/q`, Q-COLLAB-24); "Too many changes" passes at the real limit. Open: the cross-platform digest in CI (COLLAB-DIFF-08).
+  - Round note (2026-12-28, R2): the COLLAB-DIFF-08 digest test (`tests/unit/collab/golden_test.cpp`: the SHA-256 of the hier report with fixed side labels) passes on macOS locally; it is the cross-platform digest once this round's PR passes on the three CI legs, which then closes the task.
 - [ ] 4.6 Replay COLLAB-SAVE-01..05 (no-op save bytes equal Magic's and `diff` is empty) and COLLAB-XOR-01..04 (area equality with Magic's `xor`) after G1-MAGIC. Verify the golden replay on the three CI legs.
   - Round note (2026-12-27): waits for G1-MAGIC (task 10.3).
-- [ ] 4.7 The `diff` command with the side specifiers (loaded cell, path, `saved:`, `git:` answering `COLLAB-GIT-004` until section 6), background progress and cancellation, the Tcl return value. Verify command tests, both modes.
+- [x] 4.7 The `diff` command with the side specifiers (loaded cell, path, `saved:`, `git:` answering `COLLAB-GIT-004` until section 6), background progress and cancellation, the Tcl return value. Verify command tests, both modes.
   - Round note (2026-12-27): the command, its side specifiers (`git:` answers COLLAB-GIT-004), `-json`, the text form and the Tcl return value landed with tests in both modes; the engine takes a cancel token. Open: running in the background with progress and cancellation from the shell's job host (the command runs in the foreground until the SHELL rounds wire it).
+  - Round note (2026-12-28, R2): `diff` runs in the session's job host (`editor.mask.write_host`) when there is one: the engine's cancel token ticks the progress card and checks its Cancel and Ctrl-C (`[Interrupted]`; a Cancel is COLLAB-DIFF-004). Tests "diff runs in the session's job host with progress and cancellation" (both modes) and "Ctrl-C interrupts diff" in `tests/unit/collab/command_test.cpp`. `git:` sides still answer COLLAB-GIT-004 until section 6.
 - [x] 4.8 `hefesto-cli diff <a> <b>` (exit 0 with no layout difference, 1 with differences, 2 on error) and `hefesto-cli diff --git-driver` with git's seven arguments (exit 0 whenever it ran, because git treats a non-zero exit of an external diff as a failure). Verify CLI tests and COLLAB-DIFF cases through the CLI.
   - Round note (2026-12-27): CLI tests and COLLAB-DIFF-01, -03, -04 and -11 through `hefesto-cli diff`.
 
 ## 5. MERGE (R2; after 4)
 
-- [ ] 5.1 Technology lookup (Q-COLLAB-14): `hefesto.project` up to the repository root, PDK store by `tech` line, `--tech`; the `technology` and `no-technology` conflicts (Q-COLLAB-12). Verify COLLAB-MRG cases for each branch.
-- [ ] 5.2 Per-plane paint merge and conflict regions (design D7 step 3, Q-COLLAB-9). Verify "Automatic merge", "Same-plane conflict across types", "Touching edits merge".
-- [ ] 5.3 Keyed-record merge and metadata (Q-COLLAB-11). Verify "Timestamps never conflict" and keyed-conflict cases.
-- [ ] 5.4 Result writing through a scratch session and the cell writer, `magic-compat` ON (Q-COLLAB-13); unchanged sections identical to the base. Verify a test that a merge with no change on one side reproduces the other side's bytes for Magic-written inputs.
-- [ ] 5.5 The `.conflicts.json` sidecar (schema 1), stderr lines, exit codes 0/1/2, stale sidecar removal (Q-COLLAB-10). Verify sidecar and exit-code tests.
-- [ ] 5.6 `hefesto-cli merge <base> <ours> <theirs> [<path>]`. Verify COLLAB-MRG-01..10 through the CLI.
+- [x] 5.1 Technology lookup (Q-COLLAB-14): `hefesto.project` up to the repository root, PDK store by `tech` line, `--tech`; the `technology` and `no-technology` conflicts (Q-COLLAB-12). Verify COLLAB-MRG cases for each branch.
+  - Round note (2026-12-28, R2): `collab/merge/technology.cpp`: `--tech` (override, Q-COLLAB-14), the nearest `hefesto.project` up to the folder holding `.git` whose PDK is the files' technology (Q-COLLAB-27), the PDK store by the tech line. Branches: `sidecar_test.cpp` "the merge technology: --tech, then the project, then the PDK store"; COLLAB-MRG-07 (`technology`) and -08 (`no-technology`, empty store) in `merge_test.cpp` and `collab_merge_cli_test.cpp`.
+- [x] 5.2 Per-plane paint merge and conflict regions (design D7 step 3, Q-COLLAB-9). Verify "Automatic merge", "Same-plane conflict across types", "Touching edits merge".
+  - Round note (2026-12-28, R2): tests "Automatic merge" (both modes), "Same-plane conflict across types", "Touching edits merge", contacts on two planes, erase versus paint, triangles (`tests/unit/collab/merge_test.cpp`).
+- [x] 5.3 Keyed-record merge and metadata (Q-COLLAB-11). Verify "Timestamps never conflict" and keyed-conflict cases.
+  - Round note (2026-12-28, R2): "Timestamps never conflict", COLLAB-MRG-05 (instance), -06 (label), port, property and use-metadata tests in `merge_test.cpp`.
+- [x] 5.4 Result writing through a scratch session and the cell writer, `magic-compat` ON (Q-COLLAB-13); unchanged sections identical to the base. Verify a test that a merge with no change on one side reproduces the other side's bytes for Magic-written inputs.
+  - Round note (2026-12-28, R2): "an unchanged side reproduces Magic-written cells byte for byte": every Magic-captured `expected/*.mag` of the golden areas whose case stages its technology (over 100 cells), merged with an empty side either way and with itself, gives the Magic bytes; COLLAB-MRG-10 too. TECH-G20 and TECH-G28 are left out: Hefesto's own `load`/`save` does not reproduce them (cell writer, flagged).
+- [x] 5.5 The `.conflicts.json` sidecar (schema 1), stderr lines, exit codes 0/1/2, stale sidecar removal (Q-COLLAB-10). Verify sidecar and exit-code tests.
+  - Round note (2026-12-28, R2): sidecar schema 1 with `scale` (`collab/merge/sidecar.cpp`), beside git's `%P` (Q-COLLAB-26); `sidecar_test.cpp` (format, read back, COLLAB-LIMIT-005, refusals) and `collab_merge_cli_test.cpp` (stderr lines, exit 0/1/2, stale sidecar removed, nothing written on errors).
+- [x] 5.6 `hefesto-cli merge <base> <ours> <theirs> [<path>]`. Verify COLLAB-MRG-01..10 through the CLI.
+  - Round note (2026-12-28, R2): "COLLAB-MRG cases through hefesto-cli merge" and "COLLAB-MRG conflict cases through hefesto-cli merge" replay COLLAB-MRG-01..10 (`tests/unit/cli/collab_merge_cli_test.cpp`).
 - [ ] 5.7 After G2-LOAD: COLLAB-MLOAD-01..04 show Magic reading the merged outputs without error and with the expected DRC and extraction. Verify the capture comparison.
-- [ ] 5.8 `hefesto-cli git setup [--global]` (Q-COLLAB-16): `.gitattributes`, `.gitignore`, driver entries, printed changes, idempotent. Verify tests on a temporary repository with the runner's git.
+  - Round note (2026-12-28, R2): waits for G2-LOAD (task 10.5): a Magic capture.
+- [x] 5.8 `hefesto-cli git setup [--global]` (Q-COLLAB-16): `.gitattributes`, `.gitignore`, driver entries, printed changes, idempotent. Verify tests on a temporary repository with the runner's git.
+  - Round note (2026-12-28, R2): `src/cli/collab_git_setup.cpp`; tests with the runner's git on temporary repositories: first run prints five changes, second run changes nothing; `--global` through GIT_CONFIG_GLOBAL; outside a repository without `--global` fails (`collab_merge_cli_test.cpp`, COLLAB-GIT-01's steps by hand).
 
 ## 6. GIT (R3; after 4)
 
@@ -69,7 +80,8 @@ How this plan runs:
 
 ## 7. SETTINGS (R2)
 
-- [ ] 7.1 `Workspace` in `.hefesto/workspace.json`; `hefesto.project` without open documents and window layout; migration on first save (design D8, Q-COLLAB-17). Verify "Window layout does not change the project file", "Old project file migrated", "Reopen project", and the existing settings tests unchanged.
+- [x] 7.1 `Workspace` in `.hefesto/workspace.json`; `hefesto.project` without open documents and window layout; migration on first save (design D8, Q-COLLAB-17). Verify "Window layout does not change the project file", "Old project file migrated", "Reopen project", and the existing settings tests unchanged.
+  - Round note (2026-12-28, R2): `app::Workspace` in `.hefesto/workspace.json` (Q-COLLAB-28); tests "Window layout does not change the project file", "Old project file migrated", "Reopen project" in `tests/unit/app/project_file_test.cpp`; the app and ops tests pass; the project-text test's expected text loses `documents` and `windowLayout`, and the `project new` digests of `hefesto.project` (`tests/data/ops/project/digests.txt`) change for the same reason (`project new` writes no workspace file; Q-COLLAB-28). No shell code reopens documents yet (SHELL rounds).
 
 ## 8. SYNC (R3)
 
@@ -112,6 +124,7 @@ How this plan runs:
 
 - [ ] 13.1 `fuzz_collab_snapshot` (cell text), `fuzz_collab_sidecar` (sidecar JSON), `fuzz_collab_git_args` (git driver argument vectors and `log` output). Verify each builds and runs in the fuzz CI smoke.
   - Round note (2026-12-27): R1 part: `fuzz_collab_snapshot` with its seed corpus (two sides per input, both modes, cell and flat scope); its seeds run as `fuzz-seeds.fuzz_collab_snapshot`. Open: `fuzz_collab_sidecar` (R2) and `fuzz_collab_git_args` (R3), and the fuzz CI smoke run.
+  - Round note (2026-12-28, R2): `fuzz_collab_sidecar` (sidecar read back and round trip; three-way merges of NUL-separated sides in both modes) with its seed corpus; its seeds run as `fuzz-seeds.fuzz_collab_sidecar`, and 3000 local mutations replayed clean. `fuzz_collab_snapshot` ran in PR #243's fuzz job (60 s, run 52252915142). Open: the sidecar target in the fuzz CI smoke, and `fuzz_collab_git_args` (R3).
 - [ ] 13.2 Ten minutes per target in fuzz-nightly with no finding. Verify the nightly run id.
 
 ## 14. INTEGRATION (R3; exit, design D16)

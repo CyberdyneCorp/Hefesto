@@ -7,7 +7,7 @@
   "expected": [
     "one paint conflict on plane `active` with box (5,0)-(10,10): both types are on the active plane and the changed areas overlap with positive area (Scenario \"Same-plane conflict across types\")",
     "result: ours' ndiffusion (0,0)-(10,10) kept, theirs' pdiffusion applied outside the conflict, (10,0)-(15,10) (design D7 step 3)",
-    "input/ours.mag.conflicts.json written (schema 1, cell, conflicts: kind paint, plane active, box [5,0,10,10]); one line on stderr; exit 1"
+    "top.mag.conflicts.json (beside the merged path, git's %P; Q-COLLAB-26) written (schema 1, cell, conflicts: kind paint, plane active, box [5,0,10,10]); one line on stderr; exit 1"
   ],
   "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
   "requirements": [

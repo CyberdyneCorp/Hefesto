@@ -59,6 +59,8 @@
 #include "hefesto/view3d/client/face_log.hpp"
 #include "interactive.hpp"
 #include "collab_diff.hpp"
+#include "collab_git_setup.hpp"
+#include "collab_merge.hpp"
 #include "mcp_command.hpp"
 #include "plugin_mode.hpp"
 #include "options.hpp"
@@ -1113,6 +1115,12 @@ int run(std::span<const std::string_view> args, std::FILE* out, std::FILE* err) 
   }
   if (is_diff_command(args)) {
     return run_diff(args.subspan(1), out, err);  // m10-diff-collab task 4.8: `hefesto-cli diff ...`
+  }
+  if (is_merge_command(args)) {
+    return run_merge(args.subspan(1), out, err);  // m10-diff-collab task 5.6: `hefesto-cli merge ...`
+  }
+  if (is_git_command(args)) {
+    return run_git(args.subspan(1), out, err);  // m10-diff-collab task 5.8: `hefesto-cli git setup`
   }
   if (is_plugin_argv(args)) {
     return run_plugin_argv(args.subspan(1), out, err);  // m13-plugins task 6.7: `hefesto-cli plugin ...`

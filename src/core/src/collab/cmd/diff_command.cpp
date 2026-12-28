@@ -7,6 +7,7 @@
 
 #include "hefesto/collab/cmd/diff_command.hpp"
 
+#include <atomic>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,9 @@
 #include "hefesto/collab/diff/diff.hpp"
 #include "hefesto/collab/snapshot/cell_text.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/mask/gen/progress.hpp"
+#include "hefesto/mask/session.hpp"
+#include "hefesto/ui/state.hpp"
 
 namespace hefesto::collab {
 
@@ -147,6 +151,52 @@ diag::Outcome<Side> second_side(CommandContext& ctx, const Request& request, con
   return loaded_side(ctx, *def);
 }
 
+// The session's Ctrl-C flag, or nullptr without an editor.
+const std::atomic<bool>* interrupt_flag(const CommandContext& ctx) {
+  editor::EditorState* editor = ctx.editor();
+  return editor == nullptr ? nullptr : &ui::state(*editor).interrupt_pending;
+}
+
+// The engine like the other long commands (design D6, D14): in the
+// session's job host when there is one (the desktop's progress card, which
+// can cancel), else in the foreground; Ctrl-C cancels either way. The
+// engine asks the token per cell and per type, which is when the host's
+// card ticks.
+std::optional<Report> run_engine(CommandContext& ctx, const Side& a, const Side& b, const DiffOptions& options) {
+  const std::atomic<bool>* interrupt = interrupt_flag(ctx);
+  const auto interrupted = [interrupt] { return interrupt != nullptr && interrupt->load(); };
+  editor::EditorState* editor = ctx.editor();
+  if (editor == nullptr || !editor->mask.write_host) {
+    return diff(a, b, options, interrupted);
+  }
+  std::optional<Report> out;
+  (void)editor->mask.write_host("diff " + a.label, [&](const mask::Progress* progress) {
+    const CancelToken token = [&] {
+      if (progress != nullptr && progress->tick) {
+        progress->tick();
+      }
+      return interrupted() || (progress != nullptr && progress->cancelled());
+    };
+    out = diff(a, b, options, token);
+    return out ? CommandResult::success() : CommandResult::failure(diag::make(codes::kDiffCancelled, "cancelled"));
+  });
+  return out;
+}
+
+// A cancelled diff: Ctrl-C fails with no diagnostic of its own (the
+// dispatcher reports `[Interrupted]` as it clears the flag); a Cancel of
+// the job host reports COLLAB-DIFF-004.
+CommandResult cancelled(const CommandContext& ctx) {
+  const std::atomic<bool>* interrupt = interrupt_flag(ctx);
+  if (interrupt != nullptr && interrupt->load()) {
+    CommandResult result;
+    result.status = cmd::Status::failed;
+    result.raises = true;
+    return result;
+  }
+  return CommandResult::failure(diag::make(codes::kDiffCancelled, "diff cancelled; nothing is reported"));
+}
+
 void print(CommandContext& ctx, std::string text) {
   if (text.empty()) {
     return;
@@ -171,9 +221,9 @@ CommandResult run_diff(CommandContext& ctx, const Invocation& inv) {
   if (!b.ok()) {
     return CommandResult::failure(b.error());
   }
-  auto report = diff(a.value(), b.value(), request.options);
+  auto report = run_engine(ctx, a.value(), b.value(), request.options);
   if (!report) {
-    return CommandResult::failure(diag::make(codes::kDiffCancelled, "diff cancelled; nothing is reported"));
+    return cancelled(ctx);
   }
   for (const diag::Diagnostic& d : report->diagnostics) {
     ctx.emit(d);
