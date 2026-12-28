@@ -124,6 +124,9 @@ class Cut {
     res.width = static_cast<std::int32_t>(across);
     res.tt = type_;
     res.status = status_;
+    if (g_.record_rectangles) {
+      res.rect = r_;
+    }
     res.value =
         static_cast<float>(b_.style_.sheet_resistance[type_]) * static_cast<float>(length) / static_cast<float>(across);
     const auto half = static_cast<float>((length * across) / 2);
@@ -362,6 +365,9 @@ void Builder::do_contacts(Id contact) {
     res.tt = c.type;
     res.area = 0.0F;
     res.status = 0;
+    if (g.record_rectangles) {
+      res.rect = c.rect;
+    }
   }
 }
 
