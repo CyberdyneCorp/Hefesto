@@ -54,9 +54,9 @@ std::int64_t peak_rss() {
   rusage usage{};
   (void)getrusage(RUSAGE_SELF, &usage);
 #if defined(__APPLE__)
-  return static_cast<std::int64_t>(usage.ru_maxrss);
+  return std::int64_t{usage.ru_maxrss};
 #else
-  return static_cast<std::int64_t>(usage.ru_maxrss) * 1024;
+  return std::int64_t{usage.ru_maxrss} * 1024;
 #endif
 }
 
