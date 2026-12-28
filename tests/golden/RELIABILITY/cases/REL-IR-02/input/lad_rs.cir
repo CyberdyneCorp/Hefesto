@@ -1,0 +1,11 @@
+* REL-IR-02 reference deck lad_rs: input/lad_rs.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V0 src 0 1.8
+Rs src n0 0.5
+R01 n0 n1 1
+R12 n1 n2 1
+I1 n1 0 10m
+I2 n2 0 10m
+.op
+.end

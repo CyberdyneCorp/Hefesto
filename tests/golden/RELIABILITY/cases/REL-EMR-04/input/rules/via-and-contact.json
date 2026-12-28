@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "pdk": "sg13g2",
+  "status": "user",
+  "source": {
+    "document": "Hefesto golden input (tests/golden/RELIABILITY)"
+  },
+  "rules": [
+    {
+      "id": "JMAXVIA1",
+      "types": [
+        "via1"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXCONT",
+      "types": [
+        "via1"
+      ],
+      "kind": "contact",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.2
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -601,6 +601,24 @@ jobs:
         shell: bash
         run: python3 tools/golden/authoring/plugin_cases.py --ci-capture cases.txt --image hefesto-golden:ci
 
+      # The RELIABILITY cases (openspec/changes/m10-reliability design D1, D15; tasks 12.3, 12.4), written by
+      # tools/golden/authoring/reliability_cases.py. Gate G1-NET: Magic 8.3.694 runs `extract all` and `extresist all`
+      # with `simplify off` and `extout on` on the strap cells of REL-IR-06 (min tech) and REL-IR-18 (sky130A, the PDK
+      # rc file); the .ext and .res.ext files are collected. Gate G1-SPICE: the reference ngspice runs the solver
+      # decks of REL-IR-01..05 and -10 (.op; .tran with method=gear maxord=1 or method=trap) and the INV-CHAIN jobs
+      # with device currents saved (REL-IR-07 sg13g2, -15 all three PDKs, -17 gf180mcuD and sky130A; Magic builds
+      # and netlists the chain first). Each step captures the selected cases of its gate without expected/, copies
+      # their expected/ into golden-expected/ and writes the sha256 of every captured file to the step summary, so
+      # the gate's repeated runs can be compared. They run before the step below, which then finds them captured.
+      - name: Capture the RELIABILITY network cases (m10-reliability, G1-NET)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/reliability_cases.py --ci-capture cases.txt --gate G1-NET --image hefesto-golden:ci
+      - name: Capture the RELIABILITY reference ngspice cases (m10-reliability, G1-SPICE)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/reliability_cases.py --ci-capture cases.txt --gate G1-SPICE --image hefesto-golden:ci
+
       - name: Capture cases without expected/
         if: env.MODE == 'both' || env.MODE == 'capture'
         shell: bash
