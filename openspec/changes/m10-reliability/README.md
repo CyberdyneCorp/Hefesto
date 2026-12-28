@@ -11,3 +11,5 @@ Golden cases (`tests/golden/RELIABILITY/`) compare the network with Magic 8.3.69
 - Left with the user: the manual Linux and macOS runs and the M3 Pro benchmark.
 
 Round 1 (tasks sections 2–5, 12.1–12.4, 13.1, 15.1) landed 2026-12-27 on branch `m10-reliability-round1` (design.md "As landed (R1)"); CI legs, the golden captures and REL-EMR-09 are open.
+
+Round 2 (tasks 6.1–6.5, 7.1, 8.1–8.5, and the R1 leftovers 2.1, 3.2, 3.4, 5.1) landed 2026-12-28 on branch `m10-reliability-round2` (design.md "As landed (R2)"); Q-RELIABILITY-33..37 were approved under the standing rule. Open from R2: 4.3, 5.5, 6.6, 8.6–8.8 (CI goldens and background runs) and the network capacitance.

@@ -8,8 +8,9 @@ The M10 reliability change (`openspec/changes/m10-reliability`: `reliability-em-
 | Audit decision settled here (D-39) | 1 |
 | New entries raised by this plan (Q-RELIABILITY-13 to -29) | 17 |
 | New entries raised by round R1 (Q-RELIABILITY-30 to -32, 2026-12-27) | 3 |
-| Total rows below | 33 |
-| of which approved | 31 |
+| New entries raised by round R2 (Q-RELIABILITY-33 to -37, 2026-12-28) | 5 |
+| Total rows below | 38 |
+| of which approved | 36 |
 | of which left open (legal: Q-RELIABILITY-21; outside persons: Q-RELIABILITY-28) | 2 |
 
 **Status: approved 2026-12-25, two rows open.** Every row except Q-RELIABILITY-21 and -28 was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-RELIABILITY-22 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each approved entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/RELIABILITY.md`; D-39 is resolved in `docs/decisions/audit/DECISIONS.md` and P-21's solver sentence is amended in `docs/decisions/product.md`. `check_milestone_readiness.py --milestone M10` reports no `reliability-*` entry.
@@ -67,6 +68,11 @@ Evidence tags: **[E]** the entry in `open-questions/RELIABILITY.md`; **[S]** a H
 | Q-RELIABILITY-30 | resistor-terminal parent | (a) same home plane, connected, the single type with wire rules; approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation) | R1 | RULES | [code] `rules/resolve.cpp` |
 | Q-RELIABILITY-31 | `maxInclusive` default | (a) true; approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation) | R1 | RULES | [S] "EM rule file in the PDK store" |
 | Q-RELIABILITY-32 | command lookup | (a) exact names only (`*script` table), both modes; approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation) | R1 | SCAFFOLD | [code] `cmd/registry.hpp` |
+| Q-RELIABILITY-33 | device names of IR loads | (a) the flat netlister's counter names in `.ext` order, `xdut.` path; (c) net-name map device entries later; approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation) | R2 | IR | [code] `cmd/session.cpp` |
+| Q-RELIABILITY-34 | fill types | (a) type name contains `fill`; approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation) | R2 | EM | [code] `em/metrics.cpp` |
+| Q-RELIABILITY-35 | unchecked row reason | (a) in the `rule_id` column; approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation) | R2 | EM | [S] "EM report file" (flagged) |
+| Q-RELIABILITY-36 | IR branch currents for EM | (a) replay the stored run's request in memory; approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation) | R2 | EM | [code] `em/run.cpp` |
+| Q-RELIABILITY-37 | project device-current map | (a) `reliability/device-currents.json` wins; approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation) | R2 | DEVCUR | [S] "Load current sources" (flagged) |
 
 ## Spec changes
 

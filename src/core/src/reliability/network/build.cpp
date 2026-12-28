@@ -50,6 +50,27 @@ AnalysisResistor to_resistor(const extresist::NetResistor& r, const BuildOptions
   return out;
 }
 
+std::string terminal_name(std::size_t t) {
+  return t == 2 ? std::string{"s"} : t == 3 ? std::string{"d"} : "t" + std::to_string(t - 2);
+}
+
+void add_terminal(const extresist::NetDevice& device, std::size_t node, std::size_t t, const BuildOptions& options,
+                  AnalysisNetwork& out) {
+  const auto seen = std::find_if(out.loads.begin(), out.loads.end(),
+                                 [&](const LoadPoint& l) { return l.node == node && l.device == device.name; });
+  if (seen != out.loads.end()) {
+    seen->terminals.push_back(terminal_name(t));
+    return;
+  }
+  LoadPoint load;
+  load.device = device.name;
+  load.node = node;
+  load.model = device.model;
+  load.width_um = device.width * options.um_per_unit;
+  load.terminals.push_back(terminal_name(t));
+  out.loads.push_back(std::move(load));
+}
+
 void add_device_loads(const extresist::Network& network, const BuildOptions& options, AnalysisNetwork& out) {
   for (std::size_t i = 0; i < network.input_devices.size() && i < options.devices.devices.size(); ++i) {
     const auto& layout = network.input_devices[i];
@@ -58,12 +79,8 @@ void add_device_loads(const extresist::Network& network, const BuildOptions& opt
     }
     const std::vector<std::size_t>& terminals = network.devices[*layout].terminals;
     for (std::size_t t = 2; t < terminals.size(); ++t) {  // the S/D terminals
-      const std::size_t node = terminals[t];
-      const bool seen = std::any_of(out.loads.begin(), out.loads.end(), [&](const LoadPoint& l) {
-        return l.node == node && l.device == options.devices.devices[i].name;
-      });
-      if (node != extresist::kNoNode && !seen) {
-        out.loads.push_back(LoadPoint{options.devices.devices[i].name, node, false});
+      if (terminals[t] != extresist::kNoNode) {
+        add_terminal(options.devices.devices[i], terminals[t], t, options, out);
       }
     }
   }
@@ -74,7 +91,11 @@ void add_black_box_loads(const extresist::Network& network, const BuildOptions& 
     for (std::size_t n = 0; n < network.nodes.size(); ++n) {
       const db::Point p = network.nodes[n].location;
       if (p.x >= port.rect.x0 && p.x <= port.rect.x1 && p.y >= port.rect.y0 && p.y <= port.rect.y1) {
-        out.loads.push_back(LoadPoint{port.name, n, true});
+        LoadPoint load;
+        load.device = port.name;
+        load.node = n;
+        load.black_box = true;
+        out.loads.push_back(std::move(load));
         break;
       }
     }
@@ -133,6 +154,9 @@ diag::Outcome<AnalysisNetwork> build_network(const db::CellDef& cell, const NetS
   for (const BlackBoxPort& port : options.black_boxes) {
     input.ports.push_back(extresist::NetPort{port.name, port.rect, port.type, true});
   }
+  for (const BlackBoxPort& port : options.source_ports) {
+    input.ports.push_back(extresist::NetPort{port.name, port.rect, port.type, true});
+  }
   input.geometry = true;
   input.record_rectangles = true;
   input.magic_compat = options.magic_compat;
@@ -145,6 +169,25 @@ diag::Outcome<AnalysisNetwork> build_network(const db::CellDef& cell, const NetS
     return build_error(start.net, messages.empty() ? std::string{"no geometry at the start point"} : messages.front());
   }
   return to_analysis(built.value(), start.net, options);
+}
+
+std::optional<std::size_t> find_node(const AnalysisNetwork& network, const RectUm& rect) {
+  std::optional<std::size_t> nearest;
+  double best = 0.0;
+  const double cx = (rect.x1 + rect.x2) / 2.0;
+  const double cy = (rect.y1 + rect.y2) / 2.0;
+  for (std::size_t k = 0; k < network.nodes.size(); ++k) {
+    const AnalysisNode& n = network.nodes[k];
+    if (n.x_um >= rect.x1 && n.x_um <= rect.x2 && n.y_um >= rect.y1 && n.y_um <= rect.y2) {
+      return k;
+    }
+    const double d = (n.x_um - cx) * (n.x_um - cx) + (n.y_um - cy) * (n.y_um - cy);
+    if (!nearest || d < best) {
+      nearest = k;
+      best = d;
+    }
+  }
+  return nearest;
 }
 
 std::shared_ptr<const AnalysisNetwork> NetworkCache::find(const NetworkKey& key) const {

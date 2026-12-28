@@ -8,11 +8,12 @@
 //   reliability/rules/codes.inc    REL-EMR-*                     RULES
 //   reliability/network/codes.inc  REL-NET-*                     NETWORK
 //   reliability/solver/codes.inc   REL-IR-002/-003/-005/-020     SOLVER
-//   reliability/ir/codes.inc       REL-IR-001/-004/-006/-010     IR
+//   reliability/ir/codes.inc       REL-IR-001/-004/-006/-007/-010/-011 IR
+//   reliability/devcur/codes.inc   REL-DEVCUR-*                  DEVCUR
 //   reliability/em/codes.inc       REL-EM-*                      EM
 //   reliability/vis/codes.inc      REL-VIS-*                     VIS
 //   reliability/cmd/codes.inc      REL-CMD-*                     IR, EM, RULES
-//   reliability/store/codes.inc    REL-LIMIT-*                   IR
+//   reliability/store/codes.inc    REL-LIMIT-*, REL-STORE-*      IR
 //
 // The rows are sorted while compiling (diag/sorted_codes.hpp). After a
 // change regenerate docs/diagnostics/codes/reliability.md with
@@ -36,6 +37,7 @@ constexpr CodeInfo kRows[] = {
 #include "reliability/network/codes.inc"
 #include "reliability/solver/codes.inc"
 #include "reliability/ir/codes.inc"
+#include "reliability/devcur/codes.inc"
 #include "reliability/em/codes.inc"
 #include "reliability/vis/codes.inc"
 #include "reliability/cmd/codes.inc"
