@@ -1,0 +1,23 @@
+{
+  "case": "COLLAB-XOR-01",
+  "reference": "Magic 8.3.694 @ fc5daa9e, headless, captured in CI only (golden-capture.yml, gate G1-MAGIC)",
+  "steps": [
+    "magic -dnull -noconsole input/commands.tcl  (addpath input; load a; flatten -nolabels xorres; load b; xor -nolabels xorres; load xorres; save xorres)"
+  ],
+  "expected": [
+    "xorres.mag holds metal1 (0,0)-(5,10) and (10,0)-(15,10), 100 lambda^2, and no other type",
+    "Hefesto: metal1 removed (0,0)-(5,10), added (10,0)-(15,10) (Scenario \"Paint XOR on one type\")",
+    "the area check: `hefesto-cli diff -scope cell -json report.json input/a.mag input/b.mag`, then `python3 tools/golden/compare/collab_json.py area expected/xorres.mag <report.json>` (comparator collab-xor-area)"
+  ],
+  "replayed_by": "golden replay (replay.py) of xorres.mag and the collab_json area check, task 4.6",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "xor_area_lambda2": {
+      "metal1": 100
+    },
+    "scope": "cell",
+    "residues": {}
+  }
+}

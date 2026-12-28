@@ -1,0 +1,10 @@
+* REL-IR-03 reference deck lad_40m: input/lad_40m.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V0 n0 0 1.8
+R01 n0 n1 1
+R12 n1 n2 1
+I1 n1 0 40m
+I2 n2 0 40m
+.op
+.end

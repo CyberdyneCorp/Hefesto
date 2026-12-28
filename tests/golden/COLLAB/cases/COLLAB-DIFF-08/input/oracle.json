@@ -1,0 +1,24 @@
+{
+  "case": "COLLAB-DIFF-08",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -scope hier -json report.json input/a/top.mag input/b/top.mag",
+    "collab_json.py exact <report of the first leg> <report of each other leg>"
+  ],
+  "expected": [
+    "the three legs write byte-identical report.json (two-space indentation, LF, keys in schema 1 order; design D6)",
+    "cells sorted by name: `buf` added (only in b); `inv` changed: metal1 added (0,10)-(10,20), addedArea 100, nothing removed; `top` changed: instance `buf_0` added (child buf, transform 1 0 40 0 1 0)"
+  ],
+  "replayed_by": "the cross-platform digest of task 4.5 (ci.yml legs) with collab_json.py exact",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "legs": [
+      "linux-x86_64",
+      "linux-aarch64",
+      "macos-arm64"
+    ],
+    "comparator": "collab-json (exact)"
+  }
+}

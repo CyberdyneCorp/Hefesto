@@ -226,3 +226,74 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Recommendation: (1).
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-diff-collab`)
 - Resolution: option (1). The M3 Pro run is the user's item.
+
+### Q-COLLAB-23: Triangles in the paint XOR
+- Kind: ambiguity
+- Finding: round R1 (2026-12-27). Design D5 keeps `tri` records as triangles, and "Paint XOR on one type" asks for geometric areas, but the strip sweep of D6 works on rectangles only. A triangle of one side may overlap a rectangle or another triangle of the other side.
+- Options:
+  1. Compare triangles as whole records per type. A triangle present on one side only is listed as added or removed, as a five-element entry `[l, b, r, t, "nw|sw|se|ne"]` in the JSON report. Areas stay exact: half units print as `.5`. Where a triangle partly overlaps the other side's paint of the same type, the listed area is larger than the true XOR. This is recorded in the user page. Two complementary triangles of one rectangle (COLLAB-XOR-04) give the true XOR.
+  2. An exact polygon XOR for split tiles in R1.
+  3. Treat a triangle as its bounding rectangle.
+- Recommendation: (1). Writers produce split tiles only on non-Manhattan paint. Option 1 is exact for added and removed triangles, and never misses a change. A polygon clipper can come later without changing the schema.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R1 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `collab/diff/paint.cpp` and the report.
+
+### Q-COLLAB-24: Lambda values without a finite decimal form in the text form
+- Kind: ambiguity
+- Finding: round R1 (2026-12-27). The text form gives lambda "as exact decimals" (Q-COLLAB-3). With `magscale 1 3`, one unit is 1/3 lambda, which has no finite decimal form.
+- Options:
+  1. Print an exact decimal when one exists, else the reduced fraction `p/q` (for example `1/3`).
+  2. Round to six decimal places.
+- Recommendation: (1). It stays exact. Exact decimals cover every grid Magic writes in practice.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R1 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `collab::lambda_text`.
+
+### Q-COLLAB-25: [input limits] Array placements in the flat scope
+- Kind: platform
+- Finding: round R1 (2026-12-27). A crafted file can place an empty child in an array of 2^62 elements. Flattening it reads no rectangle, so the 2^22 rectangle limit (Q-COLLAB-21) never stops the walk.
+- Options:
+  1. Count each placed array element (and each instance) as one record toward the rectangle limit of the flattened side (2^22, `COLLAB-LIMIT-001`), in both magic-compat modes.
+  2. A separate placement limit.
+- Recommendation: (1). It needs no new limit. A flattened side with 2^22 placements is far beyond any real layout the diff serves.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; input-limit row, pre-approved with the recommended value in both modes)
+- Resolution: option (1). Landed in the flat scope of `collab/diff/diff.cpp`.
+
+### Q-COLLAB-26: Where the conflict sidecar goes when git runs the merge driver
+- Kind: platform
+- Finding: round R2 (2026-12-28). Design D7 writes the sidecar to `<ours path>.conflicts.json`, and the spec says `<file>.conflicts.json`. git runs the driver with `%A` set to a temporary file in the repository root (`.merge_file_XXXXXX`), which it reads back and deletes, so a sidecar beside it would be left under a temporary name that nothing finds.
+- Options:
+  1. Beside the merged path: `<path>.conflicts.json` when the fourth argument (git's `%P`, relative to the repository root where git runs the driver) is given, else `<ours>.conflicts.json`. The stale sidecar removed on a clean merge is the same file.
+  2. Always beside `<ours>`.
+- Recommendation: (1). The conflict resolver opens the cell by its own path, so the sidecar must sit beside that path.
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R2 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `src/cli/collab_merge.cpp`; the COLLAB-MRG-02 oracle text names `top.mag.conflicts.json`.
+
+### Q-COLLAB-27: A project whose PDK is not the merged files' technology
+- Kind: ambiguity
+- Finding: round R2 (2026-12-28). Q-COLLAB-14 takes the technology from the nearest `hefesto.project`. A project can hold cells of another technology (an imported library), and merging per plane with another technology's plane table would put paint on the wrong planes.
+- Options:
+  1. Use the project's PDK only when its variant is the files' `tech` line; otherwise go on to the PDK store by the `tech` line, then `no-technology`.
+  2. Always use the project's technology.
+- Recommendation: (1).
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R2 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `collab/merge/technology.cpp`. A technology given with `--tech` whose name is not the files' `tech` line merges nothing either (conflict `technology`).
+
+### Q-COLLAB-28: Who writes `.hefesto/workspace.json`, and which copy wins
+- Kind: ambiguity
+- Finding: round R2 (2026-12-28). Design D8 says "`hefesto-cli` never writes `workspace.json`", but `hefesto-cli` saves projects too (`project new` with a top cell, `pdk pin`), and a project saved there that still has the old keys would lose its open-documents list.
+- Options:
+  1. Every project save writes `hefesto.project` without the workspace, and also writes `.hefesto/workspace.json` when the workspace is not empty (a migrated list). `project new` writes no workspace file (a new project has no per-user state; the front end opens the top cell `project new` reports). Opening, closing or arranging windows writes only `workspace.json`. When both the old keys and `workspace.json` exist, `workspace.json` wins; a malformed `workspace.json` is ignored (it is per-user state, never a reason to refuse a project).
+  2. Only the desktop writes `workspace.json`; `hefesto-cli` drops a migrated list.
+- Recommendation: (1). Nothing is lost, and `hefesto.project` never changes for window state.
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R2 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `app/project_file.cpp`.
+
+### Q-COLLAB-29: The `property compat` mode of the merged file
+- Kind: ambiguity
+- Finding: round R2 (2026-12-28). Magic writes every property as `string` unless the session turned `property compat` off, when the records keep their types (`dimension`, `integer`, `double`; Q-CELL-7). A merge has no session to ask, and writing a file that has `dimension` records with compat ON turns them into `string` records.
+- Options:
+  1. Write with `property compat` ON unless a merged side has a typed property record, then OFF, so each file keeps the form Magic wrote it in.
+  2. Always ON.
+- Recommendation: (1). A Magic-written file merged with an unchanged side comes back byte for byte (task 5.4).
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R2 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Landed in `collab/merge/result_writer.cpp`.

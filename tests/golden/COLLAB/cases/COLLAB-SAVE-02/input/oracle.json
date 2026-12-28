@@ -1,0 +1,27 @@
+{
+  "case": "COLLAB-SAVE-02",
+  "reference": "Magic 8.3.694 @ fc5daa9e, headless, captured in CI only (golden-capture.yml, gate G1-MAGIC)",
+  "steps": [
+    "magic -dnull -noconsole input/commands.tcl  (cd input; load arr; save arr)"
+  ],
+  "expected": [
+    "the reference is the bytes Magic writes for `save arr`: one `use inv  inv_0` block with `array 0 2 150 0 1 110` (3 columns 150 apart, 2 rows 110 apart) and one locked `use inv *inv_1` (transform -1 0 600 0 1 0); the use timestamps equal inv's header timestamp, so no stamp mismatch changes them",
+    "Hefesto's unedited save of the same input writes the same bytes, and `diff` of input and output reports no layout difference (Scenario \"No-op save\")"
+  ],
+  "replayed_by": "golden replay (replay.py) of the captured case, task 4.6",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "cell": "arr",
+    "array": [
+      0,
+      2,
+      150,
+      0,
+      1,
+      110
+    ],
+    "locked": "inv_1"
+  }
+}

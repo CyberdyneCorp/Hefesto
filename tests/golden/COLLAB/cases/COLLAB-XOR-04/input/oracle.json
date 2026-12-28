@@ -1,0 +1,24 @@
+{
+  "case": "COLLAB-XOR-04",
+  "reference": "Magic 8.3.694 @ fc5daa9e, headless, captured in CI only (golden-capture.yml, gate G1-MAGIC)",
+  "steps": [
+    "magic -dnull -noconsole input/commands.tcl  (addpath input; load a; flatten -nolabels xorres; load b; xor -nolabels xorres; load xorres; save xorres)"
+  ],
+  "expected": [
+    "nw covers y >= x and ne covers y >= 10 - x on (0,0)-(10,10); they cross at (5,5)",
+    "xorres.mag holds metal1 on the left quarter (0,0)-(0,10)-(5,5) and the right quarter (10,0)-(10,10)-(5,5), 25 lambda^2 each, 50 lambda^2 in all (as Magic writes its split tiles)",
+    "Hefesto: metal1 removed [0,0,5,5,\"nw\"] and [0,5,5,10,\"sw\"], added [5,0,10,5,\"ne\"] and [5,5,10,10,\"se\"] (right triangles, area w*h/2), 25 lambda^2 each side",
+    "the area check: `hefesto-cli diff -scope cell -json report.json input/a.mag input/b.mag`, then `python3 tools/golden/compare/collab_json.py area expected/xorres.mag <report.json>` (comparator collab-xor-area)"
+  ],
+  "replayed_by": "golden replay (replay.py) of xorres.mag and the collab_json area check, task 4.6",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "xor_area_lambda2": {
+      "metal1": 50
+    },
+    "scope": "cell",
+    "residues": {}
+  }
+}

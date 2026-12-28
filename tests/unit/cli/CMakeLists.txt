@@ -12,8 +12,13 @@ hefesto_add_unit_test(hefesto_cli_tests
     interactive_test.cpp
     shuttle_cli_test.cpp
     fill_density_cli_test.cpp
+    collab_diff_cli_test.cpp
+    collab_merge_cli_test.cpp
   LIBS
     hefesto_cli_lib)
+# collab_diff_cli_test.cpp and collab_merge_cli_test.cpp replay tests/golden/COLLAB cases
+# (m10-diff-collab tasks 4.8, 5.6, 5.8).
+target_compile_definitions(hefesto_cli_tests PRIVATE HEFESTO_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 # [cap:hefesto-architecture][req:Headless command-line tool]
 set(_log_dir "${CMAKE_CURRENT_BINARY_DIR}/session-logs")

@@ -41,6 +41,8 @@ Each net SHALL take its branch currents (time series or constants, A, positive f
 | `cosim` | any net | A stored job whose DUT netlist contained the net's analysis network; I = (V(a) − V(b)) / R from the job's node vectors, as capability `simulation-ui-and-crossprobe`, Requirement "Data feed to 3D overlays", specifies |
 | `redistribute` | signal nets | See below |
 
+**Default for signal nets** (Q-RELIABILITY-10). A signal net SHALL use `cosim` when a completed, non-stale job of the analysed cell exists whose deck holds the net's analysis network and saved its node voltages; otherwise it SHALL use `redistribute`. The source used is recorded per net in `run.json` and in the `source` column of `em-items.csv`.
+
 **Redistribution.** At each time sample t of a job that saved device currents and the net's voltage vector:
 1. Each device-terminal node gets the terminal current flowing into the net, which is the negative of the current into the device.
 2. Each node n gets −C_n · dV/dt, where C_n is the node capacitance of the network, and dV/dt is the central difference of the net's voltage vector (one-sided at the window ends).
@@ -57,6 +59,11 @@ Compatibility: native
 - **AND** a driver terminal current into the net of 10 µA at t
 - **WHEN** the branch current is redistributed at t
 - **THEN** the A→B resistor SHALL carry 10 µA, and no imbalance warning SHALL be raised
+
+#### Scenario: Co-simulation preferred for a signal net
+- **GIVEN** a cell with a completed, non-stale co-simulation job whose deck holds the analysis network of net `clk`
+- **WHEN** `emcheck -net clk` runs without `-source`
+- **THEN** net `clk` SHALL use source `cosim`, and its rows SHALL not be marked `approximate`
 
 ### Requirement: Current metrics
 Over the window [t₀, t_N], with the samples inside it plus linearly interpolated end samples, let i_k = i(t_k), T = t_N − t₀, and for each interval h = t_{k+1} − t_k, a = i_k, b = i_{k+1}. The metrics SHALL be computed exactly for the piecewise-linear waveform:
@@ -188,13 +195,13 @@ emcheck [-net <name>]... [-supplies] [-all] [-source irdrop|cosim|redistribute]
 
 The defaults are:
 - the nets: `-supplies`
-- `-source`: `irdrop` for supply nets and `redistribute` for others
+- `-source`: `irdrop` for supply nets; for other nets, `cosim` when a co-simulation job holding the net's analysis network exists, else `redistribute` (Requirement "Branch current sources")
 - `-run`: the newest non-stale IR run of the cell
 - `-job`: the newest completed job of the cell
 - `-temp`: from the rule file
 - `-warn`: 0.8
 
-It SHALL run in the background, report progress, and be cancellable. It SHALL return the run id, and SHALL be available in `hefesto-cli`. The CLI exits 0 when the run completes; with `--fail-on-violation`, it exits 1 if any item is `fail`.
+Values not given on the command line SHALL be taken from the cell's setup file when it has them (capability `reliability-ir-drop`, Requirement "Reliability run storage"). It SHALL run in the background, report progress, and be cancellable. It SHALL return the run id, and SHALL be available in `hefesto-cli`. The CLI exits 0 when the run completes; with `--fail-on-violation`, it exits 1 if any item is `fail`.
 
 Compatibility: native
 
@@ -204,6 +211,11 @@ Compatibility: native
 - **GIVEN** a sky130A design with no EM rule file
 - **WHEN** `emcheck -supplies` runs
 - **THEN** the run SHALL complete with every item `unchecked`, and `REL-EMR-020` SHALL be reported
+
+#### Scenario: Setup file supplies the temperature
+- **GIVEN** a cell whose setup file sets the EM temperature to 85 °C
+- **WHEN** `emcheck -supplies` runs without `-temp`
+- **THEN** the run SHALL use 85 °C, and `run.json` SHALL record it
 
 ### Requirement: Sign-off checklist item
 Hefesto SHALL offer an optional sign-off checklist item "Electromigration and IR drop" (capability `tapeout-signoff-checklist`), with category `electrical` and severity `warning` unless the program profile says otherwise. Its result is:

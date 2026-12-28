@@ -20,6 +20,7 @@ Builder::Builder(const NetGeometry& geometry, const extract::ExtStyle& style, co
                  const BuildInput& build)
     : geo(geometry), style_(style), in(devices), input(build), tech_(*build.technology), def(*geometry.scratch) {
   g.geometry = build.geometry;
+  g.record_rectangles = build.record_rectangles;
   g.magic_compat = build.magic_compat;
   g.port_nodes = &build.port_nodes;
   start_type = build.driver.type;

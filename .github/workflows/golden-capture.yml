@@ -601,6 +601,36 @@ jobs:
         shell: bash
         run: python3 tools/golden/authoring/plugin_cases.py --ci-capture cases.txt --image hefesto-golden:ci
 
+      # The RELIABILITY cases (openspec/changes/m10-reliability design D1, D15; tasks 12.3, 12.4), written by
+      # tools/golden/authoring/reliability_cases.py. Gate G1-NET: Magic 8.3.694 runs `extract all` and `extresist all`
+      # with `simplify off` and `extout on` on the strap cells of REL-IR-06 (min tech) and REL-IR-18 (sky130A, the PDK
+      # rc file); the .ext and .res.ext files are collected. Gate G1-SPICE: the reference ngspice runs the solver
+      # decks of REL-IR-01..05 and -10 (.op; .tran with method=gear maxord=1 or method=trap) and the INV-CHAIN jobs
+      # with device currents saved (REL-IR-07 sg13g2, -15 all three PDKs, -17 gf180mcuD and sky130A; Magic builds
+      # and netlists the chain first). Each step captures the selected cases of its gate without expected/, copies
+      # their expected/ into golden-expected/ and writes the sha256 of every captured file to the step summary, so
+      # the gate's repeated runs can be compared. They run before the step below, which then finds them captured.
+      - name: Capture the RELIABILITY network cases (m10-reliability, G1-NET)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/reliability_cases.py --ci-capture cases.txt --gate G1-NET --image hefesto-golden:ci
+      - name: Capture the RELIABILITY reference ngspice cases (m10-reliability, G1-SPICE)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/reliability_cases.py --ci-capture cases.txt --gate G1-SPICE --image hefesto-golden:ci
+      # The COLLAB cases (openspec/changes/m10-diff-collab design D12, task 10.3; gate G1-MAGIC): Magic 8.3.694 saves
+      # five cells unedited (COLLAB-SAVE-01..05: `cd input; load <cell>; save <cell>`; the reference is the saved
+      # bytes) and writes the .mag of `xor` (COLLAB-XOR-01..04: version A flattened into a fresh cell with
+      # `flatten -nolabels xorres`, then `xor -nolabels xorres` from version B; the reference is xorres.mag). The
+      # selected COLLAB cases without expected/ are captured (the hand-oracle DIFF, MRG and GIT cases are
+      # capture_blocked and skipped), their expected/ copied into golden-expected/ and the sha256 of every captured
+      # file written to the step summary, so the three runs of G1-MAGIC can be compared. It runs before the step
+      # below, which then finds them captured.
+      - name: Capture the COLLAB cases (m10-diff-collab)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/collab_cases.py --ci-capture cases.txt --image hefesto-golden:ci
+
       - name: Capture cases without expected/
         if: env.MODE == 'both' || env.MODE == 'capture'
         shell: bash

@@ -1,0 +1,1 @@
+{"schema": 1, "pdk": "x", "status": "user", "source": {"document": "d"}, "rules": [{"id": "A", "types": ["allm2", "metal9"], "kind": "wire", "metric": "rms", "direction": "bi", "thickness": 0.5, "widthAdjust": 0.1, "width": {"min": 0.1, "max": 2, "maxInclusive": false}, "limit": {"type": "perArea", "values": [{"tC": 25, "value": 3}, {"tC": 125, "value": 1}]}}]}

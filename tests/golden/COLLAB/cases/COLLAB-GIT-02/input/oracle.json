@@ -1,0 +1,39 @@
+{
+  "case": "COLLAB-GIT-02",
+  "reference": "runner git (CI job of task 10.4) and the hand oracle",
+  "steps": [
+    "sh input/steps.sh"
+  ],
+  "expected": [
+    "`git diff HEAD~1 -- top.mag` prints `diff --hefesto a/top.mag b/top.mag` and one line: metal1 added (0,0)-(10,10) in lambda (the text form of design D6)",
+    "`git merge theirs` runs the merge driver: exit 0, no conflict, top.mag has metal1 (0,20)-(30,30), (0,0)-(10,10) and (20,0)-(30,10) and timestamp 1700000200 (as COLLAB-MRG-01 and -04)"
+  ],
+  "replayed_by": "the real-git CI job of task 10.4",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "merge_exit": 0,
+    "metal1": [
+      [
+        0,
+        20,
+        30,
+        30
+      ],
+      [
+        0,
+        0,
+        10,
+        10
+      ],
+      [
+        20,
+        0,
+        30,
+        10
+      ]
+    ],
+    "timestamp": 1700000200
+  }
+}

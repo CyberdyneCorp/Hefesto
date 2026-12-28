@@ -1,0 +1,20 @@
+{
+  "case": "COLLAB-SAVE-03",
+  "reference": "Magic 8.3.694 @ fc5daa9e, headless, captured in CI only (golden-capture.yml, gate G1-MAGIC)",
+  "steps": [
+    "magic -dnull -noconsole input/commands.tcl  (cd input; load lab; save lab)"
+  ],
+  "expected": [
+    "the reference is the bytes Magic writes for `save lab`: the 14 labels in file order, flabels with font FreeSans, size, rotation and offset as read, and each port record as Magic writes it back (uses signal, analog, power, ground, clock, default; classes input, output, tristate, bidirectional, feedthrough, default; shapes abutment, ring, feedthrough; a bare `port 9 nsew`)",
+    "Hefesto's unedited save of the same input writes the same bytes, and `diff` of input and output reports no layout difference (Scenario \"No-op save\")"
+  ],
+  "replayed_by": "golden replay (replay.py) of the captured case, task 4.6",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "cell": "lab",
+    "labels": 14,
+    "ports": 9
+  }
+}

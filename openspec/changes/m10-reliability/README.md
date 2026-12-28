@@ -7,7 +7,7 @@ Golden cases (`tests/golden/RELIABILITY/`) compare the network with Magic 8.3.69
 **Status: plan drafted 2026-12-25; decisions approved 2026-12-25; two rows left open.**
 - Q-RELIABILITY-1..12, D-39 and Q-RELIABILITY-13..29 (except -21 and -28) were approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); `docs/decisions/m10-reliability-decision-table.md` lists them with their rounds.
 - Open, not blocking: Q-RELIABILITY-21 (legal review of MPL-2.0 Eigen in the App Store build) and Q-RELIABILITY-28 (asking SkyWater, IHP and GlobalFoundries to publish or confirm limits).
-- The spec deltas are synced into the living specs at gate G0 (task 1.3).
+- The spec deltas were synced into the living specs at gate G0 (task 1.3, 2026-12-27); the delta folder is gone and `skip_specs: true` is set.
 - Left with the user: the manual Linux and macOS runs and the M3 Pro benchmark.
 
-Round 1 (tasks sections 2–5, 12.1–12.4, 13.1, 15.1) starts after task 1.3.
+Round 1 (tasks sections 2–5, 12.1–12.4, 13.1, 15.1) landed 2026-12-27 on branch `m10-reliability-round1` (design.md "As landed (R1)"); CI legs, the golden captures and REL-EMR-09 are open.

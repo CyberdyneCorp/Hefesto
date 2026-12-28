@@ -1,0 +1,15 @@
+magic
+tech drctest
+magscale 1 2
+timestamp 1700000000
+<< metal1 >>
+rect 0 0 21 10
+<< properties >>
+string FIXED_BBOX 0 0 40 20
+string LEFclass CORE
+string LEFsite unit
+dimension PITCH 4 6
+integer COUNT 3
+string parameter m=1 w=2
+string zzz last value
+<< end >>

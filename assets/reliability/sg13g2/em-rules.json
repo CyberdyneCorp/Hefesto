@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "pdk": "sg13g2",
+  "status": "published",
+  "source": {
+    "document": "SG13G2 Process Specification",
+    "revision": "1.2",
+    "section": "2.15",
+    "commit": "5e6d592e4002946a4616f798c357f0f3c06cf3b6"
+  },
+  "basis": {
+    "lifetimeHours": 96360,
+    "failureFraction": 0.0001,
+    "temperatureC": 105
+  },
+  "rules": [
+    {
+      "id": "IMAXM1",
+      "types": [
+        "metal1"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.16,
+        "minInclusive": true,
+        "max": 0.36,
+        "maxInclusive": true
+      },
+      "limit": {
+        "type": "absolute",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.36
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM1",
+      "types": [
+        "metal1"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.36,
+        "minInclusive": false
+      },
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "IMAXM2",
+      "types": [
+        "metal2"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.2,
+        "minInclusive": true,
+        "max": 0.3,
+        "maxInclusive": true
+      },
+      "limit": {
+        "type": "absolute",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM2",
+      "types": [
+        "metal2"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.3,
+        "minInclusive": false
+      },
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "IMAXM3",
+      "types": [
+        "metal3"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.2,
+        "minInclusive": true,
+        "max": 0.3,
+        "maxInclusive": true
+      },
+      "limit": {
+        "type": "absolute",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM3",
+      "types": [
+        "metal3"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.3,
+        "minInclusive": false
+      },
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "IMAXM4",
+      "types": [
+        "metal4"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.2,
+        "minInclusive": true,
+        "max": 0.3,
+        "maxInclusive": true
+      },
+      "limit": {
+        "type": "absolute",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM4",
+      "types": [
+        "metal4"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.3,
+        "minInclusive": false
+      },
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "IMAXM5",
+      "types": [
+        "metal5"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.2,
+        "minInclusive": true,
+        "max": 0.3,
+        "maxInclusive": true
+      },
+      "limit": {
+        "type": "absolute",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM5",
+      "types": [
+        "metal5"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "width": {
+        "min": 0.3,
+        "minInclusive": false
+      },
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM6",
+      "types": [
+        "metal6"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXM7",
+      "types": [
+        "metal7"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXCNT",
+      "types": [
+        "ndiffc",
+        "pdiffc",
+        "nsubdiffcont",
+        "psubdiffcont",
+        "polycont"
+      ],
+      "kind": "contact",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.3
+          }
+        ]
+      },
+      "note": "DC (average) limit; the source publishes no RMS, peak, direction or temperature data (Q-RELIABILITY-2). Type names from the IHP Magic technology, checked in CI (REL-EMR-09)."
+    },
+    {
+      "id": "JMAXVIA1",
+      "types": [
+        "via1"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXVIA2",
+      "types": [
+        "via2"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXVIA3",
+      "types": [
+        "via3"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXVIA4",
+      "types": [
+        "via4"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXTVIA1",
+      "types": [
+        "via5"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 1.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "JMAXTVIA2",
+      "types": [
+        "via6"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 105,
+            "value": 10
+          }
+        ]
+      }
+    }
+  ]
+}

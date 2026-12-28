@@ -9,6 +9,7 @@
 #include "hefesto/cif/command/command.hpp"
 #include "hefesto/cmd/builtins.hpp"
 #include "hefesto/cmd/units.hpp"
+#include "hefesto/collab/cmd/diff_command.hpp"
 #include "hefesto/db/commands.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/digital/cmd/commands.hpp"
@@ -27,6 +28,7 @@
 #include "hefesto/pdk/commands.hpp"
 #include "hefesto/plugin/cmd/io_commands.hpp"
 #include "hefesto/plot/cmd/commands.hpp"
+#include "hefesto/reliability/cmd/commands.hpp"
 #include "hefesto/route/diag/commands.hpp"
 #include "hefesto/route/iroute/commands.hpp"
 #include "hefesto/schem/cmd/commands.hpp"
@@ -125,6 +127,10 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = plugin::register_plugin_command(registry) && ok;  // m13-plugins design D4: `plugin`
   ok = plugin::io_cmd::register_import_command(registry) && ok;  // m13-plugins design D4: `import`
   ok = plugin::io_cmd::register_export_command(registry) && ok;  // m13-plugins design D4: `export`
+  // M10 reliability (openspec/changes/m10-reliability/design.md D3): `irdrop`,
+  // `emcheck`, `emrules` (exact names only, the `*script` table).
+  ok = reliability::register_reliability_commands(registry) && ok;
+  ok = collab::register_diff_command(registry) && ok;  // m10-diff-collab design D6: `diff`
   return ok;
 }
 

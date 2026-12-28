@@ -109,7 +109,9 @@ struct CreateHooks {
 /// The `hefesto.project` contents create() writes for project `name` (no
 /// file system access): the PDK pin, the template's setting defaults, then
 /// the request's units, magic-compat and agent provider, and the top layout
-/// cell as the open document. OPS-PROJECT-007 for a bad setting value.
+/// cell as the open document of the workspace (create() writes no workspace
+/// file: a new project has no per-user state; Q-COLLAB-28). OPS-PROJECT-007
+/// for a bad setting value.
 [[nodiscard]] diag::Outcome<app::ProjectFile> project_file_for(const templates::Template& manifest,
                                                                const NewProjectRequest& request,
                                                                const InstalledPdk& pdk, std::string_view name);

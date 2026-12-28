@@ -1,0 +1,15 @@
+magic
+tech drctest
+timestamp 1700000000
+<< metal2 >>
+rect 0 -20 440 -10
+use inv  inv_0
+array 0 2 150 0 1 110
+timestamp 1690000000
+transform 1 0 0 0 1 0
+box 0 0 140 100
+use inv *inv_1
+timestamp 1690000000
+transform -1 0 600 0 1 0
+box 0 0 140 100
+<< end >>

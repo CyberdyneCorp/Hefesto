@@ -1,0 +1,20 @@
+{
+  "case": "COLLAB-GIT-01",
+  "reference": "runner git (CI job of task 10.4) and the spec text",
+  "steps": [
+    "sh input/steps.sh"
+  ],
+  "expected": [
+    "first run: `.gitattributes` gets `*.mag diff=hefesto merge=hefesto`, `.gitignore` gets `.hefesto/workspace.json`, `.git/config` gets the diff driver (hefesto-cli diff --git-driver) and the merge driver (hefesto-cli merge %O %A %B %P); each change is printed",
+    "second run: no file changes (the cmp lines of steps.sh) and nothing is printed as changed (Q-COLLAB-16)"
+  ],
+  "replayed_by": "the setup tests of task 5.8 and the real-git CI job of task 10.4",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "gitattributes": "*.mag diff=hefesto merge=hefesto",
+    "gitignore": ".hefesto/workspace.json",
+    "merge_driver_args": "%O %A %B %P"
+  }
+}

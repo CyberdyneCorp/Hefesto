@@ -51,6 +51,14 @@ target_sources(hefesto_cli_lib PRIVATE mcp_command.cpp mcp_stdio.cpp)
 
 target_sources(hefesto_cli_lib PRIVATE signoff_mode.cpp external_tool_runner_posix.cpp)
 
+# DIFF (m10-diff-collab task 4.8, design D6): `hefesto-cli diff` and the git
+# diff driver.
+target_sources(hefesto_cli_lib PRIVATE collab_diff.cpp)
+
+# MERGE (m10-diff-collab tasks 5.5, 5.6, 5.8, design D7): `hefesto-cli merge`
+# (the git merge driver) and `hefesto-cli git setup`.
+target_sources(hefesto_cli_lib PRIVATE collab_merge.cpp collab_git_setup.cpp)
+
 # CLI (m11-agent-mcp-server task 11.3, design D14): `hefesto-cli mcp --attach`,
 # the stdio bridge to a desktop session's MCP endpoint.
 target_sources(hefesto_cli_lib PRIVATE mcp_attach.cpp)

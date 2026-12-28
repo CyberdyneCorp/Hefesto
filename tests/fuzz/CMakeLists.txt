@@ -83,6 +83,17 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_antenna_rpt      # OpenROAD antenna.rpt and a run's lvs.netgen.json (digital-flow-results; m10-digital-flow D17)
 )
 
+# M10 reliability (openspec/changes/m10-reliability tasks.md 15.1, design
+# D16): each target joins the list once its source exists, so RULES
+# (fuzz_em_rules, round 1), DEVCUR, IR and VIS add a source and its
+# corpus/<target>/ without editing this file.
+foreach(_rel_fuzz IN ITEMS fuzz_em_rules fuzz_device_currents fuzz_current_table fuzz_rel_setup
+                           fuzz_rel_run_files fuzz_review_notes)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_rel_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_rel_fuzz})
+  endif()
+endforeach()
+
 # M13 sign-off checklist (tapeout-signoff-checklist; m13-tapeout-signoff
 # design.md D13): each target joins the list once its source exists, so
 # MODEL (fuzz_signoff_profile), REPORT (fuzz_signoff_results) and STRUCT
@@ -139,6 +150,15 @@ endforeach()
 foreach(_sealring_fuzz IN ITEMS fuzz_sealring_command fuzz_sealring_sky130_templates fuzz_sealring_ihp_scripts)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_sealring_fuzz}.cpp")
     list(APPEND HEFESTO_FUZZ_TARGETS ${_sealring_fuzz})
+  endif()
+endforeach()
+
+# M10 collaboration and diff (openspec/changes/m10-diff-collab task 13.1):
+# the snapshot reader and diff (R1), the conflict sidecar (R2) and the git
+# driver arguments and `log` output (R3); each joins once its source exists.
+foreach(_collab_fuzz IN ITEMS fuzz_collab_snapshot fuzz_collab_sidecar fuzz_collab_git_args)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_collab_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_collab_fuzz})
   endif()
 endforeach()
 

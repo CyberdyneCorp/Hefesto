@@ -1,0 +1,18 @@
+{
+  "case": "COLLAB-GIT-03",
+  "reference": "runner git (CI job of task 10.4) and the spec text",
+  "steps": [
+    "sh input/steps.sh"
+  ],
+  "expected": [
+    "no marker file after the git service lists top.mag's log: every call runs with core.fsmonitor=false and an empty hooks path (design D9; Scenario \"Repository configuration cannot run code\")",
+    "control: a plain `git status` in the same repository creates the marker"
+  ],
+  "replayed_by": "the git service test of task 6.2 and the real-git CI job of task 10.4",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "marker": false
+  }
+}
