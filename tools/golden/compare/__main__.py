@@ -157,5 +157,16 @@ def self_test(stream=sys.stdout) -> int:  # noqa: F811
     return _before_mcp_self_test(stream) | mcp_transcript.self_test(stream)
 
 
+# The reliability CSV comparator (m10-reliability task 12.2) checks its own pairs after the others, with its own
+# summary line (compare/rel_csv.py SELF_TEST_PAIRS).
+from . import rel_csv  # noqa: E402
+
+_before_rel_csv_self_test = self_test
+
+
+def self_test(stream=sys.stdout) -> int:  # noqa: F811
+    return _before_rel_csv_self_test(stream) | rel_csv.self_test(stream)
+
+
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

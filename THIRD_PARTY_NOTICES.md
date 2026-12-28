@@ -95,6 +95,7 @@ six sg13g2 modules above; `ngspice-manifest.json` lists each with its source's S
 | Magic PostScript prologue (`magicps.pro`) | Magic 8.3.694, commit `fc5daa9e2856b89a0a3056f296ded1fd4474e39e`, `magic/magicps.pro`, unmodified (SHA-256 in `docs/contributing/plot-assets.md`) | UC Berkeley permissive notice (Magic) | all packages (`assets/plot/`, embedded in the core as the PostScript plot prologue; plot-output "PostScript file layout", Q-MISC-44) | https://github.com/RTimothyEdwards/magic |
 | LibreLane variable catalogue and step lists (`assets/digital/librelane-3.0.17-variables.json`, `assets/digital/librelane-3.0.17-steps.json`, generated from LibreLane's variable and step definitions by the CI `librelane-fixtures` job; Q-DIGITAL-20, -21) | 3.0.17, commit `8494d4fea0ddd9bee12ea5e42a38b59438c2b128` (tag `3.0.17`, tag commit `64ef80802d3d189b476636d2a6b17888c03304ee`; `tools/golden/pins.toml` `[tools.librelane]`) | Apache-2.0 | all packages (bundled data, `digital/`) | https://github.com/librelane/librelane |
 | LibreLane example designs `spm` and `spm-user_project_wrapper` with their pruned run directories (`tests/golden/DIGITAL/fixtures/librelane-3.0.17/sky130A/`, LibreLane's `LICENSE` beside them; Q-DIGITAL-32) | 3.0.17, commit `8494d4fea0ddd9bee12ea5e42a38b59438c2b128` (tag commit `64ef80802d3d189b476636d2a6b17888c03304ee`) | Apache-2.0 | **not shipped** (test data) | https://github.com/librelane/librelane |
+| Eigen | 3.4.0, commit `3147391d946bb4b6c68edd901f2add6ac1f31f8c`, release archive `eigen-3.4.0.tar.gz`, SHA-256 `8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72`, unmodified (`third_party/eigen/`, see [Eigen](#eigen)) | MPL-2.0 (compiled with `EIGEN_MPL2_ONLY`, so no non-MPL-2.0 Eigen header can be included; D-39) | all packages (core, header-only; the reliability grid solver) | https://gitlab.com/libeigen/eigen |
 
 ## Components in M13
 
@@ -881,6 +882,23 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
+## Eigen
+
+Used by the core's reliability grid solver (`src/core/src/reliability/solver/`; capability
+`reliability-ir-drop`, "Grid solver"; decisions D-39, Q-RELIABILITY-9, Q-RELIABILITY-20). The
+`Eigen/` headers are vendored unmodified in `third_party/eigen/` with the upstream
+`COPYING.MPL2` (the full Mozilla Public License 2.0 text) and `COPYING.README`. Every Eigen file
+Hefesto compiles is under MPL-2.0; `EIGEN_MPL2_ONLY` makes any other header a compile error. The
+Source Code Form of the covered files is the unmodified upstream release named above, and is
+also in Hefesto's source tree. The legal review of MPL-2.0 in the App Store build is the open
+decision Q-RELIABILITY-21.
+
+```text
+Eigen is primarily MPL2 licensed. See COPYING.MPL2 and these links:
+  http://www.mozilla.org/MPL/2.0/
+  http://www.mozilla.org/MPL/2.0/FAQ.html
+```
+
 ## Components to be added in later milestones
 
 Each entry is filled in, with its pin and notice text, by the change that adds the component
@@ -893,5 +911,4 @@ networking and data formats" and "Bundled fonts and PDK data licensing" of `hefe
 | ngspice compact models compiled in (IHP PSP103, `cap_cmomi`, `cap_cmomf`) | per model | `libngspice-hefesto` | M9 task 5.2; ngspice itself is under "Components in M9" |
 | libcurl | curl license (MIT-style) | Linux | |
 | FreeSans | GPL with font exception | where bundled for font labels | kept as a separate data file |
-| Sparse linear solver (e.g. Eigen) | MPL-2.0 | all, if used | Q-RELIABILITY-9 |
 | PDK packs (sky130, gf180mcu, IHP) | Apache-2.0, to confirm per pack | installed with the pack | upstream LICENSE and NOTICE kept |

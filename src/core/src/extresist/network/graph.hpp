@@ -16,6 +16,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -90,6 +91,7 @@ struct Resistor {
   std::int32_t width = 0;
   tech::TileType tt = 0;
   bool alive = true;
+  std::optional<db::Rect> rect;  // hook R1 (m10-reliability): set only with record_rectangles
 };
 
 /// resDevice. rd_terminals: gate, substrate, then the S/D classes.
@@ -177,6 +179,7 @@ class Graph {
   Id origin = kNil;       // ResNodeAtOrigin
   Id current = kNil;      // resCurrentNode
   bool geometry = false;  // ResOpt_Geometry: no construction-time reductions
+  bool record_rectangles = false;  // hook R1 (m10-reliability): keep Resistor::rect
   bool magic_compat = true;
   const std::set<std::string, std::less<>>* port_nodes = nullptr;
   std::vector<std::string> messages;

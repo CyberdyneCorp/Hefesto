@@ -419,3 +419,14 @@ python3 authoring/tapeout_fill_cases.py --deviations # rewrite the M13 TAPEOUT f
 ```
 
 A captured case whose Hefesto side does not replay yet (`fillgen` and `density` answer `CORE-NOTIMPL-011`) is deferred to M13 in a generated block of `tests/golden/deviations.toml`; the workstream that makes it replay adds it to `REPLAYED` and reruns `--deviations`.
+
+## M10: the RELIABILITY cases
+
+`authoring/reliability_cases.py` writes 15 cases of `tests/golden/RELIABILITY/CASES.md` (openspec/changes/m10-reliability design D15, task 12.1; the module docstring has the three case kinds). Gate G1-NET: REL-IR-06 and -18 run Magic's `extresist` with `simplify off` and `extout on` on hand-written strap cells, the `.ext` and `.res.ext` files collected. Gate G1-SPICE: REL-IR-01..05 and -10 run the reference ngspice on the networks written as R, C, V and I cards (`.op`; `.tran` with `method=gear maxord=1` or `method=trap`), and REL-IR-07, -15, -17 build INV-CHAIN with Magic on sg13g2, gf180mcuD and sky130A and run it with `.option savecurrents`. golden-capture.yml captures each gate's selected cases without `expected/` in its own step of the `capture` job and writes their sha256 to the step summary. The run files the reliability runs write are compared with `rel-csv` (compare/rel_csv.py: `rel-csv:exact` byte for byte on one platform; `rel-csv` and `rel-csv:warn=<r>` across platforms, rows matched by key, numbers within 1e-9 relative, of the largest drop for drop columns, statuses equal away from their thresholds).
+
+```sh
+python3 authoring/reliability_cases.py              # write the cases (never expected/)
+python3 authoring/reliability_cases.py --check      # the committed cases equal a fresh write
+python3 authoring/reliability_cases.py --list       # case ids and their gate
+python3 authoring/reliability_cases.py --dispatch   # the golden-capture.yml capture command
+```

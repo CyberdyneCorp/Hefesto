@@ -27,6 +27,7 @@
 #include "hefesto/pdk/commands.hpp"
 #include "hefesto/plugin/cmd/io_commands.hpp"
 #include "hefesto/plot/cmd/commands.hpp"
+#include "hefesto/reliability/cmd/commands.hpp"
 #include "hefesto/route/diag/commands.hpp"
 #include "hefesto/route/iroute/commands.hpp"
 #include "hefesto/schem/cmd/commands.hpp"
@@ -126,6 +127,9 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = plugin::register_plugin_command(registry) && ok;  // m13-plugins design D4: `plugin`
   ok = plugin::io_cmd::register_import_command(registry) && ok;  // m13-plugins design D4: `import`
   ok = plugin::io_cmd::register_export_command(registry) && ok;  // m13-plugins design D4: `export`
+  // M10 reliability (openspec/changes/m10-reliability/design.md D3): `irdrop`,
+  // `emcheck`, `emrules` (exact names only, the `*script` table).
+  ok = reliability::register_reliability_commands(registry) && ok;
   ok = plow::register_plow_command(registry) && ok;  // m12-plowing design D10: `plow`
   return ok;
 }

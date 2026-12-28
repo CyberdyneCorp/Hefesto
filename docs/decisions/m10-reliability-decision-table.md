@@ -7,8 +7,9 @@ The M10 reliability change (`openspec/changes/m10-reliability`: `reliability-em-
 | Entries cited by the four specs before this plan (Q-RELIABILITY-1 to -12) | 12 |
 | Audit decision settled here (D-39) | 1 |
 | New entries raised by this plan (Q-RELIABILITY-13 to -29) | 17 |
-| Total rows below | 30 |
-| of which approved | 28 |
+| New entries raised by round R1 (Q-RELIABILITY-30 to -32, 2026-12-27) | 3 |
+| Total rows below | 33 |
+| of which approved | 31 |
 | of which left open (legal: Q-RELIABILITY-21; outside persons: Q-RELIABILITY-28) | 2 |
 
 **Status: approved 2026-12-25, two rows open.** Every row except Q-RELIABILITY-21 and -28 was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-RELIABILITY-22 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each approved entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/RELIABILITY.md`; D-39 is resolved in `docs/decisions/audit/DECISIONS.md` and P-21's solver sentence is amended in `docs/decisions/product.md`. `check_milestone_readiness.py --milestone M10` reports no `reliability-*` entry.
@@ -63,6 +64,9 @@ Evidence tags: **[E]** the entry in `open-questions/RELIABILITY.md`; **[S]** a H
 | Q-RELIABILITY-27 | 3D binding | one dataset reader; `geometry.csv`; newest non-stale run | R3 | VIS, SHELL | [code] `DatasetFieldSource` |
 | Q-RELIABILITY-28 | publishers' confirmation | **open** (outside persons) | — | — | [E] Q-1, -2, -3, -5 |
 | Q-RELIABILITY-29 | construction target | 10^6 tiles in 30 s and 4 GiB on the M3 Pro; runner gate | R4 | PERF | [E] Q-6 |
+| Q-RELIABILITY-30 | resistor-terminal parent | (a) same home plane, connected, the single type with wire rules; approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation) | R1 | RULES | [code] `rules/resolve.cpp` |
+| Q-RELIABILITY-31 | `maxInclusive` default | (a) true; approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation) | R1 | RULES | [S] "EM rule file in the PDK store" |
+| Q-RELIABILITY-32 | command lookup | (a) exact names only (`*script` table), both modes; approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation) | R1 | SCAFFOLD | [code] `cmd/registry.hpp` |
 
 ## Spec changes
 

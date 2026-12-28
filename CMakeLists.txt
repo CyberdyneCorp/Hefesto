@@ -112,6 +112,7 @@ include(Tcl)  # hefesto::tcl, the embedded Tcl 8.6 (M4 design D3)
 
 # --- Areas (each directory is owned by one workstream, see design.md D2) --
 
+add_subdirectory(third_party/eigen)  # hefesto::eigen, Eigen 3.4.0 MPL-2.0-only (m10-reliability D2)
 add_subdirectory(src/sdk)  # plugin SDK: hefesto::plugin_abi (hefesto/plugin.h), m13-plugins D3
 add_subdirectory(src/core)
 

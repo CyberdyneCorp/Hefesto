@@ -1,0 +1,28 @@
+* REL-IR-07 reference testbench tb_ihp: INV-CHAIN with device currents saved
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib" mos_tt
+.include /work/out/inv_chain-ihp-sg13g2.inc
+.option savecurrents
+.option interp
+Vdd vdd 0 1.2
+Vss vss 0 0
+Vin in 0 PULSE(0 1.2 0 50p 50p 450p 1n)
+@XDUT@
+Cl out 0 10f
+.save all
+.tran 10p 10n
+.control
+set numdgt=12
+run
+display
+meas tran ivdd_avg avg i(vdd)
+meas tran ivss_avg avg i(vss)
+setplot tran1
+write /work/out/tran-ihp-sg13g2.raw
+let hv_ivdd_avg_ihp = ivdd_avg
+echo "CSV ivdd_avg_ihp,$&hv_ivdd_avg_ihp"
+let hv_ivss_avg_ihp = ivss_avg
+echo "CSV ivss_avg_ihp,$&hv_ivss_avg_ihp"
+.endc
+.end

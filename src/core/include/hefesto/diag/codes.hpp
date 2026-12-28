@@ -75,6 +75,12 @@ inline constexpr std::string_view kPluginNotImplemented = "CORE-NOTIMPL-014";
 // design.md D10): a `plow` option or function declared before its workstream
 // implemented it (plow/not_implemented.hpp). Retired at the change's exit.
 inline constexpr std::string_view kPlowNotImplemented = "CORE-NOTIMPL-015";
+// Scaffold stubs of the M10 reliability area (openspec/changes/m10-reliability
+// design D17): a command or function declared before its workstream
+// implemented it (reliability/not_implemented.hpp). CORE-NOTIMPL-015 is
+// reserved by the m12-plowing plan and CORE-NOTIMPL-016 by m10-diff-collab.
+// Retired at the change's exit (task 16.1).
+inline constexpr std::string_view kReliabilityNotImplemented = "CORE-NOTIMPL-017";
 // Retired codes keep their table rows (never reused) but have no constant:
 // CLI-TECH-001 (M1: `-T` loads the technology), CORE-NOTIMPL-001 (M1: no stub left),
 // CORE-NOTIMPL-002 (M2: no stub left), CORE-NOTIMPL-003 (M3: every `drc` option
