@@ -6,6 +6,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <string>
+#include <vector>
+
 #include "hefesto/app/diag_codes.hpp"
 #include "hefesto/app/project_file.hpp"
 #include "hefesto/platform/file_system.hpp"
@@ -24,19 +27,19 @@ app::ProjectFile sample() {
   p.extra_settings = {{"units", "microns"}, {"snap", "lambda"}};
   p.nets.global_nets = std::vector<std::string>{"VGND", "VPWR"};
   p.nets.vdd = "VPWR";
-  p.open_documents = {"cells/inv.mag"};
-  p.window_layout = R"({"panels":["layers"]})";
+  p.workspace.open_documents = {"cells/inv.mag"};
+  p.workspace.window_layout = R"({"panels":["layers"]})";
   return p;
 }
 
 }  // namespace
 
 TEST_CASE("project file text is deterministic, sorted JSON", "[cap:hefesto-settings][req:Project files]") {
+  // Q-COLLAB-17: open documents and window layout are not in the file.
   const std::string text = app::to_text(sample());
   CHECK(text ==
         "{\n"
         "  \"cellSearchPaths\": [\n    \"cells\",\n    \"../shared\"\n  ],\n"
-        "  \"documents\": [\n    \"cells/inv.mag\"\n  ],\n"
         "  \"format\": \"hefesto.project\",\n"
         "  \"globalNets\": {\n    \"globalNets\": [\n      \"VGND\",\n      \"VPWR\"\n    ],\n    \"vdd\": \"VPWR\"\n  },\n"
         "  \"pdk\": {\n    \"family\": \"sky130\",\n    \"libraries\": [\n      \"sky130_fd_sc_hd\"\n    ],\n"
@@ -44,23 +47,103 @@ TEST_CASE("project file text is deterministic, sorted JSON", "[cap:hefesto-setti
         "  \"settings\": {\n    \"magic-compat\": false,\n    \"netgen-compat\": true,\n"
         "    \"portable-netlist-paths\": false,\n    \"script-strict\": true,\n"
         "    \"snap\": \"lambda\",\n    \"units\": \"microns\",\n    \"xschem-compat\": true\n  },\n"
-        "  \"version\": 1,\n"
-        "  \"windowLayout\": {\n    \"panels\": [\n      \"layers\"\n    ]\n  }\n"
+        "  \"version\": 1\n"
         "}\n");
   CHECK(app::to_text(sample()) == text);
 }
 
-TEST_CASE("reopening a project applies the same PDK, paths and settings", "[cap:hefesto-settings][req:Project files]") {
+TEST_CASE("Reopen project", "[cap:hefesto-settings][req:Project files]") {
+  // The project folder copied to another device (another folder): the same
+  // PDK, search paths and settings apply.
   hefesto::test::TempDir dir;
+  hefesto::test::TempDir other;
   hefesto::platform::LocalFileSystem fs;
   REQUIRE(app::save_project(fs, dir.path(), sample()).ok());
-  const auto loaded = app::load_project(fs, dir.path());
+  const auto copied = fs.read(dir.path() / "hefesto.project");
+  REQUIRE(copied.ok());
+  REQUIRE(fs.write_atomic(other.path() / "hefesto.project", copied.value()).ok());
+  const auto loaded = app::load_project(fs, other.path());
   REQUIRE(loaded.ok());
   CHECK(loaded.value().pdk == sample().pdk);
   CHECK(loaded.value().cell_search_paths == sample().cell_search_paths);
+  CHECK(loaded.value().settings == sample().settings);
   CHECK(loaded.value().extra_settings == sample().extra_settings);
   CHECK(loaded.value().nets == sample().nets);
   CHECK(app::to_text(loaded.value()) == app::to_text(sample()));
+}
+
+TEST_CASE("Window layout does not change the project file", "[cap:hefesto-settings][req:Project files]") {
+  // A committed project: opening two cells and arranging the windows saves
+  // only the workspace; hefesto.project keeps its bytes.
+  hefesto::test::TempDir dir;
+  hefesto::platform::LocalFileSystem fs;
+  app::ProjectFile project = sample();
+  project.workspace = {};
+  REQUIRE(app::save_project(fs, dir.path(), project).ok());
+  const auto committed = fs.read(dir.path() / "hefesto.project");
+  REQUIRE(committed.ok());
+  CHECK_FALSE(fs.exists(dir.path() / ".hefesto/workspace.json"));
+  app::Workspace session;
+  session.open_documents = {"cells/inv.mag", "cells/nand2.mag"};
+  session.window_layout = R"({"split":"vertical","windows":[{"cell":"inv"},{"cell":"nand2"}]})";
+  REQUIRE(app::save_workspace(fs, dir.path(), session).ok());
+  project.workspace = session;
+  REQUIRE(app::save_project(fs, dir.path(), project).ok());  // a later project save changes nothing either
+  CHECK(fs.read(dir.path() / "hefesto.project").value() == committed.value());
+  const auto workspace = fs.read(dir.path() / ".hefesto/workspace.json");
+  REQUIRE(workspace.ok());
+  CHECK(workspace.value().starts_with("{\n  \"documents\": [\n    \"cells/inv.mag\",\n    \"cells/nand2.mag\"\n  ],\n"
+                                      "  \"format\": \"hefesto.workspace\",\n"));
+  const auto loaded = app::load_project(fs, dir.path());
+  REQUIRE(loaded.ok());
+  CHECK(loaded.value().workspace.open_documents == session.open_documents);
+  CHECK(app::parse_workspace(workspace.value()).value().window_layout ==
+        R"({"split":"vertical","windows":[{"cell":"inv"},{"cell":"nand2"}]})");
+}
+
+TEST_CASE("Old project file migrated", "[cap:hefesto-settings][req:Project files]") {
+  // A hefesto.project written before Q-COLLAB-17, with an open-documents
+  // list and a window layout.
+  hefesto::test::TempDir dir;
+  hefesto::platform::LocalFileSystem fs;
+  REQUIRE(fs.write_atomic(dir.path() / "hefesto.project",
+                          "{\n  \"cellSearchPaths\": [],\n  \"documents\": [\n    \"cells/inv.mag\"\n  ],\n"
+                          "  \"format\": \"hefesto.project\",\n  \"version\": 1,\n"
+                          "  \"windowLayout\": {\n    \"panels\": [\n      \"layers\"\n    ]\n  }\n}\n")
+              .ok());
+  auto opened = app::load_project(fs, dir.path());
+  REQUIRE(opened.ok());
+  CHECK(opened.value().legacy_workspace);
+  CHECK(opened.value().workspace.open_documents == std::vector<std::string>{"cells/inv.mag"});  // reopened
+  REQUIRE(app::save_project(fs, dir.path(), opened.value()).ok());
+  const std::string project = fs.read(dir.path() / "hefesto.project").value();
+  CHECK(project.find("documents") == std::string::npos);
+  CHECK(project.find("windowLayout") == std::string::npos);
+  const auto again = app::load_project(fs, dir.path());
+  REQUIRE(again.ok());
+  CHECK_FALSE(again.value().legacy_workspace);
+  CHECK(again.value().workspace.open_documents == std::vector<std::string>{"cells/inv.mag"});
+  CHECK(again.value().workspace.window_layout == R"({"panels":["layers"]})");
+}
+
+TEST_CASE("the workspace file wins over the older keys; a malformed one is ignored",
+          "[cap:hefesto-settings][req:Project files]") {
+  hefesto::test::TempDir dir;
+  hefesto::platform::LocalFileSystem fs;
+  REQUIRE(fs.write_atomic(dir.path() / "hefesto.project",
+                          R"({"format":"hefesto.project","version":1,"documents":["old.mag"]})")
+              .ok());
+  app::Workspace newer;
+  newer.open_documents = {"new.mag"};
+  REQUIRE(app::save_workspace(fs, dir.path(), newer).ok());
+  CHECK(app::load_project(fs, dir.path()).value().workspace.open_documents == std::vector<std::string>{"new.mag"});
+  REQUIRE(fs.write_atomic(dir.path() / ".hefesto/workspace.json", "{\"format\":\"other\"}").ok());
+  CHECK(app::load_project(fs, dir.path()).value().workspace.open_documents == std::vector<std::string>{"old.mag"});
+  for (const char* bad : {"[]", R"({"format":"hefesto.workspace","version":2})",
+                          R"({"format":"hefesto.workspace","version":1,"documents":[1]})"}) {
+    INFO(bad);
+    CHECK_FALSE(app::parse_workspace(bad).ok());
+  }
 }
 
 TEST_CASE("the project pins family, variant, full hash and libraries",

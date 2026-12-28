@@ -198,7 +198,12 @@ diag::Status write_plan(const Plan& plan, platform::FileSystem& fs, const platfo
   if (auto ok = templates::write_files(plan.files, fs, staging); !ok) {
     return ok;
   }
-  return app::save_project(fs, staging, plan.project);
+  // A new project has no per-user workspace yet (Q-COLLAB-28): only
+  // hefesto.project is written, and the front end opens the top cell it
+  // gets in ProjectCreated::top_cell.
+  app::ProjectFile shared = plan.project;
+  shared.workspace = {};
+  return app::save_project(fs, staging, shared);
 }
 
 diag::Outcome<ProjectCreated> commit(const Plan& plan, platform::FileSystem& fs, const CreateHooks& hooks) {
@@ -280,7 +285,7 @@ diag::Outcome<app::ProjectFile> project_file_for(const templates::Template& mani
   const std::string top = templates::substitute(manifest.top_cell, values) + ".mag";
   for (const auto& file : manifest.files) {
     if (templates::substitute(file.dest, values) == top) {
-      project.open_documents.push_back(top);
+      project.workspace.open_documents.push_back(top);
     }
   }
   return project;
