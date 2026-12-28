@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2061 requirements, 4553 scenarios, 1646 open questions.
+**Totals:** 163 capabilities, 2061 requirements, 4554 scenarios, 1647 open questions.
 
 ## Hefesto product (native)
 
@@ -320,11 +320,11 @@ Open questions: [87](decisions/open-questions/MISC.md) · Golden cases: [CASES.m
 
 ## Legacy: maze router, plow, wiring (LEGACY)
 
-Open questions: [112](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
+Open questions: [113](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
 | [`plow`](../openspec/specs/plow/spec.md) | 27 | 33 | Defines Magic's plowing facility: the `plow` and `straighten` commands, the `plowing` technology section, the plowing rule tables derived from the DRC section, and the complete edg… |
-| [`router-maze`](../openspec/specs/router-maze/spec.md) | 23 | 65 | Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths an… |
+| [`router-maze`](../openspec/specs/router-maze/spec.md) | 23 | 66 | Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths an… |
 | [`router-maze-iroute`](../openspec/specs/router-maze-iroute/spec.md) | 13 | 42 | Defines the `iroute` command: point-to-point routing with the maze router (capability `router-maze`), start/destination specification, endpoint layer selection, result codes, paint… |
 | [`wiring-tool`](../openspec/specs/wiring-tool/spec.md) | 8 | 12 | Defines Magic's wiring interface: the `wiring` technology section (contact definitions used for layer switches), the `wire` command and all its subcommands (type selection, legs, c… |
