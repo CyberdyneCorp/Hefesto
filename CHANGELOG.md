@@ -4,6 +4,14 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (nightly fuzz findings, 2026-12-28)
+
+### Fixed
+
+- `def write` no longer overflows a 32-bit sum when a pin label's corners lie past 2^30 or the label is wider than 2^31 (a DEF read can produce one): the PINS centre and extents are computed in 64 bits, in both `magic-compat` settings. Labels inside that range write the same numbers as before.
+- A maze route (`iroute`) whose style has a route layer far more expensive in one direction than the other (an hCost of 6234256 with a vCost of 1) no longer runs for minutes: one route runs at most 65,536 lazy blockage generations and then ends as an interrupt does, reporting `ROUTE-MZ-009` (Q-LEGACY-153, both settings). Ordinary routes make a few dozen.
+- The LibreLane configuration editor reads tabs between the entries of a YAML flow mapping (`{<tab>a: 1}`) as spaces, as PyYAML does; a quote after such a tab no longer turned into part of a key, which made an edit lose a neighbouring value starting with `#`.
+
 ## Unreleased (M9 exit integration, 2026-12-27)
 
 ### Changed

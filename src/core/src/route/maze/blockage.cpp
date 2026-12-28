@@ -192,7 +192,8 @@ void Engine::extend_bounds(const db::Rect& r) {
   h_bounds_.paint(area, bounds_row(kInBounds));
   v_bounds_.paint(area, bounds_row(kInBounds));
   account_planes();
-  check_memory();  // callers stop on interrupted() (Q-LEGACY-48)
+  check_memory();       // callers stop on interrupted() (Q-LEGACY-48)
+  check_generations();  // and on the generation limit (Q-LEGACY-153)
 }
 
 // The planes' share of the search-memory account (Q-LEGACY-48). The planes
