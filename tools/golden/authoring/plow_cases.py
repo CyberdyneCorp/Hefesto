@@ -336,12 +336,12 @@ def command_specs() -> list[TclCase]:
                    tutorial_plow("d3", "plow nojogs", "plow right"), tutorial_plow("d4", "plow jogs", "plow up")),
              external=tutorial("tut3d", "d1", "d2", "d3", "d4"), outputs=mags("d1_out", "d2_out", "d3_out", "d4_out")),
         case("LEG-PL-33", ["Selection plow"],
-             "tutorial tut3e: the area under {select me} selected, plowed to the point {point here} (plow "
-             "selection right 22); plow selection down 5; tutorial tut3f: the tut3e use selected, plowed to "
-             "{Point here} (plow selection right 69)",
-             lines(plowed("e1", *find("select me"), "select area", "plow selection right 22", "box values",
+             "tutorial tut3e: the metal1 under {select me} selected, plowed to the point {point here} (plow "
+             "selection right 22); the same selection plowed down 5; tutorial tut3f: the tut3e use selected, "
+             "plowed to {Point here} (plow selection right 69)",
+             lines(plowed("e1", *find("select me"), "select area metal1", "plow selection right 22", "box values",
                           out="e1_out"),
-                   plowed("e2", *find("select me"), "select area", "plow selection down 5", "box values",
+                   plowed("e2", *find("select me"), "select area metal1", "plow selection down 5", "box values",
                           out="e2_out"),
                    plowed("tut3f", "box 3 -6 50 15", "select cell tut3e_0", "plow selection right 69",
                           "box values", out="f_out")),
@@ -349,7 +349,13 @@ def command_specs() -> list[TclCase]:
                     "pointer off the layout window in the batch run (the first capture: every later command, "
                     "`save` and `load` included, failed), so the case gives the same displacement as an "
                     "explicit distance: box lower left (5,6) to (27,6) is right 22; the use's lower left "
-                    "(3,-6) to (72,4) is right 69 (|dy| <= |dx|)."],
+                    "(3,-6) to (72,4) is right 69 (|dy| <= |dx|).",
+                    "The tutorial selects everything under {select me}. Magic 8.3.694 exits with SIGSEGV (139) on "
+                    "every plow of tut3e's polysilicon there: `select area` or `select area polysilicon` then "
+                    "`plow selection right 22`, `right 5` or `down 5`, and a box plow `plow right` over the "
+                    "whole cell (bisection run 52323660818). The case selects the metal1 only (`select area "
+                    "metal1`, which Magic plows), and the crashing plows are kept out of the capture; Hefesto "
+                    "answers them with a diagnostic (tests/unit/plow/plow_command_test.cpp)."],
              external=[*tutorial("tut3e", "e1", "e2", "tut3e"), *tutorial("tut3f", "tut3f")],
              outputs=mags("e1_out", "e2_out", "f_out")),
         case("LEG-PL-34", ["Straightening", "Plow boundary"],
