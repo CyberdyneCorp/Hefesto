@@ -238,7 +238,7 @@ TEST_CASE("A command sized past the memory limit fails before it allocates",
   script::ScriptPlugin& plugin = fx.load({.script = std::string{kSized}});
   REQUIRE(plugin.generation() == 1);
   CHECK(fx.session.run("hello::small").value.to_string() == "1000 2000 100 15");
-  int resets = 1;
+  std::uint32_t resets = 1;
   const std::int64_t peak = peak_rss();
   for (const char* command : {"lrep", "srep", "fmt", "fmtstar", "bin", "child", "caught"}) {
     INFO(command);
