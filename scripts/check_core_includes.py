@@ -12,7 +12,8 @@ Restricted headers (RESTRICTED) may be included only from the listed areas and
 files: `hefesto/db/plane_stitch.hpp`, the stitch editor that breaks the canonical
 tile decomposition, only from extract/ and extresist/ and from its own
 implementation file db/plane_stitch.cpp (openspec/changes/archive/2026-11-30-m7-extraction design
-D5, D6); the rest of db/ may not include it.
+D5, D6), and from plow/ (the plowing working planes, openspec/changes/m12-plowing
+design D7, J2); the rest of db/ may not include it.
 
 Usage:
     check_core_includes.py              # scan src/core
@@ -49,7 +50,7 @@ COMPILED = tuple((re.compile(pattern, re.I), reason) for pattern, reason in FORB
 # header -> the areas (directories under src/core/{src,include/hefesto}/) and the single files
 # (paths relative to the repository root) that may include it.
 RESTRICTED: dict[str, tuple[str, ...]] = {
-    "hefesto/db/plane_stitch.hpp": ("extract", "extresist"),
+    "hefesto/db/plane_stitch.hpp": ("extract", "extresist", "plow"),
 }
 RESTRICTED_FILES: dict[str, tuple[str, ...]] = {
     "hefesto/db/plane_stitch.hpp": ("src/core/src/db/plane_stitch.cpp",),

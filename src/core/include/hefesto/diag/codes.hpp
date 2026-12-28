@@ -71,6 +71,10 @@ inline constexpr std::string_view kTapeoutNotImplemented = "CORE-NOTIMPL-011";
 // design.md D4): a host function or command declared before its workstream
 // implemented it (plugin/not_implemented.hpp). Retired at the change's exit.
 inline constexpr std::string_view kPluginNotImplemented = "CORE-NOTIMPL-014";
+// Scaffold stubs of the M12 plow area (openspec/changes/m12-plowing/
+// design.md D10): a `plow` option or function declared before its workstream
+// implemented it (plow/not_implemented.hpp). Retired at the change's exit.
+inline constexpr std::string_view kPlowNotImplemented = "CORE-NOTIMPL-015";
 // Retired codes keep their table rows (never reused) but have no constant:
 // CLI-TECH-001 (M1: `-T` loads the technology), CORE-NOTIMPL-001 (M1: no stub left),
 // CORE-NOTIMPL-002 (M2: no stub left), CORE-NOTIMPL-003 (M3: every `drc` option

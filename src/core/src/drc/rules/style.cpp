@@ -29,6 +29,7 @@
 #include "hefesto/drc/rules/cif_catalog.hpp"
 #include "hefesto/drc/rules/details.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/plow/tech/rules.hpp"
 
 namespace hefesto::drc {
 
@@ -66,7 +67,8 @@ std::shared_ptr<const RuleSet> compile(const tech::Technology& technology, Style
 /// the given halo, step size and scale; everything else copied.
 template <typename Transform>
 std::shared_ptr<const RuleSet> rebuild(const RuleSet& src, const Halo& halo, std::int32_t step, const ScaleFactor& scale,
-                                       Transform&& transform, const StyleDetails* details) {
+                                       Transform&& transform, const StyleDetails* details,
+                                       std::shared_ptr<const plow::PlowRuleTables> plow) {
   RuleSetBuilder builder(src.type_count());
   builder.style_name(src.style_name());
   std::vector<Rule> list;
@@ -97,7 +99,30 @@ std::shared_ptr<const RuleSet> rebuild(const RuleSet& src, const Halo& halo, std
   if (details != nullptr) {
     builder.details(std::make_shared<const StyleDetails>(*details));
   }
+  builder.plow_rules(std::move(plow));
   return builder.build();
+}
+
+/// DRCTechScale's two DRCPlowScale calls: the plow distances are first
+/// "reverted" with the old style factor (scaled up by N, down by D), then
+/// scaled to the new factor, with the remainder tracking of Magic in both
+/// modes. With magic-compat ON the plow rules were never scaled by the
+/// style's `scalefactor`, so the revert multiplies them by N / D, and
+/// maxDist is multiplied by the new absolute D / N each time; with it OFF
+/// the rules were scaled at compile time and maxDist is recomputed from the
+/// rules (Q-LEGACY-153).
+std::shared_ptr<const plow::PlowRuleTables> rescaled_plow(const RuleSet& rules, ScaleFactor old, ScaleFactor scale,
+                                                          bool magic_compat) {
+  if (rules.plow_rules() == nullptr) {
+    return nullptr;
+  }
+  auto tables = std::make_shared<plow::PlowRuleTables>(*rules.plow_rules());
+  tables->rescale(old.n, old.d, false);
+  tables->rescale(scale.d, scale.n, true);
+  if (!magic_compat) {
+    tables->recompute_max_dist();
+  }
+  return tables;
 }
 
 std::int32_t ceil_scale(std::int64_t value, std::int64_t mul, std::int64_t div) {
@@ -171,7 +196,7 @@ std::shared_ptr<const RuleSet> rescale_impl(const RuleSet& rules, std::int32_t s
   // by (Q-DRC-25, fix in both modes).
   const std::int32_t step = scaled_step(rules.step_size(), scale_n, scale_d);
   const std::optional<StyleDetails> details = scaled_details(rules, cif_factor);
-  return rebuild(rules, halo, step, scale, transform, details ? &*details : nullptr);
+  return rebuild(rules, halo, step, scale, transform, details ? &*details : nullptr, rescaled_plow(rules, old, scale, magic_compat));
 }
 
 }  // namespace

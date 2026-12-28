@@ -43,6 +43,7 @@ constexpr std::array kTable = {
     CodeInfo{"CORE-NOTIMPL-012", error, "Retired in M10, never reused. Was: an M10 digital-flow command or function (block import, placement, flow runs, results, macro export) declared by the scaffold before its workstream landed it."},
     CodeInfo{"CORE-NOTIMPL-013", error, "Retired in M11, never reused. Was: an M11 MCP server function declared before its workstream landed it."},
     CodeInfo{"CORE-NOTIMPL-014", error, "Not implemented yet: an M13 plugin host function or command declared before its workstream landed it (retired at the m13-plugins exit)."},
+    CodeInfo{"CORE-NOTIMPL-015", error, "Not implemented yet: an M12 plowing command option or function declared before its workstream landed it (retired at the m12-plowing exit)."},
     CodeInfo{"PLATFORM-IO-001", error, "A file cannot be read."},
     CodeInfo{"PLATFORM-IO-002", error, "A file cannot be written."},
     CodeInfo{"PLATFORM-IO-003", error, "A directory cannot be created, listed or removed."},
@@ -71,8 +72,8 @@ constexpr bool is_word(std::string_view part) noexcept {
   return !part.empty() && std::all_of(part.begin(), part.end(), is_upper_alnum);
 }
 
-const std::array<CodeArea, 41>& areas() noexcept {
-  static const std::array<CodeArea, 41> table = {
+const std::array<CodeArea, 42>& areas() noexcept {
+  static const std::array<CodeArea, 42> table = {
       CodeArea{"core", "", "docs/diagnostics/codes.md", kTable},
       CodeArea{"tech", "TECH", "docs/diagnostics/codes/tech.md", area_codes::tech()},
       CodeArea{"db", "DB", "docs/diagnostics/codes/db.md", area_codes::db()},
@@ -128,6 +129,8 @@ const std::array<CodeArea, 41>& areas() noexcept {
       CodeArea{"ops", "OPS", "docs/diagnostics/codes/ops.md", area_codes::ops()},
       // M13 plugin area (openspec/changes/m13-plugins/design.md D3).
       CodeArea{"plugin", "PLUGIN", "docs/diagnostics/codes/plugin.md", area_codes::plugin()},
+      // M12 plow area (openspec/changes/m12-plowing/design.md D3).
+      CodeArea{"plow", "PLOW", "docs/diagnostics/codes/plow.md", area_codes::plow()},
   };
   return table;
 }

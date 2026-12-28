@@ -8,11 +8,15 @@
 // the canonical maximal-horizontal-strip decomposition on purpose, so only
 // extract/ and extresist/ may include this header
 // (scripts/check_core_includes.py), and only on a plane no cell owns (a yank
-// buffer): every other caller stays on the paint API.
-// (Magic ref: tiles/tile.c:251-330 TiSplitX, :827-832 TiJoinY1, tiles/tile.h
-// GOTOPOINT, LB/BL/TR/RT)
+// buffer): every other caller stays on the paint API. Plowing (m12-plowing
+// design D7, J2) moves tile edges on its working planes with split_y and
+// join_x as Magic's plowSplitY, plowMergeTop and plowMergeBottom do, so
+// plow/ is on the allow-list too.
+// (Magic ref: tiles/tile.c:251-330 TiSplitX, TiSplitY, :827-832 TiJoinY1,
+// TiJoinX1, tiles/tile.h GOTOPOINT, LB/BL/TR/RT)
 //
-// Owner: INTEGRATION with the MODEL review (m7 design D3, D6).
+// Owner: INTEGRATION with the MODEL review (m7 design D3, D6; split_y and
+// join_x: m12-plowing tasks.md 5.1).
 
 #pragma once
 
@@ -122,6 +126,20 @@ class StitchEditor {
   /// triangle, a split `gone` loses its diagonal). The stacking and the
   /// LEFT/RIGHT checks hold in both modes.
   bool join_y(StitchTile keep, StitchTile gone, bool magic_compat);
+
+  /// TiSplitY: cuts `t` at `y` and returns the new top part, of type space
+  /// (body 0) with a kClientDefault slot; `t` keeps its body and its slot
+  /// and becomes the bottom part. Empty, and nothing changes, unless `t` is
+  /// an internal Manhattan tile with BOTTOM < y < TOP (a split tile is
+  /// refused: plowing refuses non-Manhattan paint, Q-LEGACY-50).
+  StitchTile split_y(StitchTile t, Coord y);
+
+  /// TiJoinX: merges `gone` into `keep`, which must be internal Manhattan
+  /// tiles side by side (one's TR stitch is the other) with the same BOTTOM
+  /// and TOP. `gone` stays readable until release(). Returns false, and
+  /// nothing changes, when they are not joinable. The bodies are not
+  /// compared (the caller checks the types first).
+  bool join_x(StitchTile keep, StitchTile gone);
 
   /// Frees the tiles the joins removed (TiFreeIf); handles to them become
   /// invalid.

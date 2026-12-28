@@ -90,5 +90,7 @@ namespace hefesto::diag::area_codes {
 [[nodiscard]] std::span<const CodeInfo> ops() noexcept;
 // M13 plugin area (openspec/changes/m13-plugins/design.md D3).
 [[nodiscard]] std::span<const CodeInfo> plugin() noexcept;
+// M12 plow area (openspec/changes/m12-plowing/design.md D3).
+[[nodiscard]] std::span<const CodeInfo> plow() noexcept;
 
 }  // namespace hefesto::diag::area_codes

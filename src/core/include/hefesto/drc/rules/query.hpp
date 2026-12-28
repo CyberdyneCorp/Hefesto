@@ -41,6 +41,12 @@ namespace hefesto::drc {
 /// the illegal subcell overlaps, the exact-overlap types).
 void print_rules(const RuleSet& rules, const tech::Technology& technology, std::ostream& out);
 
+/// Magic's maskToPrint (drc/DRCprint.c) over the technology's types: the
+/// comma-separated drcGetName of every type of `mask`, `<none>` when empty,
+/// with its 511-character buffer accounting. Also used by `*plow techshow`
+/// (plowTechPrintRule calls it).
+[[nodiscard]] std::string mask_to_print(const tech::Technology& technology, const tech::TypeMask& mask);
+
 /// DRCTechRuleStats: the `drc rulestats` text.
 void rule_stats(const RuleSet& rules, std::ostream& out);
 

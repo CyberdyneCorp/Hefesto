@@ -10,6 +10,8 @@
 
 #include "hefesto/drc/types.hpp"
 
+#include "hefesto/plow/tech/rules.hpp"
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -156,6 +158,11 @@ RuleSetBuilder& RuleSetBuilder::exact_overlap_types(const tech::TypeMask& types)
 
 RuleSetBuilder& RuleSetBuilder::details(std::shared_ptr<const StyleDetails> details) {
   set_.details_ = std::move(details);
+  return *this;
+}
+
+RuleSetBuilder& RuleSetBuilder::plow_rules(std::shared_ptr<const plow::PlowRuleTables> tables) {
+  set_.plow_ = std::move(tables);
   return *this;
 }
 

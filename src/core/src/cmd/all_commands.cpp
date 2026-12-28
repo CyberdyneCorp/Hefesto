@@ -49,6 +49,7 @@
 #include "hefesto/ops/cmd/commands.hpp"
 #include "hefesto/ops/cmd/project.hpp"
 #include "hefesto/plugin/registry/plugin_command.hpp"
+#include "hefesto/plow/cmd/commands.hpp"
 
 namespace hefesto::cmd {
 
@@ -125,6 +126,7 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   ok = plugin::register_plugin_command(registry) && ok;  // m13-plugins design D4: `plugin`
   ok = plugin::io_cmd::register_import_command(registry) && ok;  // m13-plugins design D4: `import`
   ok = plugin::io_cmd::register_export_command(registry) && ok;  // m13-plugins design D4: `export`
+  ok = plow::register_plow_command(registry) && ok;  // m12-plowing design D10: `plow`
   return ok;
 }
 
