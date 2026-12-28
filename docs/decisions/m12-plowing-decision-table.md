@@ -70,6 +70,15 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 | Q-LEGACY-64 | MCP tool | other | One edit-class `plow` tool (`rect`, `direction`, `layers`, `mode`) | approved 2026-12-25 | MCP-TOOL-38, -39 | agent-mcp-server "Plow tool" (ADDED) |
 | Q-LEGACY-65 | Performance targets | other | `plow-bench`: ≤ Magic's callgrind count by subtraction, then baseline + 2 % | approved 2026-12-25 | — | hefesto-performance "Plow throughput" (ADDED) |
 
+## Decision table: entries raised in round 1 (2026-12-27)
+
+Porting the rule tables (tasks.md 4.2, 4.3) showed two Magic quirks that change plowed geometry and that no row decided. Both follow J1 and are approved with the recommended option under the standing rule.
+
+| Row | Topic | Kind | Recommended option | Status | Golden | Spec requirement |
+|---|---|---|---|---|---|---|
+| Q-LEGACY-153 | Plow distances ignore the style `scalefactor`; maxDist drifts on a rescale | compat (J1) | ON as Magic; OFF scaled like the DRC distances, maxDist recomputed | approved 2026-12-27 | LEG-PL-28..30 (ON) | Plowing rules derived from DRC |
+| Q-LEGACY-154 | Plow tables take every DRC style's lines | compat (J1) | ON every line; OFF the compiled style's rule lines only | approved 2026-12-27 | LEG-PL-28 (ON) | Plowing rules derived from DRC |
+
 ## Spec changes
 
 The change's deltas (synced by task 1.2):

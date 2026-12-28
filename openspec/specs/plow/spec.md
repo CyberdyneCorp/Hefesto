@@ -48,6 +48,7 @@ While the DRC section is read, plowing SHALL derive width and spacing rule table
 - New rules are prepended to their bin, so a bin lists rules in reverse order of creation.
 - After the DRC section, each bin is reduced: scanning candidates from the head, a candidate is deleted when another rule still in the bin has distance >= its distance, equal flags (all five flags), equal check plane, equal `LT`, and `OK` that is a subset of the candidate's `OK` (of two identical rules the earlier one in the list is deleted). `maxDist[t]` is then computed.
 - When the grid is rescaled by n/d, rule distances are scaled with remainder tracking so that repeated scaling is reversible (distance rounded up when not exact).
+- With `magic-compat` ON the tables are built from every line of the section, whatever DRC style or variant it belongs to, and the distances are the tech-file values: the style's `scalefactor` is not applied, a rescale first scales them by the style factor N/D (Magic's revert step) and then by the new factor D'/N', and `maxDist` is multiplied by D'/N' on every rescale. With it OFF only the rule lines of the DRC style being compiled build its tables, the distances get the style factor as the DRC distances do (up by D, down by N, rounded up), and `maxDist` is recomputed from the rule distances after every rescale (see Q-LEGACY-153, Q-LEGACY-154).
 
 Compatibility: exact
 (Magic ref: plow/PlowTech.c:180-640, plow/PlowTech.c:643-766, plow/PlowTech.c:898-998, plow/plowInt.h:197-202)

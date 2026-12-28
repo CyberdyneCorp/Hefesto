@@ -4,6 +4,15 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M12 plowing round 1, 2026-12-27)
+
+### Added
+
+- `plow` is a command of the layout client: `plow help` prints Magic's option list, and a missing, ambiguous or invalid option prints Magic's error lines. The plowing itself (box and selection plows, the settings, the boundary) answers `CORE-NOTIMPL-015` until the next rounds land it; `help` now lists `plow` as Magic's does.
+- The technology's `plowing` section is read: its `fixed`, `covered` and `drag` lists (contacts are always fixed), with Magic's `Malformed line` and `Illegal keyword` messages (`PLOW-TECH-001`); a bad line never fails the load.
+- Each DRC style now carries the plowing width and spacing rule tables Magic derives from its `width`, `spacing`, `edge` and `edge4way` rules, rescaled with the grid. With `magic-compat` OFF they keep the style's `scalefactor` and its own rules only (Q-LEGACY-153, -154).
+- The golden cases LEG-PL-01..36 (plowing in Magic 8.3.694) are authored for capture in CI; the tutorial cells they use are staged from the pinned Magic checkout, which now includes `doc/tutcells`.
+
 ## Unreleased (M9 exit integration, 2026-12-27)
 
 ### Changed

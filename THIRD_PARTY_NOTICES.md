@@ -344,6 +344,15 @@ In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology 
 | `*iroute` and `*mzroute` diagnostics | `src/core/src/route/diag/commands.cpp` | `irouter/irTestCmd.c`, `mzrouter/mzTestCmd.c`, `mzrouter/mzDebug.c`, `mzrouter/mzEstimate.c` (`mzDumpEstimates`), `mzrouter/mzNumLine.c`, `debug/debugFlags.c` |
 | `mazeroute` | `src/core/src/tools/mazeroute.cpp` | `tcltk/mazeroute.tcl` (the `mazeroute` procedure and the `routenet` result acceptance) |
 
+In M12 (`openspec/changes/m12-plowing`; round 1: the `plowing` section, the rule tables, the working planes and the edge queue; later rounds add their rows):
+
+| Area | Hefesto files | Magic sources |
+|---|---|---|
+| `plowing` technology section | `src/core/src/tech/plowing_section.cpp` | `plow/PlowTech.c` (`PlowTechInit`, `PlowTechLine`, `PlowTechFinal`) |
+| plowing rule tables | `src/core/src/drc/rules/keywords_plow.cpp`, `src/core/src/plow/tech/` | `plow/PlowTech.c` (`PlowDRCLine`, `plowWidthRule`, `plowSpacingRule`, `plowEdgeRule`, `PlowDRCFinal`, `plowTechOptimizeRule`, `plowScaleUp`, `plowScaleDown`, `DRCPlowScale`, `plowTechShow`), `drc/DRCtech.c` (`DRCTechScale`), `drc/DRCprint.c` (`maskToPrint`) |
+| working planes and edge queue | `src/core/src/plow/plane/`, `src/core/src/plow/queue/`, `src/core/src/db/plane_stitch.cpp` (`split_y`, `join_x`) | `plow/PlowMain.c` (`plowSetTrans`, `plowMoveEdge`, `plowSplitY`, `plowMergeTop`, `plowMergeBottom`), `plow/plowInt.h`, `plow/PlowQueue.c`, `tiles/tile.c` (`TiSplitY`, `TiJoinX`) |
+| `plow` command surface | `src/core/src/plow/cmd/` | `plow/PlowCmd.c` (`CmdPlow`) |
+
 Magic's license (`LICENSE` at the pinned commit):
 
 ```text
