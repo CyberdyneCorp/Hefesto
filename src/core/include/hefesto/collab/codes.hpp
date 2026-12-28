@@ -25,10 +25,15 @@ inline constexpr std::string_view kDiffReport = "COLLAB-DIFF-003";     // the te
 inline constexpr std::string_view kDiffCancelled = "COLLAB-DIFF-004";  // cancelled, nothing reported
 inline constexpr std::string_view kDiffWrite = "COLLAB-DIFF-005";      // the JSON report cannot be written
 
-// COLLAB-MERGE (merge/, MERGE; R2).
+// COLLAB-MERGE (merge/, MERGE; R2; the CLI's merge and git setup).
 inline constexpr std::string_view kMergeTechnology = "COLLAB-MERGE-001";
 inline constexpr std::string_view kMergeNoTechnology = "COLLAB-MERGE-002";
 inline constexpr std::string_view kMergeWrite = "COLLAB-MERGE-003";
+inline constexpr std::string_view kMergeRead = "COLLAB-MERGE-004";       // a side read partially
+inline constexpr std::string_view kMergeUsage = "COLLAB-MERGE-005";      // usage of merge / git setup
+inline constexpr std::string_view kMergeConflict = "COLLAB-MERGE-006";   // one conflict line
+inline constexpr std::string_view kMergeSidecar = "COLLAB-MERGE-007";    // sidecar read back
+inline constexpr std::string_view kMergeGitSetup = "COLLAB-MERGE-008";   // git setup failed
 
 // COLLAB-GIT (git/, GIT; R3). `git:` sides answer kGitUnavailable until then.
 // 002 and 003 are left to the GIT workstream: design D9 names them for the
