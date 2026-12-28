@@ -1,0 +1,28 @@
+* REL-IR-17 reference testbench tb_sky130: INV-CHAIN with device currents saved
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.lib "/work/input/pdk/sky130A/libs.tech/combined/sky130.lib.spice" tt
+.include /work/out/inv_chain-sky130A.inc
+.option savecurrents
+.option interp
+Vdd vdd 0 1.8
+Vss vss 0 0
+Vin in 0 PULSE(0 1.8 0 50p 50p 450p 1n)
+@XDUT@
+Cl out 0 10f
+.save all
+.tran 10p 10n
+.control
+set numdgt=12
+run
+display
+meas tran ivdd_avg avg i(vdd)
+meas tran ivss_avg avg i(vss)
+setplot tran1
+write /work/out/tran-sky130A.raw
+let hv_ivdd_avg_sky130 = ivdd_avg
+echo "CSV ivdd_avg_sky130,$&hv_ivdd_avg_sky130"
+let hv_ivss_avg_sky130 = ivss_avg
+echo "CSV ivss_avg_sky130,$&hv_ivss_avg_sky130"
+.endc
+.end

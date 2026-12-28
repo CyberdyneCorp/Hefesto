@@ -144,6 +144,12 @@ struct NetResistor {
   std::int32_t centerline = 0;
   std::int32_t width = 0;
   tech::TileType type = 0;
+  /// Hook R1 of openspec/changes/m10-reliability (design D3, Q-RELIABILITY-13):
+  /// the rectangle the resistor was built from, in the source cell's
+  /// coordinates: the tile of a wire resistor, the contact rectangle of a
+  /// contact resistor. Set only when BuildInput::record_rectangles is set;
+  /// nothing reads it for `extresist` output.
+  std::optional<db::Rect> source_rect;
 };
 
 /// A device terminal attached to a node (resDevice).
@@ -274,6 +280,9 @@ struct BuildInput {
   /// `extresist geometry` or `fasthenry`: no construction-time reductions.
   bool geometry = false;
   bool magic_compat = true;
+  /// Hook R1 of openspec/changes/m10-reliability: fill
+  /// NetResistor::source_rect. Inert when clear (every extresist caller).
+  bool record_rectangles = false;
 };
 
 /// Yanks `net` (the net through `at` on `type`) into a scratch cell, minus

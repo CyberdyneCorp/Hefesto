@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "pdk": "sg13g2",
+  "status": "user",
+  "source": {
+    "document": "Hefesto golden input (tests/golden/RELIABILITY)"
+  },
+  "rules": [
+    {
+      "id": "JMAXM1",
+      "types": [
+        "metal1",
+        "metal9"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 1.0
+          }
+        ]
+      }
+    }
+  ]
+}

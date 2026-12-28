@@ -1,0 +1,17 @@
+{
+  "case": "REL-EMR-08",
+  "reference": "hand oracle from the spec text (design D15)",
+  "inputs": [
+    "project/reliability/em-rules.json"
+  ],
+  "expected": [
+    "the project file is the effective rule file",
+    "metal2 w = 1.0 um gives I_lim = 1.5 mA",
+    "run.json names project/reliability/em-rules.json as the rule source"
+  ],
+  "replayed_by": "tests/unit/reliability/rules/golden_inputs_test.cpp (the files of input/; tag [golden:<case>])",
+  "requirements": [
+    "EM rule file in the PDK store",
+    "Rule source precedence"
+  ]
+}

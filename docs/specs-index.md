@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2056 requirements, 4520 scenarios, 1636 open questions.
+**Totals:** 163 capabilities, 2059 requirements, 4538 scenarios, 1639 open questions.
 
 ## Hefesto product (native)
 
@@ -254,14 +254,14 @@ Open questions: [68](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES
 
 ## Reliability (EM / IR drop) (RELIABILITY)
 
-Open questions: [29](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
+Open questions: [32](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`reliability-em-check`](../openspec/specs/reliability-em-check/spec.md) | 10 | 13 | Defines the electromigration (EM) check (decision P-21). For every wire segment, via and contact of the selected nets, Hefesto computes current metrics (average, absolute average, … |
-| [`reliability-em-rules`](../openspec/specs/reliability-em-rules/spec.md) | 9 | 15 | Defines how electromigration (EM) current limits are represented as PDK data in the PDK store, how a limit is looked up for one wire segment, via or contact, and which limits Hefes… |
-| [`reliability-ir-drop`](../openspec/specs/reliability-ir-drop/spec.md) | 12 | 14 | Defines static and dynamic IR-drop analysis of power and ground nets (decision P-21). The resistive grid is the resistance network that capability `extresist-network` builds, with … |
-| [`reliability-visualization`](../openspec/specs/reliability-visualization/spec.md) | 8 | 10 | Defines how Hefesto presents IR-drop and electromigration results (decision P-21). It covers: - 2D heat maps over the layout - 3D overlays through capability `hefesto-3d-visualizat… |
+| [`reliability-em-check`](../openspec/specs/reliability-em-check/spec.md) | 10 | 15 | Defines the electromigration (EM) check (decision P-21). For every wire segment, via and contact of the selected nets, Hefesto computes current metrics (average, absolute average, … |
+| [`reliability-em-rules`](../openspec/specs/reliability-em-rules/spec.md) | 10 | 17 | Defines how electromigration (EM) current limits are represented as PDK data in the PDK store, how a limit is looked up for one wire segment, via or contact, and which limits Hefes… |
+| [`reliability-ir-drop`](../openspec/specs/reliability-ir-drop/spec.md) | 13 | 22 | Defines static and dynamic IR-drop analysis of power and ground nets (decision P-21). The resistive grid is the resistance network that capability `extresist-network` builds, with … |
+| [`reliability-visualization`](../openspec/specs/reliability-visualization/spec.md) | 9 | 16 | Defines how Hefesto presents IR-drop and electromigration results (decision P-21). It covers: - 2D heat maps over the layout - 3D overlays through capability `hefesto-3d-visualizat… |
 
 ## Editing commands (CMDEDIT)
 

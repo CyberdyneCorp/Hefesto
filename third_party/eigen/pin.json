@@ -1,0 +1,15 @@
+{
+  "comment": "Eigen pin of D-39 and Q-RELIABILITY-20 (approved 2026-12-25; openspec/changes/m10-reliability design D2). The Eigen/ directory, COPYING.MPL2, COPYING.README and README.upstream.md (upstream README.md) are copied unmodified from the release archive below; nothing else of the archive is vendored. Resolved 2026-12-27: git ls-remote https://gitlab.com/libeigen/eigen.git refs/tags/3.4.0 -> 3147391d946bb4b6c68edd901f2add6ac1f31f8c; sha256 of the archive downloaded from the URL below. Built only with EIGEN_MPL2_ONLY and EIGEN_DONT_PARALLELIZE (target hefesto::eigen, third_party/eigen/CMakeLists.txt).",
+  "name": "eigen",
+  "tag": "3.4.0",
+  "commit": "3147391d946bb4b6c68edd901f2add6ac1f31f8c",
+  "repo": "https://gitlab.com/libeigen/eigen",
+  "archive": {
+    "urls": [
+      "https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz"
+    ],
+    "sha256": "8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72",
+    "top_dir": "eigen-3.4.0"
+  },
+  "vendored": ["Eigen/", "COPYING.MPL2", "COPYING.README", "README.md -> README.upstream.md"]
+}

@@ -1,0 +1,29 @@
+* REL-IR-17 reference testbench tb_gf180: INV-CHAIN with device currents saved
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+.include "/work/input/pdk/gf180mcuD/libs.tech/ngspice/design.ngspice"
+.lib "/work/input/pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
+.include /work/out/inv_chain-gf180mcuD.inc
+.option savecurrents
+.option interp
+Vdd vdd 0 3.3
+Vss vss 0 0
+Vin in 0 PULSE(0 3.3 0 50p 50p 450p 1n)
+@XDUT@
+Cl out 0 10f
+.save all
+.tran 10p 10n
+.control
+set numdgt=12
+run
+display
+meas tran ivdd_avg avg i(vdd)
+meas tran ivss_avg avg i(vss)
+setplot tran1
+write /work/out/tran-gf180mcuD.raw
+let hv_ivdd_avg_gf180 = ivdd_avg
+echo "CSV ivdd_avg_gf180,$&hv_ivdd_avg_gf180"
+let hv_ivss_avg_gf180 = ivss_avg
+echo "CSV ivss_avg_gf180,$&hv_ivss_avg_gf180"
+.endc
+.end

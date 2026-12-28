@@ -1,0 +1,23 @@
+* REL-IR-05 reference deck rc_be: input/rc_be.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V0 src 0 1.8
+R1 src n1 1
+C1 n1 0 1n
+Vl n1 nl 0
+I1 nl 0 PWL(0 0 0.1n 10m)
+.options method=gear maxord=1
+.tran 0.1n 5n 0 0.1n
+.control
+set numdgt=12
+run
+setplot tran1
+write /work/out/rc_be.raw
+let hv_rc_be_v_n1_end = v(n1)[length(time)-1]
+echo "CSV rc_be_v_n1_end,$&hv_rc_be_v_n1_end"
+let hv_rc_be_t_end = time[length(time)-1]
+echo "CSV rc_be_t_end,$&hv_rc_be_t_end"
+let hv_rc_be_points = length(time)
+echo "CSV rc_be_points,$&hv_rc_be_points"
+.endc
+.end

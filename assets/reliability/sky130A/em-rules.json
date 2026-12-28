@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "pdk": "sky130A",
+  "status": "unavailable",
+  "source": {
+    "document": "SkyWater SKY130 periphery rules, rule (x.4): electromigration is covered by electrical design rules, not checked; no values are published",
+    "commit": "7198cf647113f56041e02abf3eb623692820c5e1"
+  },
+  "rules": []
+}

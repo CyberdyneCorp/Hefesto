@@ -1,0 +1,99 @@
+tech
+    format 35
+    reltest
+end
+planes
+    active
+    metal1
+    metal2
+    metal3
+    metal4
+    metal5
+    metal6
+    metal7
+end
+types
+    active  ndiff,nd
+    active  pdiff,pd
+    active  poly,p
+    active  ndiffc
+    active  pdiffc
+    active  polycont
+    metal1  metal1,m1
+    metal1  via1
+    metal2  metal2,m2
+    metal2  rmetal2
+    metal2  m2fill
+    metal2  via2
+    metal3  metal3,m3
+    metal3  via3
+    metal4  metal4,m4
+    metal4  via4
+    metal5  metal5,m5
+    metal5  via5
+    metal6  metal6,m6
+    metal6  via6
+    metal7  metal7,m7
+end
+contact
+    ndiffc   ndiff metal1
+    pdiffc   pdiff metal1
+    polycont poly metal1
+    via1     metal1 metal2
+    via2     metal2 metal3
+    via3     metal3 metal4
+    via4     metal4 metal5
+    via5     metal5 metal6
+    via6     metal6 metal7
+end
+aliases
+    allm2    metal2,rmetal2
+end
+styles
+    styletype mos
+end
+compose
+end
+connect
+    ndiff   ndiffc
+    pdiff   pdiffc
+    poly    polycont
+    metal1  ndiffc,pdiffc,polycont,via1
+    metal2,rmetal2  metal2,rmetal2,via1,via2
+    metal3  via2,via3
+    metal4  via3,via4
+    metal5  via4,via5
+    metal6  via5,via6
+    metal7  via6
+end
+cifoutput
+style lambda
+    scalefactor 10
+    layer CV1 via1
+        squares 10 20 20
+        calma 10 0
+end
+cifinput
+end
+drc
+end
+extract
+style rel
+    cscale 1
+    lambda 1
+    step 100
+    sidehalo 0
+    planeorder active 0
+    planeorder metal1 1
+    planeorder metal2 2
+    planeorder metal3 3
+    planeorder metal4 4
+    planeorder metal5 5
+    planeorder metal6 6
+    planeorder metal7 7
+    resist ndiff 1000
+    resist metal1 100
+    resist metal2,rmetal2 80
+    resist metal3 80
+    contact via1 10000
+end

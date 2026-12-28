@@ -1,0 +1,15 @@
+{
+  "current_table": {
+    "rows": 1000001,
+    "header": "device,current_A",
+    "row": "X{k},1.000000e-06",
+    "k": "1-based row number",
+    "limit": "1 000 000 rows (64 MiB)"
+  },
+  "rule_file": {
+    "base": "input/rules/base.json",
+    "pad": "the first rule's note grown with 'x' to 1048577 bytes",
+    "bytes": 1048577,
+    "limit": "1 MiB, 4 096 rules"
+  }
+}
