@@ -1,0 +1,37 @@
+{
+  "case": "COLLAB-DIFF-09",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -json report.json input/a.mag input/b.mag",
+    "next difference three times from the start (the overlay view model)"
+  ],
+  "expected": [
+    "three regions (8-connected components, none touching), ordered by box top descending, then left ascending: (0,50)-(10,60), then (40,50)-(50,60), then (0,0)-(10,10) (Scenario \"Region order\"); b.mag lists them in another order on purpose"
+  ],
+  "replayed_by": "the regions test of task 4.4 and the overlay view model, 11.3",
+  "requirements": [
+    "Visual diff"
+  ],
+  "data": {
+    "regions": [
+      [
+        0,
+        50,
+        10,
+        60
+      ],
+      [
+        40,
+        50,
+        50,
+        60
+      ],
+      [
+        0,
+        0,
+        10,
+        10
+      ]
+    ]
+  }
+}

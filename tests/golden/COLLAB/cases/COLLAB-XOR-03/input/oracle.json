@@ -1,0 +1,28 @@
+{
+  "case": "COLLAB-XOR-03",
+  "reference": "Magic 8.3.694 @ fc5daa9e, headless, captured in CI only (golden-capture.yml, gate G1-MAGIC)",
+  "steps": [
+    "magic -dnull -noconsole input/commands.tcl  (addpath input; load a; flatten -nolabels xorres; load b; xor -nolabels xorres; load xorres; save xorres)"
+  ],
+  "expected": [
+    "xorres.mag holds, per type, inv's paint at x+0 XOR inv's paint at x+100 (the parent's metal2 strap is the same in both and cancels): every type but metal1 is narrower than 100 lambda, so its XOR is twice its area; metal1 (0,40)-(140,50) and (100,40)-(240,50) overlap on 40 lambda, so its XOR is (0,40)-(100,50) and (140,40)-(240,50), 2000 lambda^2",
+    "Hefesto at scope flat: the same areas as the union of added and removed per type; no instance is reported at scope flat (Requirement \"Structural layout diff\", Scopes)",
+    "the area check: `hefesto-cli diff -scope flat -json report.json input/a.mag input/b.mag`, then `python3 tools/golden/compare/collab_json.py area expected/xorres.mag <report.json>` (comparator collab-xor-area)"
+  ],
+  "replayed_by": "golden replay (replay.py) of xorres.mag and the collab_json area check, task 4.6",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "xor_area_lambda2": {
+      "metal1": 2000,
+      "ndiffusion": 1200,
+      "ntransistor": 400,
+      "pdiffusion": 1800,
+      "polysilicon": 1000,
+      "ptransistor": 600
+    },
+    "scope": "flat",
+    "residues": {}
+  }
+}

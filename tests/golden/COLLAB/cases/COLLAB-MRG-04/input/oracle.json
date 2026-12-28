@@ -1,0 +1,18 @@
+{
+  "case": "COLLAB-MRG-04",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli merge --tech input/drctest.tech input/base.mag input/ours.mag input/theirs.mag top.mag"
+  ],
+  "expected": [
+    "the result has `timestamp 1700000200` (the larger, Q-COLLAB-11) and metal1 (0,0)-(10,10); no conflict; exit 0 (Scenario \"Timestamps never conflict\")"
+  ],
+  "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "exit": 0,
+    "timestamp": 1700000200
+  }
+}

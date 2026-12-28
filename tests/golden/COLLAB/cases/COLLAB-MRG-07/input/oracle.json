@@ -1,0 +1,23 @@
+{
+  "case": "COLLAB-MRG-07",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli merge --tech input/drctest.tech input/base.mag input/ours.mag input/theirs.mag top.mag"
+  ],
+  "expected": [
+    "conflict `technology` (Q-COLLAB-12): nothing is merged automatically, the result is ours (metal1 (0,0)-(10,10) and (20,0)-(30,10), tech drctest); sidecar written; exit 1"
+  ],
+  "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "exit": 1,
+    "conflicts": [
+      {
+        "kind": "technology"
+      }
+    ],
+    "result": "ours"
+  }
+}

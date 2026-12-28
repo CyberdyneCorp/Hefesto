@@ -1,0 +1,14 @@
+magic
+tech drctest
+timestamp 1700000100
+<< metal2 >>
+rect 0 120 300 130
+use buf  buf_0
+timestamp 1690000100
+transform 1 0 40 0 1 0
+box 0 0 20 10
+use inv  inv_0
+timestamp 1690000100
+transform 1 0 0 0 1 0
+box 0 0 10 20
+<< end >>

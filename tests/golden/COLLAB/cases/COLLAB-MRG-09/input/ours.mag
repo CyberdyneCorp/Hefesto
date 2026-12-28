@@ -1,0 +1,8 @@
+magic
+tech drctest
+magscale 1 2
+timestamp 1700000000
+<< metal1 >>
+rect 0 0 20 20
+rect 41 0 61 20
+<< end >>

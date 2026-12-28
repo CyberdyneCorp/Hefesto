@@ -1,0 +1,20 @@
+magic
+tech drctest
+timestamp 1690000000
+<< ndiffusion >>
+rect 0 10 15 30
+rect 25 10 40 30
+<< pdiffusion >>
+rect 0 60 15 90
+rect 25 60 40 90
+<< polysilicon >>
+rect 15 90 25 100
+rect 15 30 25 60
+rect 15 0 25 10
+<< ntransistor >>
+rect 15 10 25 30
+<< ptransistor >>
+rect 15 60 25 90
+<< metal1 >>
+rect 0 40 140 50
+<< end >>

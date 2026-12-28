@@ -1,0 +1,32 @@
+{
+  "case": "COLLAB-MRG-06",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli merge --tech input/drctest.tech input/base.mag input/ours.mag input/theirs.mag top.mag"
+  ],
+  "expected": [
+    "one label conflict on key (A, metal1, (0,0)-(10,10)): ours removed it, theirs changed its position 0 -> 3 (east); the result keeps ours (no label A); sidecar written; exit 1"
+  ],
+  "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "exit": 1,
+    "conflicts": [
+      {
+        "kind": "label",
+        "key": [
+          "A",
+          "metal1",
+          [
+            0,
+            0,
+            10,
+            10
+          ]
+        ]
+      }
+    ]
+  }
+}

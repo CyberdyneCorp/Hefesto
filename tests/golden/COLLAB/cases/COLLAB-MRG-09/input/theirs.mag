@@ -1,0 +1,7 @@
+magic
+tech drctest
+timestamp 1700000000
+<< metal1 >>
+rect 0 20 10 30
+rect 0 0 10 10
+<< end >>

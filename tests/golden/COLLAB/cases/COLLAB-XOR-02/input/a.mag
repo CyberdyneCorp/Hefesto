@@ -1,0 +1,13 @@
+magic
+tech sky130A
+magscale 1 2
+timestamp 1700000000
+<< metal1 >>
+rect 0 0 400 60
+<< via1 >>
+rect 15 15 45 45
+rect 115 15 145 45
+rect 215 15 245 45
+<< metal2 >>
+rect 0 0 400 60
+<< end >>

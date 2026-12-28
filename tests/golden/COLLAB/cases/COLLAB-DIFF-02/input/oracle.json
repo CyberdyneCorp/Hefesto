@@ -1,0 +1,25 @@
+{
+  "case": "COLLAB-DIFF-02",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -json report.json input/a.mag input/b.mag"
+  ],
+  "expected": [
+    "one `renamed` instance change from inv_0 to inv_7 and no added or removed instance (Scenario \"Renamed instance\", Q-COLLAB-4: inv_7 is the unique unmatched id with the same child, transform and array)"
+  ],
+  "replayed_by": "the DIFF workstream's tests of task 4.2-4.8 through hefesto-cli diff",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "instances": [
+      {
+        "id": "inv_7",
+        "change": "renamed",
+        "from": "inv_0",
+        "to": "inv_7"
+      }
+    ],
+    "exit": 1
+  }
+}
