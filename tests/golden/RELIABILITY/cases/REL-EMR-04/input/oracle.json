@@ -20,7 +20,7 @@
     "rules/via-and-contact.json: REL-EMR-009",
     "each file is rejected with an error and no rule of it is used"
   ],
-  "replayed_by": "pending: the RULES tests of m10-reliability tasks 3.1-3.2 (the files of input/)",
+  "replayed_by": "tests/unit/reliability/rules/golden_inputs_test.cpp (the files of input/; tag [golden:<case>])",
   "requirements": [
     "Rule file validation"
   ]

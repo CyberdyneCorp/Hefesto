@@ -83,7 +83,7 @@ SOLVER_REPLAY = "pending: the SOLVER replay test of m10-reliability task 5.6 (in
 NETWORK_REPLAY = "pending: the NETWORK replay test of m10-reliability task 4.4 (the analysis network against the .res.ext)"
 IR_REPLAY = "pending: the IR replay test of m10-reliability task 6.7 (sim static and dynamic on the captured job)"
 DEVCUR_REPLAY = "pending: the DEVCUR check of m10-reliability task 7.x (each bundled map's vectors in vectors-<pdk>.txt)"
-RULES_REPLAY = "pending: the RULES tests of m10-reliability tasks 3.1-3.2 (the files of input/)"
+RULES_REPLAY = "tests/unit/reliability/rules/golden_inputs_test.cpp (the files of input/; tag [golden:<case>])"
 LIMITS_REPLAY = "pending: the input-limit tests of m10-reliability design D16 (input/limits.json expanded)"
 
 
