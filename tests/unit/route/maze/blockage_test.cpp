@@ -9,6 +9,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+
 #include "maze_fixture.hpp"
 
 using namespace hefesto;
@@ -55,6 +59,49 @@ TEST_CASE("contact bloat", DERIVED_REQ) {
   CHECK(c.bloat_bot[m1] == 5);
   CHECK(c.bloat_top[m1] == 3);
   CHECK(c.eff_width == 4);
+}
+
+// The bloat rows are computed with fixed-size, element-wise loops (the
+// LEG-MZ-07 instruction gate); every column, the subcell one included,
+// keeps mzComputeDerivedParms' values: (width + spacing - 1, spacing) per
+// type, -1 without a rule, and a contact's largest over itself and its layers.
+TEST_CASE("bloat rows cover every type column", DERIVED_REQ) {
+  MazeFixture f;
+  const tech::TileType m1 = f.type("metal1");
+  const tech::TileType m2 = f.type("metal2");
+  f.style.contacts[0].route.width = 4;
+  f.style.contacts[0].route.spacing[m1] = 2;
+  f.style.contacts[0].route.spacing[m2] = -1;
+  f.style.contacts[0].route.subcell_spacing = 7;
+  for (route::RouteLayer& l : f.style.layers) {
+    l.route.spacing[m2] = -1;
+  }
+  const auto req = f.request();
+  Engine e(req);
+  e.init_route();
+  const auto bloat = [](int width, int spacing) {
+    return spacing >= 0 ? std::pair{width + spacing - 1, spacing} : std::pair{-1, -1};
+  };
+  for (const EngineType& t : e.route_types()) {
+    for (std::size_t u = 0; u <= kSubcell; ++u) {
+      INFO("type " << t.type << " column " << u);
+      std::pair<int, int> want = bloat(t.width, t.spacing[u]);
+      if (t.contact) {
+        const EngineContact& c = e.contacts()[t.index];
+        for (const std::size_t li : {c.layer1, c.layer2}) {
+          const EngineType& l = e.route_types()[e.layers()[li].rt];
+          const auto other = bloat(l.width, l.spacing[u]);
+          want = {std::max(want.first, other.first), std::max(want.second, other.second)};
+        }
+      }
+      CHECK(t.bloat_bot[u] == want.first);
+      CHECK(t.bloat_top[u] == want.second);
+    }
+  }
+  const EngineType& c = e.route_types()[f.rt(e, "m2contact")];
+  CHECK(c.bloat_bot[m2] == -1);
+  CHECK(c.bloat_top[kSubcell] == 7);
+  CHECK(c.bloat_bot[kSubcell] == 10);
 }
 
 TEST_CASE("active order is reversed", DERIVED_REQ) {

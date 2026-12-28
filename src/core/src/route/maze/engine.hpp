@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -109,6 +110,11 @@ struct Path {
   PathId back = kNoPath;
 };
 
+/// One value per type column of the spacing tables (kSubcell last). Fixed
+/// arrays, not vectors: an Engine sets up every route type on each call,
+/// and the rows then need no allocation and their loops vectorize.
+using SpacingRow = std::array<int, kSubcell + 1>;
+
 /// Magic's RouteType with its two blockage planes.
 struct EngineType {
   tech::TileType type = tech::kSpace;
@@ -117,10 +123,10 @@ struct EngineType {
   std::size_t index = 0;  // into Engine::layers_ or Engine::contacts_
   int width = 0;
   int length = 0;
-  std::vector<int> spacing;  // kSubcell + 1 entries
+  SpacingRow spacing{};  // by type column, kSubcell last
   int eff_width = 0;
-  std::vector<int> bloat_bot;
-  std::vector<int> bloat_top;
+  SpacingRow bloat_bot{};
+  SpacingRow bloat_top{};
   tech::PlaneMask planes = 0;  // DBTypePlaneMaskTbl
   StripPlane h{false};
   StripPlane v{true};
