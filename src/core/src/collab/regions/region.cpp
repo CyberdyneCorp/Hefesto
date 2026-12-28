@@ -12,9 +12,14 @@
 #include "hefesto/collab/regions/region.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <numeric>
+#include <span>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace hefesto::collab::regions {
 
@@ -23,7 +28,6 @@ namespace {
 struct Interval {
   std::int64_t l = 0;
   std::int64_t r = 0;
-  friend bool operator==(const Interval&, const Interval&) = default;
 };
 
 using Intervals = std::vector<Interval>;

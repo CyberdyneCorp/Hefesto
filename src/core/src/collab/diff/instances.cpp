@@ -8,8 +8,13 @@
 // Owner: DIFF.
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <map>
+#include <string>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 #include "diff_detail.hpp"
 

@@ -5,6 +5,9 @@
 
 #include "hefesto/collab/cmd/sides.hpp"
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "hefesto/cell/mag_io.hpp"
@@ -37,13 +40,14 @@ platform::Path existing(platform::FileSystem& fs, const std::string& path) {
 }  // namespace
 
 std::string cell_name_of(const std::string& path) {
-  std::string name = platform::Path{path}.filename().string();
-  for (const std::string_view ext : {".gz", ".mag"}) {
+  const std::string file = platform::Path{path}.filename().string();
+  std::string_view name = file;
+  for (const std::string_view ext : {std::string_view{".gz"}, std::string_view{".mag"}}) {
     if (name.size() > ext.size() && name.ends_with(ext)) {
-      name.resize(name.size() - ext.size());
+      name.remove_suffix(ext.size());
     }
   }
-  return name;
+  return std::string{name};
 }
 
 diag::Outcome<Side> file_side(platform::FileSystem& fs, const std::string& path, std::string label) {

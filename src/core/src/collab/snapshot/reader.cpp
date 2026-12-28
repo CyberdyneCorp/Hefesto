@@ -14,10 +14,18 @@
 #include "hefesto/collab/snapshot/snapshot.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <cstddef>
+#include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
+#include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 #include "hefesto/collab/codes.hpp"
 #include "hefesto/collab/regions/region.hpp"

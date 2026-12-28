@@ -5,6 +5,8 @@
 
 #include "hefesto/collab/snapshot/cell_text.hpp"
 
+#include <string>
+
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/platform/clock.hpp"

@@ -8,9 +8,16 @@
 //
 // Owner: DIFF.
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "hefesto/collab/report/report.hpp"
 

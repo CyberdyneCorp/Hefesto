@@ -7,7 +7,12 @@
 //
 // Owner: DIFF.
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "hefesto/collab/report/report.hpp"
 
@@ -15,7 +20,9 @@ namespace hefesto::collab {
 
 namespace {
 
-using Wide = __int128;
+// A 128-bit integer (GCC and Clang): `v * num` of 64-bit values never
+// overflows in it. __extension__ keeps -Wpedantic quiet.
+__extension__ typedef __int128 Wide;
 
 std::string wide_text(Wide v) {
   if (v == 0) {

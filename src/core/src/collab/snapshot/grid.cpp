@@ -7,7 +7,9 @@
 
 #include "hefesto/collab/snapshot/grid.hpp"
 
+#include <cstdint>
 #include <numeric>
+#include <span>
 #include <string>
 #include <utility>
 

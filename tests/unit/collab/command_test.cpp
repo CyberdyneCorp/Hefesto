@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <vector>
 
 #include "collab_fixture.hpp"
 #include "hefesto/collab/codes.hpp"

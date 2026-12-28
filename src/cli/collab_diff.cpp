@@ -7,8 +7,12 @@
 
 #include "collab_diff.hpp"
 
+#include <cstddef>
+#include <cstdio>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hefesto/collab/cmd/sides.hpp"

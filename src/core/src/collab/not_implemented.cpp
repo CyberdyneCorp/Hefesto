@@ -6,6 +6,7 @@
 #include "hefesto/collab/not_implemented.hpp"
 
 #include <string>
+#include <string_view>
 
 #include "hefesto/diag/codes.hpp"
 

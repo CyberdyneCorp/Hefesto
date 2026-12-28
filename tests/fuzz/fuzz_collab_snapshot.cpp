@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "hefesto/collab/diff/diff.hpp"
 #include "hefesto/collab/report/report.hpp"

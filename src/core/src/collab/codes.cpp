@@ -17,6 +17,8 @@
 //
 // Owner: SCAFFOLD (this file); each fragment is owned by its workstream.
 
+#include <span>
+
 #include "diag/area_codes.hpp"
 #include "diag/sorted_codes.hpp"
 

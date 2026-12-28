@@ -9,8 +9,13 @@
 // Owner: DIFF.
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
+#include <map>
 #include <set>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "diff_detail.hpp"
 #include "hefesto/collab/regions/region.hpp"

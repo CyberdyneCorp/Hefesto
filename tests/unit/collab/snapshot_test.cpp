@@ -8,8 +8,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "collab_fixture.hpp"
@@ -220,7 +225,9 @@ TEST_CASE("a loaded cell written by write_cell_text equals its file", SNAP_TAGS 
     const auto saved = s.files().read("/w/saved_" + file.stem().string() + ".mag");
     REQUIRE(saved.ok());
     CHECK(memory == saved.value());
-    identical += memory == text ? 1 : 0;
+    if (memory == text) {
+      ++identical;
+    }
     ++compared;
   }
   CHECK(compared > 0);

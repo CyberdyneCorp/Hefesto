@@ -9,8 +9,12 @@
 
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "hefesto/collab/report/report.hpp"

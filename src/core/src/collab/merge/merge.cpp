@@ -6,6 +6,8 @@
 
 #include "hefesto/collab/merge/merge.hpp"
 
+#include <string_view>
+
 #include "hefesto/collab/not_implemented.hpp"
 
 namespace hefesto::collab {
