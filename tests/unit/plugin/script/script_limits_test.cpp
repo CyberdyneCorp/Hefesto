@@ -4,7 +4,7 @@
 // Script plugin limits: the time limit per callback, the memory account of
 // Tcl patch 0003 and their settings (capability
 // plugin-security-and-platforms, Requirements "Script plugin sandbox",
-// "Script plugin memory accounting"; Q-PLUGIN-27, -55, -56; m13-plugins
+// "Script plugin memory accounting"; Q-PLUGIN-27, -55, -56, -69; m13-plugins
 // tasks 13.3, 13.4). Every behaviour is native: each test runs in both
 // magic-compat modes. Owner: SCRIPT.
 
@@ -27,6 +27,8 @@
 #include "hefesto/plugin/script/policy.hpp"
 #include "hefesto/script/interp.hpp"
 
+#include <sys/resource.h>
+
 namespace hefesto::plugin::test {
 namespace {
 
@@ -46,6 +48,21 @@ hefesto::plugin::register_command grow {} {
 }
 hefesto::plugin::register_command ping {} { info exists ::leftover }
 )tcl";
+
+// The process's peak resident size so far, in bytes (macOS reports bytes, Linux KiB).
+std::int64_t peak_rss() {
+  rusage usage{};
+  (void)getrusage(RUSAGE_SELF, &usage);
+#if defined(__APPLE__)
+  return static_cast<std::int64_t>(usage.ru_maxrss);
+#else
+  return static_cast<std::int64_t>(usage.ru_maxrss) * 1024;
+#endif
+}
+
+// A sized command is refused before it allocates: the peak grows far less
+// than the 1.6 GB and more each one would have built.
+constexpr std::int64_t kRefusedPeakGrowth = std::int64_t{256} << 20;
 
 std::string first_text(const hefesto::cmd::CommandResult& r) {
   return r.diagnostics.empty() ? std::string{} : r.diagnostics.front().text;
@@ -189,6 +206,70 @@ TEST_CASE("Runaway allocation",
   CHECK(plugin.generation() == 2);
   CHECK(fx.session.run("hello::ping").value.to_string() == "0");
   CHECK(plugin.memory_balance() < (std::int64_t{1} << 20));
+}
+
+// Regression (fuzz_plugin_script_api, CI run 52203832721): the account
+// stopped an evaluation only at the command boundary after the excess, so
+// one `lrepeat 200000000 x` allocated 1.6 GB under a 16 MiB limit and the
+// fuzzer ran out of memory. A command that sizes its result from a number
+// now fails before allocating when the result would pass the limit.
+constexpr std::string_view kSized = R"tcl(
+hefesto::plugin::register_command lrep {} { lrepeat 200000000 x }
+hefesto::plugin::register_command srep {} { string repeat x 2000000000 }
+hefesto::plugin::register_command fmt {} { format %2000000000s x }
+hefesto::plugin::register_command fmtstar {} { format %*s 2000000000 x }
+hefesto::plugin::register_command bin {} { binary format x2000000000 }
+hefesto::plugin::register_command child {} {
+    interp create -safe c
+    c eval { interp create -safe g; g eval { lrepeat 200000000 x } }
+}
+hefesto::plugin::register_command caught {} { catch { lrepeat 200000000 x }; return survived }
+hefesto::plugin::register_command small {} {
+    list [llength [lrepeat 1000 x]] [string length [string repeat ab 1000]] \
+        [string length [format %100s x]] [string length [binary format a10x5 y]]
+}
+)tcl";
+
+TEST_CASE("A command sized past the memory limit fails before it allocates",
+          "[cap:plugin-security-and-platforms][req:Script plugin memory accounting][Q-PLUGIN-69]") {
+  const bool compat = GENERATE(true, false);
+  ScriptFixture fx{compat};
+  set_user(fx, "plugins.script.memoryLimitMiB.org.example.hello", "16");
+  script::ScriptPlugin& plugin = fx.load({.script = std::string{kSized}});
+  REQUIRE(plugin.generation() == 1);
+  CHECK(fx.session.run("hello::small").value.to_string() == "1000 2000 100 15");
+  int resets = 1;
+  const std::int64_t peak = peak_rss();
+  for (const char* command : {"lrep", "srep", "fmt", "fmtstar", "bin", "child", "caught"}) {
+    INFO(command);
+    const auto start = Clock::now();
+    const auto r = fx.session.run(std::string{"hello::"} + command);
+    REQUIRE_FALSE(r.ok());
+    CHECK(r.diagnostics.front().code == scr::kMemoryLimit);
+    CHECK(Clock::now() - start < std::chrono::seconds{5});  // refused, not built
+    CHECK(plugin.generation() == ++resets);                  // reset as for any excess
+    CHECK(plugin.memory_balance() < (std::int64_t{4} << 20));
+  }
+  CHECK(peak_rss() - peak < kRefusedPeakGrowth);
+  // The host and the plugin stay usable.
+  CHECK(fx.session.run("box 0 0 1 1").ok());
+  CHECK(fx.session.run("hello::small").value.to_string() == "1000 2000 100 15");
+}
+
+TEST_CASE("An init sized past the memory limit fails the load",
+          "[cap:plugin-security-and-platforms][req:Script plugin memory accounting][Q-PLUGIN-69]") {
+  const bool compat = GENERATE(true, false);
+  ScriptFixture fx{compat};
+  set_user(fx, "plugins.script.memoryLimitMiB.org.example.hello", "16");
+  // The input of the fuzz crash: a sized command in a word of init.
+  script::ScriptPlugin& plugin = fx.make({.script = "festo::plugin::regin [lrepeat 200000000 x]}\n"});
+  const std::int64_t peak = peak_rss();
+  const auto status = plugin.init();
+  CHECK(peak_rss() - peak < kRefusedPeakGrowth);
+  REQUIRE_FALSE(status.ok());
+  CHECK(status.error().code == "PLUGIN-LOAD-005");
+  CHECK(fx.saw(scr::kMemoryLimit, "plugin memory limit exceeded"));
+  CHECK(plugin.slot().state == abi::SlotState::failed);
 }
 
 TEST_CASE("The memory account charges and credits a plugin's own allocations",
