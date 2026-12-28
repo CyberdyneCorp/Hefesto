@@ -618,6 +618,18 @@ jobs:
         if: env.MODE == 'both' || env.MODE == 'capture'
         shell: bash
         run: python3 tools/golden/authoring/reliability_cases.py --ci-capture cases.txt --gate G1-SPICE --image hefesto-golden:ci
+      # The COLLAB cases (openspec/changes/m10-diff-collab design D12, task 10.3; gate G1-MAGIC): Magic 8.3.694 saves
+      # five cells unedited (COLLAB-SAVE-01..05: `cd input; load <cell>; save <cell>`; the reference is the saved
+      # bytes) and writes the .mag of `xor` (COLLAB-XOR-01..04: version A flattened into a fresh cell with
+      # `flatten -nolabels xorres`, then `xor -nolabels xorres` from version B; the reference is xorres.mag). The
+      # selected COLLAB cases without expected/ are captured (the hand-oracle DIFF, MRG and GIT cases are
+      # capture_blocked and skipped), their expected/ copied into golden-expected/ and the sha256 of every captured
+      # file written to the step summary, so the three runs of G1-MAGIC can be compared. It runs before the step
+      # below, which then finds them captured.
+      - name: Capture the COLLAB cases (m10-diff-collab)
+        if: env.MODE == 'both' || env.MODE == 'capture'
+        shell: bash
+        run: python3 tools/golden/authoring/collab_cases.py --ci-capture cases.txt --image hefesto-golden:ci
 
       - name: Capture cases without expected/
         if: env.MODE == 'both' || env.MODE == 'capture'

@@ -7,6 +7,8 @@ Capability `hefesto-collaboration-and-diff` (and `hefesto-settings` "Project fil
 
 Abbreviations: **min tech**, the minimal test technology of the other areas; **sky130A**, the open_pdks install at the pinned version.
 
+Case folders: `tests/golden/COLLAB/cases/<ID>/` (`case.toml`, `README.md` with the oracle in words, `input/` with the cells and `input/oracle.json`), written by `tools/golden/authoring/collab_cases.py` (task 10.1; `--check` compares the committed folders with a fresh write). The min tech is `drctest` (`tools/golden/authoring/drctest.tech`: 1 lambda = 0.01 µm, so 1 µm is 100 lambda); sky130A cases stage the pinned tech files (and SAVE-01's `sky130_fd_sc_hd__inv_1.mag` as `inv.mag`) as `[[external]]` inputs. SAVE and XOR are Magic-referenced (captured by the `golden-capture.yml` step "Capture the COLLAB cases"); DIFF, MRG and GIT are hand oracles (`capture_blocked`). COLLAB-DIFF-10's large side is generated (`collab_cases.py --generate COLLAB-DIFF-10 <dir>`), not committed. Not written as case folders (`collab_cases.py --not-authored`): COLLAB-DIFF-12 (bench input of task 12.1), COLLAB-MLOAD-01..04 (G2-LOAD, task 10.5: inputs are the merge results), COLLAB-SET-01 and COLLAB-SYNC-01..02 (unit and view-model tests). Reports and sidecars are compared with `tools/golden/compare/collab_json.py` (`exact`; `area` for the `xor` cross-check).
+
 | ID | capability | input description (tech, layout, commands) | what to capture | requirement(s) covered |
 |---|---|---|---|---|
 | COLLAB-SAVE-01 | hefesto-collaboration-and-diff | sky130A `inv` (the M2 cell); Magic `load inv; save inv` unedited (CI capture) | saved bytes; Hefesto's save equal; `diff` empty | Git-friendly workflow ("No-op save") |

@@ -1,0 +1,37 @@
+{
+  "case": "COLLAB-MRG-01",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli merge --tech input/drctest.tech input/base.mag input/ours.mag input/theirs.mag top.mag"
+  ],
+  "expected": [
+    "ours.mag is rewritten with metal1 (0,20)-(30,30), (0,0)-(10,10) and (20,0)-(30,10); no conflict, no sidecar, exit 0 (Scenario \"Automatic merge\")"
+  ],
+  "replayed_by": "the MERGE workstream's tests of tasks 5.1-5.6 through hefesto-cli merge",
+  "requirements": [
+    "Git-friendly workflow"
+  ],
+  "data": {
+    "exit": 0,
+    "metal1": [
+      [
+        0,
+        20,
+        30,
+        30
+      ],
+      [
+        0,
+        0,
+        10,
+        10
+      ],
+      [
+        20,
+        0,
+        30,
+        10
+      ]
+    ]
+  }
+}

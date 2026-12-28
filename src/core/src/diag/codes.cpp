@@ -44,6 +44,7 @@ constexpr std::array kTable = {
     CodeInfo{"CORE-NOTIMPL-013", error, "Retired in M11, never reused. Was: an M11 MCP server function declared before its workstream landed it."},
     CodeInfo{"CORE-NOTIMPL-014", error, "Not implemented yet: an M13 plugin host function or command declared before its workstream landed it (retired at the m13-plugins exit)."},
     CodeInfo{"CORE-NOTIMPL-015", error, "Not implemented yet: an M12 plowing command option or function declared before its workstream landed it (retired at the m12-plowing exit)."},
+    CodeInfo{"CORE-NOTIMPL-016", error, "Not implemented yet: an M10 collaboration function (merge, git, sync) declared by the m10-diff-collab scaffold before its workstream landed it (retired at the change's exit)."},
     CodeInfo{"CORE-NOTIMPL-017", error, "Not implemented yet: an M10 reliability (EM/IR) command or function declared by the m10-reliability scaffold before its workstream landed it (retired at the change's exit)."},
     CodeInfo{"PLATFORM-IO-001", error, "A file cannot be read."},
     CodeInfo{"PLATFORM-IO-002", error, "A file cannot be written."},
@@ -73,8 +74,8 @@ constexpr bool is_word(std::string_view part) noexcept {
   return !part.empty() && std::all_of(part.begin(), part.end(), is_upper_alnum);
 }
 
-const std::array<CodeArea, 43>& areas() noexcept {
-  static const std::array<CodeArea, 43> table = {
+const std::array<CodeArea, 44>& areas() noexcept {
+  static const std::array<CodeArea, 44> table = {
       CodeArea{"core", "", "docs/diagnostics/codes.md", kTable},
       CodeArea{"tech", "TECH", "docs/diagnostics/codes/tech.md", area_codes::tech()},
       CodeArea{"db", "DB", "docs/diagnostics/codes/db.md", area_codes::db()},
@@ -134,6 +135,8 @@ const std::array<CodeArea, 43>& areas() noexcept {
       CodeArea{"reliability", "REL", "docs/diagnostics/codes/reliability.md", area_codes::reliability()},
       // M12 plow area (openspec/changes/m12-plowing/design.md D3).
       CodeArea{"plow", "PLOW", "docs/diagnostics/codes/plow.md", area_codes::plow()},
+      // M10 collaboration and diff area (openspec/changes/m10-diff-collab/design.md D3).
+      CodeArea{"collab", "COLLAB", "docs/diagnostics/codes/collab.md", area_codes::collab()},
   };
   return table;
 }

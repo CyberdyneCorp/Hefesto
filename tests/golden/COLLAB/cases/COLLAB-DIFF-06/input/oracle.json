@@ -1,0 +1,47 @@
+{
+  "case": "COLLAB-DIFF-06",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -json report.json input/a.mag input/b.mag"
+  ],
+  "expected": [
+    "labels: one `changed` port, key (A, port 1): class input -> output",
+    "properties: FOO changed, bar -> baz",
+    "elements: box1 added (rectangle, style white, (0,0)-(10,10))",
+    "no paint or instance change; exit 1"
+  ],
+  "replayed_by": "the DIFF workstream's tests of task 4.2-4.8 through hefesto-cli diff",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "labels": [
+      {
+        "change": "changed",
+        "key": [
+          "A",
+          1
+        ],
+        "class": [
+          "input",
+          "output"
+        ]
+      }
+    ],
+    "properties": [
+      {
+        "change": "changed",
+        "name": "FOO",
+        "from": "bar",
+        "to": "baz"
+      }
+    ],
+    "elements": [
+      {
+        "change": "added",
+        "name": "box1"
+      }
+    ],
+    "exit": 1
+  }
+}

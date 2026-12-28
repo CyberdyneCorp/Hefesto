@@ -75,6 +75,12 @@ inline constexpr std::string_view kPluginNotImplemented = "CORE-NOTIMPL-014";
 // design.md D10): a `plow` option or function declared before its workstream
 // implemented it (plow/not_implemented.hpp). Retired at the change's exit.
 inline constexpr std::string_view kPlowNotImplemented = "CORE-NOTIMPL-015";
+// Scaffold stubs of the M10 collab area (openspec/changes/m10-diff-collab/
+// design.md D15): a merge, git or sync function declared before its
+// workstream implemented it (collab/not_implemented.hpp). Retired at the
+// change's exit (task 14.1). CORE-NOTIMPL-015 is reserved by
+// openspec/changes/m12-plowing.
+inline constexpr std::string_view kCollabNotImplemented = "CORE-NOTIMPL-016";
 // Scaffold stubs of the M10 reliability area (openspec/changes/m10-reliability
 // design D17): a command or function declared before its workstream
 // implemented it (reliability/not_implemented.hpp). CORE-NOTIMPL-015 is

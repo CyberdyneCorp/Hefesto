@@ -153,6 +153,15 @@ foreach(_sealring_fuzz IN ITEMS fuzz_sealring_command fuzz_sealring_sky130_templ
   endif()
 endforeach()
 
+# M10 collaboration and diff (openspec/changes/m10-diff-collab task 13.1):
+# the snapshot reader and diff (R1), the conflict sidecar (R2) and the git
+# driver arguments and `log` output (R3); each joins once its source exists.
+foreach(_collab_fuzz IN ITEMS fuzz_collab_snapshot fuzz_collab_sidecar fuzz_collab_git_args)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_collab_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_collab_fuzz})
+  endif()
+endforeach()
+
 if(HEFESTO_BUILD_FUZZ)
   include(CheckCXXSourceCompiles)
   set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")

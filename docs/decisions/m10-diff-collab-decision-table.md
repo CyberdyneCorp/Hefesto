@@ -6,7 +6,8 @@ The M10 collaboration change (`openspec/changes/m10-diff-collab`: `hefesto-colla
 |---|---|
 | Entries cited by the spec before this plan | 0 |
 | New entries raised by this plan (Q-COLLAB-1 to -22, new file `docs/decisions/open-questions/COLLAB.md`) | 22 |
-| Total rows below | 22 |
+| New entries raised by round R1 (Q-COLLAB-23 to -25, 2026-12-27) | 3 |
+| Total rows below | 25 |
 
 **Status: approved 2026-12-25.** Every row was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-COLLAB-21 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line. The answers are in the change's spec deltas, synced into the living specs at gate G0 (task 1.3).
 
@@ -44,6 +45,9 @@ Evidence tags: **[S]** a Hefesto capability spec; **[D]** a Hefesto decision; **
 | Q-COLLAB-20 | Sync conflicts | change-on-disk detection everywhere; Apple conflict versions; two-way resolution | R3 | SYNC, SHELL | [D] X-4 |
 | Q-COLLAB-21 | Input limits (pre-approved) | the limits table of "Diff and merge input limits" | R1–R3 | SNAPSHOT, MERGE, GIT | standing rule |
 | Q-COLLAB-22 | Throughput | 2 s diff and 5 s merge at 10^6 rectangles on the M3 Pro; runner gate 3 × baseline | R3 | PERF | [S] `hefesto-performance` |
+| Q-COLLAB-23 | Triangles in the paint XOR | whole-record comparison, exact half-unit areas (approved 2026-12-27) | R1 | DIFF | [code] D6 strip sweep |
+| Q-COLLAB-24 | Lambda without a finite decimal | reduced fraction `p/q` (approved 2026-12-27) | R1 | DIFF | [S] "Structural layout diff" units |
+| Q-COLLAB-25 | Array placements in the flat scope (input limit) | count toward the 2^22 rectangle limit (approved 2026-12-27, pre-approved input-limit row) | R1 | DIFF | standing rule |
 
 ## Spec changes
 

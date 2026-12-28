@@ -114,7 +114,7 @@ add_library(hefesto::core ALIAS hefesto_core)
 #       jogs JOG, cmd CMD, each with its own sources.cmake)
 set(HEFESTO_CORE_AREAS tech db cell display view pdk app undo select connect ui wiring drc hints
                        script pcell tools gui mask gds cif lef def oasis extflat extract schem view3d
-                       netlist extresist antenna lvs sim plot route tapeout digital mcp ops plugin reliability plow)
+                       netlist extresist antenna lvs sim plot route tapeout digital mcp ops plugin reliability collab plow)
 foreach(_area IN LISTS HEFESTO_CORE_AREAS)
   include("${CMAKE_CURRENT_SOURCE_DIR}/src/${_area}/sources.cmake")
 endforeach()

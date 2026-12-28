@@ -6,7 +6,7 @@ Golden cases (`tests/golden/COLLAB/`) are hand oracles plus CI captures from Mag
 
 **Status: plan drafted 2026-12-25; decisions approved 2026-12-25.**
 - The 22 rows this plan raised (Q-COLLAB-1..22, `docs/decisions/open-questions/COLLAB.md`) were approved with the recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); `docs/decisions/m10-diff-collab-decision-table.md` lists them with their rounds.
-- The spec deltas (`hefesto-collaboration-and-diff`, `hefesto-settings`) are synced into the living specs at gate G0 (task 1.3).
+- The spec deltas (`hefesto-collaboration-and-diff`, `hefesto-settings`) were synced into the living specs at gate G0 (task 1.3, 2026-12-27).
 - Left with the user: the manual Linux and macOS runs, the two-device iCloud check and the M3 Pro benchmark.
 
-Round 1 (tasks sections 2, 3, 4, 10.1–10.3, 11.1, 13.1) starts after task 1.3.
+Round 1 (tasks sections 2, 3, 4, 10.1–10.3, 11.1, 13.1) landed 2026-12-27; what it left open is in tasks.md's round notes and design.md "As landed (R1)". It raised Q-COLLAB-23..25 (approved under the standing rule).

@@ -365,3 +365,11 @@ COMPARATORS[rel_csv.NAME] = rel_csv.canonicalize
 _Comparators.PARAMETRIZED[rel_csv.NAME] = rel_csv.parametrized
 PAIRWISE[rel_csv.NAME] = rel_csv.compare
 _Pairwise.PARAMETRIZED[rel_csv.NAME] = rel_csv.pairwise
+# The M10 collaboration comparators (m10-diff-collab design D12, task 10.2):
+# ``collab-json`` (diff reports and conflict sidecars, byte-exact) and
+# ``collab-xor-area[:<contact>=<r>+<r>,...]`` (the union area of a report's
+# added and removed paint per type against Magic's `xor` cell), both pairwise.
+from . import collab_json  # noqa: E402
+
+PAIRWISE[collab_json.NAME] = collab_json.compare_exact
+_Pairwise.PARAMETRIZED[collab_json.AREA_NAME] = collab_json.pairwise

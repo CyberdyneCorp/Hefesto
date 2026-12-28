@@ -1,0 +1,29 @@
+{
+  "case": "COLLAB-DIFF-03",
+  "reference": "hand oracle from the spec scenarios and design D6/D7 (no Magic reference: native capability)",
+  "steps": [
+    "hefesto-cli diff -json report.json input/a.mag input/b.mag",
+    "hefesto-cli diff -metadata -json report-metadata.json input/a.mag input/b.mag"
+  ],
+  "expected": [
+    "without -metadata: no layout difference, the cell's status `same`, empty text output, hefesto-cli exits 0 (Scenario \"Only timestamps differ\")",
+    "with -metadata: the cell timestamp 1700000000 -> 1700000100 and inv_0's use timestamp 1690000000 -> 1690000100 are listed under `metadata`; still no layout difference, exit 0"
+  ],
+  "replayed_by": "the DIFF workstream's tests of task 4.2-4.8 through hefesto-cli diff",
+  "requirements": [
+    "Structural layout diff"
+  ],
+  "data": {
+    "exit": 0,
+    "metadata": {
+      "timestamp": [
+        1700000000,
+        1700000100
+      ],
+      "inv_0.timestamp": [
+        1690000000,
+        1690000100
+      ]
+    }
+  }
+}
