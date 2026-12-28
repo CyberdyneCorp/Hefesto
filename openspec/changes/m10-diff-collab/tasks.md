@@ -20,25 +20,36 @@ How this plan runs:
 ## 2. SCAFFOLD (R1; after G0)
 
 - [ ] 2.1 The `collab` core area: `src/core/{include/hefesto,src}/collab/{snapshot,diff,regions,report,merge,git,cmd}/` with the interfaces of design D4 as area-contract headers, `sources.cmake`, `codes.cpp` with the codes of D15, `collab` in `HEFESTO_CORE_AREAS` and the test area list, the `CodeArea` row, `docs/diagnostics/codes/collab.md`, the next free `CORE-NOTIMPL` row (re-checked against main), in its own commit. Verify the build on the three CI legs and `scripts/check_core_includes.py`.
-- [ ] 2.2 Register `diff` (one line in `cmd/all_commands.cpp`) answering the `CORE-NOTIMPL` code; `help diff`; a test that no existing command abbreviation becomes ambiguous with `magic-compat` ON and OFF (Q-COLLAB-8), registering `diff` as exact-name only with ON if one does. Verify the help and abbreviation tests.
+  - Round note (2026-12-27): landed (`collab` area, module skeletons with `sources.cmake` and `codes.inc`, the `CodeArea` row, `docs/diagnostics/codes/collab.md`, `CORE-NOTIMPL-016`: 015 is reserved by `m12-plowing`); the macOS debug build and `check_core_includes.py` pass locally. Open: the build on the three CI legs (the round PR's CI).
+- [x] 2.2 Register `diff` (one line in `cmd/all_commands.cpp`) answering the `CORE-NOTIMPL` code; `help diff`; a test that no existing command abbreviation becomes ambiguous with `magic-compat` ON and OFF (Q-COLLAB-8), registering `diff` as exact-name only with ON if one does. Verify the help and abbreviation tests.
+  - Round note (2026-12-27): `diff` is registered in the layout table and gets the plugin command-class row (`file_write`, the `-json` output path cannot be determined statically). The abbreviation test (`tests/unit/collab/command_test.cpp`) found no prefix of `diff` that resolved before, so `diff` stays an ordinary name in both modes.
 
 ## 3. SNAPSHOT (R1; after 2)
 
-- [ ] 3.1 `read_snapshot`: the cell-file grammar into the snapshot (paint per written type as canonical regions, `tri` records, uses, labels, ports, properties, elements, metadata), partial reads with `cell-file-format`'s messages. Verify a round-trip over every CELL golden input file and the "Paint XOR on one type" inputs.
-- [ ] 3.2 The common grid of design D5 with checked arithmetic (`COLLAB-SNAP-003` on overflow). Verify "Different magscale" and an overflow test.
-- [ ] 3.3 `write_cell_text`: the cell writer into memory with `magic-compat` ON, for loaded cells and comparison sessions. Verify that a loaded CELL golden cell written this way equals its file.
-- [ ] 3.4 The reading limits of D13 (rectangles per cell, `hier` cell count). Verify one test per limit, both modes.
+- [x] 3.1 `read_snapshot`: the cell-file grammar into the snapshot (paint per written type as canonical regions, `tri` records, uses, labels, ports, properties, elements, metadata), partial reads with `cell-file-format`'s messages. Verify a round-trip over every CELL golden input file and the "Paint XOR on one type" inputs.
+  - Round note (2026-12-27): the reader is its own (no tile plane); lines are not split at 2047 characters, and a record split across lines by Magic's LF-skipping scanner is a format error. Every CELL golden input reads and compares equal to itself in both modes.
+- [x] 3.2 The common grid of design D5 with checked arithmetic (`COLLAB-SNAP-003` on overflow). Verify "Different magscale" and an overflow test.
+- [x] 3.3 `write_cell_text`: the cell writer into memory with `magic-compat` ON, for loaded cells and comparison sessions. Verify that a loaded CELL golden cell written this way equals its file.
+  - Round note (2026-12-27): the in-memory text equals what `save` writes for every tiny-technology CELL golden input, and equals the file itself for those already in the writer's form (CELL-RD-11 is not, by design).
+- [x] 3.4 The reading limits of D13 (rectangles per cell, `hier` cell count). Verify one test per limit, both modes.
+  - Round note (2026-12-27): the rectangle and `hier` cell limits are tested in both modes with lowered values; the defaults are asserted equal to Q-COLLAB-21. In the flat scope each array placement also counts toward the rectangle limit (Q-COLLAB-25).
 
 ## 4. DIFF (R1; after 3)
 
-- [ ] 4.1 Paint XOR per type on canonical regions (strip sweep), exact areas. Verify "Paint XOR on one type" and triangle cases.
-- [ ] 4.2 Keyed comparisons: instances (moved, transformed, array, added, removed), the rename pass (Q-COLLAB-4), labels and ports with multiplicity (Q-COLLAB-5), properties, elements, metadata (Q-COLLAB-6). Verify "Moved instance", "Renamed instance", "Only timestamps differ".
-- [ ] 4.3 Scopes `hier` and `flat` (Q-COLLAB-1), with the side resolver for children. Verify COLLAB-DIFF cases for both scopes.
-- [ ] 4.4 Regions and their order (Q-COLLAB-18). Verify "Region order" at engine level.
+- [x] 4.1 Paint XOR per type on canonical regions (strip sweep), exact areas. Verify "Paint XOR on one type" and triangle cases.
+  - Round note (2026-12-27): triangles are compared as whole records with exact half-unit areas (Q-COLLAB-23).
+- [x] 4.2 Keyed comparisons: instances (moved, transformed, array, added, removed), the rename pass (Q-COLLAB-4), labels and ports with multiplicity (Q-COLLAB-5), properties, elements, metadata (Q-COLLAB-6). Verify "Moved instance", "Renamed instance", "Only timestamps differ".
+- [x] 4.3 Scopes `hier` and `flat` (Q-COLLAB-1), with the side resolver for children. Verify COLLAB-DIFF cases for both scopes.
+  - Round note (2026-12-27): verified by unit tests on both scopes and the COLLAB-DIFF-07 replay through file sides.
+- [x] 4.4 Regions and their order (Q-COLLAB-18). Verify "Region order" at engine level.
 - [ ] 4.5 JSON schema 1 and the text form (design D6), byte-identical on the three platforms; truncation (Q-COLLAB-21). Verify "Too many changes" and a cross-platform digest in CI.
+  - Round note (2026-12-27): JSON schema 1 and the text form landed (own printer: two spaces, LF, scalar arrays on one line; lambda as exact decimals or `p/q`, Q-COLLAB-24); "Too many changes" passes at the real limit. Open: the cross-platform digest in CI (COLLAB-DIFF-08).
 - [ ] 4.6 Replay COLLAB-SAVE-01..05 (no-op save bytes equal Magic's and `diff` is empty) and COLLAB-XOR-01..04 (area equality with Magic's `xor`) after G1-MAGIC. Verify the golden replay on the three CI legs.
+  - Round note (2026-12-27): waits for G1-MAGIC (task 10.3).
 - [ ] 4.7 The `diff` command with the side specifiers (loaded cell, path, `saved:`, `git:` answering `COLLAB-GIT-004` until section 6), background progress and cancellation, the Tcl return value. Verify command tests, both modes.
-- [ ] 4.8 `hefesto-cli diff <a> <b>` (exit 0 with no layout difference, 1 with differences, 2 on error) and `hefesto-cli diff --git-driver` with git's seven arguments (exit 0 whenever it ran, because git treats a non-zero exit of an external diff as a failure). Verify CLI tests and COLLAB-DIFF cases through the CLI.
+  - Round note (2026-12-27): the command, its side specifiers (`git:` answers COLLAB-GIT-004), `-json`, the text form and the Tcl return value landed with tests in both modes; the engine takes a cancel token. Open: running in the background with progress and cancellation from the shell's job host (the command runs in the foreground until the SHELL rounds wire it).
+- [x] 4.8 `hefesto-cli diff <a> <b>` (exit 0 with no layout difference, 1 with differences, 2 on error) and `hefesto-cli diff --git-driver` with git's seven arguments (exit 0 whenever it ran, because git treats a non-zero exit of an external diff as a failure). Verify CLI tests and COLLAB-DIFF cases through the CLI.
+  - Round note (2026-12-27): CLI tests and COLLAB-DIFF-01, -03, -04 and -11 through `hefesto-cli diff`.
 
 ## 5. MERGE (R2; after 4)
 
@@ -73,15 +84,19 @@ How this plan runs:
 
 ## 10. GOLDEN (R1–R2)
 
-- [ ] 10.1 `tools/golden/authoring/collab_cases.py` and `tests/golden/COLLAB/cases/`: COLLAB-SAVE, -XOR, -DIFF, -MRG, -GIT inputs as listed in `CASES.md`. Verify the authoring script is deterministic (two runs, same bytes).
-- [ ] 10.2 `tools/golden/compare/collab_json.py` (exact mode for reports and sidecars, area mode for `xor` cross-checks). Verify its own tests.
+- [x] 10.1 `tools/golden/authoring/collab_cases.py` and `tests/golden/COLLAB/cases/`: COLLAB-SAVE, -XOR, -DIFF, -MRG, -GIT inputs as listed in `CASES.md`. Verify the authoring script is deterministic (two runs, same bytes).
+  - Round note (2026-12-27): `collab_cases.py` writes 33 cases (DIFF-10's large side is generated by `--generate`); two runs give identical bytes; `--check` passes. DIFF-12 (bench input), MLOAD-01..04 (task 10.5), SET-01 and SYNC-01..02 (unit and view-model tests) are not authored here, as `--not-authored` lists.
+- [x] 10.2 `tools/golden/compare/collab_json.py` (exact mode for reports and sidecars, area mode for `xor` cross-checks). Verify its own tests.
+  - Round note (2026-12-27): `collab-json` (exact) and `collab-xor-area[:<contact>=<r>+<r>]` registered in `tools/golden/compare`; 23 tests in `tools/golden/tests/test_collab_json.py`. XOR-02 counts the removed via under its residues because the diff reports written type names.
 - [ ] 10.3 The COLLAB steps of `golden-capture.yml` and the G1-MAGIC capture of COLLAB-SAVE-01..05 and COLLAB-XOR-01..04 from Magic 8.3.694 in CI; references committed by the capture PR. Verify the capture run id and three identical captures.
+  - Round note (2026-12-27): the COLLAB step of `golden-capture.yml` (`collab_cases.py --ci-capture`) landed. Open: the G1-MAGIC capture run (`collab_cases.py --dispatch`), three identical captures and the references PR.
 - [ ] 10.4 The real-git CI case COLLAB-GIT-01..03 (setup, diff driver, merge driver on a scripted history). Verify the job on Linux and macOS legs.
 - [ ] 10.5 G2-LOAD: capture COLLAB-MLOAD-01..04 (Magic loads the merged outputs of COLLAB-MRG-01..04, DRC count, extraction) in CI. Verify the capture run id.
 
 ## 11. DESIGN and SHELL (R1–R3)
 
-- [ ] 11.1 Boards `docs/design/mockups/CollabCompare.dc.html` and `CollabConflicts.dc.html` (compare dialog, overlay strip, Changes panel, conflict resolver, change-on-disk prompt), the conformance page. Verify the design review (delegable sign-off).
+- [x] 11.1 Boards `docs/design/mockups/CollabCompare.dc.html` and `CollabConflicts.dc.html` (compare dialog, overlay strip, Changes panel, conflict resolver, change-on-disk prompt), the conformance page. Verify the design review (delegable sign-off).
+  - Round note (2026-12-27): boards and conformance page landed; the design review is a delegated sign-off. The `hefesto-design-system` "New screen" bullet is spec text flagged on the round PR, needed before task 11.2.
 - [ ] 11.2 File > Compare With ▸ (Saved Version, File…, Git Revision…, Conflict Version) and the comparison session (Q-COLLAB-19). Verify "Comparison does not touch the edit session".
 - [ ] 11.3 The overlay pass in `canvas_overlay.cpp` with the styles of Q-COLLAB-18, Previous/Next, Show A/B, counts. Verify "Step through changes" and a headless image test of the three styles.
 - [ ] 11.4 The iPad swipe view model (M14 screen). Verify a view-model test that a swipe toggles A and B.
@@ -96,6 +111,7 @@ How this plan runs:
 ## 13. FUZZ (R1–R3)
 
 - [ ] 13.1 `fuzz_collab_snapshot` (cell text), `fuzz_collab_sidecar` (sidecar JSON), `fuzz_collab_git_args` (git driver argument vectors and `log` output). Verify each builds and runs in the fuzz CI smoke.
+  - Round note (2026-12-27): R1 part: `fuzz_collab_snapshot` with its seed corpus (two sides per input, both modes, cell and flat scope); its seeds run as `fuzz-seeds.fuzz_collab_snapshot`. Open: `fuzz_collab_sidecar` (R2) and `fuzz_collab_git_args` (R3), and the fuzz CI smoke run.
 - [ ] 13.2 Ten minutes per target in fuzz-nightly with no finding. Verify the nightly run id.
 
 ## 14. INTEGRATION (R3; exit, design D16)
