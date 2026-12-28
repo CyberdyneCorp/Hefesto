@@ -10,4 +10,4 @@ Golden cases (`tests/golden/RELIABILITY/`) compare the network with Magic 8.3.69
 - The spec deltas were synced into the living specs at gate G0 (task 1.3, 2026-12-27); the delta folder is gone and `skip_specs: true` is set.
 - Left with the user: the manual Linux and macOS runs and the M3 Pro benchmark.
 
-Round 1 (tasks sections 2–5, 12.1–12.4, 13.1, 15.1) starts after task 1.3.
+Round 1 (tasks sections 2–5, 12.1–12.4, 13.1, 15.1) landed 2026-12-27 on branch `m10-reliability-round1` (design.md "As landed (R1)"); CI legs, the golden captures and REL-EMR-09 are open.
