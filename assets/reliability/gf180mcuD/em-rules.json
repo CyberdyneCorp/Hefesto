@@ -1,0 +1,302 @@
+{
+  "schema": 1,
+  "pdk": "gf180mcuD",
+  "status": "published",
+  "source": {
+    "document": "GF180MCU design manual",
+    "section": "14.2 Electro-migration (tables 14.3 and 14.4)",
+    "commit": "de3240d7529a6970437ac3344820aaae7839f215"
+  },
+  "basis": {
+    "temperatureC": 110
+  },
+  "rules": [
+    {
+      "id": "EM_MX_UNI",
+      "types": [
+        "metal1",
+        "metal2",
+        "metal3",
+        "metal4"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "uni",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 85,
+            "value": 2.09
+          },
+          {
+            "tC": 110,
+            "value": 1.0
+          },
+          {
+            "tC": 125,
+            "value": 0.67
+          }
+        ]
+      },
+      "note": "Published lifetime target: T0.1 > 100 000 h at 85 C; the formula of section 14.2.2 assumes Ea = 0.7 eV and n = 2. \"CB\" in the table headings is not defined in the source. Bidirectional (peakdir) current is averaged over the whole window (Q-RELIABILITY-5, confirmation open in Q-RELIABILITY-28). Type names from the open_pdks Magic technology, checked in CI (REL-EMR-09)."
+    },
+    {
+      "id": "EM_TOP11K_UNI",
+      "types": [
+        "metal5"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "uni",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 85,
+            "value": 4.5
+          },
+          {
+            "tC": 110,
+            "value": 2.2
+          },
+          {
+            "tC": 125,
+            "value": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_POLYCONT_UNI",
+      "types": [
+        "polycont"
+      ],
+      "kind": "contact",
+      "metric": "avg",
+      "direction": "uni",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 85,
+            "value": 0.43
+          },
+          {
+            "tC": 110,
+            "value": 0.21
+          },
+          {
+            "tC": 125,
+            "value": 0.14
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_COMPCONT_UNI",
+      "types": [
+        "ndiffc",
+        "pdiffc",
+        "nsubdiffcont",
+        "psubdiffcont",
+        "mvndiffc",
+        "mvpdiffc",
+        "mvnsubdiffcont",
+        "mvpsubdiffcont"
+      ],
+      "kind": "contact",
+      "metric": "avg",
+      "direction": "uni",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 85,
+            "value": 0.58
+          },
+          {
+            "tC": 110,
+            "value": 0.28
+          },
+          {
+            "tC": 125,
+            "value": 0.18
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_VIA_UNI",
+      "types": [
+        "via1",
+        "via2",
+        "via3",
+        "via4"
+      ],
+      "kind": "via",
+      "metric": "avg",
+      "direction": "uni",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 85,
+            "value": 0.58
+          },
+          {
+            "tC": 110,
+            "value": 0.28
+          },
+          {
+            "tC": 125,
+            "value": 0.18
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_MX_BI",
+      "types": [
+        "metal1",
+        "metal2",
+        "metal3",
+        "metal4"
+      ],
+      "kind": "wire",
+      "metric": "peakdir",
+      "direction": "bi",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 85,
+            "value": 3.14
+          },
+          {
+            "tC": 110,
+            "value": 1.5
+          },
+          {
+            "tC": 125,
+            "value": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_TOP11K_BI",
+      "types": [
+        "metal5"
+      ],
+      "kind": "wire",
+      "metric": "peakdir",
+      "direction": "bi",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 85,
+            "value": 7
+          },
+          {
+            "tC": 110,
+            "value": 3
+          },
+          {
+            "tC": 125,
+            "value": 2.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_POLYCONT_BI",
+      "types": [
+        "polycont"
+      ],
+      "kind": "contact",
+      "metric": "peakdir",
+      "direction": "bi",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 85,
+            "value": 0.65
+          },
+          {
+            "tC": 110,
+            "value": 0.3
+          },
+          {
+            "tC": 125,
+            "value": 0.21
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_COMPCONT_BI",
+      "types": [
+        "ndiffc",
+        "pdiffc",
+        "nsubdiffcont",
+        "psubdiffcont",
+        "mvndiffc",
+        "mvpdiffc",
+        "mvnsubdiffcont",
+        "mvpsubdiffcont"
+      ],
+      "kind": "contact",
+      "metric": "peakdir",
+      "direction": "bi",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 85,
+            "value": 0.87
+          },
+          {
+            "tC": 110,
+            "value": 0.42
+          },
+          {
+            "tC": 125,
+            "value": 0.28
+          }
+        ]
+      }
+    },
+    {
+      "id": "EM_VIA_BI",
+      "types": [
+        "via1",
+        "via2",
+        "via3",
+        "via4"
+      ],
+      "kind": "via",
+      "metric": "peakdir",
+      "direction": "bi",
+      "limit": {
+        "type": "perCut",
+        "values": [
+          {
+            "tC": 85,
+            "value": 0.87
+          },
+          {
+            "tC": 110,
+            "value": 0.42
+          },
+          {
+            "tC": 125,
+            "value": 0.28
+          }
+        ]
+      }
+    }
+  ]
+}
