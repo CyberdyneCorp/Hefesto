@@ -10,3 +10,5 @@ Golden cases (`tests/golden/COLLAB/`) are hand oracles plus CI captures from Mag
 - Left with the user: the manual Linux and macOS runs, the two-device iCloud check and the M3 Pro benchmark.
 
 Round 1 (tasks sections 2, 3, 4, 10.1–10.3, 11.1, 13.1) landed 2026-12-27; what it left open is in tasks.md's round notes and design.md "As landed (R1)". It raised Q-COLLAB-23..25 (approved under the standing rule).
+
+Round 2 (tasks 2.1, 4.7, 5.1–5.6, 5.8, 7.1; 4.5 and 13.1 in part) landed 2026-12-28: the three-way merge, `hefesto-cli merge` and `git setup`, the workspace file, and `diff` in the job host. It raised Q-COLLAB-26..29 (approved under the standing rule). Open: the Magic captures (4.6, 5.7, 10.3, 10.5), git (6), sync (8), the shell screens (11.2–11.7), perf (12).

@@ -131,7 +131,7 @@ TEST_CASE("the project file pins the PDK and records the settings", kTag) {
   CHECK(p.pdk->version == kOpenPdksPin);
   CHECK_FALSE(p.settings.compat.magic_compat);
   CHECK(p.extra_settings.at("units") == "microns");
-  CHECK(p.open_documents == std::vector<std::string>{"amp.mag"});
+  CHECK(p.workspace.empty());  // no per-user workspace in a new project (Q-COLLAB-28); top_cell says what opens
   CHECK(p.extra_settings.count("agent-provider") == 0);  // the default provider "none" writes nothing
 }
 

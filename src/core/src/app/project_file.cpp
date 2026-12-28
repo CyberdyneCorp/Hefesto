@@ -7,6 +7,10 @@
 #include "hefesto/app/project_file.hpp"
 
 #include <algorithm>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
@@ -19,6 +23,7 @@ namespace {
 using nlohmann::json;
 
 constexpr std::string_view kFormat = "hefesto.project";
+constexpr std::string_view kWorkspaceFormat = "hefesto.workspace";
 constexpr int kVersion = 1;
 
 diag::Diagnostic format_error(std::string_view source, const std::string& text) {
@@ -168,12 +173,61 @@ void read_body(const json& root, Reader& reader, ProjectFile& project) {
   if (root.contains("globalNets")) {
     project.nets = reader.nets(root["globalNets"]);
   }
+}
+
+// The `documents` and `windowLayout` keys: a project file's before
+// Q-COLLAB-17, the workspace file's after. True when either is present.
+bool read_workspace_keys(const json& root, Reader& reader, Workspace& workspace) {
+  bool found = false;
   if (root.contains("documents")) {
-    project.open_documents = reader.strings(root["documents"], "documents");
+    workspace.open_documents = reader.strings(root["documents"], "documents");
+    found = true;
   }
   if (root.contains("windowLayout") && !root["windowLayout"].is_null()) {
-    project.window_layout = root["windowLayout"].dump();
+    workspace.window_layout = root["windowLayout"].dump();
+    found = true;
   }
+  return found;
+}
+
+// The root object of `text` whose `format` is `format` and whose version
+// this release reads.
+diag::Outcome<json> versioned_root(std::string_view text, std::string_view format_name, std::string_view source) {
+  json root = json::parse(text, nullptr, false);
+  if (root.is_discarded() || !root.is_object()) {
+    return format_error(source, "not a JSON object");
+  }
+  const auto format = root.find("format");
+  if (format == root.end() || !format->is_string() || format->get<std::string>() != format_name) {
+    return format_error(source, "\"format\" is not \"" + std::string{format_name} + "\"");
+  }
+  const auto version = root.find("version");
+  if (version == root.end() || !version->is_number_integer() || version->get<int>() > kVersion) {
+    return format_error(source, "unsupported \"version\" (this release reads version 1)");
+  }
+  return root;
+}
+
+diag::Status write_file(platform::FileSystem& fs, const platform::Path& path, const std::string& text) {
+  auto status = fs.write_atomic(path, text);
+  if (!status) {
+    return diag::make(codes::kProjectIo, "cannot write " + path.string() + ": " + status.error().text);
+  }
+  return diag::Done{};
+}
+
+// `.hefesto/workspace.json` of `folder` when it is present and well formed.
+std::optional<Workspace> read_workspace_file(platform::FileSystem& fs, const platform::Path& folder) {
+  const platform::Path path = folder / std::string{kWorkspaceFileName};
+  if (!fs.exists(path)) {
+    return std::nullopt;
+  }
+  auto text = fs.read(path);
+  if (!text) {
+    return std::nullopt;
+  }
+  auto workspace = parse_workspace(text.value(), path.string());
+  return workspace ? std::optional<Workspace>{std::move(workspace.value())} : std::nullopt;
 }
 
 }  // namespace
@@ -191,30 +245,18 @@ std::string to_text(const ProjectFile& project) {
   doc["cellSearchPaths"] = project.cell_search_paths;
   doc["settings"] = settings_json(project);
   doc["globalNets"] = nets_json(project.nets);
-  doc["documents"] = project.open_documents;
-  if (!project.window_layout.empty()) {
-    json layout = json::parse(project.window_layout, nullptr, false);
-    doc["windowLayout"] = layout.is_discarded() ? json(project.window_layout) : layout;
-  }
   return doc.dump(2) + "\n";
 }
 
 diag::Outcome<ProjectFile> parse_project(std::string_view text, std::string_view source_name) {
-  const json root = json::parse(text, nullptr, false);
-  if (root.is_discarded() || !root.is_object()) {
-    return format_error(source_name, "not a JSON object");
-  }
-  const auto format = root.find("format");
-  if (format == root.end() || !format->is_string() || format->get<std::string>() != kFormat) {
-    return format_error(source_name, "\"format\" is not \"hefesto.project\"");
-  }
-  const auto version = root.find("version");
-  if (version == root.end() || !version->is_number_integer() || version->get<int>() > kVersion) {
-    return format_error(source_name, "unsupported \"version\" (this release reads version 1)");
+  auto root = versioned_root(text, kFormat, source_name);
+  if (!root) {
+    return root.error();
   }
   ProjectFile project;
   Reader reader{source_name};
-  read_body(root, reader, project);
+  read_body(root.value(), reader, project);
+  project.legacy_workspace = read_workspace_keys(root.value(), reader, project.workspace);
   if (reader.error()) {
     return *reader.error();
   }
@@ -227,16 +269,54 @@ diag::Outcome<ProjectFile> load_project(platform::FileSystem& fs, const platform
   if (!text) {
     return diag::make(codes::kProjectIo, "cannot read " + path.string() + ": " + text.error().text);
   }
-  return parse_project(text.value(), path.string());
+  auto project = parse_project(text.value(), path.string());
+  if (project) {
+    if (auto workspace = read_workspace_file(fs, folder)) {
+      project.value().workspace = std::move(*workspace);
+    }
+  }
+  return project;
 }
 
 diag::Status save_project(platform::FileSystem& fs, const platform::Path& folder, const ProjectFile& project) {
-  const platform::Path path = folder / std::string{kProjectFileName};
-  auto status = fs.write_atomic(path, to_text(project));
-  if (!status) {
-    return diag::make(codes::kProjectIo, "cannot write " + path.string() + ": " + status.error().text);
+  if (auto status = write_file(fs, folder / std::string{kProjectFileName}, to_text(project)); !status) {
+    return status;
   }
-  return diag::Done{};
+  return project.workspace.empty() ? diag::Status{diag::Done{}} : save_workspace(fs, folder, project.workspace);
+}
+
+std::string workspace_text(const Workspace& workspace) {
+  json doc = json::object();
+  doc["format"] = kWorkspaceFormat;
+  doc["version"] = kVersion;
+  doc["documents"] = workspace.open_documents;
+  if (!workspace.window_layout.empty()) {
+    json layout = json::parse(workspace.window_layout, nullptr, false);
+    doc["windowLayout"] = layout.is_discarded() ? json(workspace.window_layout) : layout;
+  }
+  return doc.dump(2) + "\n";
+}
+
+diag::Outcome<Workspace> parse_workspace(std::string_view text, std::string_view source_name) {
+  auto root = versioned_root(text, kWorkspaceFormat, source_name);
+  if (!root) {
+    return root.error();
+  }
+  Workspace workspace;
+  Reader reader{source_name};
+  (void)read_workspace_keys(root.value(), reader, workspace);
+  if (reader.error()) {
+    return *reader.error();
+  }
+  return workspace;
+}
+
+diag::Status save_workspace(platform::FileSystem& fs, const platform::Path& folder, const Workspace& workspace) {
+  const platform::Path path = folder / std::string{kWorkspaceFileName};
+  if (auto made = fs.create_directories(path.parent_path()); !made) {
+    return diag::make(codes::kProjectIo, "cannot create " + path.parent_path().string() + ": " + made.error().text);
+  }
+  return write_file(fs, path, workspace_text(workspace));
 }
 
 }  // namespace hefesto::app

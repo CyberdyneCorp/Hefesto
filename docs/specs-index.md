@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2067 requirements, 4581 scenarios, 1644 open questions.
+**Totals:** 163 capabilities, 2067 requirements, 4581 scenarios, 1648 open questions.
 
 ## Hefesto product (native)
 

@@ -15,6 +15,7 @@
 
 #include "collab_fixture.hpp"
 #include "hefesto/collab/cmd/sides.hpp"
+#include "hefesto/pdk/sha256.hpp"
 
 namespace collab = hefesto::collab;
 namespace fs = std::filesystem;
@@ -93,6 +94,26 @@ TEST_CASE("COLLAB-DIFF-09 region order", "[cap:hefesto-collaboration-and-diff][r
   CHECK(regions[0].box == collab::Box{0, 50, 10, 60});
   CHECK(regions[1].box == collab::Box{40, 50, 50, 60});
   CHECK(regions[2].box == collab::Box{0, 0, 10, 10});
+}
+
+TEST_CASE("COLLAB-DIFF-08 the JSON report has the same digest on every platform",
+          GOLDEN_TAGS "[golden:COLLAB-DIFF-08]") {
+  // Task 4.5: the report of COLLAB-DIFF-08 (scope hier) hashes to the same
+  // SHA-256 on every CI leg (Linux x86_64, Linux aarch64, macOS arm64). The
+  // side labels are fixed so that the report does not name the checkout.
+  hefesto::platform::LocalFileSystem local;
+  const fs::path dir = fs::path{HEFESTO_SOURCE_DIR} / "tests/golden/COLLAB/cases/COLLAB-DIFF-08/input";
+  auto a = collab::file_side(local, (dir / "a/top.mag").string(), "input/a/top.mag");
+  auto b = collab::file_side(local, (dir / "b/top.mag").string(), "input/b/top.mag");
+  REQUIRE(a.ok());
+  REQUIRE(b.ok());
+  collab::DiffOptions options;
+  options.scope = collab::Scope::hier;
+  const auto r = collab::diff(a.value(), b.value(), options);
+  REQUIRE(r.has_value());
+  hefesto::pdk::Sha256 sha;
+  sha.update(collab::to_json(*r));
+  CHECK(sha.finish_hex() == "5f9349c7a29d9669a18393b123ab885e2ef3e5c0076346a0d4f378ffe2c5906f");
 }
 
 TEST_CASE("COLLAB-DIFF-07 scope hier through file sides", GOLDEN_TAGS "[golden:COLLAB-DIFF-07]") {
