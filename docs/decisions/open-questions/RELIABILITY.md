@@ -281,3 +281,32 @@ Q-RELIABILITY-13 to -29 were raised by `openspec/changes/m10-reliability` (plan 
 - Recommendation: (a). If construction misses it, Q-RELIABILITY-6 (c) is planned as a later change.
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m10-reliability`)
 - Resolution: option (a). `reliability-ir-drop` "Performance and memory" amended.
+
+Q-RELIABILITY-30 to -32 were raised by round R1 of `openspec/changes/m10-reliability` (2026-12-27) and approved the same day with the recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation").
+
+### Q-RELIABILITY-30: How a resistor-terminal type finds its parent metal
+- Kind: ambiguity
+- Magic behavior: none. In the Magic technologies the resistor-terminal metals (`rmetal*`) are ordinary types on a metal plane, connected to the metal; they are not contacts, so they have no residue list.
+- Evidence: openspec/specs/reliability-em-rules/spec.md (Requirement "Resistor-terminal and fill types": "SHALL take the limits of their parent metal"); `openspec/changes/m10-reliability` design D5 ("through the technology's residue lists"); `tests/data/reliability/rel.tech`.
+- Options: (a) derive the parent from the technology: a non-contact type with no rule of its own whose home plane holds exactly one type that it connects to and that has wire rules takes that type's rules (no parent when there are none or several); (b) the name pattern `rmetalN` → `metalN`; (c) an explicit parent list in the rule file (a schema change of "EM rule file in the PDK store").
+- Recommendation: (a). It works for every bundled PDK without a schema change, does not depend on naming, and gives fill types (connected to nothing) no limit, as the requirement wants.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/rules/resolve.cpp` (`parent_of`); the rule id reported is the parent's.
+
+### Q-RELIABILITY-31: Default of `maxInclusive` in a rule's width range
+- Kind: ambiguity
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-em-rules/spec.md (Requirement "EM rule file in the PDK store": "defaults are min 0 inclusive and max +∞"; no default is given for `maxInclusive` when `max` is present).
+- Options: (a) `maxInclusive` defaults to true (a range is closed unless the file says otherwise, like `minInclusive`); (b) false.
+- Recommendation: (a). Both flags then default alike, and an omitted flag never opens a gap between two adjacent bundled ranges.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/rules/reader.cpp`; the bundled files write both flags explicitly wherever a `max` is given.
+
+### Q-RELIABILITY-32: How `irdrop`, `emcheck` and `emrules` are looked up
+- Kind: compat
+- Magic behavior: Magic has none of these commands. A typed command word is matched by unique prefix in the window command tables (`Lookup()`), so a new command in the layout table can make an existing abbreviation ambiguous (`ir` for `iroute`, `e` prefixes).
+- Evidence: `src/core/include/hefesto/cmd/registry.hpp` (`kScriptClient`: exact names only); the operations and plugin commands are registered the same way.
+- Options: (a) register the three commands in the `*script` table, found by exact name only, in both `magic-compat` modes; (b) register them in the layout table and accept new ambiguities.
+- Recommendation: (a). No abbreviation of an existing command changes in either mode (task 2.2's test checks every prefix of every name).
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/cmd/commands.cpp`.

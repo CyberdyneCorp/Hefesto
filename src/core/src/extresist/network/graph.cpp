@@ -351,6 +351,7 @@ NetResistor net_resistor(const Resistor& x, const IndexMap& node_index) {
   nr.centerline = x.cl;
   nr.width = x.width;
   nr.type = x.tt;
+  nr.source_rect = x.rect;
   return nr;
 }
 
@@ -453,6 +454,7 @@ Resistor working_resistor(const NetResistor& nr) {
   r.cl = nr.centerline;
   r.width = nr.width;
   r.tt = nr.type;
+  r.rect = nr.source_rect;
   return r;
 }
 

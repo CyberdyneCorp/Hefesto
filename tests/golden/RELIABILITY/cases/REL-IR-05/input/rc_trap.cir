@@ -1,0 +1,11 @@
+* REL-IR-05 reference deck rc_trap: input/rc_trap.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V0 src 0 1.8
+R1 src n1 1
+C1 n1 0 1n
+Vl n1 nl 0
+I1 nl 0 PWL(0 0 0.1n 10m)
+.options method=trap
+.tran 0.1n 5n 0 0.1n
+.end

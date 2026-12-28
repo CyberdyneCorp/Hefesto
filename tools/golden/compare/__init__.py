@@ -354,6 +354,17 @@ from . import geometry_digest  # noqa: E402
 COMPARATORS[geometry_digest.NAME] = geometry_digest.canonicalize
 STORED_CANONICAL = frozenset({geometry_digest.NAME})
 
+# The M10 reliability comparator (openspec/changes/m10-reliability design D15, task 12.2); its rules are in rel_csv.py's
+# docstring: ``rel-csv`` (irdrop-nodes.csv, irdrop-devices.csv, em-items.csv and geometry.csv across platforms: rows
+# matched by key, numbers within 1e-9 relative, of the largest drop for drop columns, statuses equal away from their
+# thresholds), ``rel-csv:warn=<r>`` (the same with the run's EM warning ratio) and ``rel-csv:exact`` (the same
+# platform: byte for byte), pairwise.
+from . import rel_csv  # noqa: E402
+
+COMPARATORS[rel_csv.NAME] = rel_csv.canonicalize
+_Comparators.PARAMETRIZED[rel_csv.NAME] = rel_csv.parametrized
+PAIRWISE[rel_csv.NAME] = rel_csv.compare
+_Pairwise.PARAMETRIZED[rel_csv.NAME] = rel_csv.pairwise
 # The M10 collaboration comparators (m10-diff-collab design D12, task 10.2):
 # ``collab-json`` (diff reports and conflict sidecars, byte-exact) and
 # ``collab-xor-area[:<contact>=<r>+<r>,...]`` (the union area of a report's

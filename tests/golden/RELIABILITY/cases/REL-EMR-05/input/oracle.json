@@ -1,0 +1,15 @@
+{
+  "case": "REL-EMR-05",
+  "reference": "hand oracle from the spec text (design D15)",
+  "inputs": [
+    "rules/metal9.json"
+  ],
+  "expected": [
+    "REL-EMR-008 names metal9 (warning)",
+    "the rule JMAXM1 still applies to metal1"
+  ],
+  "replayed_by": "tests/unit/reliability/rules/golden_inputs_test.cpp (the files of input/; tag [golden:<case>])",
+  "requirements": [
+    "Rule file validation"
+  ]
+}

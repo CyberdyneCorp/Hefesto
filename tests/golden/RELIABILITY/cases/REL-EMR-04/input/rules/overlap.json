@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "pdk": "sg13g2",
+  "status": "user",
+  "source": {
+    "document": "Hefesto golden input (tests/golden/RELIABILITY)"
+  },
+  "rules": [
+    {
+      "id": "IMAXM1",
+      "types": [
+        "metal1"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "absolute",
+        "values": [
+          {
+            "tC": 105,
+            "value": 0.36
+          }
+        ]
+      },
+      "width": {
+        "min": 0.16,
+        "max": 0.36,
+        "maxInclusive": true
+      }
+    },
+    {
+      "id": "JMAXM1",
+      "types": [
+        "metal1"
+      ],
+      "kind": "wire",
+      "metric": "avg",
+      "direction": "any",
+      "limit": {
+        "type": "perWidth",
+        "values": [
+          {
+            "tC": 105,
+            "value": 1.0
+          }
+        ]
+      },
+      "width": {
+        "min": 0.3
+      }
+    }
+  ]
+}

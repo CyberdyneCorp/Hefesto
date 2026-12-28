@@ -83,6 +83,17 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_antenna_rpt      # OpenROAD antenna.rpt and a run's lvs.netgen.json (digital-flow-results; m10-digital-flow D17)
 )
 
+# M10 reliability (openspec/changes/m10-reliability tasks.md 15.1, design
+# D16): each target joins the list once its source exists, so RULES
+# (fuzz_em_rules, round 1), DEVCUR, IR and VIS add a source and its
+# corpus/<target>/ without editing this file.
+foreach(_rel_fuzz IN ITEMS fuzz_em_rules fuzz_device_currents fuzz_current_table fuzz_rel_setup
+                           fuzz_rel_run_files fuzz_review_notes)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_rel_fuzz}.cpp")
+    list(APPEND HEFESTO_FUZZ_TARGETS ${_rel_fuzz})
+  endif()
+endforeach()
+
 # M13 sign-off checklist (tapeout-signoff-checklist; m13-tapeout-signoff
 # design.md D13): each target joins the list once its source exists, so
 # MODEL (fuzz_signoff_profile), REPORT (fuzz_signoff_results) and STRUCT

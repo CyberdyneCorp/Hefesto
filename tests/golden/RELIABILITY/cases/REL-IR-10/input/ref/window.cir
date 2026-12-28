@@ -1,0 +1,17 @@
+* REL-IR-10 reference deck window: input/window.cir plus its control block
+* SPDX-License-Identifier: Apache-2.0
+* Copyright 2026 The Hefesto Authors
+V0 a 0 1
+Vl a b 0
+I1 b 0 PWL(0 0 1n 20m 2n 20m 3n 0)
+.tran 1n 3n
+.control
+set numdgt=12
+run
+meas tran iavg avg i(vl) from=0 to=3n
+setplot tran1
+write /work/out/window.raw
+let hv_iavg = iavg
+echo "CSV iavg,$&hv_iavg"
+.endc
+.end

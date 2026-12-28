@@ -1,0 +1,27 @@
+{
+  "case": "REL-EMR-04",
+  "reference": "hand oracle from the spec text (design D15)",
+  "inputs": [
+    "rules/malformed.json",
+    "rules/overlap.json",
+    "rules/perarea-no-thickness.json",
+    "rules/tc-order.json",
+    "rules/unavailable-with-rules.json",
+    "rules/value-zero.json",
+    "rules/via-and-contact.json"
+  ],
+  "expected": [
+    "rules/malformed.json: REL-EMR-001",
+    "rules/value-zero.json: REL-EMR-003",
+    "rules/tc-order.json: REL-EMR-004",
+    "rules/perarea-no-thickness.json: REL-EMR-005",
+    "rules/overlap.json: REL-EMR-006 naming IMAXM1 and JMAXM1",
+    "rules/unavailable-with-rules.json: REL-EMR-007",
+    "rules/via-and-contact.json: REL-EMR-009",
+    "each file is rejected with an error and no rule of it is used"
+  ],
+  "replayed_by": "tests/unit/reliability/rules/golden_inputs_test.cpp (the files of input/; tag [golden:<case>])",
+  "requirements": [
+    "Rule file validation"
+  ]
+}

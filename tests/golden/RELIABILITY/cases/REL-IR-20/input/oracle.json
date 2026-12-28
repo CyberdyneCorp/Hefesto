@@ -1,0 +1,17 @@
+{
+  "case": "REL-IR-20",
+  "reference": "hand oracle from the spec text (design D15)",
+  "inputs": [
+    "limits.json",
+    "rules/base.json"
+  ],
+  "expected": [
+    "the table: a limit diagnostic naming the input, the limit and its value; no current applied",
+    "the rule file: a limit diagnostic naming the input, the limit and its value; no rule applied",
+    "nothing past either limit is read"
+  ],
+  "replayed_by": "pending: the input-limit tests of m10-reliability design D16 (input/limits.json expanded)",
+  "requirements": [
+    "Reliability input limits"
+  ]
+}

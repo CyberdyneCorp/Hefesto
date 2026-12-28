@@ -52,6 +52,9 @@ DEFAULT_EXCLUDES = (
     # Fuzz corpora and crash reproducers are data.
     "tests/fuzz/corpus/**",
     "tests/fuzz/crashes/**",
+    # Vendored third-party headers, kept byte-for-byte as released (Eigen
+    # 3.4.0, MPL-2.0; third_party/eigen/pin.json, m10-reliability D2).
+    "third_party/eigen/Eigen/**",
 )
 
 SPDX_LINE = "SPDX-License-Identifier: Apache-2.0"

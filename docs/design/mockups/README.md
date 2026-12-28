@@ -25,6 +25,7 @@ Mockups"), which is no longer updated.
 | M13 shuttle export board | `ShuttleExport.dc.html` | see below |
 | M13 operations and onboarding boards | `Operations.dc.html`, `Onboarding.dc.html` | see below |
 | M11 MCP server board | `AgentMCP.dc.html` | Agent menu; MCP Server sheet (off, enabled with clients and Disconnect, confidential acknowledgment, attach line); approval card (edit, run, 120 s countdown, queued calls); status-bar chip (off, listening, n clients, waiting for approval); MCP Activity panel (list, filter, one call's detail, export range); scratch review (changed cells, side by side, Apply, Discard); canvas highlight of a touched region; iPad-width note. Table and review in `docs/design/m11-mcp-ui-conformance.md`; signed off 2026-12-05 by the user (delegated; checked on the user's M3 Pro: the board rendered in a 1440 px WKWebView in both themes, 2600 px tall, nothing clipped, every D19 state drawn) |
+| M10 reliability boards | `ReliabilityRun.dc.html`, `ReliabilityBrowser.dc.html`, `ReliabilityHeatMap.dc.html` | see below |
 
 ## M2 boards (interactive editing)
 
@@ -187,3 +188,18 @@ WKWebView in both themes, every D18 state drawn, nothing clipped), recorded in `
 | Board | File | Screen states | Renders (`docs/images/ui/`) |
 |---|---|---|---|
 | Plugins | `Plugins.dc.html` | Plugin Manager from Options > Plugins…: Installed tab (active, dependency, update available, unsigned, disabled, faulted rows; details with permissions, extension points, commands, dependencies and the native-plugin statement; Disable, Revoke Permissions, Check for Update, Uninstall…), Catalogs tab (official catalog disabled, verified local catalog, PLUGIN-CAT-001 signature failure, entries, Add Catalog…, Check Now, automatic checks), Developer tab (developer mode, extra roots, Reload Script Plugins, script limits); consent sheets for `publisher`/native, `unsigned`/script (warning-styled `process.exec` and unlisted `network:` host) and `hefesto`/built-in; update consent with a new permission and a changed key; post-crash prompt; developer-mode status-bar segment; safe-mode banner; a plugin panel docked beside the DRC panel with every node type | none yet |
+
+## M10 reliability boards
+
+Design D12 and D13 of `openspec/changes/m10-reliability` (task 13.1; Q-RELIABILITY-23, Q-RELIABILITY-25). Drawn in round 1 in the
+M2–M4/M10/M13 board format (shared token `<style>` block, numbered annotation pins, "Notes for SHELL"); each file has a second root
+that repeats every state in the light theme. Design review: delegated 2026-12-27 (user's standing rule; recorded as delegated, not a
+personal sign-off; checked in a 1440 px WKWebView in both themes, every D12/D13 state drawn, nothing clipped),
+recorded in `docs/design/m10-reliability-ui-conformance.md`. `canvas.json` places them in their own band at y 68000, below the
+plugins board. No PNG renders yet. iPadOS screens are M14 (Q-RELIABILITY-25).
+
+| Board | File | Screen states | Renders (`docs/images/ui/`) |
+|---|---|---|---|
+| Reliability runs | `ReliabilityRun.dc.html` | Reliability menu with the Heat Map submenu (run available; no run yet); IR Drop… dialog prefilled from the setup file (static), dynamic with window, step and method, and a supply without a source point (REL-IR-001, Run disabled); EM Check… dialog for sg13g2 (nets, current source, IR run, temperature from the setup file, r_warn, rule chip, modelling limitations) and for sky130A without rules (REL-EMR-020 banner, Import Rule File…); progress with Cancel; the console echo; the per-cell setup editor (supplies, polarity choice, source points with R_s, defaults); the Reliability window's Runs tab (result chips, ▲ stale badges, estimated qualifier, details, actions), empty state, app-storage notice and delete confirmation | none yet |
+| Violation browser | `ReliabilityBrowser.dc.html` | Violations tab for an EM run: counts per status and per net, filters (net, layer, status, metric), step with F8 / Shift+F8, sortable columns in report order, details with the five metrics and the cross-probe actions; IR run with devices over budget and the per-supply summary; stale notice, no-row and no-run states; Mark Reviewed sheet, a note carried from the previous run, no display name (author ""); cross-probe menu and "No schematic net for VDD"; Show Current in the waveform viewer with the value and limit lines; the layout-selection filter | none yet |
+| Heat map, EM rules and 3D | `ReliabilityHeatMap.dc.html` | em.ratio heat map on the layout canvas (toolbar with dataset, opacity, range, log, Export PNG…, Off; legend with thresholds and run id; hover readout; hatched unchecked item; selection above the overlay); the zoomed-out chip with 8×8-pixel worst-item markers; ir.drop with the sequential map, user range and node tile regions; the time cursor with Worst Time linked to the waveform viewer; Reliability > EM Rules… for sg13g2 (effective file, precedence, rules, limit over temperature, `emrules show`, REL-EMR-006 on an override) and for sky130A ("SkyWater publishes no electromigration limits" with Import Rule File… and the import result); the 3D tab's Electromigration and IR drop entries with the Dataset stepper (em.ratio, em.density, em.cut; ir.drop, ir.current), the stale notice (VIEW3D-OVERLAY-005) and a missing run | none yet |

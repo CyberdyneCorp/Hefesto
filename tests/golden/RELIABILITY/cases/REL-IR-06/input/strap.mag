@@ -1,0 +1,47 @@
+magic
+tech restest
+timestamp 100
+<< metal1 >>
+rect 0 0 4 20
+rect 0 20 6 40
+rect 0 40 4 60
+rect -10 78 14 82
+rect 24 8 28 12
+rect 50 8 54 12
+rect 20 30 60 34
+<< ndc >>
+rect 0 60 4 64
+rect 0 74 4 78
+rect 24 12 28 16
+rect 24 26 28 30
+rect 50 12 54 16
+rect 50 26 54 30
+<< ndiff >>
+rect 0 64 4 68
+rect 0 70 4 74
+rect 24 16 28 20
+rect 24 22 28 26
+rect 50 16 54 20
+rect 50 22 54 26
+<< nfet >>
+rect 0 68 4 70
+rect 24 20 28 22
+rect 50 20 54 22
+<< poly >>
+rect -4 68 0 70
+rect 4 68 8 70
+rect 20 20 24 22
+rect 28 20 32 22
+rect 46 20 50 22
+rect 54 20 58 22
+<< metal2 >>
+rect 20 0 60 4
+<< via >>
+rect 24 4 28 8
+rect 50 4 54 8
+<< labels >>
+rlabel metal1 0 0 4 2 0 VPWR
+port 1 nsew power bidirectional
+rlabel metal1 -10 78 -10 78 0 GND!
+rlabel metal1 20 30 20 30 0 GND!
+<< end >>
