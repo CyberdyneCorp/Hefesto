@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // `irdrop`, `emcheck` and `emrules` (design D3). `irdrop` and `emcheck`
-// answer CORE-NOTIMPL-016 until the IR and EM workstreams land them (round
+// answer CORE-NOTIMPL-017 until the IR and EM workstreams land them (round
 // 2); `emrules show|validate|export` is implemented (task 3.6).
 //
 // Owner: IR (`irdrop`), EM (`emcheck`), RULES (`emrules`).

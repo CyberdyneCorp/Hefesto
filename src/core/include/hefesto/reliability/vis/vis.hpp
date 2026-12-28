@@ -4,7 +4,7 @@
 // Overlay datasets (capability reliability-visualization, "Overlay
 // datasets"; design D4, D12): the single reader of Q-RELIABILITY-27 for
 // the 2D heat map and the 3D overlay. Declared by the scaffold; answers
-// CORE-NOTIMPL-016 until the VIS workstream lands it (round 3).
+// CORE-NOTIMPL-017 until the VIS workstream lands it (round 3).
 //
 // Owner: VIS.
 

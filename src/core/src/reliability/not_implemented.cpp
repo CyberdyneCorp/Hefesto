@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Owner: SCAFFOLD (removed at the change's exit with CORE-NOTIMPL-016).
+// Owner: SCAFFOLD (removed at the change's exit with CORE-NOTIMPL-017).
 
 #include "hefesto/reliability/not_implemented.hpp"
 

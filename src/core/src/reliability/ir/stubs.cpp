@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Scaffold stubs of reliability/ir: CORE-NOTIMPL-016 until the workstream
+// Scaffold stubs of reliability/ir: CORE-NOTIMPL-017 until the workstream
 // lands it.
 //
 // Owner: IR (stubs by SCAFFOLD).

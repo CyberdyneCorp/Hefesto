@@ -3,7 +3,7 @@
 //
 // The optional sign-off checklist item "Electromigration and IR drop"
 // (capability reliability-em-check, "Sign-off checklist item"; design
-// D14). Declared by the scaffold; answers CORE-NOTIMPL-016 until the SIGNOFF
+// D14). Declared by the scaffold; answers CORE-NOTIMPL-017 until the SIGNOFF
 // workstream lands it (round 3).
 //
 // Owner: SIGNOFF.

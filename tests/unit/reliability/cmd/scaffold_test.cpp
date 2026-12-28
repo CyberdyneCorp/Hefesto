@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The reliability scaffold (openspec/changes/m10-reliability tasks 2.1,
-// 2.2) and `emrules` (task 3.6): the codes, the CORE-NOTIMPL-016 stubs, the
+// 2.2) and `emrules` (task 3.6): the codes, the CORE-NOTIMPL-017 stubs, the
 // registration by exact name only, help, and the commands on a session.
 //
 // Owner: SCAFFOLD; `emrules` cases by RULES.
@@ -88,8 +88,9 @@ TEST_CASE("the reliability area's codes are declared with the REL prefix", SCAFF
     INFO(code);
     CHECK(diag::find_code(code).has_value());
   }
-  CHECK(diag::find_code("CORE-NOTIMPL-016").has_value());
+  CHECK(diag::find_code("CORE-NOTIMPL-017").has_value());
   CHECK(diag::find_code("CORE-NOTIMPL-015") == std::nullopt);  // reserved by the m12-plowing plan
+  // CORE-NOTIMPL-016 is m10-diff-collab's.
 }
 
 TEST_CASE("irdrop, emcheck and emrules are registered by exact name only", SCAFFOLD) {
@@ -147,21 +148,21 @@ TEST_CASE("help describes each reliability command", SCAFFOLD) {
   CHECK(help.ok());
 }
 
-TEST_CASE("irdrop and emcheck answer CORE-NOTIMPL-016 until round 2", SCAFFOLD) {
+TEST_CASE("irdrop and emcheck answer CORE-NOTIMPL-017 until round 2", SCAFFOLD) {
   Harness h;
-  CHECK(first_code(h.run("irdrop")) == "CORE-NOTIMPL-016");
-  CHECK(first_code(h.run("emcheck", {"-supplies"})) == "CORE-NOTIMPL-016");
+  CHECK(first_code(h.run("irdrop")) == "CORE-NOTIMPL-017");
+  CHECK(first_code(h.run("emcheck", {"-supplies"})) == "CORE-NOTIMPL-017");
 }
 
-TEST_CASE("the area-contract stubs answer CORE-NOTIMPL-016", SCAFFOLD) {
+TEST_CASE("the area-contract stubs answer CORE-NOTIMPL-017", SCAFFOLD) {
   hefesto::editor::EditorState editor;
-  CHECK(rel::run_irdrop({}, editor, {}).error().code == "CORE-NOTIMPL-016");
-  CHECK(rel::run_emcheck({}, editor, {}).error().code == "CORE-NOTIMPL-016");
+  CHECK(rel::run_irdrop({}, editor, {}).error().code == "CORE-NOTIMPL-017");
+  CHECK(rel::run_emcheck({}, editor, {}).error().code == "CORE-NOTIMPL-017");
   platform::MemoryFileSystem fs;
-  CHECK(rel::read_run(fs, "/r").error().code == "CORE-NOTIMPL-016");
-  CHECK(rel::datasets(rel::StoredRun{}).error().code == "CORE-NOTIMPL-016");
-  CHECK(rel::parse_device_current_map("{}").error().code == "CORE-NOTIMPL-016");
-  CHECK(rel::register_signoff_item().error().code == "CORE-NOTIMPL-016");
+  CHECK(rel::read_run(fs, "/r").error().code == "CORE-NOTIMPL-017");
+  CHECK(rel::datasets(rel::StoredRun{}).error().code == "CORE-NOTIMPL-017");
+  CHECK(rel::parse_device_current_map("{}").error().code == "CORE-NOTIMPL-017");
+  CHECK(rel::register_signoff_item().error().code == "CORE-NOTIMPL-017");
 }
 
 TEST_CASE("emrules show prints the bundled sg13g2 rules", AUTHORING) {

@@ -3,7 +3,7 @@
 //
 // IR runs (capability reliability-ir-drop; design D4, D8): the area contract
 // of the IR workstream (round 2). Declared by the scaffold; answers
-// CORE-NOTIMPL-016 until the workstream lands it.
+// CORE-NOTIMPL-017 until the workstream lands it.
 //
 // Owner: IR.
 

@@ -24,7 +24,7 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 
 Until a workstream lands its part, the `irdrop` and `emcheck` commands and
 the area-contract functions of `ir/`, `em/`, `store/`, `vis/`, `devcur/` and
-`signoff/` report `CORE-NOTIMPL-016` ([../codes.md](../codes.md)), retired at
+`signoff/` report `CORE-NOTIMPL-017` ([../codes.md](../codes.md)), retired at
 the change's exit (task 16.1).
 
 Every code is Hefesto-only (`native_only`): Magic has no reliability

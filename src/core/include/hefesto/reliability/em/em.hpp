@@ -3,7 +3,7 @@
 //
 // EM runs (capability reliability-em-check; design D4, D9): the area
 // contract of the EM workstream (round 2). Declared by the scaffold;
-// answers CORE-NOTIMPL-016 until the workstream lands it.
+// answers CORE-NOTIMPL-017 until the workstream lands it.
 //
 // Owner: EM.
 

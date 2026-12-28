@@ -4,7 +4,7 @@
 // Reliability run folders (capability reliability-ir-drop, "Reliability
 // run storage"; design D4, D8, D11): the area contract of the IR (writer)
 // and VIS (reader) workstreams (round 2). Declared by the scaffold; answers
-// CORE-NOTIMPL-016 until the workstreams land it.
+// CORE-NOTIMPL-017 until the workstreams land it.
 //
 // Owner: IR (writer), VIS (reader).
 

@@ -3,7 +3,7 @@
 //
 // Device-current maps (capability reliability-ir-drop, "Load current
 // sources", Q-RELIABILITY-15; design D8): the area contract of the DEVCUR
-// workstream (round 2). Declared by the scaffold; answers CORE-NOTIMPL-016
+// workstream (round 2). Declared by the scaffold; answers CORE-NOTIMPL-017
 // until the workstream lands it.
 //
 // Owner: DEVCUR.
