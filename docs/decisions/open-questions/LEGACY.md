@@ -1022,3 +1022,21 @@ Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m
 - Recommendation: (a). It is the established gate of `hefesto-performance` ("Plot and maze-route throughput") and meets the roadmap's "no slower than Magic"; wall time on shared runners is too noisy to gate on.
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
 - Resolution: option (a). `hefesto-performance` gains "Plow throughput" (ADDED by the change).
+
+### Q-LEGACY-154: Plow rule distances ignore the DRC style's `scalefactor`, and maxDist drifts on a rescale
+- Kind: quirk
+- Magic behavior: the plow rules are built from the raw distances of the `drc` lines (`atoi`); `drcTechFinalStyle` divides the DRC distances by the style's `scalefactor`, but nothing scales the plow distances, so with `scalefactor N` (sky130A and ihp-sg13g2 use 10, gf180mcuD 50) every plow distance is N times the DRC distance it comes from. `DRCTechScale` then "reverts" the plow distances with the style factor (up by N, down by D) although they were never scaled, and multiplies `plowMaxDist` by the new absolute factor D'/N' on every rescale (never reverted), so after `scalegrid 1 2` then `scalegrid 2 1` maxDist is twice the largest rule distance. maxDist bounds several search areas of the engine, so both change plowed geometry.
+- Evidence: plow/PlowTech.c:180-640 (`atoi` distances), :643-669 (`PlowDRCFinal`), :898-977 (`plowScaleUp`, `plowScaleDown`, `DRCPlowScale`); drc/DRCtech.c:4221-4230 (`drcTechFinalStyle`), :4550-4590 (`DRCTechScale`); found by m12-plowing round 1 (task 4.3) while porting the rescale.
+- Options: (a) compat: ON as Magic; OFF the plow distances get the style factor at compile time exactly as the DRC distances do (scaled up by D, down by N, rounded up, with the remainder kept), so Magic's revert step becomes exact, and maxDist is recomputed from the rule distances after every rescale | (b) replicate in both modes | (c) fix in both modes
+- Recommendation: (a). It follows J1 (compat for Magic quirks that change plowed geometry); OFF makes a plow keep the DRC distances it is derived from, which is the intended behaviour, and LEG-PL-28..30 still dump Magic's tables with magic-compat ON.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 1)
+- Resolution: compat, option (a). Branch points: `StyleCompiler::finish` (the OFF scaling, `drc/rules/compiler.cpp`) and `plow::PlowRuleTables::recompute_max_dist` (called by `drc/rules/style.cpp` `rescaled_plow` with magic-compat OFF). "Plowing rules derived from DRC" amended.
+
+### Q-LEGACY-155: Plow rule tables take the lines of every DRC style and variant
+- Kind: quirk
+- Magic behavior: the plowing client of the `drc` section (`PlowDRCLine`) is registered on the whole section and sees every line, whatever `style` or `variant` the DRC reader is loading, so the plow tables are the union of the rules of every style (sky130A has `drc(fast)`, `drc(full)`, `drc(routing)` variants); a rule of a style that is not loaded still constrains plowing.
+- Evidence: utils/main.c:680-684 (two clients on `drc`), plow/PlowTech.c:180-213 (`PlowDRCLine` ignores styles), drc/DRCtech.c (`DRCTechLine` filters by style); found by m12-plowing round 1 (task 4.2).
+- Options: (a) compat: ON every line of the section; OFF only the rule lines of the DRC style being compiled, so `drc style` switches the plow tables with the DRC rules | (b) replicate in both modes | (c) fix in both modes
+- Recommendation: (a). J1 again: the union changes plowed geometry, and design J3 already keeps one table per DRC style, which OFF makes meaningful.
+- Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 1)
+- Resolution: compat, option (a). Branch point: `StyleCompiler::line` (`drc/rules/compiler.cpp`: `plow_line` runs for every line with magic-compat ON, for the lines `drc_line` handed to the style's rules with it OFF). "Plowing rules derived from DRC" amended.

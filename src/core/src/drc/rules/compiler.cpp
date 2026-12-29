@@ -93,7 +93,8 @@ StyleCompiler::StyleCompiler(const CompileInput& input, StyleMachine machine)
       machine_(std::move(machine)),
       types_(input.tech.type_count()),
       planes_(input.tech.plane_count()),
-      lists_(input.tech.type_count()) {
+      lists_(input.tech.type_count()),
+      plow_(input.tech.type_count()) {
   planes_of_.resize(types_);
   residues_.assign(types_ * tech::kMaxPlanes, tech::kSpace);
   for (std::size_t t = 0; t < types_; ++t) {
@@ -211,69 +212,40 @@ void StyleCompiler::line(const tech::RawLine& line) {
   }
   where_ = diag::SourceLocation{line.file, line.line};
   reporter_.set_location(where_, "drc");
-  drc_line(t);
-  plow_line(t);
-}
-
-void StyleCompiler::plow_line(Tokens t) {
-  // The plow module reads the same lines (PlowDRCLine), in every style, and
-  // its rule parsers repeat the type-name messages of DBTechNoisyNameMask.
-  static constexpr std::array<std::string_view, 4> kPlowKeys = {"edge", "edge4way", "spacing", "width"};
-  const int which = text::lookup(t[0], kPlowKeys);
-  const std::size_t argc = t.size();
-  if (which == 3 && argc == 4) {
-    (void)names(t[1]);
-  } else if (which == 2 && argc == 6) {
-    (void)names(t[1]);
-    (void)names(t[2]);
-  } else if ((which == 0 || which == 1) && (argc == 8 || argc == 9)) {
-    plow_edge_line(t);
+  // Q-LEGACY-155: Magic's plow client reads every line of the section,
+  // whatever its style or variant (magic-compat ON); with it OFF only the
+  // rule lines of the style being compiled build the plow tables.
+  const bool own_rule = drc_line(t);
+  if (compat_.magic_compat || own_rule) {
+    plow_line(t);
   }
 }
 
-void StyleCompiler::plow_edge_line(Tokens t) {
-  // plowEdgeRule: layers1, layers2, then corner and OK types while the
-  // planes agree.
-  const Names n1 = names(t[1]);
-  const Names n2 = names(t[2]);
-  const tech::PlaneMask p1 = coincident(n1.types, n1.planes);
-  const tech::PlaneMask p2 = coincident(n2.types, n2.planes);
-  if (p1 == 0 || p2 == 0 || p1 != p2) {
-    return;
-  }
-  const Names corner = names(t[5]);
-  if (coincident(corner.types, corner.planes) == 0) {
-    return;
-  }
-  if (t.size() == 9 && tech::name_plane(data_, t[8]) < 0) {
-    return;
-  }
-  (void)names(t[4]);
-}
-
-void StyleCompiler::drc_line(Tokens t) {
+bool StyleCompiler::drc_line(Tokens t) {
   if (t[0] == "style") {
     if (!machine_.style_line(t)) {
       tech_error("Wrong number of arguments in " + t[0] + " statement.");
     }
-    return;
+    return false;
   }
   if (!machine_.admit_rule_line()) {
-    return;
+    return false;
   }
   if (t[0] == "scalefactor") {
     scalefactor_line(t);
-    return;
+    return false;
   }
   if (text::starts_with(t[0], "variant")) {
     if (!machine_.variant_line(t)) {
       tech_error("Wrong number of arguments in " + t[0] + " statement.");
     }
-    return;
+    return false;
   }
-  if (machine_.loading()) {
-    add_rule(t);
+  if (!machine_.loading()) {
+    return false;
   }
+  add_rule(t);
+  return true;
 }
 
 namespace {
@@ -591,6 +563,14 @@ std::shared_ptr<const RuleSet> StyleCompiler::freeze() {
   builder.exact_overlap_types(exact_overlap_);
   count_rules();
   builder.details(std::make_shared<const StyleDetails>(details_));
+  if (!compat_.magic_compat) {
+    // Q-LEGACY-154 OFF: the plow distances get the style's `scalefactor`
+    // as the DRC distances do (up by D, down by N, rounded up); Magic
+    // leaves them in tech-file units.
+    plow_.rescale(scale_d_, scale_n_, false);
+  }
+  plow_.finish();  // PlowDRCFinal
+  builder.plow_rules(std::make_shared<const plow::PlowRuleTables>(plow_));
   return builder.build();
 }
 

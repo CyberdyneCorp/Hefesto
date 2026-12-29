@@ -1,0 +1,22 @@
+magic
+tech scmos
+timestamp 0
+<< polysilicon >>
+rect 10 -4 12 0
+rect 10 10 12 14
+<< ndiffusion >>
+rect 2 0 10 3
+rect 2 7 10 10
+rect 12 0 20 3
+rect 12 7 20 10
+rect 6 3 10 7
+rect 12 3 16 7
+<< ntransistor >>
+rect 10 0 12 10
+<< ndcontact >>
+rect 2 3 6 7
+rect 16 3 20 7
+<< metal1 >>
+rect 2 7 6 20
+rect 16 7 20 20
+<< end >>

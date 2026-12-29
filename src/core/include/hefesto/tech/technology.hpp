@@ -110,6 +110,22 @@ struct CifGridInfo {
   bool minimum_grid = false;      // `options set-minimum-grid`
 };
 
+/// The type sets of the `plowing` section (capability plow, "plowing
+/// technology section"; Magic's PlowFixedTypes, PlowCoveredTypes,
+/// PlowDragTypes and PlowContactTypes). Space is never in a set. When the
+/// section is read, every contact type is added to `fixed` at its end, as
+/// PlowTechFinal does; a technology without the section keeps all sets
+/// empty, as Magic's optional-section loading never calls PlowTechFinal.
+struct PlowTypes {
+  TypeMask fixed;
+  TypeMask covered;
+  TypeMask drag;
+  TypeMask contacts;
+  bool section_read = false;
+
+  friend bool operator==(const PlowTypes&, const PlowTypes&) = default;
+};
+
 /// Reduced fraction "internal units = lambda" ("Internal grid scale").
 /// A session-wide value held by editor::EditorState, not by the technology.
 struct GridScale {
@@ -223,6 +239,10 @@ class Technology {
   /// (hefesto/route/tech/styles.hpp); the session derives its working copy
   /// from them (route::refresh_session_styles).
   [[nodiscard]] const route::MazeStyles& maze_styles() const noexcept;
+
+  // --- M12 plowing (openspec/changes/m12-plowing design D5) ---
+  /// The fixed, covered, drag and contact sets of the `plowing` section.
+  [[nodiscard]] const PlowTypes& plow_types() const noexcept;
 
   [[nodiscard]] const Data& data() const noexcept { return *data_; }
 

@@ -85,6 +85,28 @@ class ExternalTest(unittest.TestCase):
             self.assertEqual(staged.read_text(encoding="utf-8"), "puts hi\n")
             self.assertFalse((work / "input" / "s.tcl").exists())
 
+    def test_magic_doc_input_staged_into_input(self):
+        """m12-plowing task 2.1: <magic>/doc/<path> of the pinned checkout, copied into input/."""
+        with tempfile.TemporaryDirectory() as tmp:
+            magic = Path(tmp) / "magic"
+            (magic / "doc" / "tutcells").mkdir(parents=True)
+            (magic / "doc" / "tutcells" / "tut3d.mag").write_text("magic\ntech scmos\n", encoding="utf-8")
+            work = Path(tmp) / "work"
+            (work / "input").mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"HEFESTO_MAGIC_SRC": str(magic)}):
+                ext = external.parse_external({"source": "magic-doc", "to": "tut3d.mag",
+                                               "path": "tutcells/tut3d.mag"}, 0)
+                external.stage([ext], work / "input")
+                missing = external.parse_external({"source": "magic-doc", "to": "x.mag", "path": "tutcells/x.mag"}, 1)
+                with self.assertRaises(external.ExternalUnavailable):
+                    external.resolve(missing)
+            self.assertEqual((work / "input" / "tut3d.mag").read_text(encoding="utf-8"), "magic\ntech scmos\n")
+            self.assertFalse(external.cad_root(work).exists())
+            for bad in ({"source": "magic-doc", "to": "x.mag"}, {"source": "magic-doc", "to": "x", "path": "../x"},
+                        {"source": "magic-doc", "to": "x", "path": "a", "set": "ihp"}):
+                with self.assertRaises(ValueError):
+                    external.parse_external(bad, 0)
+
     def test_replay_sets_its_own_cad_root(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"CAD_ROOT": "/dev/elsewhere"}):
             case = load_case(case_with(Path(tmp), ""))

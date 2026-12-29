@@ -1,0 +1,49 @@
+# plow.tech -- test technology of the plow unit tests
+# (SPDX-License-Identifier: Apache-2.0). Planes active, metal1 and metal2;
+# poly over ndiff composes nfet; m2contact joins metal1 and metal2, so the
+# metal1 plane holds only space, metal1 and m2contact (plow spec, "Width
+# rule bin"). The plowing and drc sections are appended by each test
+# (plow_fixture.hpp).
+tech
+    format 35
+    plowtest
+end
+
+planes
+    active,a
+    metal1,m1
+    metal2,m2
+end
+
+types
+    active  polysilicon,poly
+    active  ndiffusion,ndiff
+    active  ntransistor,nfet
+    metal1  metal1,m1
+    metal1  m2contact,m2c
+    metal2  metal2,m2
+end
+
+contact
+    m2c  metal1 metal2
+end
+
+styles
+    styletype mos
+    poly 1
+end
+
+compose
+    compose nfet poly ndiff
+end
+
+connect
+    metal1,m2c metal1,m2c
+    metal2,m2c metal2,m2c
+end
+
+cifoutput
+end
+
+cifinput
+end

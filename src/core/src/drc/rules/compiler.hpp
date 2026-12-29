@@ -38,6 +38,7 @@
 #include "hefesto/drc/rules/cif_catalog.hpp"
 #include "hefesto/drc/rules/details.hpp"
 #include "hefesto/drc/types.hpp"
+#include "hefesto/plow/tech/rules.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "tech/build_state.hpp"
 
@@ -198,9 +199,30 @@ class StyleCompiler {
   struct SpacingArgs;
   struct SurroundArgs;
 
-  void drc_line(Tokens t);
+  /// DRCTechLine; true when the line was a rule line of the style being
+  /// compiled (handed to DRCTechAddRule).
+  bool drc_line(Tokens t);
+  // plowing rules (keywords_plow.cpp; m12-plowing design D5, J3)
   void plow_line(Tokens t);
+  void plow_width_line(Tokens t);
+  void plow_spacing_line(Tokens t);
+  void plow_spacing_rules(const Names& n1, const Names& n2, tech::PlaneMask planes1, tech::PlaneMask planes2,
+                          const tech::TypeMask& set_r, const tech::TypeMask& set_r_reverse, std::int32_t distance,
+                          bool touching_illegal);
+  /// The rules one side of a plow spacing statement adds to a bin.
+  struct PlowSpacing {
+    tech::TypeMask set1;
+    tech::TypeMask set2;
+    tech::TypeMask set_r_reverse;
+    tech::PlaneMask planes = 0;  // the check planes (P(B) forward, P(A) reverse)
+    std::int32_t distance = 0;
+    bool touching_illegal = false;
+    bool forward = true;
+  };
+  void plow_spacing_bins(tech::TileType i, tech::TileType j, const PlowSpacing& s);
   void plow_edge_line(Tokens t);
+  void plow_edge4way_back(const tech::TypeMask& set1, const tech::TypeMask& ok, int edge_plane, int check_plane,
+                          std::int32_t distance, std::uint8_t flags);
   void add_rule(Tokens t);
   void scalefactor_line(Tokens t);
   void init_paint_table();
@@ -299,6 +321,7 @@ class StyleCompiler {
   std::vector<db::PaintRow> paint_;  // [plane * kMaxTileTypes + painted][existing]
   tech::TypeMask exact_overlap_;
   StyleDetails details_;
+  plow::PlowRuleTables plow_;                    // plowWidthRulesTbl, plowSpacingRulesTbl
   const CifStyleInfo* drc_cif_style_ = nullptr;  // drcCifStyle
   bool cif_warned_ = false;                      // beenWarned
 };

@@ -1,0 +1,8 @@
+magic
+tech scmos
+timestamp 0
+use sub sub_0
+timestamp 0
+transform 0 -1 50 1 0 0
+box 0 0 20 3
+<< end >>

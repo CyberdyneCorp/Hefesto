@@ -48,6 +48,10 @@
 #include "hefesto/db/plane.hpp"
 #include "hefesto/tech/types.hpp"
 
+namespace hefesto::plow {
+class PlowRuleTables;
+}
+
 namespace hefesto::drc {
 
 // --- Rule flags (drcc_flags, drc/drc.h) ----------------------------------
@@ -241,6 +245,11 @@ class RuleSet {
   /// RULES-private details; nullptr for a table built without them (tests).
   [[nodiscard]] const StyleDetails* details() const noexcept { return details_.get(); }
 
+  /// The plowing rule tables built from the same `drc` lines
+  /// (hefesto/plow/tech/rules.hpp; m12-plowing design D5, J3); nullptr for a
+  /// table built without them (tests).
+  [[nodiscard]] const plow::PlowRuleTables* plow_rules() const noexcept { return plow_.get(); }
+
  private:
   friend class RuleSetBuilder;
 
@@ -257,6 +266,7 @@ class RuleSet {
   std::vector<db::PaintRow> paint_rows_;  // [plane * kMaxTileTypes + paint]; empty: identity
   tech::TypeMask exact_overlap_;
   std::shared_ptr<const StyleDetails> details_;
+  std::shared_ptr<const plow::PlowRuleTables> plow_;
 };
 
 /// Builds a RuleSet. Rules are added pair by pair in final check order
@@ -282,6 +292,7 @@ class RuleSetBuilder {
   RuleSetBuilder& paint_row(tech::PlaneId plane, tech::TileType paint, const db::PaintRow& row);
   RuleSetBuilder& exact_overlap_types(const tech::TypeMask& types);
   RuleSetBuilder& details(std::shared_ptr<const StyleDetails> details);
+  RuleSetBuilder& plow_rules(std::shared_ptr<const plow::PlowRuleTables> tables);
 
   /// Freezes the table. The builder is left empty.
   [[nodiscard]] std::shared_ptr<const RuleSet> build();

@@ -1,0 +1,10 @@
+magic
+tech scmos
+timestamp 0
+<< m2contact >>
+rect 10 0 14 4
+<< metal1 >>
+rect 0 0 10 4
+<< metal2 >>
+rect 14 0 30 4
+<< end >>

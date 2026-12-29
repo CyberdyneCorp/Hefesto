@@ -275,6 +275,8 @@ const route::MazeStyles& Technology::maze_styles() const noexcept {
   return data_->maze_styles != nullptr ? *data_->maze_styles : kNone;
 }
 
+const PlowTypes& Technology::plow_types() const noexcept { return data_->plow_types; }
+
 // --- runtime locking -------------------------------------------------------
 
 namespace {
