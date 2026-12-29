@@ -19,6 +19,7 @@
 // Owner: MZ.
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 
@@ -31,7 +32,7 @@ bool Engine::interrupted() noexcept {
   if (req_.controls.cancel != nullptr && req_.controls.cancel->load(std::memory_order_relaxed)) {
     cancelled_ = true;
   }
-  return cancelled_ || memory_hit_;
+  return cancelled_ || memory_hit_ || generation_hit_;
 }
 
 // The search-memory account: path records, hash entries, heaps, stacks,
@@ -54,6 +55,27 @@ bool Engine::check_memory() {
   memory_hit_ = true;
   message("ROUTE-MZ-002", printf_text("Search memory limit (%zu bytes) reached.", limit));
   return true;
+}
+
+// The lazy blockage generation account (Q-LEGACY-153): checked after each
+// generation, it ends the search as an interrupt as the memory limit does.
+void Engine::check_generations() {
+  const std::int64_t limit = req_.controls.blockage_generation_limit;
+  if (generation_hit_ || limit <= 0 || block_gen_calls_ < limit) {
+    return;
+  }
+  generation_hit_ = true;
+  message("ROUTE-MZ-009",
+          printf_text("Blockage generation limit (%lld) reached.", static_cast<long long>(limit)));
+}
+
+// The end reason of a search a limit stopped; unchanged when none did.
+void Engine::record_limit_end() {
+  if (memory_hit_) {
+    result_.stats.end_reason = EndReason::memory_limit;
+  } else if (generation_hit_) {
+    result_.stats.end_reason = EndReason::generation_limit;
+  }
 }
 
 StatsSnapshot Engine::snapshot() const {
@@ -357,8 +379,8 @@ void Engine::search() {
   }
   if (cancelled_) {
     result_.stats.end_reason = EndReason::interrupted;
-  } else if (memory_hit_) {
-    result_.stats.end_reason = EndReason::memory_limit;
+  } else {
+    record_limit_end();
   }
   stat_report();
   result_.stats.blooms = blooms_;
@@ -381,9 +403,7 @@ bool Engine::prepare_search() {
   check_memory();  // the blockage and estimate planes are built before the first bloom
   if (interrupted()) {
     result_.code = ResultCode::interrupted;
-    if (memory_hit_) {
-      result_.stats.end_reason = EndReason::memory_limit;
-    }
+    record_limit_end();
     return false;
   }
   bloom_max_ = 0;
@@ -401,9 +421,7 @@ bool Engine::prepare_search() {
   result_.initial_estimate = initial_estimate_;
   if (interrupted()) {
     result_.code = ResultCode::interrupted;
-    if (memory_hit_) {
-      result_.stats.end_reason = EndReason::memory_limit;
-    }
+    record_limit_end();
     return false;
   }
   return true;
@@ -412,7 +430,7 @@ bool Engine::prepare_search() {
 void Engine::search_and_convert() {
   search();
   const auto best = complete_.remove_top();
-  const bool stopped = cancelled_ || memory_hit_;
+  const bool stopped = cancelled_ || memory_hit_ || generation_hit_;
   if (!best) {
     result_.code = stopped ? ResultCode::interrupted : ResultCode::failure;
     return;

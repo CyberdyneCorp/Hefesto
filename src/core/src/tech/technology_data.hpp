@@ -116,6 +116,8 @@ struct Technology::Data {
   std::shared_ptr<const plot::PlotTech> plot;
   std::shared_ptr<const route::MazeStyles> maze_styles;
   bool fringe_halo = false;
+  // M12: the `plowing` section (plowing_section.cpp).
+  PlowTypes plow_types;
 
   Data();
 

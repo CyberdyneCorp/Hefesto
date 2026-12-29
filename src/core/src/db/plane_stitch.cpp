@@ -147,6 +147,36 @@ bool StitchEditor::join_y(StitchTile keep, StitchTile gone, bool magic_compat) {
   return true;
 }
 
+StitchTile StitchEditor::split_y(StitchTile t, Coord y) {
+  detail::TilePlane& tiles = plane_->impl_->tiles;
+  if (!t || tiles.is_outside(tile_of(t))) {
+    return {};
+  }
+  detail::Tile* tile = tile_of(t);
+  if (detail::is_split(tile->body) || y <= detail::bottom(tile) || y >= detail::top(tile)) {
+    return {};
+  }
+  return handle_of(tiles.split_y(tile, y));
+}
+
+bool StitchEditor::join_x(StitchTile keep, StitchTile gone) {
+  detail::TilePlane& tiles = plane_->impl_->tiles;
+  if (!keep || !gone || keep == gone || tiles.is_outside(tile_of(keep)) || tiles.is_outside(tile_of(gone))) {
+    return false;
+  }
+  detail::Tile* k = tile_of(keep);
+  detail::Tile* g = tile_of(gone);
+  if (detail::is_split(k->body) || detail::is_split(g->body)) {
+    return false;
+  }
+  const bool beside = k->tr == g || g->tr == k;
+  if (!beside || detail::bottom(k) != detail::bottom(g) || detail::top(k) != detail::top(g)) {
+    return false;
+  }
+  tiles.join_x(k, g);
+  return true;
+}
+
 void StitchEditor::release() noexcept {
   plane_->impl_->tiles.end_operation();
 }

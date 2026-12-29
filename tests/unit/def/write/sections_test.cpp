@@ -225,6 +225,25 @@ TEST_CASE("PINS: a point label", "[cap:def-write][req:PINS section]") {
         std::string::npos);
 }
 
+// Regression (fuzz-nightly 52209093321, fuzz_def_reader): a DEF read gave a
+// pin label corners past 2^30, and the PLACED centre summed them in 32 bits
+// (signed overflow); the extents of a label wider than 2^31 overflowed too.
+TEST_CASE("regression: PINS of a label past the 32-bit corner sum", "[cap:def-write][req:PINS section]") {
+  for (const bool on : {true, false}) {
+    INFO("magic-compat " << (on ? "ON" : "OFF"));
+    Session s(on);
+    db::CellDef& top = s.cell("top");
+    s.label(top, Pin{"F", "metal1", db::Rect{2000160064, 2000160064, 2000240064, 2000240064}, true});
+    s.label(top, Pin{"W", "metal1", db::Rect{-2000000000, -2000000000, 2000000000, 2000000000}, true});
+    REQUIRE(s.write(top, "").ok());
+    const std::string pins = section(s.read("top.def"), "PINS");
+    INFO(pins);
+    CHECK(pins.find("+ PLACED ( 2.00020009e+10 2.00020009e+10 ) N ;") != std::string::npos);
+    CHECK(pins.find("+ LAYER metal1 ( -2e+10 -2e+10 ) ( 2e+10 2e+10 )") != std::string::npos);
+    CHECK(pins.find("+ PLACED ( 0 0 ) N ;") != std::string::npos);
+  }
+}
+
 TEST_CASE("PINS: an unmapped layer's message per mode (Q-LEFDEF-114)", "[cap:def-write][req:PINS section]") {
   for (const bool on : {true, false}) {
     INFO("magic-compat " << (on ? "ON" : "OFF"));

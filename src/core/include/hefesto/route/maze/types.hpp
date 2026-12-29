@@ -68,10 +68,18 @@ struct LayoutView {
 inline constexpr std::size_t kDefaultSearchMemoryDesktop = std::size_t{1} << 30;
 inline constexpr std::size_t kDefaultSearchMemoryIpados = std::size_t{256} << 20;
 
+/// Lazy blockage generations one route may run (Q-LEGACY-153, both
+/// modes): a style whose initial estimate is many times a layer's cost per
+/// unit (one huge hCost, vCost 1) sends a single straight run across the
+/// plane, one generation per bounds increment. Routes of the golden cases
+/// and the agent routes take at most a few hundred.
+inline constexpr std::int64_t kDefaultBlockageGenerations = std::int64_t{1} << 16;
+
 /// Run controls that are not part of the style.
 struct RunControls {
   const std::atomic<bool>* cancel = nullptr;  // interrupt or `-timeout`; nullptr = never
   std::size_t search_memory_limit = kDefaultSearchMemoryDesktop;  // bytes; 0 = no limit (Q-LEGACY-48)
+  std::int64_t blockage_generation_limit = kDefaultBlockageGenerations;  // 0 = no limit (Q-LEGACY-153)
   bool magic_compat = true;
   bool keep_estimates = false;  // debug: copy the estimate plane into RouteResult::estimates
 };
@@ -145,7 +153,16 @@ struct EstimateTile {
 /// Why the search loop stopped. `enclosed`: the destination is walled in
 /// by blockage and no path can complete (Q-LEGACY-130); the route
 /// fails as an exhausted search does.
-enum class EndReason : std::uint8_t { none, complete, bloom_limit, interrupted, memory_limit, exhausted, enclosed };
+enum class EndReason : std::uint8_t {
+  none,
+  complete,
+  bloom_limit,
+  interrupted,
+  memory_limit,
+  exhausted,
+  enclosed,
+  generation_limit,  // RunControls::blockage_generation_limit (Q-LEGACY-153)
+};
 
 /// The counters of Magic's mzMakeStatReport at one moment (the
 /// verbosity-2 lines are built from them).

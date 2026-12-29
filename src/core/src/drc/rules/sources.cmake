@@ -10,6 +10,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/compiler.cpp
   ${CMAKE_CURRENT_LIST_DIR}/keywords_basic.cpp
   ${CMAKE_CURRENT_LIST_DIR}/keywords_cif.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/keywords_plow.cpp
   ${CMAKE_CURRENT_LIST_DIR}/keywords_shapes.cpp
   ${CMAKE_CURRENT_LIST_DIR}/keywords_spacing.cpp
   ${CMAKE_CURRENT_LIST_DIR}/optimize.cpp

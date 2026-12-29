@@ -284,6 +284,7 @@ class CoreIncludesTest(unittest.TestCase):
             root = Path(tmp)
             for allowed in ("src/core/src/extract/node/regions.cpp", "src/core/src/extresist/network/fracture.cpp",
                             "src/core/include/hefesto/extresist/network/fracture.hpp",
+                            "src/core/src/plow/plane/working_planes.cpp",
                             "src/core/src/db/plane_stitch.cpp"):
                 write(root, allowed, include)
             code, _ = run_quiet(includes.main, ["--root", str(root)])
@@ -311,7 +312,7 @@ class CoreIncludesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             core = Path(tmp) / "core"
             for allowed in ("src/db/plane_stitch.cpp", "src/extract/node/regions.cpp",
-                            "include/hefesto/extresist/network/fracture.hpp"):
+                            "include/hefesto/extresist/network/fracture.hpp", "src/plow/plane/working_planes.cpp"):
                 write(core, allowed, include)
             run = lambda: subprocess.run(["cmake", "-Wno-dev", f"-DCORE_DIR={core}", "-P", str(script)],
                                          capture_output=True, text=True, check=False)

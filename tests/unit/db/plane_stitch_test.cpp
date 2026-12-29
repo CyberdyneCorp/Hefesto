@@ -182,6 +182,78 @@ TEST_CASE("split tiles are neither split nor joined", GEO) {
   CHECK(db::test::tiles(p, tech::TypeMask::all()) == before);
 }
 
+// split_y and join_x (m12-plowing tasks.md 5.1): the stitches of both tiles
+// and of their neighbours as Magic's TiSplitY and TiJoinX leave them.
+#define PLOWSTITCH "[cap:plow][req:Working representation and final geometry]"
+
+TEST_CASE("split_y cuts a tile and restitches its neighbours", PLOWSTITCH) {
+  db::Plane p;
+  REQUIRE(p.paint({0, 0, 10, 20}, paint_row_of(kM1)).ok());
+  db::StitchEditor ed(p);
+  const StitchTile tile = ed.tile_at({0, 0});
+  const StitchTile left = ed.tile_at({-1, 5});
+  const StitchTile right = ed.tile_at({10, 5});
+  const StitchTile above = ed.tile_at({0, 20});
+  const StitchTile below = ed.tile_at({0, -1});
+  ed.set_client(tile, 42);
+  const StitchTile upper = ed.split_y(tile, 8);
+  REQUIRE(upper);
+  CHECK(ed.type(upper) == tech::kSpace);  // TiSplitY: body 0, default client
+  CHECK(ed.client(upper) == db::kClientDefault);
+  CHECK(ed.client(tile) == 42);
+  CHECK(ed.area(tile) == Rect{0, 0, 10, 8});
+  CHECK(ed.area(upper) == Rect{0, 8, 10, 20});
+  // The two halves.
+  CHECK(ed.stitch(tile, db::Stitch::rt) == upper);
+  CHECK(ed.stitch(upper, db::Stitch::lb) == tile);
+  CHECK(ed.stitch(upper, db::Stitch::rt) == above);
+  CHECK(ed.stitch(tile, db::Stitch::lb) == below);
+  CHECK(ed.stitch(tile, db::Stitch::tr) == right);
+  CHECK(ed.stitch(upper, db::Stitch::tr) == right);
+  CHECK(ed.stitch(tile, db::Stitch::bl) == left);
+  CHECK(ed.stitch(upper, db::Stitch::bl) == left);
+  // The neighbours: the left tile's TR is the topmost tile to its right,
+  // the right tile's BL the lowest to its left.
+  CHECK(ed.stitch(left, db::Stitch::tr) == upper);
+  CHECK(ed.stitch(right, db::Stitch::bl) == tile);
+  CHECK(ed.stitch(above, db::Stitch::lb) == left);
+  CHECK(ed.stitch(below, db::Stitch::rt) == right);
+  // Invalid cuts change nothing.
+  CHECK_FALSE(ed.split_y(tile, 0));
+  CHECK_FALSE(ed.split_y(tile, 8));
+  CHECK_FALSE(ed.split_y(StitchTile{}, 4));
+  CHECK_FALSE(ed.split_y(above, db::kInfinity));
+}
+
+TEST_CASE("join_x merges side-by-side tiles", PLOWSTITCH) {
+  constexpr tech::TileType kPoly = 21;
+  db::Plane p;
+  REQUIRE(p.paint({0, 0, 10, 10}, paint_row_of(kM1)).ok());
+  REQUIRE(p.paint({10, 0, 20, 10}, paint_row_of(kPoly)).ok());
+  db::StitchEditor ed(p);
+  const StitchTile a = ed.tile_at({0, 0});
+  const StitchTile b = ed.tile_at({10, 0});
+  const StitchTile left = ed.tile_at({-1, 5});
+  const StitchTile right = ed.tile_at({20, 5});
+  const StitchTile above = ed.tile_at({0, 10});
+  const StitchTile below = ed.tile_at({0, -1});
+  REQUIRE(ed.area(a) == Rect{0, 0, 10, 10});
+  REQUIRE(ed.area(b) == Rect{10, 0, 20, 10});
+  CHECK_FALSE(ed.join_x(a, above));  // stacked, not side by side
+  CHECK_FALSE(ed.join_x(a, right));  // not adjacent
+  REQUIRE(ed.join_x(b, a));          // keep the right one: it takes LEFT of the gone one
+  CHECK(ed.area(b) == Rect{0, 0, 20, 10});
+  CHECK(ed.type(b) == kPoly);  // bodies are not compared
+  CHECK(ed.stitch(b, db::Stitch::bl) == left);
+  CHECK(ed.stitch(b, db::Stitch::tr) == right);
+  CHECK(ed.stitch(left, db::Stitch::tr) == b);
+  CHECK(ed.stitch(right, db::Stitch::bl) == b);
+  CHECK(ed.stitch(above, db::Stitch::lb) == left);
+  CHECK(ed.stitch(below, db::Stitch::rt) == right);
+  ed.release();
+  CHECK(db::test::rects(p) == std::vector<Rect>{{0, 0, 20, 10}});
+}
+
 // Q-EXTRACT-29 (compat, approved 2026-11-22): split_x on a split tile.
 #define SPLITX "[cap:extresist-network][req:Tile fracturing]"
 

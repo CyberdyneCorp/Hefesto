@@ -71,6 +71,10 @@ inline constexpr std::string_view kTapeoutNotImplemented = "CORE-NOTIMPL-011";
 // design.md D4): a host function or command declared before its workstream
 // implemented it (plugin/not_implemented.hpp). Retired at the change's exit.
 inline constexpr std::string_view kPluginNotImplemented = "CORE-NOTIMPL-014";
+// Scaffold stubs of the M12 plow area (openspec/changes/m12-plowing/
+// design.md D10): a `plow` option or function declared before its workstream
+// implemented it (plow/not_implemented.hpp). Retired at the change's exit.
+inline constexpr std::string_view kPlowNotImplemented = "CORE-NOTIMPL-015";
 // Scaffold stubs of the M10 collab area (openspec/changes/m10-diff-collab/
 // design.md D15): a merge, git or sync function declared before its
 // workstream implemented it (collab/not_implemented.hpp). Retired at the
