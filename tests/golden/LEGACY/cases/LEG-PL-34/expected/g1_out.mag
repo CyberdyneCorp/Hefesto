@@ -1,0 +1,13 @@
+magic
+tech scmos
+timestamp 1798548054
+<< checkpaint >>
+rect -34 -35 35 42
+<< polysilicon >>
+rect 10 -20 12 27
+rect 14 -20 16 27
+<< ndiffusion >>
+rect 17 -20 20 27
+<< labels >>
+rlabel space -23 -23 10 28 0 put box here
+<< end >>

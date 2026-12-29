@@ -1,0 +1,3 @@
+Ambiguous plowing option: "no"
+  Type "plow help" for help.
+"bogus" isn't a valid plow option.  Type "plow help" for help.

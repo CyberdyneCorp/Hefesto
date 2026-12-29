@@ -1,0 +1,7 @@
+  Type "plow help" for help.
+Wrong number of arguments to jogs option.
+Type ":plow help" for help.
+Wrong number of arguments to horizon option.
+Type ":plow help" for help.
+Usage: straighten manhattan-direction
+Usage: straighten manhattan-direction

@@ -12,6 +12,14 @@ The plowing workstream (`openspec/changes/m12-plowing`, capability `plow`, with 
 
 **Verify rows at G0.** Q-LEGACY-50, -55, -97, -99 and -105 are settled or confirmed by captures (LEG-PL-08, -26, -20, -19 and every capture for -105). They are approved as rules with conditional `Resolution:` lines, which the readiness check counts as resolved; task 2.6 adds each `Verified` line with the run id. An outcome that no branch of an approved rule covers goes back to the user before G1.
 
+**Captures (round 2, 2026-12-29; tasks 2.3-2.6).** LEG-PL-01..36 were captured by golden-capture runs 52512354879, 52512372696 and 52512390658 (Magic 8.3.694 @ fc5daa9e), identical under the case masks (the `.mag` timestamp and Magic's compile date). The four `*plow techshow` dumps (LEG-PL-10 4.5 MB, -28 66 MB, -29 52 MB, -30 27 MB) are kept as their SHA-256 (`rules.digest`, the Q-TAPEOUT-300 method); the raw files are in the runs' `golden-expected` artifacts. Non-zero exits and Magic errors:
+- LEG-PL-08: exit 139 (segmentation fault) in all three runs, plowing a split (`splitpaint`) metal1 triangle: a Magic crash, so Q-LEGACY-50 takes its fix branch (`PLOW-SPLIT-001` in both modes, always-fixed class) and LEG-PL-08 is a decided deviation.
+- LEG-PL-33: no crash in this capture (it plows tut3e's metal1); the earlier crash of Magic on tut3e's polysilicon is recorded by run 52323660818 (bisection) and run 52326255041 (the passing capture), PR #244.
+- LEG-PL-35 prints `Magic error: writing out-of-date timestamp for a.` (and `b.`) on `save` after `undo`: Magic's own message on its normal path (exit 0), compared as console text.
+- Every other case exits 0 without a Magic error line.
+
+Verified lines (LEGACY.md): Q-LEGACY-50 fix branch (LEG-PL-08 crash); Q-LEGACY-97 compat confirmed (LEG-PL-20); Q-LEGACY-99 consistent with the ON formula but not separating the modes (LEG-PL-19); Q-LEGACY-55 inconclusive (LEG-PL-26 left the edit cell unchanged; re-authored with task 10.1); Q-LEGACY-105 pending the engine's replays (task 8.2).
+
 ## Method and sources
 
 Magic 8.3.694 at fc5daa9e (read-only reference checkout) was read for `plow/` (every file), `commands/` (`CmdPlow`, `CmdStraighten`, `cmdParseCoord`), `database/DBlabel.c` (`DBAdjustLabels`), `database/DBcellcopy.c`, `database/database.h.in` (`CU_LOCKED`), `select/selOps.c`, `tcltk/wrapper.tcl`, `doc/html/plow.html`, `doc/latexfiles/tut3.tex` and `doc/tutcells/tut3*.mag`. The pinned sky130A, gf180mcuD and ihp-sg13g2 technology files were read for their `plowing` sections (all three are empty). Nothing was run; rows that depend on running Magic are verify rows.

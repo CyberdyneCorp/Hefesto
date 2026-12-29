@@ -1,0 +1,432 @@
+
+Magic 8.3 revision 694 - Compiled on Tue Dec 29 12:27:13 UTC 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Sourcing design .magicrc for technology sky130A ...
+2 Magic internal units = 1 Lambda
+Input style sky130(): scaleFactor=2, multiplier=2
+The following types are not handled by extraction and will be treated as non-electrical types:
+    ubm 
+Scaled tech values by 2 / 1 to match internal grid scaling
+Loading sky130A Device Generator Menu ...
+Loading "input/commands.tcl" from command line.
+Creating new cell
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 0.000,  0.000), ( 0.000,  0.000)
+lambda:     0.00 x 0.00    (  0.00,  0.00 ), (  0.00,  0.00 )
+internal:      0 x 0       (     0,  0    ), (     0,  0    )
+Cell sky130_fd_sc_hd__inv_1 read from path /work/input/pdk/sky130A/libs.ref/sky130_fd_sc_hd/mag
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 3.140, -0.480), ( 3.140, -0.480)
+lambda:     0.00 x 0.00    ( 314.00, -48.00), ( 314.00, -48.00)
+internal:      0 x 0       (   628, -96   ), (   628, -96   )
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 9.420, -1.440), ( 9.420, -1.440)
+lambda:     0.00 x 0.00    ( 942.00, -144.00), ( 942.00, -144.00)
+internal:      0 x 0       (  1884, -288  ), (  1884, -288  )
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 21.980, -3.360), ( 21.980, -3.360)
+lambda:     0.00 x 0.00    ( 2198.00, -336.00), ( 2198.00, -336.00)
+internal:      0 x 0       (  4396, -672  ), (  4396, -672  )
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 47.100, -7.200), ( 47.100, -7.200)
+lambda:     0.00 x 0.00    ( 4710.00, -720.00), ( 4710.00, -720.00)
+internal:      0 x 0       (  9420, -1440 ), (  9420, -1440 )
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 97.340, -14.880), ( 97.340, -14.880)
+lambda:     0.00 x 0.00    ( 9734.00, -1488.00), ( 9734.00, -1488.00)
+internal:      0 x 0       ( 19468, -2976 ), ( 19468, -2976 )
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 197.820, -30.240), ( 197.820, -30.240)
+lambda:     0.00 x 0.00    ( 19782.00, -3024.00), ( 19782.00, -3024.00)
+internal:      0 x 0       ( 39564, -6048 ), ( 39564, -6048 )
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 398.780, -60.960), ( 398.780, -60.960)
+lambda:     0.00 x 0.00    ( 39878.00, -6096.00), ( 39878.00, -6096.00)
+internal:      0 x 0       ( 79756, -12192), ( 79756, -12192)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 800.700, -122.400), ( 800.700, -122.400)
+lambda:     0.00 x 0.00    ( 80070.00, -12240.00), ( 80070.00, -12240.00)
+internal:      0 x 0       ( 160140, -24480), ( 160140, -24480)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 1604.540, -245.280), ( 1604.540, -245.280)
+lambda:     0.00 x 0.00    ( 160454.00, -24528.00), ( 160454.00, -24528.00)
+internal:      0 x 0       ( 320908, -49056), ( 320908, -49056)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 3212.220, -491.040), ( 3212.220, -491.040)
+lambda:     0.00 x 0.00    ( 321222.00, -49104.00), ( 321222.00, -49104.00)
+internal:      0 x 0       ( 642444, -98208), ( 642444, -98208)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 6427.580, -982.560), ( 6427.580, -982.560)
+lambda:     0.00 x 0.00    ( 642758.00, -98256.00), ( 642758.00, -98256.00)
+internal:      0 x 0       ( 1285516, -196512), ( 1285516, -196512)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 12858.300, -1965.600), ( 12858.300, -1965.600)
+lambda:     0.00 x 0.00    ( 1285830.00, -196560.00), ( 1285830.00, -196560.00)
+internal:      0 x 0       ( 2571660, -393120), ( 2571660, -393120)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 25719.740, -3931.680), ( 25719.740, -3931.680)
+lambda:     0.00 x 0.00    ( 2571974.00, -393168.00), ( 2571974.00, -393168.00)
+internal:      0 x 0       ( 5143948, -786336), ( 5143948, -786336)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 51442.617, -7863.840), ( 51442.617, -7863.840)
+lambda:     0.00 x 0.00    ( 5144262.00, -786384.00), ( 5144262.00, -786384.00)
+internal:      0 x 0       ( 10288524, -1572768), ( 10288524, -1572768)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 102888.375, -15728.159), ( 102888.375, -15728.159)
+lambda:     0.00 x 0.00    ( 10288838.00, -1572816.00), ( 10288838.00, -1572816.00)
+internal:      0 x 0       ( 20577676, -3145632), ( 20577676, -3145632)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 205779.891, -31456.799), ( 205779.891, -31456.799)
+lambda:     0.00 x 0.00    ( 20577990.00, -3145680.00), ( 20577990.00, -3145680.00)
+internal:      0 x 0       ( 41155980, -6291360), ( 41155980, -6291360)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 411562.938, -62914.078), ( 411562.938, -62914.078)
+lambda:     0.00 x 0.00    ( 41156296.00, -6291408.00), ( 41156296.00, -6291408.00)
+internal:      0 x 0       ( 82312588, -12582816), ( 82312588, -12582816)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 823129.000, -125828.641), ( 823129.000, -125828.641)
+lambda:     0.00 x 0.00    ( 82312904.00, -12582864.00), ( 82312904.00, -12582864.00)
+internal:      0 x 0       ( 164625804, -25165728), ( 164625804, -25165728)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 1646261.125, -251657.750), ( 1646261.125, -251657.750)
+lambda:     0.00 x 0.00    ( 164626112.00, -25165776.00), ( 164626112.00, -25165776.00)
+internal:      0 x 0       ( 329252236, -50331552), ( 329252236, -50331552)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )
+
+microns:   0.000 x 0.000   ( 3292525.250, -503316.000), ( 3292525.250, -503316.000)
+lambda:     0.00 x 0.00    ( 329252544.00, -50331600.00), ( 329252544.00, -50331600.00)
+internal:      0 x 0       ( 658505100, -100663200), ( 658505100, -100663200)
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:  3292525.750 x 6.400   (-0.100, -503316.000), ( 3292525.250, -503309.594)  21072164.000
+lambda:   329252576.00 x 640.00  (-10.00, -50331600.00), ( 329252544.00, -50330960.00)  210721652736.00
+internal: 658505140 x 1280    (   -20, -100663200), ( 658505120, -100661920)  842886579200
+Layer names are:
+    dnw or dnwell
+    isosub or isosubstrate
+    photo or photodiode
+    nw or nwell
+    pw or pwell
+    rpw or rpwell
+    obswell
+    npn or pbase
+    nbase or pnp
+    nfet or nmos or ntransistor
+    scnfet or scnmos or scntransistor
+    npd or npdfet or sramnfet
+    npass or npassfet or srampassfet
+    pfet or pmos or ptransistor
+    scpfet or scpmos or scptransistor
+    ppu or ppufet or srampfet
+    nnfet or nnmos or nntransistor
+    mvnfet or mvnmos or mvntransistor
+    mvpfet or mvpmos or mvptransistor
+    mvnnfet or mvnnmos or mvnntransistor
+    mvnfetesd or mvnmosesd or mvntransistoresd
+    mvpfetesd or mvpmosesd or mvptransistoresd
+    var or varact or varactor
+    mvvar or mvvaract or mvvaractor
+    pfetlvt or pmoslvt
+    pfetmvt or pmosmvt
+    pfethvt or pmoshvt
+    scpfethvt or scpmoshvt
+    nfetlvt or nmoslvt
+    scnfetlvt or scnmoslvt
+    varacthvt or varactorhvt or varhvt
+    nsonos or sonos
+    corenvar or corenvaractor or sramnvar
+    corepvar or corepvaractor or srampvar
+    fomfill
+    ndif or ndiff or ndiffusion
+    pdif or pdiff or pdiffusion
+    mvndif or mvndiff or mvndiffusion
+    mvpdif or mvpdiff or mvpdiffusion
+    ndc or ndcontact or ndiffc
+    pdc or pdcontact or pdiffc
+    mvndc or mvndcontact or mvndiffc
+    mvpdc or mvpdcontact or mvpdiffc
+    ppd or ppdiff or psd or psubdiff or psubstratepdiff or ptap
+    nnd or nndiff or nsd or nsubdiff or nsubstratendiff or ntap
+    mvppd or mvppdiff or mvpsd or mvpsubdiff or mvpsubstratepdiff or mvptap
+    mvnnd or mvnndiff or mvnsd or mvnsubdiff or mvnsubstratendiff or mvntap
+    psc or psubdiffcont or psubstratepcontact or ptapc
+    nsc or nsubdiffcont or nsubstratencontact or ntapc
+    mvpsc or mvpsubdiffcont or mvpsubstratepcontact or mvptapc
+    mvnsc or mvnsubdiffcont or mvnsubstratencontact or mvntapc
+    ed or extdrain
+    obsactive
+    mvobsactive
+    p or poly or polysilicon
+    pc or pcontact or polyc or polycont or polycut
+    xpc or xpolyc or xpolycontact
+    polyfill
+    mrp1 or npolyres or npres
+    ppolyres or ppres or xhrpoly
+    uhrpoly or xpolyres or xpres or xres
+    ndiffres or rdn or rnd or rndiff
+    pdiffres or rdp or rpd or rpdiff
+    mvndiffres or mvrdn or mvrnd or mvrndiff
+    mvpdiffres or mvrdp or mvrpd or mvrpdiff
+    rmp
+    pdi or pdiode
+    ndi or ndiode
+    nndi or nndiode
+    pdic or pdiodec
+    ndic or ndiodec
+    nndic or nndiodec
+    mvpdi or mvpdiode
+    mvndi or mvndiode
+    mvpdic or mvpdiodec
+    mvndic or mvndiodec
+    pdilvt or pdiodelvt
+    pdihvt or pdiodehvt
+    ndilvt or ndiodelvt
+    pdilvtc or pdiodelvtc
+    pdihvtc or pdiodehvtc
+    ndilvtc or ndiodelvtc
+    li or li1 or locali
+    coreli or coreli1 or corelocali
+    rli or rli1 or rlocali
+    m1c or mcon or v0 or vial or viali
+    obsli or obsli1
+    obsli1c or obsmcon
+    lifill
+    m1 or met1 or metal1
+    rm1 or rmet1 or rmetal1
+    m2c or m2contact or m2cut or v or v1 or via or via1
+    obsm1
+    m1fill
+    m2 or met2 or metal2
+    rm2 or rmet2 or rmetal2
+    m3c or m3contact or m3cut or v2 or via2
+    obsm2
+    m2fill
+    m3 or met3 or metal3
+    rm3 or rmet3 or rmetal3
+    obsm3
+    v3 or via3
+    m3fill
+    capm or mim or mimcap
+    capmc or mimcapc or mimcapcontact or mimcc
+    m4 or met4 or metal4
+    rm4 or rmet4 or rmetal4
+    obsm4
+    v4 or via4
+    m4fill
+    capm2 or mim2 or mimcap2
+    capm2c or mim2cc or mimcap2c or mimcap2contact
+    m5 or met5 or metal5
+    rm5 or rmet5 or rmetal5
+    obsm5
+    m5fill
+    mrdlc or mrdlcontact or pi1
+    metalrdl or metrdl or mrdl or rdl
+    obsmrdl
+    pi2
+    ubm
+    glass
+    fillblock
+    comment
+    obscomment
+    mag or magnet
+    f or fence
+    r or rotate
+0 {}
+0 {}
+0 {}
+Loading DRC CIF style.
+0 after#2
+Total DRC errors found: 0
+0 {}
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   0.460 x 5.440   ( 0.920,  0.000), ( 1.380,  5.440)  2.502     
+lambda:    46.00 x 544.00  ( 92.00,  0.00 ), ( 138.00,  544.00)  25024.00  
+internal:     92 x 1088    (   184,  0    ), (   276,  1088 )  100096    
+Layer names are:
+    dnw or dnwell
+    isosub or isosubstrate
+    photo or photodiode
+    nw or nwell
+    pw or pwell
+    rpw or rpwell
+    obswell
+    npn or pbase
+    nbase or pnp
+    nfet or nmos or ntransistor
+    scnfet or scnmos or scntransistor
+    npd or npdfet or sramnfet
+    npass or npassfet or srampassfet
+    pfet or pmos or ptransistor
+    scpfet or scpmos or scptransistor
+    ppu or ppufet or srampfet
+    nnfet or nnmos or nntransistor
+    mvnfet or mvnmos or mvntransistor
+    mvpfet or mvpmos or mvptransistor
+    mvnnfet or mvnnmos or mvnntransistor
+    mvnfetesd or mvnmosesd or mvntransistoresd
+    mvpfetesd or mvpmosesd or mvptransistoresd
+    var or varact or varactor
+    mvvar or mvvaract or mvvaractor
+    pfetlvt or pmoslvt
+    pfetmvt or pmosmvt
+    pfethvt or pmoshvt
+    scpfethvt or scpmoshvt
+    nfetlvt or nmoslvt
+    scnfetlvt or scnmoslvt
+    varacthvt or varactorhvt or varhvt
+    nsonos or sonos
+    corenvar or corenvaractor or sramnvar
+    corepvar or corepvaractor or srampvar
+    fomfill
+    ndif or ndiff or ndiffusion
+    pdif or pdiff or pdiffusion
+    mvndif or mvndiff or mvndiffusion
+    mvpdif or mvpdiff or mvpdiffusion
+    ndc or ndcontact or ndiffc
+    pdc or pdcontact or pdiffc
+    mvndc or mvndcontact or mvndiffc
+    mvpdc or mvpdcontact or mvpdiffc
+    ppd or ppdiff or psd or psubdiff or psubstratepdiff or ptap
+    nnd or nndiff or nsd or nsubdiff or nsubstratendiff or ntap
+    mvppd or mvppdiff or mvpsd or mvpsubdiff or mvpsubstratepdiff or mvptap
+    mvnnd or mvnndiff or mvnsd or mvnsubdiff or mvnsubstratendiff or mvntap
+    psc or psubdiffcont or psubstratepcontact or ptapc
+    nsc or nsubdiffcont or nsubstratencontact or ntapc
+    mvpsc or mvpsubdiffcont or mvpsubstratepcontact or mvptapc
+    mvnsc or mvnsubdiffcont or mvnsubstratencontact or mvntapc
+    ed or extdrain
+    obsactive
+    mvobsactive
+    p or poly or polysilicon
+    pc or pcontact or polyc or polycont or polycut
+    xpc or xpolyc or xpolycontact
+    polyfill
+    mrp1 or npolyres or npres
+    ppolyres or ppres or xhrpoly
+    uhrpoly or xpolyres or xpres or xres
+    ndiffres or rdn or rnd or rndiff
+    pdiffres or rdp or rpd or rpdiff
+    mvndiffres or mvrdn or mvrnd or mvrndiff
+    mvpdiffres or mvrdp or mvrpd or mvrpdiff
+    rmp
+    pdi or pdiode
+    ndi or ndiode
+    nndi or nndiode
+    pdic or pdiodec
+    ndic or ndiodec
+    nndic or nndiodec
+    mvpdi or mvpdiode
+    mvndi or mvndiode
+    mvpdic or mvpdiodec
+    mvndic or mvndiodec
+    pdilvt or pdiodelvt
+    pdihvt or pdiodehvt
+    ndilvt or ndiodelvt
+    pdilvtc or pdiodelvtc
+    pdihvtc or pdiodehvtc
+    ndilvtc or ndiodelvtc
+    li or li1 or locali
+    coreli or coreli1 or corelocali
+    rli or rli1 or rlocali
+    m1c or mcon or v0 or vial or viali
+    obsli or obsli1
+    obsli1c or obsmcon
+    lifill
+    m1 or met1 or metal1
+    rm1 or rmet1 or rmetal1
+    m2c or m2contact or m2cut or v or v1 or via or via1
+    obsm1
+    m1fill
+    m2 or met2 or metal2
+    rm2 or rmet2 or rmetal2
+    m3c or m3contact or m3cut or v2 or via2
+    obsm2
+    m2fill
+    m3 or met3 or metal3
+    rm3 or rmet3 or rmetal3
+    obsm3
+    v3 or via3
+    m3fill
+    capm or mim or mimcap
+    capmc or mimcapc or mimcapcontact or mimcc
+    m4 or met4 or metal4
+    rm4 or rmet4 or rmetal4
+    obsm4
+    v4 or via4
+    m4fill
+    capm2 or mim2 or mimcap2
+    capm2c or mim2cc or mimcap2c or mimcap2contact
+    m5 or met5 or metal5
+    rm5 or rmet5 or rmetal5
+    obsm5
+    m5fill
+    mrdlc or mrdlcontact or pi1
+    metalrdl or metrdl or mrdl or rdl
+    obsmrdl
+    pi2
+    ubm
+    glass
+    fillblock
+    comment
+    obscomment
+    mag or magnet
+    f or fence
+    r or rotate
+0 {}
+0 {}
+0 {}
+0 after#4
+Total DRC errors found: 0
+0 {}

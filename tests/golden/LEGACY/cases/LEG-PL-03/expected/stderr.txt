@@ -1,0 +1,8 @@
+"fet_right" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"fet_left" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"fet_up" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"fet_down" has a zero timestamp; it should be written out
+    to establish a correct timestamp.

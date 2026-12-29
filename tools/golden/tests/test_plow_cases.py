@@ -103,7 +103,8 @@ class PlowCaseSpecTest(unittest.TestCase):
             with self.subTest(case=cid):
                 spec = next(s for s in SPECS if s.id == cid)
                 self.assertIn("probe {box 0 0 1 1}\nprobe {*plow techshow rules.txt}", spec.body)
-                self.assertEqual(spec.outputs, ["rules.txt"])
+                self.assertEqual(spec.outputs, [plow_cases.TECHSHOW_DIGEST])
+                self.assertEqual(spec.output_names, {plow_cases.TECHSHOW_DIGEST: "rules.digest"})
 
 
 class PlowDeviationBlockTest(unittest.TestCase):

@@ -52,7 +52,11 @@ REPLAYED: set[str] = set()
 DEFERRED_REASONS: dict[str, str] = {}
 Q56 = ("Q-LEGACY-56: `plow horizon 2000000000` is stored as infinity and printed as `Jog horizon set to infinity.`; "
        "Magic stores and prints the value (fixed in both modes, an input limit)")
+Q50 = ("Q-LEGACY-50: Magic 8.3.694 segfaults (exit 139) plowing a split tile (golden-capture runs 52512354879, "
+       "52512372696, 52512390658); a plow whose working area holds non-Manhattan paint fails with PLOW-SPLIT-001 "
+       "and changes nothing, in both modes (always-fixed class)")
 DECISIONS: dict[str, tuple[list[str], list[str], str]] = {
+    "LEG-PL-08": (["Q-LEGACY-50"], ["stdout.txt", "stderr.txt", "exit.txt"], Q50),
     "LEG-PL-31": (["Q-LEGACY-56"], ["stdout.txt"], Q56),
 }
 
@@ -116,6 +120,9 @@ def case(cid: str, requirements: list[str], description: str, body: str, *, layo
     options.setdefault("tech", "scmos")
     return TclCase(cid, PLOW, requirements, description, body, files=files, outputs=list(outputs), driver=DRIVER,
                    golden_area=AREA, **options)
+
+
+TECHSHOW_DIGEST = "derived:digest:rules.txt"
 
 
 def mags(*names: str) -> tuple[str, ...]:
@@ -309,21 +316,24 @@ def command_specs() -> list[TclCase]:
     # *plow needs a box in a window over the edit cell (PlowTest: ToolGetEditBox, ToolGetBox) before
     # it reads its subcommand.
     techshow = "*plow techshow rules.txt"
+    # The dumps are 4.5 MB (scmos) to 66 MB (sky130A): expected/ keeps their SHA-256 (derived:digest, the
+    # Q-TAPEOUT-300 method); the raw files stay in the capture artifact (golden-capture runs 52512354879,
+    # 52512372696, 52512390658).
+    dump = {"outputs": (TECHSHOW_DIGEST,), "output_names": {TECHSHOW_DIGEST: "rules.digest"}}
     return [
         case("LEG-PL-09", ["plow command"], "plow no, plow bogus, plow horizon, plow jogs",
              p("plow no", "plow bogus", "plow horizon", "plow jogs")),
         case("LEG-PL-10", ["Plowing rules derived from DRC", "Plow diagnostics"],
-             "scmos; *plow techshow rules.txt (the derived width and spacing rule tables)", p("box 0 0 1 1", techshow),
-             outputs=("rules.txt",)),
+             "scmos; *plow techshow rules.txt (the derived width and spacing rule tables)", p("box 0 0 1 1", techshow), **dump),
         case("LEG-PL-28", ["Plowing rules derived from DRC", "Plow diagnostics", "Technologies without plowing types"],
              "sky130A (pinned set); *plow techshow rules.txt", p("box 0 0 1 1", techshow), pdk="sky130A", tech=None,
-             outputs=("rules.txt",)),
+             **dump),
         case("LEG-PL-29", ["Plowing rules derived from DRC", "Plow diagnostics"],
              "gf180mcuD (pinned set); *plow techshow rules.txt", p("box 0 0 1 1", techshow), pdk="gf180mcuD", tech=None,
-             outputs=("rules.txt",)),
+             **dump),
         case("LEG-PL-30", ["Plowing rules derived from DRC", "Plow diagnostics"],
              "ihp-sg13g2 (pinned set); *plow techshow rules.txt", p("box 0 0 1 1", techshow), pdk="ihp-sg13g2", tech=None,
-             outputs=("rules.txt",)),
+             **dump),
         case("LEG-PL-31", ["plow command", "Plow input limits", "Straightening"],
              "plow, plow jogs 3, plow horizon 1 2, plow help extra, plow straighten x, plow horizon 2000000000, "
              "straighten, straighten bogus",

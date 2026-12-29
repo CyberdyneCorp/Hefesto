@@ -1,0 +1,56 @@
+
+Magic 8.3 revision 694 - Compiled on Tue Dec 29 12:27:13 UTC 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Loading "input/commands.tcl" from command line.
+Input style lambda=1.0(gen): scaleFactor=100, multiplier=1
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+The following types are not handled by extraction and will be treated as non-electrical types:
+    bccdiffusion substrateopen glass 
+Cell asym_right read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   6.000 x 24.000  (-2.000, -2.000), ( 4.000,  22.000)  144.000   
+lambda:        6 x 24      (    -2, -2    ), (     4,  22   )  144       
+0 {}
+0 {}
+0 {}
+Cell asym_left read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   8.000 x 24.000  ( 18.000, -2.000), ( 26.000,  22.000)  192.000   
+lambda:        8 x 24      (    18, -2    ), (    26,  22   )  192       
+0 {}
+0 {}
+0 {}
+Cell asym_up read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:  27.000 x 10.000  (-2.000, -4.000), ( 25.000,  6.000)  270.000   
+lambda:       27 x 10      (    -2, -4    ), (    25,  6    )  270       
+0 {}
+0 {}
+0 {}
+Cell asym_down read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:  27.000 x 10.000  (-2.000,  14.000), ( 25.000,  24.000)  270.000   
+lambda:       27 x 10      (    -2,  14   ), (    25,  24   )  270       
+0 {}
+0 {}
+0 {}

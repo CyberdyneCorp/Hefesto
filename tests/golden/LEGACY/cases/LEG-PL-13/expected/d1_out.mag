@@ -1,0 +1,11 @@
+magic
+tech scmos
+timestamp 1798548039
+<< checkpaint >>
+rect -15 -15 33 31
+<< metal1 >>
+rect 5 16 8 20
+rect 5 13 18 16
+rect 15 11 18 13
+rect 10 0 13 10
+<< end >>
