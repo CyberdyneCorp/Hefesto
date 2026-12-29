@@ -146,6 +146,13 @@ void register_filesystem();
 /// filesystem denials).
 void install_sandbox_commands(SandboxSession& session, const SandboxPolicy& policy);
 
+/// Wraps the commands that size their result from a number in their words
+/// (`lrepeat`, `string repeat`, `format`, `binary format`) in `interp` and
+/// in every child it creates: while a memory account with a limit is
+/// current, a call that would need more than the bytes left under it fails
+/// and marks the account exceeded (sandbox_sizes.cpp; Q-PLUGIN-69).
+void install_size_guards(Tcl_Interp* interp);
+
 /// Replaces `interp`'s `env` array by the synthesized one (D-31).
 void synthesize_environment(Tcl_Interp* interp, const SandboxPolicy& policy);
 

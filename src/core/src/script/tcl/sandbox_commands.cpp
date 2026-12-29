@@ -30,9 +30,13 @@
 //               policy says so (the schematic-script interpreters), stdin
 //               is not read either (`gets`, `read`, `chan gets|read`,
 //               `fcopy`, `chan copy`): such a read blocks, unlimited.
+//   sized       `lrepeat`, `string repeat`, `format` and `binary format`
+//   commands    are checked against the current memory account before
+//               they allocate (sandbox_sizes.cpp; Q-PLUGIN-69).
 //
 // Every refusal is reported by SandboxSession::refuse (diagnostic with the
-// script file and line, DeniedOperation event).
+// script file and line, DeniedOperation event), except a sized command's,
+// which the memory account's owner reports as a limit excess.
 
 #include <tcl.h>
 
@@ -747,6 +751,7 @@ void install_sandbox_commands(SandboxSession& session, const SandboxPolicy& poli
                   Guard{nullptr, {}, std::string{"file "} + sub, write_check(sub), nullptr, false,
                         std::string_view{sub} == "readlink"});
   }
+  install_size_guards(interp);  // after the `interp` guard, which it wraps
 }
 
 void synthesize_environment(Tcl_Interp* interp, const SandboxPolicy& policy) {
