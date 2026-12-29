@@ -45,7 +45,7 @@ comparator = "magic-console"
 masks = ["magic-stamp-note", "magic-tech-sections"]
 
 [[outputs]]
-name = "rules.txt"
-source = "rules.txt"
+name = "rules.digest"
+source = "derived:digest:rules.txt"
 comparator = "bytes"
 masks = []

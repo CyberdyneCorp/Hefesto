@@ -1210,9 +1210,10 @@ outputs = ["stdout.txt", "stderr.txt", "j1_out.mag", "j2_out.mag"]
 reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
 
 [LEG-PL-08]
+decisions = ["Q-LEGACY-50"]
 deferred = "M12"
 outputs = ["stdout.txt", "stderr.txt", "exit.txt", "collected/*"]
-reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
+reason = "Q-LEGACY-50: Magic 8.3.694 segfaults (exit 139) plowing a split tile (golden-capture runs 52512354879, 52512372696, 52512390658); a plow whose working area holds non-Manhattan paint fails with PLOW-SPLIT-001 and changes nothing, in both modes (always-fixed class); authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
 
 [LEG-PL-09]
 deferred = "M12"
@@ -1221,7 +1222,7 @@ reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefe
 
 [LEG-PL-10]
 deferred = "M12"
-outputs = ["stdout.txt", "stderr.txt", "rules.txt"]
+outputs = ["stdout.txt", "stderr.txt", "rules.digest"]
 reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
 
 [LEG-PL-11]
@@ -1311,17 +1312,17 @@ reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefe
 
 [LEG-PL-28]
 deferred = "M12"
-outputs = ["stdout.txt", "stderr.txt", "rules.txt"]
+outputs = ["stdout.txt", "stderr.txt", "rules.digest"]
 reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
 
 [LEG-PL-29]
 deferred = "M12"
-outputs = ["stdout.txt", "stderr.txt", "rules.txt"]
+outputs = ["stdout.txt", "stderr.txt", "rules.digest"]
 reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
 
 [LEG-PL-30]
 deferred = "M12"
-outputs = ["stdout.txt", "stderr.txt", "rules.txt"]
+outputs = ["stdout.txt", "stderr.txt", "rules.digest"]
 reason = "authored for capture from Magic 8.3.694 (m12-plowing design D14); hefesto-cli answers CORE-NOTIMPL-015 for plow until ENGINE, WRITE and CMD land (tasks 6-13): the owning workstream drops this deferral when the case replays"
 
 [LEG-PL-31]

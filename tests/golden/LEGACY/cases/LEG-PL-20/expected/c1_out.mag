@@ -1,0 +1,10 @@
+magic
+tech scmos
+timestamp 1798548041
+<< checkpaint >>
+rect -4 -14 34 24
+use blk  blk_0 input
+timestamp 0
+transform 1 0 10 0 1 0
+box 0 0 10 10
+<< end >>

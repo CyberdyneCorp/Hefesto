@@ -345,7 +345,7 @@ In M10 (`openspec/changes/m10-plot-route`; the `plot` and `mzrouter` technology 
 | `*iroute` and `*mzroute` diagnostics | `src/core/src/route/diag/commands.cpp` | `irouter/irTestCmd.c`, `mzrouter/mzTestCmd.c`, `mzrouter/mzDebug.c`, `mzrouter/mzEstimate.c` (`mzDumpEstimates`), `mzrouter/mzNumLine.c`, `debug/debugFlags.c` |
 | `mazeroute` | `src/core/src/tools/mazeroute.cpp` | `tcltk/mazeroute.tcl` (the `mazeroute` procedure and the `routenet` result acceptance) |
 
-In M12 (`openspec/changes/m12-plowing`; round 1: the `plowing` section, the rule tables, the working planes and the edge queue; later rounds add their rows):
+In M12 (`openspec/changes/m12-plowing`; round 1: the `plowing` section, the rule tables, the working planes and the edge queue; round 2: the search primitives, real width and search rules 1-23; later rounds add their rows):
 
 | Area | Hefesto files | Magic sources |
 |---|---|---|
@@ -353,6 +353,8 @@ In M12 (`openspec/changes/m12-plowing`; round 1: the `plowing` section, the rule
 | plowing rule tables | `src/core/src/drc/rules/keywords_plow.cpp`, `src/core/src/plow/tech/` | `plow/PlowTech.c` (`PlowDRCLine`, `plowWidthRule`, `plowSpacingRule`, `plowEdgeRule`, `PlowDRCFinal`, `plowTechOptimizeRule`, `plowScaleUp`, `plowScaleDown`, `DRCPlowScale`, `plowTechShow`), `drc/DRCtech.c` (`DRCTechScale`), `drc/DRCprint.c` (`maskToPrint`) |
 | working planes and edge queue | `src/core/src/plow/plane/`, `src/core/src/plow/queue/`, `src/core/src/db/plane_stitch.cpp` (`split_y`, `join_x`) | `plow/PlowMain.c` (`plowSetTrans`, `plowMoveEdge`, `plowSplitY`, `plowMergeTop`, `plowMergeBottom`), `plow/plowInt.h`, `plow/PlowQueue.c`, `tiles/tile.c` (`TiSplitY`, `TiJoinX`) |
 | `plow` command surface | `src/core/src/plow/cmd/` | `plow/PlowCmd.c` (`CmdPlow`) |
+| plow search primitives and real width | `src/core/src/plow/rules/shadow.cpp`, `outline.cpp`, `width.cpp`, `src/core/include/hefesto/plow/plane/tiles.hpp` | `plow/PlowSearch.c` (`plowSrShadow`, `plowShadowRHS`, `plowSrShadowInitial`, `plowShadowInitialRHS`, `plowSrShadowBack`, `plowShadowLHS`, `plowAtomize`, `plowSrOutline`, `plowSrOutlineInit`, `plowSrOutlineNext`), `plow/PlowWidth.c`, `plow/PlowMain.c` (`plowBuildWidthRules`) |
+| plow search rules 1-23 | `src/core/src/plow/rules/table.cpp`, `umbra.cpp`, `sliver.cpp`, `inside_sliver.cpp`, `illegal.cpp`, `fixed.cpp` | `plow/PlowMain.c` (`plowApplySearchRules`, `PlowAfterTech`), `plow/PlowRules1.c`, `plow/PlowRules2.c` (`prFixedLHS` .. `plowIllegalBotProc`), `plow/PlowRules3.c` |
 
 Magic's license (`LICENSE` at the pinned commit):
 

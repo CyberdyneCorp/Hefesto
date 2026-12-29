@@ -1,0 +1,4 @@
+"w1" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"w2" has a zero timestamp; it should be written out
+    to establish a correct timestamp.

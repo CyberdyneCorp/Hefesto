@@ -1,0 +1,4 @@
+"l1" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"l2" has a zero timestamp; it should be written out
+    to establish a correct timestamp.

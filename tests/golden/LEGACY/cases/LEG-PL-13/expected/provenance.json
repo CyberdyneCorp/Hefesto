@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "case": "LEG-PL-13",
+  "area": "LEGACY",
+  "tool": "magic",
+  "tool_repo": "https://github.com/RTimothyEdwards/magic",
+  "tool_version": "8.3.694",
+  "tool_commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e",
+  "runner": "container",
+  "reference_captured": true,
+  "image": "hefesto-golden:ci",
+  "image_id": "sha256:8ce6b0fb0eea5dddc637e3f636f72c417817302ef602fe24fec7ca639cbd2d48",
+  "image_repo_digests": [],
+  "image_manifest": {
+    "schema": 1,
+    "glibc": {
+      "ldd_version": "ldd (Debian GLIBC 2.41-12+deb13u4) 2.41",
+      "gnu_libc_version": "2.41",
+      "getconf": "glibc 2.41"
+    },
+    "magic": {
+      "commit": "fc5daa9e2856b89a0a3056f296ded1fd4474e39e"
+    },
+    "extcheck": {
+      "build": "unavailable",
+      "reason": "tcl-tree: link failed: 152 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit ;tcl-free: link failed: 147 undefined symbols, e.g. CIFCurStyle CIFGetContactSize CIFReadTechFinal CIFReadTechInit CIFReadTechLine CIFReadTechStyleInit CIFTechFinal CIFTechInit "
+    }
+  },
+  "command": [
+    "magic",
+    "-dnull",
+    "-noconsole",
+    "-norc",
+    "input/commands.tcl"
+  ],
+  "environment": {
+    "TZ": "UTC",
+    "LC_ALL": "C"
+  },
+  "captured_at": "2026-12-29T11:36:15Z",
+  "outputs": {
+    "d1_out.mag": "a72b04eed5cad78c8243f8141131a489a0826e988121f43d1d01b8f48bcd6c9e",
+    "d2_out.mag": "bcc7c91179badd066d8008e9f3b8c381d5f58ff1d000cee5b27d3f29222375d5",
+    "stderr.txt": "d1fc112426daea1022bdb0fdeef68b0d325619a2343aac63537d11238de2e913",
+    "stdout.txt": "c7b2b579d79661cfb02dff635c0edcfd19ffa3c2a3422f49ad64a85a41a0ea87"
+  }
+}

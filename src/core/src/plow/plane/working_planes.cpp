@@ -17,15 +17,12 @@
 #include <algorithm>
 
 #include "hefesto/db/cell.hpp"
-#include "hefesto/db/plane_stitch.hpp"
+#include "hefesto/plow/plane/tiles.hpp"
 
 namespace hefesto::plow {
 
 namespace {
 
-using db::Stitch;
-using db::StitchEditor;
-using db::StitchTile;
 
 db::Rect clip(const db::Rect& r, const db::Rect& to) noexcept {
   return db::Rect{std::max(r.x0, to.x0), std::max(r.y0, to.y0), std::min(r.x1, to.x1), std::min(r.y1, to.y1)};
@@ -37,62 +34,9 @@ db::PaintRow paint_wins(tech::TileType type) {
   return row;
 }
 
-/// The plane-side helpers of plowMoveEdge over one working plane: TRAILING,
-/// LEADING, plowSplitY, plowMergeTop and plowMergeBottom.
-class EdgeMover {
- public:
-  explicit EdgeMover(db::Plane& plane) : ed_(plane) {}
-
-  [[nodiscard]] StitchTile at(db::Point p) const noexcept { return ed_.tile_at(p); }
-  [[nodiscard]] StitchTile tr(StitchTile t) const noexcept { return ed_.stitch(t, Stitch::tr); }
-  [[nodiscard]] StitchTile rt(StitchTile t) const noexcept { return ed_.stitch(t, Stitch::rt); }
-  [[nodiscard]] StitchTile lb(StitchTile t) const noexcept { return ed_.stitch(t, Stitch::lb); }
-  [[nodiscard]] StitchTile bl(StitchTile t) const noexcept { return ed_.stitch(t, Stitch::bl); }
-  [[nodiscard]] db::Coord bottom(StitchTile t) const noexcept { return ed_.area(t).y0; }
-  [[nodiscard]] db::Coord top(StitchTile t) const noexcept { return ed_.area(t).y1; }
-
-  [[nodiscard]] db::Coord trail(StitchTile t) const noexcept {
-    const std::uintptr_t c = ed_.client(t);
-    return c == db::kClientDefault ? ed_.area(t).x0 : static_cast<db::Coord>(static_cast<std::intptr_t>(c));
-  }
-  [[nodiscard]] db::Coord lead(StitchTile t) const noexcept { return trail(tr(t)); }
-  void set_trail(StitchTile t, db::Coord x) noexcept {
-    ed_.set_client(t, static_cast<std::uintptr_t>(static_cast<std::intptr_t>(x)));
-  }
-
-  /// plowSplitY: the new top part takes the body and the trail of `t`.
-  StitchTile split_y(StitchTile t, db::Coord y) {
-    const StitchTile upper = ed_.split_y(t, y);
-    if (upper) {
-      ed_.set_client(upper, ed_.client(t));
-      ed_.set_type(upper, ed_.type(t));
-    }
-    return upper;
-  }
-
-  /// plowMergeTop / plowMergeBottom: TiJoinY1 when type, left, right,
-  /// lead and trail agree.
-  void merge_top(StitchTile t) { merge(t, rt(t)); }
-  void merge_bottom(StitchTile t) { merge(t, lb(t)); }
-
- private:
-  void merge(StitchTile keep, StitchTile other) {
-    if (!keep || !other || ed_.boundary(other) || ed_.type(keep) != ed_.type(other)) {
-      return;
-    }
-    const db::Rect a = ed_.area(keep);
-    const db::Rect b = ed_.area(other);
-    if (a.x0 == b.x0 && a.x1 == b.x1 && lead(keep) == lead(other) && trail(keep) == trail(other)) {
-      (void)ed_.join_y(keep, other);
-    }
-  }
-
-  StitchEditor ed_;
-};
-
 /// The top-right tile of the edge after the top tiles were clipped
 /// (the first step of plowMoveEdge).
-StitchTile clip_top(EdgeMover& m, const Edge& e) {
+StitchTile clip_top(PlaneTiles& m, const Edge& e) {
   StitchTile tp = m.at(db::Point{e.x - 1, e.ytop - 1});
   if (!tp) {
     return tp;
@@ -114,7 +58,7 @@ StitchTile clip_top(EdgeMover& m, const Edge& e) {
 
 /// The bottom-right tile `tp`: clipped or merged, its trail updated; returns
 /// the bottom-left tile.
-StitchTile move_bottom(EdgeMover& m, StitchTile& tp, const Edge& e) {
+StitchTile move_bottom(PlaneTiles& m, StitchTile& tp, const Edge& e) {
   StitchTile left;
   if (m.trail(tp) < e.newx) {
     if (m.bottom(tp) < e.ybot) {
@@ -183,12 +127,12 @@ void WorkingPlanes::load_uses(const db::CellDef& def) {
 }
 
 db::Coord WorkingPlanes::trail_at(tech::PlaneId plane, db::Point p) {
-  const EdgeMover m(planes_.at(plane));
+  const PlaneTiles m(planes_.at(plane));
   return m.trail(m.at(p));
 }
 
 db::Coord WorkingPlanes::lead_at(tech::PlaneId plane, db::Point p) {
-  const EdgeMover m(planes_.at(plane));
+  const PlaneTiles m(planes_.at(plane));
   return m.lead(m.at(p));
 }
 
@@ -196,7 +140,7 @@ void WorkingPlanes::move_edge(const Edge& e) {
   if (e.plane >= planes_.size() || e.plane < tech::kFirstUserPlane) {
     return;
   }
-  EdgeMover m(planes_[e.plane]);
+  PlaneTiles m(planes_[e.plane]);
   StitchTile tp = clip_top(m, e);
   if (!tp) {
     return;
@@ -223,11 +167,11 @@ void WorkingPlanes::move_edge(const Edge& e) {
 std::vector<FinalRect> WorkingPlanes::final_geometry(tech::PlaneId plane) {
   std::vector<FinalRect> out;
   db::Plane& p = planes_.at(plane);
-  const EdgeMover m(p);
+  const PlaneTiles m(p);
   tech::TypeMask types = tech::TypeMask::all();
   types.clear_type(tech::kSpace);
   p.enumerate(loaded_, types, [&](const db::TileView& t) {
-    const StitchTile tile = StitchEditor::handle(t);
+    const StitchTile tile = PlaneTiles::handle(t);
     out.push_back(FinalRect{t.type, db::Rect{m.trail(tile), t.area.y0, m.lead(tile), t.area.y1}});
     return true;
   });

@@ -1,0 +1,66 @@
+
+Magic 8.3 revision 694 - Compiled on Tue Dec 29 12:27:13 UTC 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Loading "input/commands.tcl" from command line.
+Input style lambda=1.0(gen): scaleFactor=100, multiplier=1
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+Contact size value ignored (using GDS generation rules).
+The following types are not handled by extraction and will be treated as non-electrical types:
+    bccdiffusion substrateopen glass 
+Cell d1 read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   1.000 x 1.000   ( 0.000,  0.000), ( 1.000,  1.000)  1.000     
+lambda:        1 x 1       (     0,  0    ), (     1,  1    )  1         
+0 {}
+0 {}
+0 {}
+0 {}
+Cell d2 read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   1.000 x 1.000   ( 0.000,  0.000), ( 1.000,  1.000)  1.000     
+lambda:        1 x 1       (     0,  0    ), (     1,  1    )  1         
+0 {}
+0 {}
+0 {}
+0 {}
+Cell d3 read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   1.000 x 1.000   ( 0.000,  0.000), ( 1.000,  1.000)  1.000     
+lambda:        1 x 1       (     0,  0    ), (     1,  1    )  1         
+0 {}
+0 {}
+Jog insertion disabled.
+0 {}
+Moving label "GND!" from metal2 to m2contact in cell d3.
+0 {}
+0 {}
+Cell d4 read from path input
+Root cell box:
+           width x height  (   llx,  lly  ), (   urx,  ury  )  area (units^2)
+
+microns:   1.000 x 1.000   ( 0.000,  0.000), ( 1.000,  1.000)  1.000     
+lambda:        1 x 1       (     0,  0    ), (     1,  1    )  1         
+0 {}
+0 {}
+Jog insertion re-enabled (horizon 0).
+0 {}
+Moving label "accA1#" from metal1 to polycontact in cell d4.
+0 {}
+0 {}

@@ -301,6 +301,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Plan recommendation (m12-plowing, 2026-12-25): verify with a conditional rule settled by LEG-PL-08. Until the capture, Hefesto refuses (the safe branch).
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
 - Resolution: verify (conditional rule). If LEG-PL-08 shows Magic finishing with every triangle kept as a triangle of the same shape, moved as a unit, and identical in the three capture runs: replicate in both modes (the engine treats a split tile as Magic does, documented in "Plowing limitations" from the capture). Otherwise (a crash, a triangle lost, squared or reshaped, or runs that differ): fix in both modes (always-fixed class, data loss): a plow or straighten whose working area holds non-Manhattan paint fails with `PLOW-SPLIT-001` and changes nothing; LEG-PL-08 becomes a decided deviation. Until the capture is read, the refusal is implemented. Task 2.6 adds the `Verified` line.
+- Verified 2026-12-29: LEG-PL-08, golden-capture runs 52512354879, 52512372696 and 52512390658 (Magic 8.3.694 @ fc5daa9e, `-dnull`; the three identical under the case masks): Magic exits 139 (segmentation fault) in every run on `plow right` over the metal1 triangle painted with `splitpaint ne metal1`; nothing is saved. Branch taken: fix in both modes (always-fixed class): a plow or straighten whose working area holds non-Manhattan paint fails with `PLOW-SPLIT-001` and changes nothing; LEG-PL-08 is a decided deviation (its `deviations.toml` entry names this row).
 
 ### Q-LEGACY-51: Initial wiring type is not "none"
 - Kind: bug
@@ -787,6 +788,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Plan recommendation (m12-plowing, 2026-12-25): compat (judgement J1: Magic bugs that change plowed geometry are compat), confirmed by LEG-PL-20.
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
 - Resolution: compat. With `magic-compat` ON Hefesto copies Magic on 64-bit hosts: an unset move compares as 4 when a cell edge is processed, and the find-cells and cell rules never queue a use whose move is unset. With it OFF an unset move means "not moved" (0): any positive move counts and paint pushes or drags unmoved cells. Branch point `plow::engine::unset_move` (design D6). If LEG-PL-20 does not show the truncation (a use moves by 4, or paint pushes an unmoved use), the spec is corrected to what Magic does and the row becomes replicate in both modes; task 2.6 adds the `Verified` line.
+- Verified 2026-12-29: LEG-PL-20, golden-capture runs 52512354879, 52512372696 and 52512390658 (Magic 8.3.694 @ fc5daa9e, `-dnull`; the three identical under the case masks): the use of `blk` (bbox (10,0)-(20,10)) stays at x 10 under the box (5,0)-(14,10) (required move 4), moves to x 15 under the box (5,0)-(15,10) (move 5), and the metal1 wire plowed from x 0..3 to 5..8 leaves the unmoved use at x 10. Branch taken: compat as resolved (ON: an unset move compares as 4, and paint never pushes an unmoved use).
 
 ### Q-LEGACY-98: Box plow clamps edges to box width + 1
 - Kind: quirk
@@ -807,6 +809,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Plan recommendation (m12-plowing, 2026-12-25): compat (J1). The tutorial (`doc/latexfiles/tut3.tex`: "subsequent plows will only affect the area inside this boundary") says material outside the boundary must not move, so the overshoot of an edge left of the boundary is its whole move.
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
 - Resolution: compat. ON: an edge left of the boundary records `max(newx, Bd.xbot) - x`, as Magic. OFF: it records `newx - x`. LEG-PL-19 confirms the ON value; task 2.6 adds the `Verified` line. Branch point `plow::engine::boundary_overshoot`.
+- Verified 2026-12-29: LEG-PL-19, golden-capture runs 52512354879, 52512372696 and 52512390658 (Magic 8.3.694 @ fc5daa9e, `-dnull`; the three identical under the case masks): with the boundary (10,0)-(40,20) and the box (0,0)-(20,20), Magic prints `Reduced plow size to stay within the boundary.`, the box ends at (0,0)-(2,20) and neither wire moves: the metal1 edge at x = 2, left of the boundary, records an overshoot of 18, which shrinks the plow to width 2. This matches the ON formula `max(newx, Bd.xbot) - x`; here newx (20) is past Bd.xbot, so the OFF formula gives the same 18 and the case does not separate the modes. Branch kept: compat as resolved.
 
 ### Q-LEGACY-100: Penumbra-only rules are applied in the umbra
 - Kind: quirk
@@ -867,6 +870,7 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Plan recommendation (m12-plowing, 2026-12-25): platform, with a conditional branch settled by the captures.
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`, `docs/decisions/m12-plowing-decision-table.md`)
 - Resolution: platform. Hefesto loads the whole edit cell (its bounding box grown by H) into the working planes, in both modes. If a capture (LEG-PL-21 or any other) shows Magic's lazy loading hiding material and so changing the result, the row becomes compat: ON emulates Magic's loading and growth rules (`plow::plane::magic_yank_policy`), OFF keeps the whole cell. Task 2.6 records what the captures show.
+- Verified 2026-12-29 (pending): golden-capture runs 52512354879, 52512372696 and 52512390658 (Magic 8.3.694 @ fc5daa9e, `-dnull`; the three identical under the case masks) captured every LEG-PL case; whether Magic's lazy loading hid material shows only when Hefesto's whole-cell engine replays them, so the row is judged by task 8.2's replays (a replay that differs only through loaded area makes the row compat as resolved).
 
 ### Q-LEGACY-148: Route distances past int range in the maze engine
 - Kind: bug (crafted input)
@@ -932,6 +936,7 @@ Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m
 - Recommendation: (a). The captured case LEG-PL-26 (a subcell rotated 90° and edited in place, `plow selection right 4`) confirms the ON behaviour.
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
 - Resolution: compat. ON: the selection plow's direction is used unmapped, as Magic. OFF: it is mapped from root to edit-cell orientation, as the box plow's is; the box still moves in the named root direction. Branch point `plow::cmd::selection_direction`. If LEG-PL-26 shows Magic mapping the direction, the row becomes replicate (no branch) and the `Verified` line says so.
+- Verified 2026-12-29 (inconclusive): LEG-PL-26, golden-capture runs 52512354879, 52512372696 and 52512390658 (Magic 8.3.694 @ fc5daa9e, `-dnull`; the three identical under the case masks): `plow selection right 4` in the rotated use edited in place moved the box to (51,0)-(54,20) (root direction, as specified) but left `sub` unchanged, so the capture shows neither the unmapped nor the mapped plow of the wire. The approved branch stays as resolved (ON unmapped, OFF mapped); LEG-PL-26 is re-authored and captured again with task 10.1 (selection plow) before the row is confirmed.
 
 ### Q-LEGACY-56: Plow input limits
 - Kind: bug (crafted input)
@@ -1040,3 +1045,21 @@ Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m
 - Recommendation: (a). J1 again: the union changes plowed geometry, and design J3 already keeps one table per DRC style, which OFF makes meaningful.
 - Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 1)
 - Resolution: compat, option (a). Branch point: `StyleCompiler::line` (`drc/rules/compiler.cpp`: `plow_line` runs for every line with magic-compat ON, for the lines `drc_line` handed to the style's rules with it OFF). "Plowing rules derived from DRC" amended.
+
+### Q-LEGACY-156: The real-width rule list holds at most 100 rules
+- Kind: limit
+- Magic behavior: `plowBuildWidthRules` copies the width bin of an edge into a static array of `MAXRULES` (100) entries and stops copying at the hundredth, so the width rules of a bin beyond the first 100 (in list order) are never applied by the umbra and penumbra width rules (2, 4, 6). After bin reduction only a crafted technology (more than 100 `width` lines with distinct type sets over one type pair) reaches it.
+- Evidence: plow/PlowMain.c:1754-1781 (`widthRuleList[MAXRULES]`, the copy loop), plow/plowInt.h:56 (`MAXRULES 100`); found by m12-plowing round 2 (task 6.3).
+- Options: (a) keep the cap of 100 in both modes (an input limit) | (b) compat: ON as Magic, OFF no cap
+- Recommendation: (a). It is a bound on crafted input that no real technology reaches, so it belongs with the input limits of Q-LEGACY-56 rather than a magic-compat branch.
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation; crafted-input limits are pre-approved at the recommended value in both modes; raised by `openspec/changes/m12-plowing` round 2)
+- Resolution: option (a). `plow::kMaxRealWidthRules` (100) in `plow::real_width_rules`, both modes. No spec change: "Real width" describes the list, and the cap is not reachable by a technology with fewer than 101 width rules on one type pair.
+
+### Q-LEGACY-157: The "Contact couples planes" scenario names rule 23 for a contact on the LHS
+- Kind: spec erratum (spec team)
+- Magic behavior: for an edge `m2contact | space` whose contact is on the left, Magic applies `prContactLHS` (rule 22, "LHS is contact"), not `prContactRHS` (rule 23, "RHS is contact"); the scenario's outcome (the metal2 edge at x = 14 queued to 20) is what rule 22 produces. The scenario text says "rules 19 and 23".
+- Evidence: plow/PlowMain.c:2185-2190 (the two contact rows of the rule table), plow/PlowRules2.c:320-348; `openspec/specs/plow/spec.md` "Covered, fixed, drag and contact rules", scenario "Contact couples planes"; found by m12-plowing round 2 (task 7.3).
+- Options: (a) the spec owner amends the scenario to "rules 19 and 22"; the implementation tests rules 19 and 22 meanwhile | (b) leave the text
+- Recommendation: (a). The outcome stated by the scenario is right; only the rule number is wrong.
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 2)
+- Resolution: option (a). Open for the spec owner: the scenario text is not changed by the implementation round; `tests/unit/plow/search_rules_test.cpp` "Contact couples planes" runs rules 19 and 22.

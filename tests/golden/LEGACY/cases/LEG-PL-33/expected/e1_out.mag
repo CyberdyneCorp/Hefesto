@@ -1,0 +1,71 @@
+magic
+tech scmos
+timestamp 1798548054
+<< checkpaint >>
+rect -2 -15 82 36
+<< polysilicon >>
+rect 8 17 10 19
+rect 16 16 18 21
+rect 25 20 27 21
+rect 22 19 27 20
+rect 22 18 42 19
+rect 22 17 46 18
+rect 40 16 46 17
+rect 16 15 20 16
+rect 16 14 38 15
+rect 8 11 10 14
+rect 18 13 42 14
+rect 36 12 42 13
+rect 40 6 42 12
+rect 18 4 42 6
+rect 18 0 20 4
+rect 44 2 46 16
+rect 52 16 54 21
+rect 56 20 61 21
+rect 56 19 62 20
+rect 59 18 62 19
+rect 60 14 62 18
+rect 52 8 54 13
+rect 60 12 64 14
+rect 22 0 46 2
+rect 48 6 54 8
+rect 56 10 62 12
+rect 48 0 50 6
+rect 56 4 58 10
+rect 52 2 58 4
+rect 52 0 54 2
+<< ndiffusion >>
+rect 12 17 15 21
+rect 1 14 8 17
+rect 10 14 15 17
+rect 1 0 4 14
+rect 12 12 15 14
+rect 12 7 35 12
+rect 51 13 52 16
+rect 54 13 55 16
+rect 64 14 67 15
+rect 64 11 67 12
+<< metal1 >>
+rect 55 17 63 19
+rect 59 16 63 17
+rect 0 7 5 10
+rect 39 7 63 10
+rect 0 0 4 4
+rect 8 0 47 4
+<< ntransistor >>
+rect 8 14 10 17
+rect 52 13 54 16
+rect 64 12 67 14
+<< polycontact >>
+rect 5 7 10 11
+<< ndcontact >>
+rect 35 7 39 11
+rect 4 0 8 4
+rect 47 13 51 17
+rect 55 13 59 17
+rect 63 15 67 19
+rect 63 7 67 11
+<< labels >>
+rlabel space 5 6 21 21 0 select me
+rlabel polysilicon 27 6 27 6 1 point here
+<< end >>

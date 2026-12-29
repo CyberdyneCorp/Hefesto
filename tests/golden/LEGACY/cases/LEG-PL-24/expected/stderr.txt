@@ -1,0 +1,6 @@
+"z_left" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"z_right" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"z_up" has a zero timestamp; it should be written out
+    to establish a correct timestamp.

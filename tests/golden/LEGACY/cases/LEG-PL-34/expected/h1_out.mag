@@ -1,0 +1,15 @@
+magic
+tech scmos
+timestamp 1798548054
+<< checkpaint >>
+rect -21 -47 49 6
+<< polysilicon >>
+rect -6 -11 34 -9
+rect -6 -15 34 -13
+rect -6 -19 34 -17
+rect -6 -23 34 -21
+rect -6 -27 34 -25
+<< labels >>
+rlabel space 9 -32 19 -12 0 put plow here
+rlabel space -8 -37 36 -9 3 put boundary here
+<< end >>

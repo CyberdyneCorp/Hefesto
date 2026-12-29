@@ -1,0 +1,8 @@
+"asym_right" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"asym_left" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"asym_up" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
+"asym_down" has a zero timestamp; it should be written out
+    to establish a correct timestamp.
