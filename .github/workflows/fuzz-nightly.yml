@@ -146,10 +146,28 @@ jobs:
           name: fuzz-nightly-crashes-shard-${{ matrix.shard }}
           path: fuzz-artifacts/
           if-no-files-found: ignore
+      # A cancelled or timed-out job leaves its last fuzzer running while the steps below run, and
+      # libFuzzer's corpus reduction deletes files the upload had listed (run 51490771583:
+      # "ENOENT ... fuzz-corpora/fuzz_sch_reader/<sha>", then no corpus artifact). Stop every fuzzer
+      # of this shard first, then upload a copy of the corpora that nothing writes to any more.
+      - name: Stage the corpora for upload
+        if: always()
+        run: |
+          pkill -TERM -f 'build/linux-fuzz/tests/fuzz/fuzz_' || true
+          for _ in $(seq 1 30); do
+            pgrep -f 'build/linux-fuzz/tests/fuzz/fuzz_' > /dev/null || break
+            sleep 1
+          done
+          pkill -KILL -f 'build/linux-fuzz/tests/fuzz/fuzz_' || true
+          rm -rf fuzz-corpora-upload
+          if [ -d fuzz-corpora ]; then
+            mkdir -p fuzz-corpora-upload
+            cp -R fuzz-corpora/. fuzz-corpora-upload/
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: fuzz-nightly-corpora-shard-${{ matrix.shard }}
-          path: fuzz-corpora/
+          path: fuzz-corpora-upload/
           if-no-files-found: ignore
           retention-days: 14

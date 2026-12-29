@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <set>
 #include <string>
@@ -207,9 +208,11 @@ void pin_layer(const Context& c, const db::Label& lab, std::string& out) {
                               : "No LEF layer corresponding to layer " + layer + " of pin \"" + lab.text + "\".");
     return;
   }
-  const db::Coord w = lab.rect.x1 - lab.rect.x0;
-  const db::Coord h = lab.rect.y1 - lab.rect.y0;
-  const auto half = [&](db::Coord v) { return static_cast<double>(c.scale * static_cast<float>(v)) / 2.0; };
+  // In 64 bits: a read label may span more than 2^31 (fuzz_def_reader,
+  // nightly run 52209093321). Within int range the floats are the same.
+  const std::int64_t w = std::int64_t{lab.rect.x1} - lab.rect.x0;
+  const std::int64_t h = std::int64_t{lab.rect.y1} - lab.rect.y0;
+  const auto half = [&](std::int64_t v) { return static_cast<double>(c.scale * static_cast<float>(v)) / 2.0; };
   out += "        + LAYER " + *name + " ( " + g10(half(-w)) + " " + g10(half(-h)) + " ) ( " + g10(half(w)) + " " +
          g10(half(h)) + " )";
   if (!c.compat) {
@@ -227,9 +230,12 @@ void pin(const Context& c, const db::Label& lab, std::string& out) {
   }
   out += "     + PORT\n";
   pin_layer(c, lab, out);
-  const auto center = [&](db::Coord v) { return static_cast<double>(c.scale * static_cast<float>(v)) / 2.0; };
-  out += "        + PLACED ( " + g10(center(lab.rect.x0 + lab.rect.x1)) + " " +
-         g10(center(lab.rect.y0 + lab.rect.y1)) + " ) N ;\n";
+  // The corner sums in 64 bits, as the extents above.
+  const auto center = [&](db::Coord lo, db::Coord hi) {
+    return static_cast<double>(c.scale * static_cast<float>(std::int64_t{lo} + hi)) / 2.0;
+  };
+  out += "        + PLACED ( " + g10(center(lab.rect.x0, lab.rect.x1)) + " " + g10(center(lab.rect.y0, lab.rect.y1)) +
+         " ) N ;\n";
 }
 
 }  // namespace

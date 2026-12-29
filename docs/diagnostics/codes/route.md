@@ -54,7 +54,7 @@ Codes of the maze engine (`route/maze/`; the other router-maze
 requirements). `route::maze::route` returns them in `RouteResult::messages`
 in the order Magic prints the lines; the caller (`iroute`, R3) prints
 them. The texts are Magic's (`mzrouter/mzMain.c`, `mzSearch.c`) in both
-`magic-compat` settings, except ROUTE-MZ-001 and -002, which are Hefesto's.
+`magic-compat` settings, except ROUTE-MZ-001, -002 and -009, which are Hefesto's.
 
 | Code | Messages |
 |---|---|
@@ -66,6 +66,7 @@ them. The texts are Magic's (`mzrouter/mzMain.c`, `mzSearch.c`) in both
 | `ROUTE-MZ-006` | `Bloom limit (<n>) hit.` (verbosity 1 or more; the cheapest complete path found is used) |
 | `ROUTE-MZ-007` | Verbosity 2: `Initial Cost Estimate:   <cost>`, `  Blms:<n>(<n>)  Wndw:<cost>(<pct>%)  Pts:<n>(<n>)  Blkgen: <n>x<area>(<area>/icst)`, `PATH #<n>  cst:<cost>, (<est)\|overrun: <pct>%` (a destination walled in by blockage ends the search before its first bloom, both settings, proposed Q-LEGACY-130: the report shows `Blms:0(0)` and the route fails, where Magic's search never ends) |
 | `ROUTE-MZ-008` | `Diagnostic:  Overlapping contacts (<h>:<v>) at <x> <y>`, `Diagnostic:  Contacts too close (<h>:<v>) at <x> <y>`, `Diagnostic:  Path needs fix for type <case> DRC error at (<x>, <y>) dist <d>` (path cleanup; Magic prints them unconditionally) |
+| `ROUTE-MZ-009` | `Blockage generation limit (<n>) reached.` (Hefesto, both settings: the search ran `RunControls::blockage_generation_limit` lazy blockage generations, 65,536 by default, and ends as an interrupt — `Search Interrupted!` with the best complete path, otherwise `Route Interrupted!`; a style whose initial estimate is many bounds increments of a cheap direction long, such as an hCost of 6234256 with a vCost of 1, otherwise walked one straight run across the plane; Q-LEGACY-153) |
 
 ## IROUTE
 
@@ -135,6 +136,7 @@ fails when the two disagree.
 | `ROUTE-MZ-006` | info | The style's bloom limit was hit; the cheapest complete path found is used. |
 | `ROUTE-MZ-007` | info | Maze search statistics (verbosity 2). |
 | `ROUTE-MZ-008` | info | Path cleanup diagnostic for close contacts or a bend near a contact. |
+| `ROUTE-MZ-009` | warning | The maze search reached its lazy blockage generation limit and ends as an interrupt. |
 | `ROUTE-TECH-001` | error | An mzrouter statement comes before any style line. |
 | `ROUTE-TECH-002` | error | An mzrouter style line has no name; the lines up to the next style are skipped. |
 | `ROUTE-TECH-003` | error | Unrecognized keyword in the mzrouter section. |

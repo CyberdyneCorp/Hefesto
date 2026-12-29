@@ -18,8 +18,11 @@
 // The technology is tests/data/wiring/wire.tech with that mzrouter section,
 // loaded and derived (DRC widths and spacings) in both magic-compat
 // settings. Coordinates are clamped to [-kSpan, kSpan] and every search is
-// bounded by a bloom limit of at most kMaxBlooms and a search memory of
-// kMemory bytes, so an input never runs long. The route must not crash, and
+// bounded by a bloom limit of at most kMaxBlooms, a search memory of
+// kMemory bytes and at most kMaxGenerations lazy blockage generations
+// (Q-LEGACY-153: one bloom of a style with a huge hCost and vCost 1 walked
+// straight across the plane, nightly run 52043769485), so an input never
+// runs long. The route must not crash, and
 // its result must be consistent: a path exactly when a path was found, and
 // result paint inside the usable plane.
 //
@@ -56,6 +59,7 @@ namespace tech = hefesto::tech;
 constexpr db::Coord kSpan = 400;
 constexpr int kMaxBlooms = 300;
 constexpr std::size_t kMemory = std::size_t{32} << 20;
+constexpr std::int64_t kMaxGenerations = std::int64_t{1} << 13;
 constexpr std::size_t kMaxTerms = 8;
 
 const std::string& base_tech() {
@@ -201,6 +205,7 @@ void route_once(const Input& input, bool compat) {
   req.layout.technology = t.get();
   req.controls.magic_compat = compat;
   req.controls.search_memory_limit = kMemory;
+  req.controls.blockage_generation_limit = kMaxGenerations;
   const maze::RouteResult result = maze::route(req);
   check(result);
   db::CellDef target("target", t->plane_count());

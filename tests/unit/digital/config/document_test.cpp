@@ -192,6 +192,29 @@ TEST_CASE("an indented top-level flow mapping is rewritten in block style at col
   CHECK(set_and_reread("A:\n  B: {p: 1}\n", {"A", "B", "q"}, list) == "A:\n  B:\n    p: 1\n    q: [x]\n");
 }
 
+TEST_CASE("tabs separate the entries of a flow mapping as spaces do", EDITOR) {
+  const auto doc = parsed("{\ta: 1,\tb: 2\t}\n", cfg::ConfigFormat::yaml);
+  REQUIRE(doc.get({"a"}) != nullptr);
+  CHECK(doc.get({"a"})->text == "1");
+  REQUIRE(doc.get({"b"}) != nullptr);
+  CHECK(doc.get({"b"})->text == "2");
+  CHECK(doc.get({"\ta"}) == nullptr);
+}
+
+// Regression (fuzz-nightly 51490771583, fuzz_flow_config): the flow reader
+// took `\t' #x` after `{` for a plain key while the comment scan took the
+// quote for an (unterminated) quoted scalar and so never saw ` #x` as a
+// comment. The value `#x` read as text; rewritten in block style it became a
+// comment and the member's value was lost.
+TEST_CASE("regression: a quote after a tab in a flow mapping opens a quoted scalar", EDITOR) {
+  const auto doc = cfg::ConfigDocument::parse("{\t' #x, k  : #x, m}\n", cfg::ConfigFormat::yaml);
+  REQUIRE(doc.ok());
+  CHECK(doc.value().read_only());  // a quoted scalar that does not close on its line
+  const auto spaced = cfg::ConfigDocument::parse("{ ' #x, k  : #x, m}\n", cfg::ConfigFormat::yaml);
+  REQUIRE(spaced.ok());
+  CHECK(spaced.value().read_only());
+}
+
 TEST_CASE("edits under a missing key or a non-dictionary are refused", EDITOR) {
   auto doc = parsed("A: 1\n", cfg::ConfigFormat::yaml);
   CHECK(doc.set({"X", "Y"}, cfg::ConfigNode::number("1")).error().code == "DIGITAL-CONFIG-057");
