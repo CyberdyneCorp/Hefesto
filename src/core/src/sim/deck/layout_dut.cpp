@@ -5,7 +5,9 @@
 // settings, case-collision renames (Q-SIM-6), the sg13g2 mismatch flag
 // (D-23 (a)), the net-name map (design D4 "Two namings, one node") and the
 // composition of the deck. The layout is read through a LayoutBackend
-// (layout_source.cpp).
+// (layout_source.cpp). Hook R2 of m10-reliability (design D3, D10):
+// DeckContext::dut_post_processor, empty by default, may replace the DUT
+// text and add map entries before composition.
 //
 // Owner: SIMDECK.
 
@@ -753,8 +755,23 @@ LayoutRequest request_of(const Testbench& tb, const DeckContext& context, const 
                        options.reuse, context.magic_compat};
 }
 
+/// Hook R2 (m10-reliability): the post-processor replaces the DUT lines and
+/// adds its entries to the map.
+diag::Status post_process(const DutPostProcessor& processor, std::vector<std::string>& lines, NetNameMap& names) {
+  auto replaced = processor(lines, names);
+  if (!replaced.ok()) {
+    return replaced.error();
+  }
+  std::vector<NetNameEntry> entries{names.entries().begin(), names.entries().end()};
+  entries.insert(entries.end(), replaced.value().entries.begin(), replaced.value().entries.end());
+  std::vector<ResistorSegment> segments{names.segments().begin(), names.segments().end()};
+  names = NetNameMap(std::move(entries), std::move(segments));
+  lines = std::move(replaced.value().lines);
+  return diag::Done{};
+}
+
 /// The deck from the backend's netlist: renames, mismatch flag, map and
-/// composition.
+/// composition (and hook R2's post-processor when the context has one).
 diag::Outcome<PreparedDeck> compose_layout(const Testbench& tb, const DeckContext& context, const LayoutRequest& request,
                                            DutNetlist dut, const LayoutBackend& backend) {
   PreparedDeck out;
@@ -784,6 +801,11 @@ diag::Outcome<PreparedDeck> compose_layout(const Testbench& tb, const DeckContex
   }
   std::vector<ResistorSegment> segments = rc ? map.segments(dut.resistors) : std::vector<ResistorSegment>{};
   out.names = NetNameMap(map.take(), std::move(segments));
+  if (context.dut_post_processor) {
+    if (diag::Status replaced = post_process(context.dut_post_processor, lines, out.names); !replaced.ok()) {
+      return replaced.error();
+    }
+  }
   Testbench composed = tb;
   composed.subckt = structure->subckt;
   return compose_dut(composed, DutText{std::move(lines), structure->ports, map.port_nodes()}, std::move(out),
