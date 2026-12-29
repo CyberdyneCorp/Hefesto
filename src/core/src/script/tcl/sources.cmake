@@ -10,6 +10,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/embedded_library.cpp
   ${CMAKE_CURRENT_LIST_DIR}/sandbox.cpp
   ${CMAKE_CURRENT_LIST_DIR}/sandbox_commands.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/sandbox_sizes.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tcl_filesystem.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tcl_interpreter.cpp
   ${CMAKE_CURRENT_LIST_DIR}/value_conversion.cpp)
