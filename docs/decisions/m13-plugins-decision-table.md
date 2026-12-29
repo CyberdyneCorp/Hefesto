@@ -122,3 +122,11 @@ Round 2 reserves Q-PLUGIN numbers per workstream so the parallel branches never 
 | Q-PLUGIN-66 | What expect_layout_equal and expect_diagnostics compare | ambiguity | (a) `.mag` byte for byte except the `timestamp` line, first differing line printed; golden JSON Lines compared member by member in order with equal counts; expect_error by Tcl error or emitted code. | plugin-sdk "Test harness sessions" (ADDED) | R2 HARNESS (16.1) | approved 2026-12-15: (a) |
 | Q-PLUGIN-67 | The engine of --fuzz-importer | platform | (a) A time-bounded mutation loop through the harness's session (`import`), batches in fresh sessions, deterministic per seed; failures are crashes, sanitizer reports, hangs. | plugin-sdk "Test harness sessions" (ADDED) | R2 HARNESS (16.2) | approved 2026-12-15: (a) |
 | Q-PLUGIN-68 | What --sanitize does in a build without sanitizers | platform | (a) Runs in a sanitizer build, else re-executes `hefesto-plugin-test-sanitize` next to it, else exits 2 naming the missing build. | plugin-sdk "Test harness sessions" (ADDED) | R2 HARNESS (16.2) | approved 2026-12-15: (a) |
+
+## Entries raised after round 2
+
+Raised by fixes after the round-2 merge. The user's standing rule of 2026-12-02 approves each row with its recommended option; crafted-input limits are pre-approved at the recommended value.
+
+| ID | Question | Kind | Approved option | Spec | Implemented by | Status |
+|---|---|---|---|---|---|---|
+| Q-PLUGIN-69 | One command that allocates past a script plugin's memory limit | platform | (a) While an account with a limit is current, `lrepeat`, `string repeat`, `format` and `binary format` estimate their result from their words; past the bytes left under the limit they allocate nothing, fail, and mark the account exceeded (call fails with `plugin memory limit exceeded`, interpreter reset); compile procedures dropped; safe children wrapped too. | plugin-security-and-platforms "Script plugin memory accounting" (sentence and scenario flagged for the spec team) | SCRIPT fix (`fuzz_plugin_script_api` OOM) | approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation) |
