@@ -4,6 +4,13 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M12 plowing round 2, 2026-12-29)
+
+### Added
+
+- The golden suite holds Magic 8.3.694's outputs for LEG-PL-01..36, captured in CI; each case stays deferred to M12 until the plowing engine replays it.
+- No command changes yet: the plowing engine's searches and its first 23 rules are in the core with unit tests, and `plow` keeps answering `CORE-NOTIMPL-015` until the box plow and the write-back land.
+
 ## Unreleased (M12 plowing round 1, 2026-12-27)
 
 ### Added

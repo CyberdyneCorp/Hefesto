@@ -79,6 +79,15 @@ Porting the rule tables (tasks.md 4.2, 4.3) showed two Magic quirks that change 
 | Q-LEGACY-154 | Plow distances ignore the style `scalefactor`; maxDist drifts on a rescale | compat (J1) | ON as Magic; OFF scaled like the DRC distances, maxDist recomputed | approved 2026-12-27 | LEG-PL-28..30 (ON) | Plowing rules derived from DRC |
 | Q-LEGACY-155 | Plow tables take every DRC style's lines | compat (J1) | ON every line; OFF the compiled style's rule lines only | approved 2026-12-27 | LEG-PL-28 (ON) | Plowing rules derived from DRC |
 
+## Decision table: entries raised in round 2 (2026-12-29)
+
+Porting the search primitives and rules 1-23 (tasks.md 6, 7.1-7.3) found a Magic limit no row decided and an error in a spec scenario. Both are approved with the recommended option under the standing rule (the limit is also pre-approved as a crafted-input limit).
+
+| Row | Topic | Kind | Recommended option | Status | Golden | Spec requirement |
+|---|---|---|---|---|---|---|
+| Q-LEGACY-156 | Real-width rule list capped at 100 rules (MAXRULES) | limit (pre-approved) | Cap kept in both modes | approved 2026-12-29 | — (unreachable by the captured technologies) | Real width |
+| Q-LEGACY-157 | "Contact couples planes" names rule 23 where rule 22 applies | spec erratum | Spec owner amends the scenario; tests run rules 19 and 22 | approved 2026-12-29; open for the spec owner | — | Covered, fixed, drag and contact rules |
+
 ## Spec changes
 
 The change's deltas (synced by task 1.2):

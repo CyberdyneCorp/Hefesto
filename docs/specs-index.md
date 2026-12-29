@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2067 requirements, 4582 scenarios, 1650 open questions.
+**Totals:** 163 capabilities, 2067 requirements, 4582 scenarios, 1652 open questions.
 
 ## Hefesto product (native)
 
@@ -320,7 +320,7 @@ Open questions: [87](decisions/open-questions/MISC.md) · Golden cases: [CASES.m
 
 ## Legacy: maze router, plow, wiring (LEGACY)
 
-Open questions: [115](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
+Open questions: [117](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|

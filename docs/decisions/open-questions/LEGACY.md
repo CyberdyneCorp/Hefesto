@@ -1040,3 +1040,21 @@ Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m
 - Recommendation: (a). J1 again: the union changes plowed geometry, and design J3 already keeps one table per DRC style, which OFF makes meaningful.
 - Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 1)
 - Resolution: compat, option (a). Branch point: `StyleCompiler::line` (`drc/rules/compiler.cpp`: `plow_line` runs for every line with magic-compat ON, for the lines `drc_line` handed to the style's rules with it OFF). "Plowing rules derived from DRC" amended.
+
+### Q-LEGACY-156: The real-width rule list holds at most 100 rules
+- Kind: limit
+- Magic behavior: `plowBuildWidthRules` copies the width bin of an edge into a static array of `MAXRULES` (100) entries and stops copying at the hundredth, so the width rules of a bin beyond the first 100 (in list order) are never applied by the umbra and penumbra width rules (2, 4, 6). After bin reduction only a crafted technology (more than 100 `width` lines with distinct type sets over one type pair) reaches it.
+- Evidence: plow/PlowMain.c:1754-1781 (`widthRuleList[MAXRULES]`, the copy loop), plow/plowInt.h:56 (`MAXRULES 100`); found by m12-plowing round 2 (task 6.3).
+- Options: (a) keep the cap of 100 in both modes (an input limit) | (b) compat: ON as Magic, OFF no cap
+- Recommendation: (a). It is a bound on crafted input that no real technology reaches, so it belongs with the input limits of Q-LEGACY-56 rather than a magic-compat branch.
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation; crafted-input limits are pre-approved at the recommended value in both modes; raised by `openspec/changes/m12-plowing` round 2)
+- Resolution: option (a). `plow::kMaxRealWidthRules` (100) in `plow::real_width_rules`, both modes. No spec change: "Real width" describes the list, and the cap is not reachable by a technology with fewer than 101 width rules on one type pair.
+
+### Q-LEGACY-157: The "Contact couples planes" scenario names rule 23 for a contact on the LHS
+- Kind: spec erratum (spec team)
+- Magic behavior: for an edge `m2contact | space` whose contact is on the left, Magic applies `prContactLHS` (rule 22, "LHS is contact"), not `prContactRHS` (rule 23, "RHS is contact"); the scenario's outcome (the metal2 edge at x = 14 queued to 20) is what rule 22 produces. The scenario text says "rules 19 and 23".
+- Evidence: plow/PlowMain.c:2185-2190 (the two contact rows of the rule table), plow/PlowRules2.c:320-348; `openspec/specs/plow/spec.md` "Covered, fixed, drag and contact rules", scenario "Contact couples planes"; found by m12-plowing round 2 (task 7.3).
+- Options: (a) the spec owner amends the scenario to "rules 19 and 22"; the implementation tests rules 19 and 22 meanwhile | (b) leave the text
+- Recommendation: (a). The outcome stated by the scenario is right; only the rule number is wrong.
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 2)
+- Resolution: option (a). Open for the spec owner: the scenario text is not changed by the implementation round; `tests/unit/plow/search_rules_test.cpp` "Contact couples planes" runs rules 19 and 22.
