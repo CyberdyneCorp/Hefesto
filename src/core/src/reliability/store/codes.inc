@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// Diagnostic codes REL-LIMIT-* of the reliability area, included by
+// Diagnostic codes REL-LIMIT-* and REL-STORE-* of the reliability area, included by
 // src/core/src/reliability/codes.cpp (rows are sorted there). One line per code:
 //   HEFESTO_REL_CODE("REL-TOPIC-NNN", error|warning|info|debug, "One-line summary.")
 // Never renumber or reuse a code once released; regenerate the table of
@@ -18,3 +18,6 @@ HEFESTO_REL_CODE("REL-LIMIT-005", error, "A `review.json` file is larger than 16
 HEFESTO_REL_CODE("REL-LIMIT-006", error, "An analysis network has more than 2^25 nodes or 2^25 resistors; the run fails before solving.")
 HEFESTO_REL_CODE("REL-LIMIT-007", error, "A dynamic run has more than 1 000 000 time points; the run fails before solving.")
 HEFESTO_REL_CODE("REL-LIMIT-008", warning, "A stored run file has more than 2^22 rows; the view reads the first 2^22 and says it is truncated.")
+HEFESTO_REL_CODE("REL-STORE-001", error, "A reliability setup file is not valid JSON or does not follow its schema; it is not used.")
+HEFESTO_REL_CODE("REL-STORE-002", warning, "The project folder is not writable; the reliability run is stored in app storage (the folder is named).")
+HEFESTO_REL_CODE("REL-STORE-003", error, "A reliability run folder or one of its files cannot be written; the run fails.")

@@ -19,8 +19,9 @@ How this plan runs:
 
 ## 2. SCAFFOLD (R1; after G0)
 
-- [ ] 2.1 The `reliability` core area: `src/core/{include/hefesto,src}/reliability/{rules,network,solver,ir,devcur,em,store,vis,cmd,signoff}/` with the interfaces of design D4 as area-contract headers, `sources.cmake`, `codes.cpp` with the codes of D17, `reliability` in `HEFESTO_CORE_AREAS` and the test area list, the `CodeArea` row, `docs/diagnostics/codes/reliability.md`, the next free `CORE-NOTIMPL` row (re-checked against main and against m10-diff-collab), in its own commit. Verify the build on the three CI legs and `scripts/check_core_includes.py`.
+- [x] 2.1 The `reliability` core area: `src/core/{include/hefesto,src}/reliability/{rules,network,solver,ir,devcur,em,store,vis,cmd,signoff}/` with the interfaces of design D4 as area-contract headers, `sources.cmake`, `codes.cpp` with the codes of D17, `reliability` in `HEFESTO_CORE_AREAS` and the test area list, the `CodeArea` row, `docs/diagnostics/codes/reliability.md`, the next free `CORE-NOTIMPL` row (re-checked against main and against m10-diff-collab), in its own commit. Verify the build on the three CI legs and `scripts/check_core_includes.py`.
   - Round note (2026-12-27, R1): landed (`reliability/{rules,network,solver,ir,devcur,em,store,vis,cmd,signoff}`, `codes.cpp` with one `codes.inc` per module, `docs/diagnostics/codes/reliability.md`, `CORE-NOTIMPL-017`: 015 is reserved by the m12-plowing plan and 016 by m10-diff-collab's round 1). Built with warnings as errors on macOS arm64; `check_core_includes.py` 0 forbidden includes; the code-table and docs tests pass. Open: the build on the three CI legs (the PR's CI run).
+  - Round note (2026-12-28, R2): the open item was the CI legs: CI run 52211659949 of PR #242 (the R1 merge): linux-x64 gcc-11/gcc-latest/clang-14/clang-latest, linux-arm64 gcc/clang, macos-arm64 latest and Xcode-oldest, ASan and TSan legs all pass.
 - [x] 2.2 Register `irdrop`, `emcheck` and `emrules` (one line in `cmd/all_commands.cpp`) answering the `CORE-NOTIMPL` code; `help` for each; the abbreviation test that no existing command becomes ambiguous, both modes. Verify the help and abbreviation tests.
   - Round note (2026-12-27, R1): `irdrop` and `emcheck` answer `CORE-NOTIMPL-017`; the three commands are in the `*script` table, exact names only (Q-RELIABILITY-32); `tests/unit/reliability/cmd/scaffold_test.cpp` checks help and that every prefix of every existing command name resolves as before in both lookup modes.
 
@@ -28,12 +29,14 @@ How this plan runs:
 
 - [x] 3.1 Rule-file reader and validation (`REL-EMR-001..009`, the limits of Q-RELIABILITY-22), type resolution against the technology (`REL-EMR-008`). Verify "Overlapping width ranges", "Unknown layer name" and REL-EMR-04, -05.
   - Round note (2026-12-27, R1): `rules/reader.cpp`, `rules/resolve.cpp`; the scenarios in `rules_test.cpp`, REL-EMR-04 and -05 replayed from their committed inputs by `golden_inputs_test.cpp`. `maxInclusive` defaults to true (Q-RELIABILITY-31).
-- [ ] 3.2 Rule source precedence (project file, selected adapter, PDK store, other adapters; `REL-EMR-020`). Verify "Project override wins", "sky130 without user data", REL-EMR-03, -08.
+- [x] 3.2 Rule source precedence (project file, selected adapter, PDK store, other adapters; `REL-EMR-020`). Verify "Project override wins", "sky130 without user data", REL-EMR-03, -08.
   - Round note (2026-12-27, R1): `select_rules` implements the order (project, selected adapter, PDK store unless `unavailable`, other adapters by plugin id); "Project override wins", "sky130 without user data" and REL-EMR-08 pass. Open: REL-EMR-03 runs `emcheck -supplies` (EM, round 2); the PDK adapter sources join when the plugin host offers rule files.
+  - Round note (2026-12-28, R2): REL-EMR-03 passes: `emcheck -supplies` on a technology named sky130A with no project file gives REL-EMR-020 naming sky130A and every row `unchecked` (`tests/unit/reliability/cmd/runs_test.cpp` "REL-EMR-03", "No rules"). The PDK adapter sources still join when the plugin host offers rule files.
 - [x] 3.3 Limit lookup and temperature interpolation (`REL-EMR-010`, `-011`). Verify "Narrow IHP metal1 uses the absolute limit", "Wide IHP metal2 scales with width", "Width boundary", "gf180 interpolation at 100 °C", "Below the table", "Above the table", REL-EMR-06, -07.
   - Round note (2026-12-27, R1): `rules/lookup.cpp`; REL-EMR-06 and -07 are unit tests on the bundled files.
-- [ ] 3.4 Bundled files for sg13g2, gf180mcuA–D, sky130A/B with provenance and `note`s (Q-RELIABILITY-2, -3, -5, -12); the resistor-terminal and fill rule (Q-RELIABILITY-4). Verify "TopVia2 per-cut limit", "gf180mcuD top metal", "gf180mcuD lower metal", "Resistor-terminal metal uses the parent's limit", REL-EMR-01, -02, -10.
+- [x] 3.4 Bundled files for sg13g2, gf180mcuA–D, sky130A/B with provenance and `note`s (Q-RELIABILITY-2, -3, -5, -12); the resistor-terminal and fill rule (Q-RELIABILITY-4). Verify "TopVia2 per-cut limit", "gf180mcuD top metal", "gf180mcuD lower metal", "Resistor-terminal metal uses the parent's limit", REL-EMR-01, -02, -10.
   - Round note (2026-12-27, R1): the seven bundled files are in `assets/reliability/` and embedded in the core; "TopVia2 per-cut limit", "gf180mcuD top metal", "gf180mcuD lower metal", REL-EMR-01 and -02 pass; resistor-terminal types take the parent's rules by Q-RELIABILITY-30 and fill types get none. Open: "Resistor-terminal metal uses the parent's limit" and REL-EMR-10 also need the item status `pass` (EM 8.4, round 2); the contact type lists are pending REL-EMR-09 (3.5).
+  - Round note (2026-12-28, R2): the item status part is in: "Resistor-terminal metal uses the parent's limit: the item is pass (REL-EMR-10)" checks the rmetal2 item through `check_item` (JMAXM2, 2 mA, ratio 0.75, `pass`) in `tests/unit/reliability/em/em_test.cpp`. The contact type lists stay best knowledge until REL-EMR-09 (3.5).
 - [ ] 3.5 REL-EMR-09 in CI: every bundled rule type exists in the pinned Magic technology file of its PDK. Verify the CI job on Linux.
   - Round note (2026-12-27, R1): not started: the CI job that checks the bundled type lists against the pinned Magic technology files. Until then an absent name gives REL-EMR-008 only.
 - [x] 3.6 `emrules show|validate|export` with shortest round-trip numbers. Verify "Show rule" and REL-EMR-01 byte-exact.
@@ -47,44 +50,62 @@ How this plan runs:
   - Round note (2026-12-27, R1): `reliability/network/build.cpp`: geometry mode (no construction-time reductions), no `reduce()`, the start as a drive point; device S/D terminals and black-box ports as load points. Node capacitance is not filled yet (it needs the capacitance distribution of `reduce()`; IR dynamic runs, round 2).
 - [ ] 4.3 The network cache keyed by cell, net, staleness digest and extract style; invalidation on edit. Verify a cache test across an edit.
   - Round note (2026-12-27, R1): `NetworkCache` keyed by (cell, net, digest, style) with `invalidate_cell` and a test. Open: hooking the invalidation to the session's edit notifications comes with the IR runs (round 2), so the "across an edit" test is a stand-in.
+  - Round note (2026-12-28, R2): still open: IR and EM runs build their networks on every run (no cache use yet), so nothing can go stale through the cache; wiring `NetworkCache` to the session's edit notifications is left for the views (R3), where networks are reused.
 - [ ] 4.4 After G1-NET: REL-IR-06 and REL-IR-18 (resistor counts, values, widths, cut counts against Magic's `.res.ext` with simplification off). Verify the replay on the three CI legs.
 
 ## 5. SOLVER (R1; after 2)
 
-- [ ] 5.1 Vendor Eigen 3.4.0 unmodified under `third_party/eigen/` with its MPL-2.0 licence; a CMake interface target defining `EIGEN_MPL2_ONLY` and `EIGEN_DONT_PARALLELIZE`; a compile test including every header the solver uses. If `SimplicialLLT` or `AMDOrdering` refuses the MPL-2.0-only mode, implement the fallback of Q-RELIABILITY-20 for that module only and record it in design.md. Verify "Only MPL-2.0 code" on the three CI legs.
+- [x] 5.1 Vendor Eigen 3.4.0 unmodified under `third_party/eigen/` with its MPL-2.0 licence; a CMake interface target defining `EIGEN_MPL2_ONLY` and `EIGEN_DONT_PARALLELIZE`; a compile test including every header the solver uses. If `SimplicialLLT` or `AMDOrdering` refuses the MPL-2.0-only mode, implement the fallback of Q-RELIABILITY-20 for that module only and record it in design.md. Verify "Only MPL-2.0 code" on the three CI legs.
   - Round note (2026-12-27, R1): Eigen 3.4.0 vendored unmodified (`third_party/eigen/`, `pin.json`); `hefesto::eigen` defines `EIGEN_MPL2_ONLY` and `EIGEN_DONT_PARALLELIZE`. `SimplicialLLT`, `AMDOrdering`, `ConjugateGradient` and `IncompleteCholesky` compile in that mode (in 3.4.0 the LDL- and CSparse-derived files are MPL-2.0), so no fallback was needed. Open: the three CI legs.
+  - Round note (2026-12-28, R2): the open item was the CI legs: CI run 52211659949 of PR #242 (the R1 merge): linux-x64 gcc-11/gcc-latest/clang-14/clang-latest, linux-arm64 gcc/clang, macos-arm64 latest and Xcode-oldest, ASan and TSan legs all pass.
 - [x] 5.2 Merging, sources, floating components (`REL-IR-002`, `-003`), canonical assembly. Verify "Floating island" and an assembly-order test.
 - [x] 5.3 Cholesky and CG paths, the memory estimate and budget (`REL-IR-005`, `-020`) with an injectable budget. Verify "Source resistance", a forced-CG test, an injected 64 MiB budget test (the desktop stand-in for REL-IR-13).
 - [x] 5.4 Transient stepping (backward Euler, trapezoidal) with factor reuse. Verify "RC step response with backward Euler".
 - [ ] 5.5 Determinism: `-ffp-contract=off` on the solver sources, one thread, REL-IR-11 byte-identical across 1, 4 and 8 executor threads; cross-platform 1e-9. Verify REL-IR-11 on the three CI legs.
   - Round note (2026-12-27, R1): one thread and `-ffp-contract=off` (core-wide); repeated solves and permuted inputs are bit-identical in the unit tests. Open: REL-IR-11 needs IR run folders (round 2) and the three CI legs.
+  - Round note (2026-12-28, R2): still open: IR runs are single-threaded end to end (no executor use), and REL-IR-11 needs the MESH10 run folders compared on the three CI legs; not verified locally.
 - [ ] 5.6 After G1-SPICE: REL-IR-01..05 and -10 against the reference ngspice within the "Accuracy targets" tolerances. Verify the replay.
 
 ## 6. IR (R2; after 4, 5)
 
-- [ ] 6.1 Supply definitions from ports, setup file and options (`REL-IR-001`). Verify "Ports as sources".
-- [ ] 6.2 Load sources `sim` (window average, `REL-IR-004`), `estimate`, `table` (with its limits), the `estimated` qualifier. Verify "Missing currents", "Window average", "Oversized current table", REL-IR-09.
-- [ ] 6.3 Static and dynamic runs, maximum drop and time, decimated series, branch currents. Verify "Two-node ladder", "Ladder branch currents".
-- [ ] 6.4 Budgets and `REL-IR-010` ordering, per-supply summaries. Verify "Budget violation", REL-IR-03.
-- [ ] 6.5 Run storage: UTC ids with escaping and suffix, `run.json` with the staleness record, the setup file, `irdrop-nodes.csv`, `irdrop-devices.csv`, `geometry.csv`, app-storage fallback (Q-RELIABILITY-17..19). Verify "Stored IR run", "Two runs in the same second", "Stale after an edit and a save".
+- [x] 6.1 Supply definitions from ports, setup file and options (`REL-IR-001`). Verify "Ports as sources".
+  - Round note (2026-12-28, R2): `ir/supply.cpp` (`cell_ports`, `resolve_supplies`); "Ports as sources" and the REL-IR-001 / option-precedence test in `tests/unit/reliability/ir/ir_test.cpp`. User-placed points come from the setup file (µm and a layer).
+- [x] 6.2 Load sources `sim` (window average, `REL-IR-004`), `estimate`, `table` (with its limits), the `estimated` qualifier. Verify "Missing currents", "Window average", "Oversized current table", REL-IR-09.
+  - Round note (2026-12-28, R2): `ir/loads.cpp`: `sim` through the device-current map (`xdut.` + lower-case instance name; device names by Q-RELIABILITY-33), `estimate` (MOSFETs by W, others equally, negative on ground nets), `table` (REL-LIMIT-003, REL-IR-007), window average. "Missing currents", "Window average", "Oversized current table" and REL-IR-09 pass. `cosim` answers CORE-NOTIMPL-017 until COSIM (R3).
+- [x] 6.3 Static and dynamic runs, maximum drop and time, decimated series, branch currents. Verify "Two-node ladder", "Ladder branch currents".
+  - Round note (2026-12-28, R2): `ir/analysis.cpp`: static and dynamic (BE/trap, fixed step or the job's samples, REL-LIMIT-007 before solving), per-node maximum drop and first time, branch currents per resistor, `decimate_min_max`. "Two-node ladder" and "Ladder branch currents" pass at the IR level (the solver-level ones are R1's). Open: node capacitance from the network's capacitance distribution is not filled (setup-file decaps only), and the decimated series is not stored until the overlay dataset (VIS, R3).
+- [x] 6.4 Budgets and `REL-IR-010` ordering, per-supply summaries. Verify "Budget violation", REL-IR-03.
+  - Round note (2026-12-28, R2): budgets (5 % static, 10 % dynamic, ground nets against the largest power V_nom, `-budget`/setup overrides), REL-IR-010 over the whole run by drop then device, REL-IR-011 summaries. "Budget violation" and REL-IR-03 pass.
+- [x] 6.5 Run storage: UTC ids with escaping and suffix, `run.json` with the staleness record, the setup file, `irdrop-nodes.csv`, `irdrop-devices.csv`, `geometry.csv`, app-storage fallback (Q-RELIABILITY-17..19). Verify "Stored IR run", "Two runs in the same second", "Stale after an edit and a save".
+  - Round note (2026-12-28, R2): `store/` (ids, `%XX`, suffixes, `run.json` with the staleness record and the run's request, the three CSV files, `geometry.csv`, setup file read and write, `run_root` with the app-storage fallback REL-STORE-002, `read_run`, `list_runs`) and `run_is_stale` in `ir/run.cpp`. "Stored IR run", "Two runs in the same second" and "Stale after an edit and a save" (also on a restarted session) pass in `tests/unit/reliability/cmd/runs_test.cpp`. A cell's saved file is the one `load` resolves through the search path.
 - [ ] 6.6 The `irdrop` command (background, progress, cancel, run id) and `hefesto-cli` exit codes with `--fail-on-violation`. Verify "Headless static run", REL-IR-14.
+  - Round note (2026-12-28, R2): `irdrop` parses every option of the synopsis and `--fail-on-violation` (exit status 1 with violations, 2 when the run fails; left alone without it), runs, stores and prints `irdrop: run <id> stored in <folder>`, returning the id. "Headless static run" passes in a script session (`tests/unit/reliability/cmd/runs_test.cpp`). Open: running in the background with progress and cancellation (the job host), and REL-IR-14 itself (`hefesto-cli -T sg13g2`, a PDK run in CI).
 - [ ] 6.7 After G1-SPICE: REL-IR-07 and REL-IR-17 (INV-CHAIN static and dynamic on sg13g2, gf180mcuD, sky130A). Verify the replay.
 
 ## 7. DEVCUR (R2; after 2)
 
-- [ ] 7.1 Device-current map reader (with its limit) and lookup by model; "save currents" saves exactly the mapped vectors. Verify unit tests with a hand-written map.
+- [x] 7.1 Device-current map reader (with its limit) and lookup by model; "save currents" saves exactly the mapped vectors. Verify unit tests with a hand-written map.
+  - Round note (2026-12-28, R2): `devcur/map.cpp` (schema 1, `element`, terminal `vector` templates with `{inst}`/`{element}`, `sign` `into`/`out`; REL-LIMIT-002, REL-DEVCUR-001), `saved_current_vectors` for "save currents"; hand-written map tests in `tests/unit/reliability/devcur/devcur_test.cpp`. A project `reliability/device-currents.json` is read first (Q-RELIABILITY-37). Hooking "save currents" into the SIM save modes belongs with the bundled maps (7.2).
 - [ ] 7.2 Bundled maps for sky130A/B, sg13g2, gf180mcuA–D; REL-IR-15 in CI (every mapped vector present in a reference ngspice run of INV-CHAIN, signs as documented). Verify "Currents of a wrapped PDK device" and REL-IR-15.
 
 ## 8. EM (R2; after 3, 4, 6)
 
-- [ ] 8.1 Items for selected nets (wire and cut, fill excluded, `no-resistance`). Verify "Via item with two cuts", "Fill is not an item", REL-EM-07.
-- [ ] 8.2 Branch current sources: `irdrop`, `cosim` first for signal nets, `redistribute` with `REL-EM-004` (Q-RELIABILITY-10). Verify "Charging current through a wire", "Co-simulation preferred for a signal net", REL-EM-08.
-- [ ] 8.3 Exact piecewise-linear metrics, per-cut values, direction (`REL-EM-002`). Verify "Metrics of a bidirectional waveform", "DC current", REL-EM-01, -02.
-- [ ] 8.4 Limit comparison and item status. Verify "IHP metal2 pass and warn", "IHP via1 violation", "gf180 bidirectional current uses peakdir", REL-EM-03..05.
-- [ ] 8.5 Grouping and ordering of `REL-EM-010/011/020/021`. Verify "Series segments grouped", REL-EM-06.
+- [x] 8.1 Items for selected nets (wire and cut, fill excluded, `no-resistance`). Verify "Via item with two cuts", "Fill is not an item", REL-EM-07.
+  - Round note (2026-12-28, R2): `em/metrics.cpp` (`build_items` in canonical order, fill by name, Q-RELIABILITY-34; zero-resistance cuts `no-resistance`). "Via item with two cuts", "Fill is not an item" and REL-EM-07 pass.
+- [x] 8.2 Branch current sources: `irdrop`, `cosim` first for signal nets, `redistribute` with `REL-EM-004` (Q-RELIABILITY-10). Verify "Charging current through a wire", "Co-simulation preferred for a signal net", REL-EM-08.
+  - Round note (2026-12-28, R2): `em/redistribute.cpp` and `em/run.cpp`: `irdrop` replays the newest non-stale IR run's request (Q-RELIABILITY-36), `cosim` reads `<net>.g<k>` node vectors when the job holds them, else `redistribute` (`approximate`). "Charging current through a wire", REL-EM-08 and "Co-simulation preferred for a signal net" (function level and on a session job) pass. Node capacitance is 0 until the network carries it (6.3).
+- [x] 8.3 Exact piecewise-linear metrics, per-cut values, direction (`REL-EM-002`). Verify "Metrics of a bidirectional waveform", "DC current", REL-EM-01, -02.
+  - Round note (2026-12-28, R2): exact piecewise-linear metrics, per-cut division, direction. "Metrics of a bidirectional waveform" (REL-EM-01) and "DC current" (REL-EM-02) pass.
+- [x] 8.4 Limit comparison and item status. Verify "IHP metal2 pass and warn", "IHP via1 violation", "gf180 bidirectional current uses peakdir", REL-EM-03..05.
+  - Round note (2026-12-28, R2): `em/check.cpp` (`check_item`, via then contact for cuts). "IHP metal2 pass and warn" (REL-EM-03), "IHP via1 violation" (REL-EM-04), "gf180 bidirectional current uses peakdir" (REL-EM-05) pass.
+- [x] 8.5 Grouping and ordering of `REL-EM-010/011/020/021`. Verify "Series segments grouped", REL-EM-06.
+  - Round note (2026-12-28, R2): union-find per (net, type) over shared end nodes; REL-EM-010/011/020/021 ordered by ratio, net, box y, x. "Series segments grouped" (REL-EM-06) passes.
 - [ ] 8.6 `em-items.csv` (exact row format, order), `run.json` counts and `limitations`. Verify "Row format", "Limitations in the report", REL-EM-04 byte-exact, REL-EM-10.
+  - Round note (2026-12-28, R2): `render_em_csv` (row format, sort order; unchecked rows carry their reason in `rule_id`, Q-RELIABILITY-35) and `run.json` per-net counts and `limitations`. "Row format", REL-EM-04 byte-exact and "Limitations in the report" pass. Open: REL-EM-10 (INV-CHAIN supplies from REL-IR-07, G1-SPICE).
 - [ ] 8.7 Determinism across thread counts and platforms. Verify "Thread count independence", REL-EM-11.
+  - Round note (2026-12-28, R2): items are checked one after another and rows written after a stable sort, so no output depends on threads; open: REL-EM-11 (INV-CHAIN, G1-SPICE) and the platform comparison in CI.
 - [ ] 8.8 The `emcheck` command with setup-file defaults and `--fail-on-violation`. Verify "No rules", "Setup file supplies the temperature", REL-EM-13.
+  - Round note (2026-12-28, R2): `emcheck` with every option of the synopsis, setup-file temperature, `--fail-on-violation` (exit status 1 with a `fail` item). "No rules" and "Setup file supplies the temperature" pass, and a failing design sets status 1 in a script session. Open: REL-EM-13 through `hefesto-cli` (the golden run).
 - [ ] 8.9 After G1-SPICE: REL-EM-14 and -15 (INV-CHAIN EM on sg13g2 and gf180mcuD); REL-EM-16 (sky130A, every item `unchecked`). Verify the replay.
 
 ## 9. COSIM (R3; after 6)
@@ -136,6 +157,7 @@ How this plan runs:
 
 - [ ] 15.1 `fuzz_em_rules`, `fuzz_device_currents`, `fuzz_current_table`, `fuzz_rel_setup`, `fuzz_rel_run_files` (run.json and the CSVs), `fuzz_review_notes`. Verify each builds and runs in the fuzz CI smoke.
   - Round note (2026-12-27, R1): `fuzz_em_rules` with a seed corpus; the five other targets join the list when their sources land (`tests/fuzz/CMakeLists.txt`). Open: the fuzz CI smoke run, and the other five targets (rounds 2-3).
+  - Round note (2026-12-28, R2): `fuzz_device_currents`, `fuzz_current_table`, `fuzz_rel_setup` (read, write, read again must agree) and `fuzz_rel_run_files` (`run.json` read-back) with seed corpora; their seed replays pass locally. Open: `fuzz_review_notes` (VIS, R3) and the fuzz CI smoke of the new targets.
 - [ ] 15.2 Ten minutes per target in fuzz-nightly with no finding. Verify the nightly run id.
 
 ## 16. INTEGRATION (R4; exit, design D19)

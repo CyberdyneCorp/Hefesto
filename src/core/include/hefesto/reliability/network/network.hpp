@@ -77,6 +77,13 @@ struct LoadPoint {
   std::string device;  // device instance name, or `<subcell use>/<port>`
   std::size_t node = 0;
   bool black_box = false;
+  /// Added in R2: the device's model (empty for a black box), its gate
+  /// width in µm when it is a MOSFET (0 otherwise; `estimate` loads), and
+  /// the terminals on this node (`s`, `d`, `t<k>` for further S/D classes:
+  /// the device-current map's terminal names).
+  std::string model{};
+  double width_um = 0.0;
+  std::vector<std::string> terminals{};
 };
 
 struct AnalysisNetwork {
@@ -105,9 +112,14 @@ struct BuildOptions {
   const extract::ExtStyle* style = nullptr;
   const mask::OutputStyle* cif = nullptr;  // contact cut sizes
   double um_per_unit = 1.0;                // the cell's scale
-  /// The devices of the cell from the `.ext` input model, named.
+  /// The devices of the cell from the `.ext` input model, named (each
+  /// NetDevice's `name` the instance name, `model` its model, `width` the
+  /// gate width in internal units for a MOSFET and 0 otherwise).
   extresist::DeviceAnnotations devices;
   std::vector<BlackBoxPort> black_boxes;
+  /// Added in R2: the supply source points (ports or placed points), passed
+  /// to the construction as ports so that each gets a node (no load).
+  std::vector<BlackBoxPort> source_ports;
   Limits limits;
   bool magic_compat = true;
   CancelToken cancel;
@@ -123,6 +135,11 @@ struct BuildOptions {
 /// `geometry` and `record_rectangles` set (exposed for tests).
 [[nodiscard]] diag::Outcome<AnalysisNetwork> to_analysis(const extresist::Network& network, std::string_view net,
                                                          const BuildOptions& options);
+
+/// Added in R2: the node of a source point: the first node inside `rect`
+/// (µm, edges included), else the node nearest to its centre; nullopt for
+/// an empty network.
+[[nodiscard]] std::optional<std::size_t> find_node(const AnalysisNetwork& network, const RectUm& rect);
 
 /// The cache key of "Power-grid network extraction".
 struct NetworkKey {

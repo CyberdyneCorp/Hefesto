@@ -5,4 +5,7 @@
 # Owner: EM. Add new files here.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/stubs.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/check.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/metrics.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/redistribute.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/run.cpp)

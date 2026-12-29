@@ -1,0 +1,1 @@
+{"schema": 1, "pdk": "sky130A", "devices": {"sky130_fd_pr__nfet_01v8": {"element": "msky130_fd_pr__nfet_01v8", "terminals": {"d": {"vector": "@m.{inst}.{element}[id]", "sign": "into"}, "s": {"vector": "@m.{inst}.{element}[is]", "sign": "out"}}}}}

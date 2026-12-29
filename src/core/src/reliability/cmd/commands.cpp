@@ -17,9 +17,12 @@
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/platform/session_log.hpp"
 #include "hefesto/reliability/codes.hpp"
-#include "hefesto/reliability/not_implemented.hpp"
+#include "hefesto/reliability/em/run.hpp"
+#include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/tech/technology.hpp"
+#include "reliability/cmd/options.hpp"
 
 namespace hefesto::reliability {
 
@@ -129,6 +132,61 @@ CommandResult emrules(CommandContext& ctx, const Invocation& inv) {
   return sub == "validate" ? validate(ctx, *technology, a[1]) : export_to(ctx, *technology, a[1]);
 }
 
+/// `--fail-on-violation` (hefesto-cli exit codes): 1 with violations, 2 when
+/// the run failed; without it the session status is left alone.
+void set_exit_status(CommandContext& ctx, bool fail_on_violation, bool ok, bool violations) {
+  if (fail_on_violation && (!ok || violations)) {
+    ctx.session().exit_status = ok ? 1 : 2;
+  }
+}
+
+CommandResult finish_run(CommandContext& ctx, diag::CollectingSink& sink, std::string_view kind, const std::string& id,
+                         const platform::Path& folder) {
+  sink.emit(diag::make_native(codes::kCmdOutput, std::string{kind} + ": run " + id + " stored in " +
+                                                     folder.generic_string()));
+  return forward(ctx, sink, CommandResult::success(id));
+}
+
+CommandResult irdrop(CommandContext& ctx, const Invocation& inv) {
+  auto parsed = cmdopt::parse_irdrop(inv.args);
+  if (!parsed.ok()) {
+    return CommandResult::failure(parsed.error());
+  }
+  editor::EditorState* editor = ctx.editor();
+  if (editor == nullptr || editor->technology == nullptr) {
+    return CommandResult::failure(diag::make_native(codes::kCmdFile, "irdrop: no technology is loaded"));
+  }
+  IrOptions options = std::move(parsed.value().options);
+  options.app_storage = platform::default_storage_dir();
+  diag::CollectingSink sink;
+  auto run = run_irdrop(options, *editor, ctx.services().files, sink, CancelToken{});
+  set_exit_status(ctx, parsed.value().fail_on_violation, run.ok(), run.ok() && run.value().violations);
+  if (!run.ok()) {
+    return forward(ctx, sink, CommandResult::failure(run.error()));
+  }
+  return finish_run(ctx, sink, "irdrop", run.value().id, run.value().folder);
+}
+
+CommandResult emcheck(CommandContext& ctx, const Invocation& inv) {
+  auto parsed = cmdopt::parse_emcheck(inv.args);
+  if (!parsed.ok()) {
+    return CommandResult::failure(parsed.error());
+  }
+  editor::EditorState* editor = ctx.editor();
+  if (editor == nullptr || editor->technology == nullptr) {
+    return CommandResult::failure(diag::make_native(codes::kCmdFile, "emcheck: no technology is loaded"));
+  }
+  EmOptions options = std::move(parsed.value().options);
+  options.app_storage = platform::default_storage_dir();
+  diag::CollectingSink sink;
+  auto run = run_emcheck(options, *editor, ctx.services().files, sink, CancelToken{});
+  set_exit_status(ctx, parsed.value().fail_on_violation, run.ok(), run.ok() && run.value().failures);
+  if (!run.ok()) {
+    return forward(ctx, sink, CommandResult::failure(run.error()));
+  }
+  return finish_run(ctx, sink, "emcheck", run.value().id, run.value().folder);
+}
+
 bool add(cmd::CommandRegistry& registry, cmd::CommandSpec spec) {
   return !registry.add(std::move(spec), cmd::kScriptClient).has_value();
 }
@@ -165,24 +223,14 @@ diag::Outcome<EffectiveRules> effective_rules(platform::FileSystem& files, const
 }
 
 bool register_reliability_commands(cmd::CommandRegistry& registry) {
-  bool ok = add(registry, {"irdrop",
-                           "irdrop [-net <name>[=<V>][:power|:ground]]... [-source sim|cosim|estimate|table] "
-                           "[-job <job-id>] [-current <net>=<A>]... [-table <file>] [-mode static|dynamic] "
-                           "[-window <t1> <t2>] [-step <h>] [-method be|trap] [-budget <net>=<V>]... [-cell <name>]",
+  bool ok = add(registry, {"irdrop", std::string{cmdopt::kIrdropUsage},
                            "Runs a static or dynamic IR-drop analysis of supply nets and stores it as a reliability "
                            "run; returns the run id (capability reliability-ir-drop).",
-                           [](CommandContext&, const Invocation&) {
-                             return CommandResult::failure(not_implemented("irdrop"));
-                           }});
-  ok = add(registry, {"emcheck",
-                      "emcheck [-net <name>]... [-supplies] [-all] [-source irdrop|cosim|redistribute] "
-                      "[-run <irdrop-run-id>] [-job <job-id>] [-window <t1> <t2>] [-temp <C>] [-warn <ratio>] "
-                      "[-cell <name>]",
+                           irdrop});
+  ok = add(registry, {"emcheck", std::string{cmdopt::kEmcheckUsage},
                       "Checks wires and vias against the PDK's electromigration limits and stores the result as a "
                       "reliability run; returns the run id (capability reliability-em-check).",
-                      [](CommandContext&, const Invocation&) {
-                        return CommandResult::failure(not_implemented("emcheck"));
-                      }}) &&
+                      emcheck}) &&
        ok;
   ok = add(registry, {"emrules", std::string{kEmrulesUsage},
                       "Shows the effective electromigration rule file (one line per rule), validates a rule file "
