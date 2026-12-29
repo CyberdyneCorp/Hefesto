@@ -39,6 +39,7 @@ feature. The `REL-LIMIT-*` limits are those of "Reliability input limits"
 | `REL-CMD-002` | error | A reliability command cannot read or write a file it names, or has no technology or PDK to work with. |
 | `REL-CMD-003` | info | Console output of the reliability commands (for example one `emrules show` line per rule). |
 | `REL-CMD-004` | error | A reliability run (`irdrop`, `emcheck`) was cancelled; nothing is stored. |
+| `REL-CMD-005` | error | A reliability run (`irdrop`, `emcheck`) was asked for while another one is in progress; nothing is started. |
 | `REL-DEVCUR-001` | error | A device-current map is not valid JSON or does not follow its schema; nothing of it is used. |
 | `REL-EM-002` | error | The current window of an EM item has zero length but more than one sample; the run fails. |
 | `REL-EM-004` | warning | Redistributed branch currents of a net do not balance within 1 % of the largest injection (once per net). |

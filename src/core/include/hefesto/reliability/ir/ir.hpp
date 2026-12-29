@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -44,6 +45,9 @@ struct IrOptions {
   bool nets_given = false;            // `-net` restricts the supplies
   LoadSource source = LoadSource::sim;
   std::string job;                            // empty: the newest completed job
+  /// `-prepare` with `-source cosim` ("Preparing a co-simulation"): answers
+  /// CORE-NOTIMPL-017 until the grid writer and the job submission land.
+  bool prepare = false;
   std::map<std::string, double> currents;     // `-current <net>=<A>`
   std::string table;                          // `-table <file>`
   bool dynamic = false;
@@ -59,6 +63,9 @@ struct IrOptions {
   std::optional<std::chrono::system_clock::time_point> start;
   std::uint64_t memory_budget = std::uint64_t{1} << 31;
   Limits limits;
+  /// Added in R3 (task 6.6): one line per phase (`building network VDD
+  /// (1/2)`, `solving`, `storing the run`); may be empty.
+  std::function<void(const std::string&)> progress;
 };
 
 /// An IR run: its id and folder (empty when it was not stored), networks,

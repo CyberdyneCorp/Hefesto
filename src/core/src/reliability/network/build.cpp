@@ -193,11 +193,19 @@ std::optional<std::size_t> find_node(const AnalysisNetwork& network, const RectU
 std::shared_ptr<const AnalysisNetwork> NetworkCache::find(const NetworkKey& key) const {
   const std::lock_guard lock(mutex_);
   const auto it = entries_.find(key);
-  return it == entries_.end() ? nullptr : it->second;
+  if (it == entries_.end()) {
+    return nullptr;
+  }
+  ++hits_;
+  return it->second;
 }
 
 void NetworkCache::put(const NetworkKey& key, std::shared_ptr<const AnalysisNetwork> network) {
   const std::lock_guard lock(mutex_);
+  std::erase_if(entries_, [&](const auto& entry) {
+    const NetworkKey& k = entry.first;
+    return k.cell == key.cell && k.net == key.net && k.style == key.style && k.digest != key.digest;
+  });
   entries_[key] = std::move(network);
 }
 
@@ -214,6 +222,11 @@ void NetworkCache::clear() {
 std::size_t NetworkCache::size() const {
   const std::lock_guard lock(mutex_);
   return entries_.size();
+}
+
+std::size_t NetworkCache::hits() const {
+  const std::lock_guard lock(mutex_);
+  return hits_;
 }
 
 }  // namespace hefesto::reliability

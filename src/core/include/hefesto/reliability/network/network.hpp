@@ -151,20 +151,27 @@ struct NetworkKey {
   friend auto operator<=>(const NetworkKey&, const NetworkKey&) = default;
 };
 
-/// The session's network cache (design D6). Thread-safe; any edit of a cell
-/// of the hierarchy drops that cell's networks (invalidate_cell) or all of
-/// them (clear).
+/// The session's network cache (design D6; reliability::Session::networks).
+/// Thread-safe; any edit of a cell of the hierarchy drops that cell's
+/// networks (invalidate_cell) or all of them (clear).
 class NetworkCache {
  public:
+  /// The network of `key`; nullptr on a miss. Counts hits (hits()).
   [[nodiscard]] std::shared_ptr<const AnalysisNetwork> find(const NetworkKey& key) const;
+  /// Stores `network` under `key`. Added in R3: an entry of the same cell,
+  /// net and style under another digest (an older state of the cell) is
+  /// dropped, so the cache holds one network per (cell, net, style).
   void put(const NetworkKey& key, std::shared_ptr<const AnalysisNetwork> network);
   void invalidate_cell(std::string_view cell);
   void clear();
   [[nodiscard]] std::size_t size() const;
+  /// Added in R3: how many find() calls found a network.
+  [[nodiscard]] std::size_t hits() const;
 
  private:
   mutable std::mutex mutex_;
   std::map<NetworkKey, std::shared_ptr<const AnalysisNetwork>> entries_;
+  mutable std::size_t hits_ = 0;
 };
 
 }  // namespace hefesto::reliability

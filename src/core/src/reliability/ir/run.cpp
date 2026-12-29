@@ -18,8 +18,8 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/reliability/cmd/commands.hpp"
 #include "hefesto/reliability/codes.hpp"
-#include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/reliability/not_implemented.hpp"
+#include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/reliability/store/store.hpp"
 #include "hefesto/sim/result/job_json.hpp"
 #include "hefesto/tech/technology.hpp"
@@ -58,11 +58,32 @@ diag::Outcome<CurrentTable> read_table(const IrOptions& o, platform::FileSystem&
   return parse_current_table(text.value(), o.table, o.limits);
 }
 
+/// `cosim` (task 9.2): every net's node voltages from the job; no grid is
+/// solved.
+diag::Status cosim_all(const IrOptions& o, platform::FileSystem& files, std::vector<NetInput>& nets,
+                       LoadOrigin& origin) {
+  auto job = session::read_job(files, o.project, o.job);
+  if (!job.ok()) {
+    return job.error();
+  }
+  origin = LoadOrigin{job.value().id, job.value().digest};
+  for (NetInput& in : nets) {
+    auto volts = session::cosim_node_volts(*in.network, job.value());
+    if (!volts) {
+      return diag::make_native(codes::kCmdFile, "irdrop -source cosim: job " + job.value().id +
+                                                    " holds no co-simulated network of net " + in.network->net +
+                                                    " (no vector " + in.network->net + ".g<k>)");
+    }
+    in.node_volts = std::move(*volts);
+  }
+  return diag::Done{};
+}
+
 /// The loads of every net from the run's source.
 diag::Status load_all(const IrOptions& o, platform::FileSystem& files, std::vector<NetInput>& nets,
                       LoadOrigin& origin) {
   if (o.source == LoadSource::cosim) {
-    return not_implemented("irdrop -source cosim (co-simulation, round 3)");
+    return cosim_all(o, files, nets, origin);
   }
   std::optional<session::JobData> job;
   std::optional<DeviceCurrentMap> map;
@@ -135,6 +156,9 @@ struct Prepared {
 };
 
 diag::Outcome<Prepared> prepare(const IrOptions& o, editor::EditorState& editor, platform::FileSystem& files) {
+  if (o.prepare) {
+    return not_implemented("irdrop -source cosim -prepare (the grid writer and the job submission)");
+  }
   auto cell = session::open_cell(editor, files, o.cell);
   if (!cell.ok()) {
     return cell.error();
@@ -168,7 +192,7 @@ json supply_json(const SupplyResult& r, const AnalysisNetwork& n, std::size_t so
               {"meanLoadDropV", r.mean_load_drop_v},
               {"totalCurrentA", r.total_current_a},
               {"violations", r.violations},
-              {"solver", r.method == Method::cholesky ? "cholesky" : "cg"}};
+              {"solver", !r.solved ? "none" : r.method == Method::cholesky ? "cholesky" : "cg"}};
 }
 
 json request_json(const IrOptions& o) {
@@ -223,11 +247,27 @@ std::string run_json(const IrOptions& o, const IrRun& run, const Prepared& p, co
   return doc.dump(2) + "\n";
 }
 
+void report(const IrOptions& o, const std::string& text) {
+  if (o.progress) {
+    o.progress(text);
+  }
+}
+
+diag::Diagnostic cancelled() {
+  return diag::make_native(codes::kCmdCancelled, "the IR-drop run was cancelled");
+}
+
 diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& editor, platform::FileSystem& files,
                                       const Prepared& p, diag::DiagnosticSink& sink, CancelToken cancel) {
   IrRun run;
   run.cell = p.cell.name;
-  for (const Supply& s : p.supplies) {
+  for (std::size_t k = 0; k < p.supplies.size(); ++k) {
+    const Supply& s = p.supplies[k];
+    if (cancel.requested()) {
+      return cancelled();
+    }
+    report(o, "building network " + s.net + " (" + std::to_string(k + 1) + "/" + std::to_string(p.supplies.size()) +
+                  ")");
     auto n = session::net_network(p.cell, editor, s.net, s.sources, o.limits, cancel);
     if (!n.ok()) {
       return n.error();
@@ -236,16 +276,21 @@ diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& e
   }
   std::vector<NetInput> nets;
   for (std::size_t k = 0; k < p.supplies.size(); ++k) {
-    NetInput in{&run.networks[k], p.supplies[k], {}, {}, decaps_of(run.networks[k], p.setup.setup)};
+    NetInput in{&run.networks[k], p.supplies[k], {}, {}, decaps_of(run.networks[k], p.setup.setup), {}};
     for (const SourcePoint& src : p.supplies[k].sources) {
       in.source_nodes.push_back(find_node(run.networks[k], to_um(src.rect, p.cell.um_per_unit)));
     }
     nets.push_back(std::move(in));
   }
   LoadOrigin origin;
+  report(o, "reading load currents (" + std::string{to_string(o.source)} + ")");
   if (diag::Status st = load_all(o, files, nets, origin); !st.ok()) {
     return st.error();
   }
+  if (cancel.requested()) {
+    return cancelled();
+  }
+  report(o, o.dynamic ? "solving (dynamic)" : "solving (static)");
   auto result = analyse(nets, settings_of(o, p.setup.setup, p.cell.name, p.cell.um_per_unit, cancel), sink);
   if (!result.ok()) {
     return result.error();
@@ -318,6 +363,10 @@ diag::Outcome<IrRun> run_irdrop(const IrOptions& options, editor::EditorState& e
     return analysed.error();
   }
   IrRun run = std::move(analysed).value();
+  if (cancel.requested()) {
+    return cancelled();
+  }
+  report(options, "storing the run");
   auto root = run_root(files, options.project, options.app_storage, sink);
   if (!root.ok()) {
     return root.error();

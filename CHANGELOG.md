@@ -4,6 +4,15 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M10 reliability round 3, 2026-12-29)
+
+### Changed
+
+- `irdrop` and `emcheck` run in the background: the desktop shows each phase and can cancel a run (nothing is stored, REL-CMD-004); asking for a second run while one is in progress is refused with REL-CMD-005. Headless runs print only the final `run <id> stored in <folder>` line.
+- Analysis networks are cached for the session and reused by later IR and EM runs; an unsaved edit of the analysed hierarchy drops them, and a save caches the new state.
+- `irdrop -source cosim -job <id>` reads the supply node voltages of a co-simulation job (`<net>.g<k>`) instead of solving the grid; `-prepare` is accepted but not implemented yet.
+- `emcheck` takes its window from the cell's setup file when `-window` is not given.
+
 ## Unreleased (M12 plowing round 1, 2026-12-27)
 
 ### Added

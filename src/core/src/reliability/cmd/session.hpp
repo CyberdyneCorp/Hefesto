@@ -21,6 +21,7 @@
 #include "hefesto/extresist/output/output.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/reliability/devcur/devcur.hpp"
+#include "hefesto/reliability/ir/loads.hpp"
 #include "hefesto/reliability/ir/supply.hpp"
 #include "hefesto/reliability/network/network.hpp"
 #include "hefesto/reliability/store/store.hpp"
@@ -39,6 +40,12 @@ struct CellContext {
   double um_per_unit = 1.0;
   extresist::InputModel input;
   std::vector<std::string> device_names;  // per input.devices (Q-RELIABILITY-33)
+  /// Added in R3 (task 4.3): the state the cell's networks are cached
+  /// under: the SHA-256 of the saved files of the analysed hierarchy and of
+  /// the `.ext` files read, and whether a cell of the hierarchy has unsaved
+  /// edits (then nothing is taken from or put in the cache).
+  std::string state_digest;
+  bool unsaved = false;
 };
 
 /// The cell `name` (empty: the edit cell) and its `.ext` file (REL-NET-001
@@ -56,7 +63,10 @@ struct CellContext {
 [[nodiscard]] std::vector<std::string> device_names(const extresist::InputModel& input);
 
 /// The analysis network of net `net`, its supply sources (may be empty for
-/// a signal net) given nodes as ports.
+/// a signal net) given nodes as ports. Added in R3 (task 4.3): taken from
+/// the session's network cache (editor.reliability.networks) when the cell,
+/// net, sources, hierarchy state and extract style match; an unsaved edit
+/// of the hierarchy drops the cell's cached networks and bypasses the cache.
 [[nodiscard]] diag::Outcome<AnalysisNetwork> net_network(const CellContext& cell, editor::EditorState& editor,
                                                          std::string_view net, const std::vector<SourcePoint>& sources,
                                                          const Limits& limits, CancelToken cancel);
@@ -73,6 +83,21 @@ struct JobData {
 /// empty (REL-CMD-002 when there is none or it cannot be read).
 [[nodiscard]] diag::Outcome<JobData> read_job(platform::FileSystem& files, const platform::Path& project,
                                               std::string_view id);
+
+/// Added in R3: the vector of DUT node `node` in a job: `xdut.<node>` or
+/// `v(xdut.<node>)`, any case; nullptr when there is none.
+[[nodiscard]] const sim::Vector* find_dut_vector(const std::vector<sim::Vector>& vectors, const std::string& node);
+
+/// Added in R3: the job's `time` vector; nullptr when there is none.
+[[nodiscard]] const std::vector<double>* time_vector(const std::vector<sim::Vector>& vectors);
+
+/// Added in R3 (task 9.2): the co-simulated voltages of a network's nodes
+/// from a job: node k in canonical order (node names in code-point order)
+/// is the job's vector `xdut.<net>.g<k>` (or `v(xdut.<net>.g<k>)`, any
+/// case); one waveform per network node, in network order. nullopt when
+/// the job does not hold every node (it holds no co-simulation of the net).
+[[nodiscard]] std::optional<std::vector<Waveform>> cosim_node_volts(const AnalysisNetwork& network,
+                                                                    const JobData& job);
 
 /// The cell's setup file, if any, and the SHA-256 of its bytes (empty: none).
 struct SetupData {
