@@ -16,15 +16,16 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/reliability/rules/codes.inc` | `REL-EMR-*` | RULES |
 | `src/core/src/reliability/network/codes.inc` | `REL-NET-*` | NETWORK |
 | `src/core/src/reliability/solver/codes.inc` | `REL-IR-002`, `-003`, `-005`, `-020` | SOLVER |
-| `src/core/src/reliability/ir/codes.inc` | `REL-IR-001`, `-004`, `-006`, `-010` | IR |
+| `src/core/src/reliability/ir/codes.inc` | `REL-IR-001`, `-004`, `-006`, `-007`, `-010`, `-011` | IR |
+| `src/core/src/reliability/devcur/codes.inc` | `REL-DEVCUR-*` | DEVCUR |
 | `src/core/src/reliability/em/codes.inc` | `REL-EM-*` | EM |
 | `src/core/src/reliability/vis/codes.inc` | `REL-VIS-*` | VIS |
 | `src/core/src/reliability/cmd/codes.inc` | `REL-CMD-*` | IR, EM, RULES |
-| `src/core/src/reliability/store/codes.inc` | `REL-LIMIT-*` | IR |
+| `src/core/src/reliability/store/codes.inc` | `REL-LIMIT-*`, `REL-STORE-*` | IR |
 
-Until a workstream lands its part, the `irdrop` and `emcheck` commands and
-the area-contract functions of `ir/`, `em/`, `store/`, `vis/`, `devcur/` and
-`signoff/` report `CORE-NOTIMPL-017` ([../codes.md](../codes.md)), retired at
+Until a workstream lands its part, the area-contract functions of `vis/` and
+`signoff/` and `irdrop -source cosim` report `CORE-NOTIMPL-017` (`irdrop`,
+`emcheck`, `ir/`, `em/`, `store/` and `devcur/` landed in round 2) ([../codes.md](../codes.md)), retired at
 the change's exit (task 16.1).
 
 Every code is Hefesto-only (`native_only`): Magic has no reliability
@@ -37,6 +38,8 @@ feature. The `REL-LIMIT-*` limits are those of "Reliability input limits"
 | `REL-CMD-001` | error | A reliability command (`irdrop`, `emcheck`, `emrules`) has an unknown option or the wrong number of arguments; nothing is run. |
 | `REL-CMD-002` | error | A reliability command cannot read or write a file it names, or has no technology or PDK to work with. |
 | `REL-CMD-003` | info | Console output of the reliability commands (for example one `emrules show` line per rule). |
+| `REL-CMD-004` | error | A reliability run (`irdrop`, `emcheck`) was cancelled; nothing is stored. |
+| `REL-DEVCUR-001` | error | A device-current map is not valid JSON or does not follow its schema; nothing of it is used. |
 | `REL-EM-002` | error | The current window of an EM item has zero length but more than one sample; the run fails. |
 | `REL-EM-004` | warning | Redistributed branch currents of a net do not balance within 1 % of the largest injection (once per net). |
 | `REL-EM-010` | error | An electromigration violation on a group of wire items (net, layer, worst metric and ratio, bounding box). |
@@ -61,7 +64,9 @@ feature. The `REL-LIMIT-*` limits are those of "Reliability input limits"
 | `REL-IR-004` | error | A `sim`-sourced IR-drop run is missing device current vectors; the run fails (up to 20 devices and the total count). |
 | `REL-IR-005` | error | The conjugate-gradient solve did not converge within 10 n iterations; the run fails. |
 | `REL-IR-006` | error | The base job of a co-simulation preparation is not a layout-DUT transient or operating-point job; nothing is prepared. |
+| `REL-IR-007` | error | A current table of an IR-drop run is malformed (not `device,current_A` rows of a name and a number); no load current is applied. |
 | `REL-IR-010` | warning | A device's supply drop exceeds the budget (device, net, drop, budget and location given). |
+| `REL-IR-011` | info | The summary of one supply of an IR-drop run: maximum drop and its node, mean load drop, total current, violating devices. |
 | `REL-IR-020` | error | The solver's memory estimate exceeds the analysis memory budget; the run fails before allocating (estimate and budget given). |
 | `REL-LIMIT-001` | error | An EM rule file is larger than 1 MiB or has more than 4 096 rules; nothing of it is used. |
 | `REL-LIMIT-002` | error | A device-current map is larger than 1 MiB; nothing of it is used. |
@@ -72,6 +77,9 @@ feature. The `REL-LIMIT-*` limits are those of "Reliability input limits"
 | `REL-LIMIT-007` | error | A dynamic run has more than 1 000 000 time points; the run fails before solving. |
 | `REL-LIMIT-008` | warning | A stored run file has more than 2^22 rows; the view reads the first 2^22 and says it is truncated. |
 | `REL-NET-001` | error | The analysis network of a net cannot be built (no geometry at the start point, or the network construction failed); the run stops. |
+| `REL-STORE-001` | error | A reliability setup file is not valid JSON or does not follow its schema; it is not used. |
+| `REL-STORE-002` | warning | The project folder is not writable; the reliability run is stored in app storage (the folder is named). |
+| `REL-STORE-003` | error | A reliability run folder or one of its files cannot be written; the run fails. |
 | `REL-VIS-001` | warning | The reliability run shown is stale: the design, job, rule file or setup changed since it ran. |
 | `REL-VIS-002` | info | There is no reliability run of the requested kind for the cell. |
 | `REL-VIS-003` | error | A stored reliability run file cannot be read or is malformed; the view shows nothing from it. |

@@ -5,4 +5,7 @@
 # Owner: IR, VIS. Add new files here.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/stubs.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/csv.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/format.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/setup.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/store.cpp)

@@ -23,7 +23,7 @@
 #include "hefesto/platform/services.hpp"
 #include "hefesto/reliability/cmd/commands.hpp"
 #include "hefesto/reliability/devcur/devcur.hpp"
-#include "hefesto/reliability/em/em.hpp"
+#include "hefesto/reliability/em/run.hpp"
 #include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/reliability/signoff/signoff.hpp"
 #include "hefesto/reliability/store/store.hpp"
@@ -147,20 +147,22 @@ TEST_CASE("help describes each reliability command", SCAFFOLD) {
   CHECK(help.ok());
 }
 
-TEST_CASE("irdrop and emcheck answer CORE-NOTIMPL-017 until round 2", SCAFFOLD) {
+TEST_CASE("irdrop and emcheck run since round 2 (no edit cell: REL-NET-001)", SCAFFOLD) {
   Harness h;
-  CHECK(first_code(h.run("irdrop")) == "CORE-NOTIMPL-017");
-  CHECK(first_code(h.run("emcheck", {"-supplies"})) == "CORE-NOTIMPL-017");
+  CHECK(first_code(h.run("irdrop")) == "REL-NET-001");
+  CHECK(first_code(h.run("emcheck", {"-supplies"})) == "REL-NET-001");
 }
 
-TEST_CASE("the area-contract stubs answer CORE-NOTIMPL-017", SCAFFOLD) {
+TEST_CASE("the area-contract stubs of round 3 answer CORE-NOTIMPL-017; the round 2 ones are implemented",
+          SCAFFOLD) {
   hefesto::editor::EditorState editor;
-  CHECK(rel::run_irdrop({}, editor, {}).error().code == "CORE-NOTIMPL-017");
-  CHECK(rel::run_emcheck({}, editor, {}).error().code == "CORE-NOTIMPL-017");
   platform::MemoryFileSystem fs;
-  CHECK(rel::read_run(fs, "/r").error().code == "CORE-NOTIMPL-017");
+  diag::CollectingSink sink;
+  CHECK(rel::run_irdrop({}, editor, fs, sink, {}).error().code == "REL-NET-001");
+  CHECK(rel::run_emcheck({}, editor, fs, sink, {}).error().code == "REL-NET-001");
+  CHECK(rel::read_run(fs, "/r").error().code == "REL-VIS-003");
+  CHECK(rel::parse_device_current_map("{}").error().code == "REL-DEVCUR-001");
   CHECK(rel::datasets(rel::StoredRun{}).error().code == "CORE-NOTIMPL-017");
-  CHECK(rel::parse_device_current_map("{}").error().code == "CORE-NOTIMPL-017");
   CHECK(rel::register_signoff_item().error().code == "CORE-NOTIMPL-017");
 }
 

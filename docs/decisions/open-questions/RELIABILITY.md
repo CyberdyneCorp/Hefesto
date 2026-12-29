@@ -310,3 +310,50 @@ Q-RELIABILITY-30 to -32 were raised by round R1 of `openspec/changes/m10-reliabi
 - Recommendation: (a). No abbreviation of an existing command changes in either mode (task 2.2's test checks every prefix of every name).
 - Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: option (a), in `reliability/cmd/commands.cpp`.
+
+Q-RELIABILITY-33 to -37 were raised by round R2 of `openspec/changes/m10-reliability` (2026-12-28) and approved the same day with the recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation").
+
+### Q-RELIABILITY-33: How an IR run names the devices of the analysed cell
+- Kind: ambiguity
+- Magic behavior: the `.ext` device records carry no instance names; `ext2spice` names devices by per-class counters while it writes the netlist (`M1000…` for MOSFETs, `X0…` for subcircuit devices, `R0…`, `C0…`, `D0…`).
+- Evidence: openspec/specs/reliability-ir-drop/spec.md ("Load current sources": the device-current map's vector "of that device"; REL-IR-010 "one per device"); `src/core/src/netlist/spice/device_lines.cpp` (`counter_name`); `extresist::InputModel::annotations` names devices by model only.
+- Options: (a) name the analysed cell's own devices with the flat netlister's counter names in `.ext` order (MOSFET `M<1000+k>`, subcircuit `X<k>`, resistor `R<k>`, capacitor `C<k>`, diode `D<k>`), the simulator path `xdut.<lower-case name>`; (b) name devices by model and location; (c) add device instance entries to the simulation net-name map (a SIM change) and look names up there.
+- Recommendation: (a) now, (c) when the simulation area records device entries. (a) matches the deck of a flat layout DUT and needs no change outside the area; hierarchical DUTs and gate-attribute names (`M<attr>`) need (c).
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/cmd/session.cpp` (`device_names`); (c) is listed for the simulation owner.
+
+### Q-RELIABILITY-34: How fill types are recognised
+- Kind: ambiguity
+- Magic behavior: none. Fill types are ordinary types in the Magic technologies; nothing marks them as fill.
+- Evidence: openspec/specs/reliability-em-rules/spec.md ("Resistor-terminal and fill types": fill types SHALL NOT be EM items nor counted as `unchecked`); Q-RELIABILITY-4.
+- Options: (a) a type whose name contains `fill` (any case); (b) a type that connects to no other type; (c) an explicit list in each bundled rule file (a schema change).
+- Recommendation: (a). The metal and via fill types of the bundled PDKs are named that way; (b) wrongly drops single-type nets such as a diffusion strap; fill never joins a net's analysis network anyway, so the filter only guards against technologies that connect fill to metal.
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/em/metrics.cpp` (`is_fill_type`); REL-EMR-09 (task 3.5) can check the names in CI.
+
+### Q-RELIABILITY-35: Where an unchecked row of `em-items.csv` gives its reason
+- Kind: ambiguity
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-em-check/spec.md ("Check scope and items": "`unchecked` with reason `no-resistance`"; "EM report file": one row per unchecked item with metric `-`, a fixed column list).
+- Options: (a) the reason (`no-resistance`, `no-rules`, `no-rule`, `above-table`, `width-adjust`) in the `rule_id` column, which is otherwise empty for such a row; value, limit, ratio and temperature empty; (b) a new `reason` column (a spec change); (c) the reason only in `run.json`.
+- Recommendation: (a). The row format of the spec stays as written and the reason travels with the row.
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/em/check.cpp` (`render_em_csv`); flagged for the spec owner to state it in "EM report file".
+
+### Q-RELIABILITY-36: How `emcheck -source irdrop` obtains branch currents from a stored IR run
+- Kind: ambiguity
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-ir-drop/spec.md ("Reliability run storage": the run folder lists no branch-current file); openspec/specs/reliability-em-check/spec.md ("Branch current sources": "The branch currents of a completed IR-drop run").
+- Options: (a) `run.json` records the run's request (nets, source, job, window, mode, method, step, currents, table); `emcheck` re-runs that analysis in memory (deterministic, D-39) when the run is not stale; (b) store the branch currents in a new `irdrop-branches.csv` (a spec change, and a large file for dynamic runs); (c) let EM run its own IR analysis from the setup file.
+- Recommendation: (a). Same numbers as the stored run, no new file, and a stale run is refused as for views.
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/em/run.cpp` (`replay_options`, `irdrop_currents`).
+
+### Q-RELIABILITY-37: A project device-current map before the bundled maps
+- Kind: ambiguity
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-ir-drop/spec.md ("Load current sources": the map lives in the PDK store entry, bundled for seven PDKs, task 7.2).
+- Options: (a) read `reliability/device-currents.json` in the project when present (it wins over the bundled map, as the project EM rule file does); (b) only the PDK store entry and the bundled maps.
+- Recommendation: (a). It lets a design use a PDK whose map is not bundled and is what the tests use until task 7.2 bundles the maps.
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/cmd/session.cpp` (`device_map`); flagged for the spec owner.
