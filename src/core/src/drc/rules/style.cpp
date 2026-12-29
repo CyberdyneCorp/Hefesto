@@ -110,7 +110,7 @@ std::shared_ptr<const RuleSet> rebuild(const RuleSet& src, const Halo& halo, std
 /// style's `scalefactor`, so the revert multiplies them by N / D, and
 /// maxDist is multiplied by the new absolute D / N each time; with it OFF
 /// the rules were scaled at compile time and maxDist is recomputed from the
-/// rules (Q-LEGACY-153).
+/// rules (Q-LEGACY-154).
 std::shared_ptr<const plow::PlowRuleTables> rescaled_plow(const RuleSet& rules, ScaleFactor old, ScaleFactor scale,
                                                           bool magic_compat) {
   if (rules.plow_rules() == nullptr) {

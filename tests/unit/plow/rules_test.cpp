@@ -5,8 +5,8 @@
 // "Plowing rules derived from DRC"; m12-plowing tasks.md 4.2, 4.3): the
 // width, spacing and edge/edge4way builders, the Q-LEGACY-101 branch of
 // touching_illegal, bin reduction with all five flags, maxDist, and the
-// rescale with remainder tracking (Q-LEGACY-153 for maxDist and the style
-// scale factor, Q-LEGACY-154 for the lines of other styles).
+// rescale with remainder tracking (Q-LEGACY-154 for maxDist and the style
+// scale factor, Q-LEGACY-155 for the lines of other styles).
 // Owner: PTECH.
 
 #include <catch2/catch_test_macros.hpp>
@@ -168,14 +168,14 @@ TEST_CASE("plow rules follow a grid rescale and back", RULES_TAGS) {
     CHECK(doubled->plow_rules()->max_dist(tech::kSpace) == 6);
     const auto back = hefesto::drc::rescale(*doubled, 2, 1, plow::test::compat_mode(compat));
     CHECK(back->plow_rules()->width(tech::kSpace, t.type("metal1"))[0].dist == 3);
-    // Q-LEGACY-153: Magic multiplies maxDist by the new absolute factor
+    // Q-LEGACY-154: Magic multiplies maxDist by the new absolute factor
     // (1/1 here), so it stays 6; OFF recomputes it from the rules.
     CHECK(back->plow_rules()->max_dist(tech::kSpace) == (compat ? 6 : 3));
   }
 }
 
 TEST_CASE("plow rules and the style scale factor by mode", RULES_TAGS) {
-  // Q-LEGACY-153: Magic leaves plow distances in tech-file units although
+  // Q-LEGACY-154: Magic leaves plow distances in tech-file units although
   // the style's DRC distances are divided by its scalefactor.
   const Loaded t = plow_tech({}, "    scalefactor 10\n    width metal1 25 \"w\"\n");
   REQUIRE(t.ok());
@@ -184,7 +184,7 @@ TEST_CASE("plow rules and the style scale factor by mode", RULES_TAGS) {
 }
 
 TEST_CASE("plow rules and the lines of other DRC styles by mode", RULES_TAGS) {
-  // Q-LEGACY-154: Magic's plow client reads every line of the section.
+  // Q-LEGACY-155: Magic's plow client reads every line of the section.
   const Loaded t = plow_tech({}, "    style first\n    width metal1 3 \"w\"\n    style second\n    width metal1 5 \"w\"\n");
   REQUIRE(t.ok());
   const auto on = plow::test::compile(*t.tech, true);

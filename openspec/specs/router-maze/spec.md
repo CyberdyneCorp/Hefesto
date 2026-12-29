@@ -755,6 +755,7 @@ In both `magic-compat` settings the maze router SHALL NOT crash, hang or leave t
 - **Destination contact walks (Q-LEGACY-111).** Building the contact walks of a destination larger than an active contact paints the walks; Magic dereferences a null pointer there (exit 139 with endpoint expansion on).
 - **Connected-tile marks (Q-LEGACY-113).** The marks of connected start and destination tiles live in one route call; a later route sees the layout as the first did.
 - **Bounds increment (Q-LEGACY-114).** A style bounds increment below 1 is used as 1, so lazy blockage generation always covers new area and the search ends.
+- **Blockage generation limit (Q-LEGACY-153).** One route runs at most 65,536 lazy blockage generations (`RunControls::blockage_generation_limit`; 0 asks for no limit). The limit is checked after each generation; reaching it ends the search as an interrupt does, as the memory limit does, and `ROUTE-MZ-009` names it. A style whose initial estimate is many bounds increments of a cheap direction long (an hCost of 6234256 with a vCost of 1) otherwise sends one straight run across the plane with a generation every bounds increment, millions of them before the memory limit ends it; golden and agent routes take at most a few hundred.
 - **Automatic bounds increment (Q-LEGACY-146).** The automatic bounds increment leaves out active layers of pitch 0 or less (requirement "Derived search quantities"), so a style with a layer that has no width or spacing rule does not generate blockage a few units at a time.
 - **Walled-in destination (Q-LEGACY-130; standing rule).** Magic's estimate plane sees subcells and fences only, so a destination walled in by other material has a finite estimate and, without a bloom limit, Magic's search never ends (its blockage bounds grow about once per bloom). The router SHALL flood the blockage planes from the destination areas: the unblocked tiles of each active route layer inside the routing bounds, joined where they touch and, through each active contact, across layers where the contact's own plane is unblocked. A flood that reaches no initial path proves that no path can complete: the search ends as an exhausted search ends (`Route failure`), in both `magic-compat` settings. A flood that reaches an initial path is open: the search runs as before and the check does not run again, so routes that can complete are unchanged. The first check runs before the first bloom over the blockage generated so far (an enclosed result ends the search with the verbosity-2 statistics of a search with no bloom). A flood that reaches ungenerated area gives no answer there; the check then runs again after 1024 blooms and each time the bloom count doubles, on a copy of the blockage planes that it generates over the flood's frontier as it goes (clipped to the routing bounds), so the search's own blockage, bounds and paths stay Magic's. That later check gives no answer only when the route is cancelled or the copy would pass the search-memory limit, and the search then ends at that limit or interrupt as before.
 - **Search memory accounting.** The blockage and bounds planes keep their tile counts as they are painted, so the memory check after each lazy blockage generation costs constant time; it recounted every plane (quadratic in a long search). The point hash counts its whole table (every slot it has allocated, at least twice the number of points and four times right after a growth), not a fixed size per point, so the peak reported at verbosity 2 and checked against the limit is not below the table's real size.
@@ -762,7 +763,7 @@ In both `magic-compat` settings the maze router SHALL NOT crash, hang or leave t
 
 Compatibility: native
 
-(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/cross-cutting.md#X-4) (See Q-LEGACY-38, Q-LEGACY-47, Q-LEGACY-48, Q-LEGACY-90, Q-LEGACY-111, Q-LEGACY-113, Q-LEGACY-114, Q-LEGACY-130, Q-LEGACY-146.)
+(Hefesto decisions: docs/decisions/cross-cutting.md#X-2, docs/decisions/cross-cutting.md#X-4) (See Q-LEGACY-38, Q-LEGACY-47, Q-LEGACY-48, Q-LEGACY-90, Q-LEGACY-111, Q-LEGACY-113, Q-LEGACY-114, Q-LEGACY-130, Q-LEGACY-146, Q-LEGACY-153.)
 
 #### Scenario: Undo after a fence route
 - **GIVEN** start points on both sides of fence paint
@@ -778,6 +779,11 @@ Compatibility: native
 - **GIVEN** a search-memory limit smaller than the blockage and estimate planes a route builds before its first bloom
 - **WHEN** the route runs, in either `magic-compat` setting
 - **THEN** the route ends as interrupted with the memory-limit reason before any bloom, and the limit is reported once
+
+#### Scenario: Blockage generation limit reached
+- **GIVEN** a style whose only route layer has an hCost of 6234256 and a vCost of 1, and a route between two metal1 terminals 100 apart
+- **WHEN** the route runs, in either `magic-compat` setting
+- **THEN** the search ends as an interrupt after the generation limit's lazy blockage generations and `ROUTE-MZ-009` names the limit once
 
 #### Scenario: Destination contact walks do not crash
 - **GIVEN** endpoint expansion on and a destination label on part of a larger metal1 area that an active contact fits over (LEG-MZ-15)

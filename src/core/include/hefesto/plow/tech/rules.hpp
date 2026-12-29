@@ -87,7 +87,7 @@ class PlowRuleTables {
   /// maxDist times scaled / scalen when `adjust_max`.
   void rescale(std::int32_t scaled, std::int32_t scalen, bool adjust_max);
 
-  /// Branch point of Q-LEGACY-153 with magic-compat OFF: maxDist[t] set to
+  /// Branch point of Q-LEGACY-154 with magic-compat OFF: maxDist[t] set to
   /// the largest current distance of W[t][*] and S[t][*] (finish() without
   /// the reduction). With it ON Magic's maxDist is kept, which rescale()
   /// multiplies by the new absolute factor each time, so it drifts from the

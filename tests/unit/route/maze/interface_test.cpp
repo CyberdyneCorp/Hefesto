@@ -10,6 +10,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <cstdint>
+#include <string>
+#include <string_view>
 #include <thread>
 
 #include "maze_fixture.hpp"
@@ -26,12 +29,28 @@ namespace maze = hefesto::route::maze;
 namespace {
 
 // metal1 terminals 100 apart with a metal1 wall between them.
-MazeFixture walled() {
-  MazeFixture f;
+MazeFixture walled(std::string_view mzrouter = route::maze::test::kM1M2, bool compat = true) {
+  MazeFixture f(mzrouter, compat);
   f.paint({0, 0, 4, 4}, "metal1");
   f.paint({100, 0, 104, 4}, "metal1");
   f.paint({50, -40, 54, 40}, "metal1");
   return f;
+}
+
+// The route layer of nightly run 52043769485's fuzz_maze_route timeout: an
+// hCost of 6234256 against a vCost of 1. The start's bloom budget is the
+// initial estimate (100 x 6234256), so one straight run heads down the plane
+// with a lazy blockage generation every bounds increment (2 x 90).
+constexpr std::string_view kHugeHCost =
+    "style irouter\n"
+    "layer m1 6234256 1 256 1\n";
+
+int count_code(const maze::RouteResult& r, std::string_view code, std::string_view text) {
+  int n = 0;
+  for (const auto& m : r.messages) {
+    n += m.code == code && m.text.find(text) != std::string::npos ? 1 : 0;
+  }
+  return n;
 }
 
 }  // namespace
@@ -155,6 +174,50 @@ TEST_CASE("regression: the memory limit is checked before the search starts", SA
     reported += m.code == "ROUTE-MZ-002" ? 1 : 0;
   }
   CHECK(reported == 1);
+}
+
+TEST_CASE("blockage generation limit defaults (Q-LEGACY-153)", SAFETY_REQ) {
+  CHECK(maze::kDefaultBlockageGenerations == std::int64_t{1} << 16);
+  CHECK(maze::RunControls{}.blockage_generation_limit == maze::kDefaultBlockageGenerations);
+  CHECK(maze::RouteRequest{}.controls.blockage_generation_limit == maze::kDefaultBlockageGenerations);
+}
+
+TEST_CASE("regression: a straight run across the plane ends at the blockage generation limit", SAFETY_REQ) {
+  // fuzz_maze_route timed out (nightly run 52043769485): 262,069 lazy
+  // generations in one bloom before the harness's 32 MiB memory limit.
+  for (const bool compat : {true, false}) {
+    INFO("magic-compat " << (compat ? "ON" : "OFF"));
+    const MazeFixture f = walled(kHugeHCost, compat);
+    maze::RouteRequest req = f.route_request({0, 0}, {100, 0, 104, 4}, "metal1");
+    req.controls.blockage_generation_limit = 1000;
+    const maze::RouteResult result = maze::route(req);
+    CHECK(result.stats.end_reason == maze::EndReason::generation_limit);
+    CHECK((result.code == maze::ResultCode::interrupted || result.code == maze::ResultCode::best_before_interrupt));
+    CHECK(result.stats.final_counts.block_gen_calls == 1000);
+    CHECK(count_code(result, "ROUTE-MZ-009", "Blockage generation limit (1000) reached.") == 1);
+  }
+}
+
+TEST_CASE("regression: the default blockage generation limit ends the straight run", SAFETY_REQ) {
+  const MazeFixture f = walled(kHugeHCost);
+  const maze::RouteResult result = maze::route(f.route_request({0, 0}, {100, 0, 104, 4}, "metal1"));
+  CHECK(result.stats.end_reason == maze::EndReason::generation_limit);
+  CHECK(result.stats.final_counts.block_gen_calls == maze::kDefaultBlockageGenerations);
+  CHECK(count_code(result, "ROUTE-MZ-009", "(65536)") == 1);
+}
+
+TEST_CASE("a route far below the blockage generation limit is unchanged by it", SAFETY_REQ) {
+  const MazeFixture f = walled();
+  maze::RouteRequest req = f.route_request({0, 0}, {100, 0, 104, 4}, "metal1");
+  const maze::RouteResult bounded = maze::route(req);
+  req.controls.blockage_generation_limit = 0;  // no limit
+  const maze::RouteResult unbounded = maze::route(req);
+  REQUIRE(bounded.code == maze::ResultCode::success);
+  CHECK(bounded.stats.final_counts.block_gen_calls < 100);
+  CHECK(bounded.path.size() == unbounded.path.size());
+  CHECK(bounded.cost == unbounded.cost);
+  CHECK(bounded.paint.size() == unbounded.paint.size());
+  CHECK(count_code(bounded, "ROUTE-MZ-009", "") == 0);
 }
 
 TEST_CASE("cost arithmetic saturates", SAFETY_REQ) {

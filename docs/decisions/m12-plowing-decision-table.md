@@ -76,8 +76,8 @@ Porting the rule tables (tasks.md 4.2, 4.3) showed two Magic quirks that change 
 
 | Row | Topic | Kind | Recommended option | Status | Golden | Spec requirement |
 |---|---|---|---|---|---|---|
-| Q-LEGACY-153 | Plow distances ignore the style `scalefactor`; maxDist drifts on a rescale | compat (J1) | ON as Magic; OFF scaled like the DRC distances, maxDist recomputed | approved 2026-12-27 | LEG-PL-28..30 (ON) | Plowing rules derived from DRC |
-| Q-LEGACY-154 | Plow tables take every DRC style's lines | compat (J1) | ON every line; OFF the compiled style's rule lines only | approved 2026-12-27 | LEG-PL-28 (ON) | Plowing rules derived from DRC |
+| Q-LEGACY-154 | Plow distances ignore the style `scalefactor`; maxDist drifts on a rescale | compat (J1) | ON as Magic; OFF scaled like the DRC distances, maxDist recomputed | approved 2026-12-27 | LEG-PL-28..30 (ON) | Plowing rules derived from DRC |
+| Q-LEGACY-155 | Plow tables take every DRC style's lines | compat (J1) | ON every line; OFF the compiled style's rule lines only | approved 2026-12-27 | LEG-PL-28 (ON) | Plowing rules derived from DRC |
 
 ## Spec changes
 

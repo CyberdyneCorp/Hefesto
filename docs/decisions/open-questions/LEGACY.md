@@ -913,6 +913,15 @@ Each entry records a Magic behavior (at commit fc5daa9e) that looks accidental, 
 - Recommendation: (a): `getnode` is not implemented, so removing it breaks nothing; the naming that probes use is kept as specified.
 - Resolution: approved 2026-12-03 (user decision): (a). The two requirements move to `simulation-ui-and-crossprobe` (without the alias output and the `getnode` command wording); "Fast node names", "Abort names" and the `getnode` command are removed, and `getnode` fails with UI-SCOPE-001 (Q-LEGACY-151). The `sim::node_name` tests are retagged.
 
+### Q-LEGACY-153: Lazy blockage generations of one maze route are unbounded
+- Kind: bug (crafted input)
+- Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation; raised by the nightly fuzz run 52043769485, fuzz_maze_route timeout; input limits are pre-approved with the recommended value)
+- Magic behavior: a bloom's straight extension continues while the path cost stays below the bloom's maximum, which for the first bloom is the initial estimate. With one route layer whose hCost is huge and whose vCost is 1 (the fuzz input: `layer m1 6234256 1`, terminals 100 apart), the estimate is 100 x 6234256 and the run heads down the plane two cost units per unit of length; it stops at every bounds edge to generate blockage one bounds increment further (`mzExtendBlockBounds`), so it makes about 1.7 million lazy generations before reaching the plane's edge. Magic has no bound but the user's interrupt; Hefesto's search-memory limit (Q-LEGACY-48) ends it only after the path records fill the budget: 262,069 generations and 10+ s per route in the fuzz harness at 32 MiB, minutes at the 1 GiB default.
+- Evidence: mzrouter/mzSearch.c (straight stack, `mzBloomMaxCost`), mzrouter/mzBlock.c:660-670 (mzExtendBlockBounds), mzrouter/mzXtndUp.c:111-165; nightly run 52043769485, artifact fuzz_maze_route-timeout-2c98bb279358
+- Options: (a) a per-route limit on lazy blockage generations, `RunControls::blockage_generation_limit` (default 65,536 = 2^16, 0 = no limit), checked after each generation; reaching it ends the search as an interrupt (as Q-LEGACY-48) and reports `ROUTE-MZ-009`, in both modes | (b) cap the length of one straight run | (c) no limit, as Magic (the memory limit only)
+- Recommendation: (a) with 65,536. Golden LEG-MZ routes make at most 23 generations and the agent block route about 20 (`agent_route_test`), so no route that completes in Magic within minutes is affected and the ON-mode goldens are unchanged; the check is one comparison per generation (no cost on LEG-MZ-07). (b) would change where paths stop and thus Magic's results.
+- Resolution: approved 2026-12-28 as recommended: (a), `Engine::check_generations` (src/core/src/route/maze/search.cpp), `EndReason::generation_limit`, `ROUTE-MZ-009` (`Blockage generation limit (<n>) reached.`), both magic-compat modes; fuzz_maze_route sets 8,192 as it sets its bloom and memory limits. Tests in tests/unit/route/maze/interface_test.cpp; fuzz seed fuzz_maze_route/regress-timeout-2c98bb27935819d86f7314660fd644a252527e16; spec router-maze "Maze search safety and limits".
+
 Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m12-plowing` for plowing behaviour the spec leaves undecided or describes wrongly. Each was approved on 2026-12-25 with its recommended option under the user's standing rule of 2026-12-02 (follow the recommendation); the input-limit row (Q-LEGACY-56) is also pre-approved with the recommended values. The decision table is `docs/decisions/m12-plowing-decision-table.md`.
 
 ### Q-LEGACY-55: `plow selection` takes its direction in root coordinates
@@ -1014,7 +1023,7 @@ Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m
 - Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; planned by `openspec/changes/m12-plowing`)
 - Resolution: option (a). `hefesto-performance` gains "Plow throughput" (ADDED by the change).
 
-### Q-LEGACY-153: Plow rule distances ignore the DRC style's `scalefactor`, and maxDist drifts on a rescale
+### Q-LEGACY-154: Plow rule distances ignore the DRC style's `scalefactor`, and maxDist drifts on a rescale
 - Kind: quirk
 - Magic behavior: the plow rules are built from the raw distances of the `drc` lines (`atoi`); `drcTechFinalStyle` divides the DRC distances by the style's `scalefactor`, but nothing scales the plow distances, so with `scalefactor N` (sky130A and ihp-sg13g2 use 10, gf180mcuD 50) every plow distance is N times the DRC distance it comes from. `DRCTechScale` then "reverts" the plow distances with the style factor (up by N, down by D) although they were never scaled, and multiplies `plowMaxDist` by the new absolute factor D'/N' on every rescale (never reverted), so after `scalegrid 1 2` then `scalegrid 2 1` maxDist is twice the largest rule distance. maxDist bounds several search areas of the engine, so both change plowed geometry.
 - Evidence: plow/PlowTech.c:180-640 (`atoi` distances), :643-669 (`PlowDRCFinal`), :898-977 (`plowScaleUp`, `plowScaleDown`, `DRCPlowScale`); drc/DRCtech.c:4221-4230 (`drcTechFinalStyle`), :4550-4590 (`DRCTechScale`); found by m12-plowing round 1 (task 4.3) while porting the rescale.
@@ -1023,7 +1032,7 @@ Rows Q-LEGACY-55 to Q-LEGACY-65 were raised on 2026-12-25 by `openspec/changes/m
 - Status: approved 2026-12-27 (user's standing rule of 2026-12-02: follow the recommendation; raised by `openspec/changes/m12-plowing` round 1)
 - Resolution: compat, option (a). Branch points: `StyleCompiler::finish` (the OFF scaling, `drc/rules/compiler.cpp`) and `plow::PlowRuleTables::recompute_max_dist` (called by `drc/rules/style.cpp` `rescaled_plow` with magic-compat OFF). "Plowing rules derived from DRC" amended.
 
-### Q-LEGACY-154: Plow rule tables take the lines of every DRC style and variant
+### Q-LEGACY-155: Plow rule tables take the lines of every DRC style and variant
 - Kind: quirk
 - Magic behavior: the plowing client of the `drc` section (`PlowDRCLine`) is registered on the whole section and sees every line, whatever `style` or `variant` the DRC reader is loading, so the plow tables are the union of the rules of every style (sky130A has `drc(fast)`, `drc(full)`, `drc(routing)` variants); a rule of a style that is not loaded still constrains plowing.
 - Evidence: utils/main.c:680-684 (two clients on `drc`), plow/PlowTech.c:180-213 (`PlowDRCLine` ignores styles), drc/DRCtech.c (`DRCTechLine` filters by style); found by m12-plowing round 1 (task 4.2).

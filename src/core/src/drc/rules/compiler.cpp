@@ -212,7 +212,7 @@ void StyleCompiler::line(const tech::RawLine& line) {
   }
   where_ = diag::SourceLocation{line.file, line.line};
   reporter_.set_location(where_, "drc");
-  // Q-LEGACY-154: Magic's plow client reads every line of the section,
+  // Q-LEGACY-155: Magic's plow client reads every line of the section,
   // whatever its style or variant (magic-compat ON); with it OFF only the
   // rule lines of the style being compiled build the plow tables.
   const bool own_rule = drc_line(t);
@@ -564,7 +564,7 @@ std::shared_ptr<const RuleSet> StyleCompiler::freeze() {
   count_rules();
   builder.details(std::make_shared<const StyleDetails>(details_));
   if (!compat_.magic_compat) {
-    // Q-LEGACY-153 OFF: the plow distances get the style's `scalefactor`
+    // Q-LEGACY-154 OFF: the plow distances get the style's `scalefactor`
     // as the DRC distances do (up by D, down by N, rounded up); Magic
     // leaves them in tech-file units.
     plow_.rescale(scale_d_, scale_n_, false);

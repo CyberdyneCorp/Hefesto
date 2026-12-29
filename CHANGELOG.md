@@ -10,8 +10,16 @@ release notices.
 
 - `plow` is a command of the layout client: `plow help` prints Magic's option list, and a missing, ambiguous or invalid option prints Magic's error lines. The plowing itself (box and selection plows, the settings, the boundary) answers `CORE-NOTIMPL-015` until the next rounds land it; `help` now lists `plow` as Magic's does.
 - The technology's `plowing` section is read: its `fixed`, `covered` and `drag` lists (contacts are always fixed), with Magic's `Malformed line` and `Illegal keyword` messages (`PLOW-TECH-001`); a bad line never fails the load.
-- Each DRC style now carries the plowing width and spacing rule tables Magic derives from its `width`, `spacing`, `edge` and `edge4way` rules, rescaled with the grid. With `magic-compat` OFF they keep the style's `scalefactor` and its own rules only (Q-LEGACY-153, -154).
+- Each DRC style now carries the plowing width and spacing rule tables Magic derives from its `width`, `spacing`, `edge` and `edge4way` rules, rescaled with the grid. With `magic-compat` OFF they keep the style's `scalefactor` and its own rules only (Q-LEGACY-154, -155).
 - The golden cases LEG-PL-01..36 (plowing in Magic 8.3.694) are authored for capture in CI; the tutorial cells they use are staged from the pinned Magic checkout, which now includes `doc/tutcells`.
+
+## Unreleased (nightly fuzz findings, 2026-12-28)
+
+### Fixed
+
+- `def write` no longer overflows a 32-bit sum when a pin label's corners lie past 2^30 or the label is wider than 2^31 (a DEF read can produce one): the PINS centre and extents are computed in 64 bits, in both `magic-compat` settings. Labels inside that range write the same numbers as before.
+- A maze route (`iroute`) whose style has a route layer far more expensive in one direction than the other (an hCost of 6234256 with a vCost of 1) no longer runs for minutes: one route runs at most 65,536 lazy blockage generations and then ends as an interrupt does, reporting `ROUTE-MZ-009` (Q-LEGACY-153, both settings). Ordinary routes make a few dozen.
+- The LibreLane configuration editor reads tabs between the entries of a YAML flow mapping (`{<tab>a: 1}`) as spaces, as PyYAML does; a quote after such a tab no longer turned into part of a key, which made an edit lose a neighbouring value starting with `#`.
 
 ## Unreleased (M9 exit integration, 2026-12-27)
 

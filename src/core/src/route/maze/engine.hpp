@@ -345,6 +345,8 @@ class Engine {
   void bloom_init(PathId path);
   [[nodiscard]] bool interrupted() noexcept;
   bool check_memory();
+  void check_generations();
+  void record_limit_end();
   void stat_report();
   void report_completion(const Path& p);
   [[nodiscard]] StatsSnapshot snapshot() const;
@@ -440,6 +442,7 @@ class Engine {
   // Run control.
   bool cancelled_ = false;
   bool memory_hit_ = false;
+  bool generation_hit_ = false;  // Q-LEGACY-153
   std::size_t plane_bytes_ = 0;
   std::size_t estimate_bytes_ = 0;
 
