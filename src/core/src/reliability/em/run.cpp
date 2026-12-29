@@ -29,6 +29,7 @@
 #include "hefesto/tech/technology.hpp"
 #include "hefesto/version.hpp"
 #include "reliability/cmd/session.hpp"
+#include "reliability/em/parallel.hpp"
 
 namespace hefesto::reliability {
 
@@ -53,7 +54,22 @@ struct Context {
   CancelToken cancel;
   session::CellContext cell;
   session::SetupData setup;
+  /// Added in R3 (task 8.8): the window, from the options, else the setup
+  /// file ("Values not given on the command line SHALL be taken from the
+  /// cell's setup file").
+  std::optional<double> t1;
+  std::optional<double> t2;
 };
+
+void report(const Context& c, const std::string& text) {
+  if (c.options.progress) {
+    c.options.progress(text);
+  }
+}
+
+diag::Diagnostic cancelled() {
+  return diag::make_native(codes::kCmdCancelled, "the EM run was cancelled");
+}
 
 std::optional<double> number_or_null(const json& j, const char* key) {
   const auto it = j.find(key);
@@ -170,50 +186,20 @@ diag::Status irdrop_currents(Context& c, const std::set<std::string>& supply_net
   return diag::Done{};
 }
 
-std::string lower(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-  return text;
-}
-
-const sim::Vector* find_vector(const std::vector<sim::Vector>& vectors, const std::string& node) {
-  const std::string a = lower("xdut." + node);
-  const std::string b = "v(" + a + ")";
-  for (const sim::Vector& v : vectors) {
-    const std::string name = lower(v.name);
-    if (name == a || name == b) {
-      return &v;
-    }
-  }
-  return nullptr;
-}
-
-const std::vector<double>* time_of(const std::vector<sim::Vector>& vectors) {
-  for (const sim::Vector& v : vectors) {
-    if (lower(v.name) == "time") {
-      return &v.real;
-    }
-  }
-  return nullptr;
-}
-
-/// `cosim`: the node vectors `<net>.g<k>` (k in canonical node order) of the
-/// job; nullopt when the job does not hold the net's network.
+/// `cosim`: the branch currents from the job's node vectors `<net>.g<k>`
+/// (session::cosim_node_volts); nullopt when the job does not hold the
+/// net's network.
 std::optional<std::vector<Waveform>> cosim_branches(const AnalysisNetwork& n, const session::JobData& job) {
-  std::vector<std::size_t> order(n.nodes.size());
-  for (std::size_t k = 0; k < order.size(); ++k) {
-    order[k] = k;
+  const auto nodes = session::cosim_node_volts(n, job);
+  if (!nodes) {
+    return std::nullopt;
   }
-  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return n.nodes[a].name < n.nodes[b].name; });
-  std::vector<std::vector<double>> volts(n.nodes.size());
-  for (std::size_t k = 0; k < order.size(); ++k) {
-    const sim::Vector* v = find_vector(job.vectors, n.net + ".g" + std::to_string(k));
-    if (v == nullptr) {
-      return std::nullopt;
-    }
-    volts[order[k]] = v->real;
+  std::vector<std::vector<double>> volts;
+  volts.reserve(nodes->size());
+  for (const Waveform& w : *nodes) {
+    volts.push_back(w.i);
   }
-  const std::vector<double>* t = time_of(job.vectors);
+  const std::vector<double>* t = session::time_vector(job.vectors);
   return branch_currents(n, t ? *t : std::vector<double>{}, volts);
 }
 
@@ -226,9 +212,9 @@ diag::Outcome<std::vector<Waveform>> redistributed(Context& c, const AnalysisNet
   if (!loads.ok()) {
     return loads.error();
   }
-  const std::vector<double>* t = time_of(job.vectors);
+  const std::vector<double>* t = session::time_vector(job.vectors);
   const std::vector<double> times = t ? *t : std::vector<double>{0.0};
-  const sim::Vector* v = find_vector(job.vectors, n.net);
+  const sim::Vector* v = session::find_dut_vector(job.vectors, n.net);
   const std::vector<double> dvdt = v && t ? derivative(*t, v->real) : std::vector<double>(times.size(), 0.0);
   std::vector<RedistributionSample> samples(times.size());
   for (std::size_t s = 0; s < times.size(); ++s) {
@@ -306,19 +292,27 @@ std::set<std::string> selected_nets(const Context& c, const std::set<std::string
   return out;
 }
 
-ItemResult check_one(const EmItem& item, const NetCurrents& nc, const RuleSet& rules, const Context& c,
-                     std::optional<double> temp, diag::Status& status) {
-  ItemResult r{item, {}, nc.source, nc.approximate, nc.estimated};
-  if (item.no_resistance || item.resistor >= nc.branch.size()) {
-    r.check = unchecked_item("no-resistance");
-    return r;
+/// The items of every net with their metrics (or the error computing them),
+/// in net then item order.
+struct Pending {
+  EmItem item;
+  const NetCurrents* currents = nullptr;
+  std::optional<diag::Outcome<Metrics>> metrics;  // nullopt: no current (`no-resistance`)
+};
+
+void measure(Pending& p, const Context& c) {
+  const NetCurrents& nc = *p.currents;
+  if (p.item.no_resistance || p.item.resistor >= nc.branch.size()) {
+    return;
   }
-  auto metrics = compute_metrics(nc.branch[item.resistor], c.options.t1, c.options.t2);
-  if (!metrics.ok()) {
-    status = metrics.error();
-    return r;
-  }
-  r.check = check_item(item, metrics.value(), rules, temp, c.options.warn_ratio, c.sink);
+  p.metrics = compute_metrics(nc.branch[p.item.resistor], c.t1, c.t2);
+}
+
+ItemResult check_one(const Pending& p, const RuleSet& rules, const Context& c, std::optional<double> temp) {
+  const NetCurrents& nc = *p.currents;
+  ItemResult r{p.item, {}, nc.source, nc.approximate, nc.estimated};
+  r.check = p.metrics ? check_item(p.item, p.metrics->value(), rules, temp, c.options.warn_ratio, c.sink)
+                      : unchecked_item("no-resistance");
   return r;
 }
 
@@ -358,8 +352,7 @@ std::string run_json(const Context& c, const EmRun& run, const std::map<std::str
            {"nets", nets},
            {"irRun", ir_run.empty() ? json(nullptr) : json(ir_run)},
            {"job", record.job.empty() ? json(nullptr) : json(record.job)},
-           {"window", json::array({c.options.t1 ? json(*c.options.t1) : json(nullptr),
-                                   c.options.t2 ? json(*c.options.t2) : json(nullptr)})},
+           {"window", json::array({c.t1 ? json(*c.t1) : json(nullptr), c.t2 ? json(*c.t2) : json(nullptr)})},
            {"temperatureC", run.temp_c ? json(*run.temp_c) : json(nullptr)},
            {"warnRatio", c.options.warn_ratio},
            {"limitations", em_limitations()},
@@ -382,7 +375,12 @@ diag::Outcome<Context> open(const EmOptions& o, editor::EditorState& editor, pla
   if (!setup.ok()) {
     return setup.error();
   }
-  return Context{o, editor, files, sink, cancel, std::move(cell).value(), std::move(setup).value()};
+  Context c{o, editor, files, sink, cancel, std::move(cell).value(), std::move(setup).value(), o.t1, o.t2};
+  if (c.setup.setup && !o.t1 && !o.t2) {
+    c.t1 = c.setup.setup->t1;
+    c.t2 = c.setup.setup->t2;
+  }
+  return c;
 }
 
 /// Every selected net's branch currents.
@@ -402,6 +400,7 @@ diag::Status gather_currents(Context& c, Gathered& g) {
     }
   }
   if (!supply_nets.empty()) {
+    report(c, "branch currents of the supply nets from an IR-drop run");
     if (diag::Status st = irdrop_currents(c, supply_nets, g.ir, g.currents); !st.ok()) {
       return st;
     }
@@ -411,6 +410,10 @@ diag::Status gather_currents(Context& c, Gathered& g) {
     if (g.currents.contains(n)) {
       continue;
     }
+    if (c.cancel.requested()) {
+      return cancelled();
+    }
+    report(c, "branch currents of " + n);
     if (diag::Status st = signal_currents(c, n, g.signal_networks, g.currents); !st.ok()) {
       return st;
     }
@@ -418,20 +421,35 @@ diag::Status gather_currents(Context& c, Gathered& g) {
   return diag::Done{};
 }
 
+/// The metrics are computed by index range on the executor (design D9);
+/// the limits are then compared one item after the other in item order (the
+/// rule set reports REL-EMR-010 once per rule), so neither the rows nor the
+/// diagnostics depend on the thread count (REL-EM-11).
 diag::Status check_all(const Context& c, const Gathered& g, const RuleSet& rules, EmRun& run) {
-  diag::Status status = diag::Done{};
+  std::vector<Pending> pending;
   for (const auto& [net, nc] : g.currents) {
-    for (const EmItem& item : build_items(*nc.network, *c.editor.technology)) {
-      run.items.push_back(check_one(item, nc, rules, c, run.temp_c, status));
-      if (!status.ok()) {
-        return status;
-      }
+    for (EmItem& item : build_items(*nc.network, *c.editor.technology)) {
+      pending.push_back(Pending{std::move(item), &nc, std::nullopt});
     }
   }
-  for (const ItemResult& r : run.items) {
-    run.failures = run.failures || r.check.status == ItemStatus::fail;
+  report(c, "computing the metrics of " + std::to_string(pending.size()) + " items");
+  constexpr std::size_t kItemsPerRange = 256;
+  for_ranges(c.options.tasks, pending.size(), kItemsPerRange, [&](std::size_t begin, std::size_t end) {
+    for (std::size_t k = begin; k < end && !c.cancel.requested(); ++k) {
+      measure(pending[k], c);
+    }
+  });
+  if (c.cancel.requested()) {
+    return cancelled();
   }
-  return status;
+  for (const Pending& p : pending) {
+    if (p.metrics && !p.metrics->ok()) {
+      return p.metrics->error();
+    }
+    run.items.push_back(check_one(p, rules, c, run.temp_c));
+    run.failures = run.failures || run.items.back().check.status == ItemStatus::fail;
+  }
+  return diag::Done{};
 }
 
 diag::Status store(const Context& c, const Gathered& g, const EffectiveRules& rules,
@@ -486,6 +504,10 @@ diag::Outcome<EmRun> run_emcheck(const EmOptions& options, editor::EditorState& 
   for (const diag::Diagnostic& d : group_diagnostics(run.items, technology, run.cell, c.cell.um_per_unit)) {
     sink.emit(d);
   }
+  if (c.cancel.requested()) {
+    return cancelled();
+  }
+  report(c, "storing the run");
   if (diag::Status st = store(c, g, rules.value(), start, run); !st.ok()) {
     return st.error();
   }

@@ -149,6 +149,53 @@ diag::Outcome<SupplyResult> solve_dynamic_net(const NetInput& in, const std::vec
   return r;
 }
 
+/// `cosim` (no solve): the node voltages averaged over the window (static)
+/// or at each time point (dynamic).
+SupplyResult cosim_net(const NetInput& in, const std::vector<double>& times, const AnalysisSettings& s) {
+  SupplyResult r = blank(in);
+  r.solved = false;
+  std::vector<double> v(in.node_volts.size());
+  if (!s.dynamic) {
+    for (std::size_t n = 0; n < v.size(); ++n) {
+      const auto [t1, t2] = window_of(in.node_volts[n], s);
+      v[n] = window_average(in.node_volts[n], t1, t2);
+    }
+    record_drops(v, s.t1.value_or(0.0), r);
+    add_branches(*in.network, v, r);
+    return r;
+  }
+  r.times = times;
+  for (const double t : times) {
+    for (std::size_t n = 0; n < v.size(); ++n) {
+      v[n] = in.node_volts[n].at(t);
+    }
+    record_drops(v, t, r);
+    add_branches(*in.network, v, r);
+  }
+  return r;
+}
+
+/// `cosim`: the current the sources feed into the network, averaged over
+/// the branch samples (positive into the grid of a power net).
+double source_current(const NetInput& in, const SupplyResult& r) {
+  double total = 0.0;
+  for (const auto& node : in.source_nodes) {
+    if (!node) {
+      continue;
+    }
+    for (std::size_t k = 0; k < in.network->resistors.size() && k < r.branch.size(); ++k) {
+      const AnalysisResistor& res = in.network->resistors[k];
+      const double sign = res.a == *node ? 1.0 : res.b == *node ? -1.0 : 0.0;
+      double sum = 0.0;
+      for (const double i : r.branch[k]) {
+        sum += std::isnan(i) ? 0.0 : i;
+      }
+      total += r.branch[k].empty() ? 0.0 : sign * sum / static_cast<double>(r.branch[k].size());
+    }
+  }
+  return total;
+}
+
 void device_drops(const NetInput& in, SupplyResult& r) {
   std::map<std::string, DeviceDrop> worst;
   for (const LoadPoint& load : in.network->loads) {
@@ -183,6 +230,9 @@ void summarise(const NetInput& in, SupplyResult& r) {
   for (std::size_t k = 0; k < in.loads.per_load.size(); ++k) {
     const auto [t1, t2] = window_of(in.loads.per_load[k], AnalysisSettings{});
     r.total_current_a += window_average(in.loads.per_load[k], t1, t2);
+  }
+  if (!in.node_volts.empty()) {
+    r.total_current_a = source_current(in, r);
   }
 }
 
@@ -275,6 +325,9 @@ std::vector<double> time_points(const std::vector<NetInput>& nets, const Analysi
     for (const Waveform& w : in.loads.per_load) {
       samples.insert(w.t.begin(), w.t.end());
     }
+    for (const Waveform& w : in.node_volts) {
+      samples.insert(w.t.begin(), w.t.end());
+    }
   }
   const double t1 = settings.t1.value_or(samples.empty() ? 0.0 : *samples.begin());
   const double t2 = settings.t2.value_or(samples.empty() ? 0.0 : *samples.rbegin());
@@ -333,7 +386,9 @@ diag::Outcome<IrResult> analyse(const std::vector<NetInput>& nets, const Analysi
     }
   }
   for (const NetInput& in : nets) {
-    auto solved = settings.dynamic ? solve_dynamic_net(in, times, settings, sink) : solve_static_net(in, settings, sink);
+    auto solved = !in.node_volts.empty() ? diag::Outcome<SupplyResult>{cosim_net(in, times, settings)}
+                  : settings.dynamic         ? solve_dynamic_net(in, times, settings, sink)
+                                             : solve_static_net(in, settings, sink);
     if (!solved.ok()) {
       return solved.error();
     }

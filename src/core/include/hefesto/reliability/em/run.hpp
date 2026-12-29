@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -26,6 +27,10 @@
 
 namespace hefesto::editor {
 struct EditorState;
+}
+
+namespace hefesto::platform {
+class TaskExecutor;
 }
 
 namespace hefesto::reliability {
@@ -47,6 +52,12 @@ struct EmOptions {
   std::optional<std::chrono::system_clock::time_point> start;
   std::uint64_t memory_budget = std::uint64_t{1} << 31;
   Limits limits;
+  /// Added in R3 (task 6.6, 8.8): one line per phase; may be empty.
+  std::function<void(const std::string&)> progress;
+  /// Added in R3 (task 8.7): the executor the item metrics are computed on,
+  /// by index range (design D9); nullptr: on the calling thread. The rows
+  /// do not depend on it ("Determinism").
+  platform::TaskExecutor* tasks = nullptr;
 };
 
 struct EmRun {

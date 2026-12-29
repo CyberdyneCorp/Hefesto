@@ -357,3 +357,32 @@ Q-RELIABILITY-33 to -37 were raised by round R2 of `openspec/changes/m10-reliabi
 - Recommendation: (a). It lets a design use a PDK whose map is not bundled and is what the tests use until task 7.2 bundles the maps.
 - Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: option (a), in `reliability/cmd/session.cpp` (`device_map`); flagged for the spec owner.
+
+Q-RELIABILITY-38 to -40 were raised by round R3 of `openspec/changes/m10-reliability` (2026-12-29) and approved the same day with the recommended option under the user's standing rule of 2026-12-02 ("follow the recommendation"). Each is flagged for the spec owner.
+
+### Q-RELIABILITY-38: Where a headless `irdrop` or `emcheck` reports its progress
+- Kind: ambiguity
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-ir-drop/spec.md ("The irdrop command": "SHALL run in the background, report progress, and be cancellable"); openspec/specs/reliability-em-check/spec.md ("The emcheck command", the same sentence). Neither says where progress goes when there is no window.
+- Options: (a) progress lines go to the session's run host (the desktop's progress card); a headless session (`hefesto-cli`, scripts, tests) has none and prints only the final `<command>: run <id> stored in <folder>` line; (b) a headless session also prints each progress line as REL-CMD-003; (c) a `-verbose` option.
+- Recommendation: (a). Script and CLI output stay stable for goldens such as REL-IR-14 and REL-EM-13, and the desktop gets every phase; this is how `lvs` runs report progress (lvs/cmd/run_host.hpp).
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/session.hpp` (`RunHost`) and `reliability/cmd/background.cpp`; flagged for the spec owner.
+
+### Q-RELIABILITY-39: What "the cell's modification stamp" of the network cache key is
+- Kind: ambiguity
+- Magic behavior: none. A Magic cell's timestamp changes when the cell is saved, not on each edit.
+- Evidence: openspec/specs/reliability-ir-drop/spec.md ("Power-grid network extraction": "A network SHALL be cached by (cell, net, the cell's modification stamp, the extract style). An edit to the cell SHALL make its cached networks and every run built on them stale"); design D6 (the staleness digest of D11).
+- Options: (a) the SHA-256 of the saved files of the analysed hierarchy and of the `.ext` files the run reads (the digests of the staleness record), plus the net's source points; while a cell of the hierarchy has unsaved edits, the cell's cached networks are dropped and the cache is not used; (b) the cell's `timestamp` field; (c) a per-session edit counter.
+- Recommendation: (a). The cache then agrees with run staleness (an edit both drops the networks and makes runs stale), and a re-extraction, which changes the `.ext` file but not the layout, also misses; (b) does not change on an unsaved edit, and (c) needs an edit hook in the database.
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), in `reliability/cmd/session.cpp` (`open_cell`, `net_network`); flagged for the spec owner.
+
+### Q-RELIABILITY-40: A reliability run asked for while one is in progress
+- Kind: gap
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-ir-drop/spec.md ("The irdrop command"); openspec/specs/reliability-em-check/spec.md ("The emcheck command"). Both run in the background; neither says what a second request does meanwhile.
+- Options: (a) refuse it with REL-CMD-005 naming the running command; nothing starts (the shell may later offer to cancel the running run first, as LVS does); (b) queue it; (c) cancel the running run and start the new one.
+- Recommendation: (a). Runs read the layout and write run folders, so one at a time keeps both simple; the desktop can cancel and retry.
+- Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation)
+- Resolution: option (a), REL-CMD-005 in `reliability/cmd/background.cpp`; flagged for the spec owner.

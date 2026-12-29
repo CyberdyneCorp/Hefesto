@@ -18,5 +18,7 @@ if(_rel_test_sources)
     HEFESTO_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
     HEFESTO_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data/reliability")
   target_include_directories(hefesto_reliability_tests PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/tests/unit/common")
+    "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/tests/unit/common"
+    # Private headers (reliability/em/parallel.hpp), as the plot and pcell tests do.
+    "${PROJECT_SOURCE_DIR}/src/core/src")
 endif()

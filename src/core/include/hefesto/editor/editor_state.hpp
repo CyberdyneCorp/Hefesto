@@ -12,7 +12,8 @@
 // openspec/changes/m8-schematic/design.md D4 for the M8 member;
 // openspec/changes/m7-extraction/design.md D5 for the M7 members;
 // openspec/changes/m9-lvs-simulation/design.md D4 for the M9 members;
-// openspec/changes/m10-plot-route/design.md D4 for the plot/route members).
+// openspec/changes/m10-plot-route/design.md D4 for the plot/route members;
+// openspec/changes/m10-reliability/design.md D6, D18 for the reliability member).
 // Areas request new members through their open items instead of editing it.
 
 #pragma once
@@ -43,6 +44,7 @@
 #include "hefesto/platform/file_picker.hpp"
 #include "hefesto/plot/params/params.hpp"
 #include "hefesto/plow/settings.hpp"
+#include "hefesto/reliability/session.hpp"
 #include "hefesto/route/iroute/session.hpp"
 #include "hefesto/script/project.hpp"
 #include "hefesto/select/selection.hpp"
@@ -288,6 +290,13 @@ struct EditorState {
   // `iroute` session copy (route/iroute/session.hpp), rebuilt by
   // route::refresh_session_styles after every technology load and rescale.
   route::IrouteSession iroute;
+
+  // ---- M10 reliability (openspec/changes/m10-reliability/design.md D6, D18) ----
+
+  // IR / EM: the reliability session (reliability/session.hpp): the
+  // analysis-network cache, the run in progress, its cancel flag and the
+  // desktop's run host.
+  reliability::Session reliability;
 
   // ---- M12 plowing (openspec/changes/m12-plowing/design.md D4) ----
 

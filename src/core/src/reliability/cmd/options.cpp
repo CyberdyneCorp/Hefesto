@@ -182,6 +182,7 @@ std::map<std::string, Handler> irdrop_table(Parsed<IrOptions>& p, std::vector<Su
       {"-budget", [&](Cursor& c) { return budget(c, budgets); }},
       {"-cell", [&](Cursor& c) { return text_value(c, o.cell); }},
       {"--fail-on-violation", [&](Cursor&) { return p.fail_on_violation = true; }},
+      {"-prepare", [&](Cursor&) { return o.prepare = true; }},
   };
 }
 

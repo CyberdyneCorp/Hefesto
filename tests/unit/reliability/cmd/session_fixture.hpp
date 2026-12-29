@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // A command session for the IR and EM run tests (openspec/changes/
-// m10-reliability tasks 6.5, 6.6, 8.8): a small technology with an `nfet`
+// m10-reliability tasks 4.3, 5.5, 6.5, 6.6, 8.7, 8.8): a small technology with an `nfet`
 // device and resistive `ndiff`, the cell `core` in /w (two transistors
 // between the VDD and VSS ports, the internal net `x`), extracted, and
 // helpers for stored jobs and project files.
@@ -79,9 +79,15 @@ struct Session {
   std::unique_ptr<cmd::Dispatcher> dispatcher;
   diag::CollectingSink printed;
 
-  explicit Session(const std::string& tech = "relrun", bool extract = true, const std::string& mag = {}) {
+  /// `tasks` (added in R3): the executor commands run their background work
+  /// on; nullptr: the services' inline executor.
+  explicit Session(const std::string& tech = "relrun", bool extract = true, const std::string& mag = {},
+                   platform::TaskExecutor* tasks = nullptr) {
     REQUIRE(cmd::register_all_commands(registry));
-    dispatcher = std::make_unique<cmd::Dispatcher>(registry, services.view(), project, script);
+    const platform::PlatformServices v = services.view();
+    const platform::PlatformServices view{v.files,  v.pdks,      v.autosave, v.clock,
+                                          v.logger, tasks != nullptr ? *tasks : v.tasks, v.processes, v.workers};
+    dispatcher = std::make_unique<cmd::Dispatcher>(registry, view, project, script);
     dispatcher->set_editor(&editor);
     dispatcher->add_sink(printed);
     write("/w/" + tech + ".tech", tech_text(tech));

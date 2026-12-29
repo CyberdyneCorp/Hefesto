@@ -8,6 +8,7 @@
 #include "reliability/cmd/session.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <set>
@@ -21,6 +22,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/extract/tech/style.hpp"
 #include "hefesto/reliability/codes.hpp"
+#include "hefesto/reliability/session.hpp"
 #include "hefesto/reliability/store/format.hpp"
 #include "hefesto/sim/result/result_store.hpp"
 #include "hefesto/tech/technology.hpp"
@@ -154,6 +156,23 @@ std::string saved_digest(const db::CellDef& def, const editor::EditorState& edit
   return text.ok() ? sha256_hex(text.value()) : std::string{};
 }
 
+std::string lower(std::string text) {
+  std::transform(text.begin(), text.end(), text.begin(),
+                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+  return text;
+}
+
+/// The digest part of a cache key: the hierarchy state and the source
+/// points (they become nodes of the network).
+std::string cache_digest(const CellContext& cell, const std::vector<SourcePoint>& sources) {
+  std::string text = cell.state_digest;
+  for (const SourcePoint& s : sources) {
+    text += "\n" + s.name + " " + std::to_string(s.rect.x0) + " " + std::to_string(s.rect.y0) + " " +
+            std::to_string(s.rect.x1) + " " + std::to_string(s.rect.y1) + " " + std::to_string(s.type);
+  }
+  return sha256_hex(text);
+}
+
 }  // namespace
 
 double microns_per_unit(const editor::EditorState& editor) {
@@ -208,7 +227,12 @@ diag::Outcome<CellContext> open_cell(editor::EditorState& editor, platform::File
   extresist::InputOptions in;
   in.tech = editor.technology.get();
   in.style = editor.extract.current.get();
-  in.load = [&](std::string_view cell) { return load_ext(editor, files, cell); };
+  std::string state;
+  in.load = [&](std::string_view cell) {
+    auto text = load_ext(editor, files, cell);
+    state += std::string{cell} + ".ext " + (text ? sha256_hex(*text) : std::string{"-"}) + "\n";
+    return text;
+  };
   auto input = extresist::read_input(out.name, in);
   if (!input.ok()) {
     return net_error("cell " + out.name + " has no .ext file; extract it first (" + input.error().text + ")");
@@ -216,6 +240,12 @@ diag::Outcome<CellContext> open_cell(editor::EditorState& editor, platform::File
   out.input = std::move(input).value();
   out.device_names = device_names(out.input);
   out.um_per_unit = microns_per_unit(editor);
+  const HierarchyState hierarchy = hierarchy_state(*out.def, editor, files);
+  for (const auto& [cell_name, sha] : hierarchy.cells) {
+    state += cell_name + " " + sha + "\n";
+  }
+  out.state_digest = sha256_hex(state);
+  out.unsaved = hierarchy.unsaved;
   return out;
 }
 
@@ -241,7 +271,20 @@ diag::Outcome<AnalysisNetwork> net_network(const CellContext& cell, editor::Edit
   }
   o.limits = limits;
   o.cancel = cancel;
-  return build_network(*cell.def, *start, o);
+  NetworkCache& cache = *editor.reliability.networks;
+  if (cell.unsaved) {
+    cache.invalidate_cell(cell.name);
+    return build_network(*cell.def, *start, o);
+  }
+  const NetworkKey key{cell.name, std::string{net}, cache_digest(cell, sources), extract_style(editor)};
+  if (auto hit = cache.find(key)) {
+    return AnalysisNetwork{*hit};
+  }
+  auto built = build_network(*cell.def, *start, o);
+  if (built.ok()) {
+    cache.put(key, std::make_shared<const AnalysisNetwork>(built.value()));
+  }
+  return built;
 }
 
 diag::Outcome<JobData> read_job(platform::FileSystem& files, const platform::Path& project, std::string_view id) {
@@ -270,6 +313,50 @@ diag::Outcome<JobData> read_job(platform::FileSystem& files, const platform::Pat
     return file_error("job " + job + ": " + raw.generic_string() + " has no plot");
   }
   return JobData{job, plot->vectors, sha256_hex(bytes.value())};
+}
+
+const sim::Vector* find_dut_vector(const std::vector<sim::Vector>& vectors, const std::string& node) {
+  const std::string a = lower("xdut." + node);
+  const std::string b = "v(" + a + ")";
+  for (const sim::Vector& v : vectors) {
+    const std::string name = lower(v.name);
+    if (name == a || name == b) {
+      return &v;
+    }
+  }
+  return nullptr;
+}
+
+const std::vector<double>* time_vector(const std::vector<sim::Vector>& vectors) {
+  for (const sim::Vector& v : vectors) {
+    if (lower(v.name) == "time") {
+      return &v.real;
+    }
+  }
+  return nullptr;
+}
+
+std::optional<std::vector<Waveform>> cosim_node_volts(const AnalysisNetwork& network, const JobData& job) {
+  std::vector<std::size_t> order(network.nodes.size());
+  for (std::size_t k = 0; k < order.size(); ++k) {
+    order[k] = k;
+  }
+  std::sort(order.begin(), order.end(),
+            [&](std::size_t a, std::size_t b) { return network.nodes[a].name < network.nodes[b].name; });
+  const std::vector<double>* t = time_vector(job.vectors);
+  std::vector<Waveform> out(network.nodes.size());
+  for (std::size_t k = 0; k < order.size(); ++k) {
+    const sim::Vector* v = find_dut_vector(job.vectors, network.net + ".g" + std::to_string(k));
+    if (v == nullptr) {
+      return std::nullopt;
+    }
+    Waveform& w = out[order[k]];
+    w.i = v->real;
+    if (t != nullptr && t->size() == w.i.size() && w.i.size() > 1) {
+      w.t = *t;  // else a constant waveform (an operating point)
+    }
+  }
+  return out;
 }
 
 diag::Outcome<SetupData> read_setup(platform::FileSystem& files, const platform::Path& project, std::string_view cell,

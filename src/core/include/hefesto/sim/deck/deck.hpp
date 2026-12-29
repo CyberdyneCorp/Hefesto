@@ -58,6 +58,11 @@
 // the deck's analysis. Additive: ModelLine, the ModelDescriptor fields
 // after `corners`, DeckContext::schematic_source.
 //
+// Hook R2 of m10-reliability (openspec/changes/m10-reliability design D3,
+// D10), additive: DeckContext::dut_post_processor (empty by default, so
+// every existing deck is unchanged) lets `irdrop -source cosim -prepare`
+// replace a layout DUT's supply nets by their analysis networks.
+//
 // Owner: SIMDECK.
 
 #pragma once
@@ -65,6 +70,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -286,6 +292,21 @@ inline constexpr std::size_t kMaxDescriptorBytes = std::size_t{1} << 20;
 /// kMaxDescriptorBytes. Done when the file does not exist.
 [[nodiscard]] diag::Status check_descriptor_file(platform::FileSystem& files, const std::filesystem::path& variant_dir);
 
+/// Added for m10-reliability (hook R2, openspec/changes/m10-reliability
+/// design D3, D10): what a DUT post-processor gives back: the DUT text that
+/// replaces the layout netlist's, and net-name map entries to add.
+struct DutReplacement {
+  std::vector<std::string> lines;
+  std::vector<NetNameEntry> entries;
+};
+
+/// Added for m10-reliability (hook R2): called by a `layout <cell>` source
+/// with the DUT text (after the case-collision renames and the mismatch
+/// flag, before composition) and its net-name map. An error fails the
+/// preparation.
+using DutPostProcessor =
+    std::function<diag::Outcome<DutReplacement>(const std::vector<std::string>& dut_lines, const NetNameMap& names)>;
+
 struct DeckContext {
   platform::FileSystem* files = nullptr;   // includes and the PDK store; required
   std::string pdk_store;                   // the PDK store root
@@ -316,6 +337,10 @@ struct DeckContext {
   /// reference is looked for ("Model library resolution" rule 6); empty:
   /// not searched.
   std::string project_dir;
+  /// Added for m10-reliability (hook R2): the post-processor of a layout
+  /// DUT (`irdrop -source cosim -prepare` passes the grid writer). Empty
+  /// (the default): the DUT text and map are those of the netlister.
+  DutPostProcessor dut_post_processor;
 };
 
 struct PreparedDeck {
