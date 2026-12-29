@@ -127,6 +127,13 @@ struct TypeList {
 /// line is never rejected and nothing is stored.
 void router_line(BuildState& s, Tokens tokens);
 
+/// PlowTechInit, PlowTechLine and PlowTechFinal (plowing_section.cpp): the
+/// fixed, covered and drag sets of the `plowing` section; a bad line
+/// reports PLOW-TECH-001 and is never rejected (Magic returns TRUE).
+void plowing_init(BuildState& s);
+void plowing_line(BuildState& s, Tokens tokens);
+void plowing_final(BuildState& s);
+
 void tech_init(BuildState& s);
 bool tech_line(BuildState& s, Tokens tokens);
 bool version_line(BuildState& s, Tokens tokens);

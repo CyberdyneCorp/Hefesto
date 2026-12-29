@@ -70,9 +70,35 @@ The **Kind** column is the kind of the recommendation, as X-2 (`docs/decisions/c
 | Q-LEGACY-64 | MCP tool | other | One edit-class `plow` tool (`rect`, `direction`, `layers`, `mode`) | approved 2026-12-25 | MCP-TOOL-38, -39 | agent-mcp-server "Plow tool" (ADDED) |
 | Q-LEGACY-65 | Performance targets | other | `plow-bench`: ≤ Magic's callgrind count by subtraction, then baseline + 2 % | approved 2026-12-25 | — | hefesto-performance "Plow throughput" (ADDED) |
 
+## Decision table: entries raised in round 1 (2026-12-27)
+
+Porting the rule tables (tasks.md 4.2, 4.3) showed two Magic quirks that change plowed geometry and that no row decided. Both follow J1 and are approved with the recommended option under the standing rule.
+
+| Row | Topic | Kind | Recommended option | Status | Golden | Spec requirement |
+|---|---|---|---|---|---|---|
+| Q-LEGACY-154 | Plow distances ignore the style `scalefactor`; maxDist drifts on a rescale | compat (J1) | ON as Magic; OFF scaled like the DRC distances, maxDist recomputed | approved 2026-12-27 | LEG-PL-28..30 (ON) | Plowing rules derived from DRC |
+| Q-LEGACY-155 | Plow tables take every DRC style's lines | compat (J1) | ON every line; OFF the compiled style's rule lines only | approved 2026-12-27 | LEG-PL-28 (ON) | Plowing rules derived from DRC |
+
 ## Spec changes
 
 The change's deltas (synced by task 1.2):
 - `plow` MODIFIED: "plow command" (help text, argument-count and window rules, error lines, Q-LEGACY-60), "Plowing rules derived from DRC" (flags and origin flags, Q-LEGACY-61, -101), "Box plow initial edges" (-98), "Edge processing" (-97, interrupt), "Cell rules" (-97), "Plow search rules" (-100), "Inside sliver rule" (-102), "Jog horizon extension" (-103), "Result write-back" (label adjustment, a step Magic runs and the spec missed; locked uses), "Selection plow" (-55, the point error), "Plow boundary" (-99), "Straightening" (-104, the full error list, interrupt), "Incremental loading of the working planes" (-105), "Plowing limitations" (-50, rules plowing ignores), "Plow diagnostics" (-59).
 - `plow` ADDED: "Plow input limits" (-56), "Locked cell uses in plowing" (-57), "Plow interruption and undo" (-58), "Technologies without plowing types" (-62).
 - `agent-mcp-server` ADDED "Plow tool" (-64); `hefesto-performance` ADDED "Plow throughput" (-65).
+
+## Magic reference traces checked (task 1.3, 2026-12-27)
+
+Every `(Magic ref: …)` trace of the living `plow` spec (30 requirements) was read against Magic at fc5daa9e (read-only, `git show fc5daa9e:<path>`). 27 traces were right as written. Corrected in `openspec/specs/plow/spec.md`:
+
+| Requirement | Was | Now | Why |
+|---|---|---|---|
+| Shadow search and atomize primitives | PlowSearch.c:150-645 | PlowSearch.c:166-734 | started in the outline macros and stopped before `plowAtomize` (677) |
+| Box plow initial edges | PlowSearch.c:293-422 | PlowSearch.c:360-513 | pointed into `plowShadowRHS`; `plowSrShadowInitial` and `plowShadowInitialRHS` are 360-513 |
+| Incremental loading of the working planes | PlowMain.c:2170-2200 | PlowMain.c:1663-1667, 2203-2204 | pointed at rule-table entries; the halo is set at 2203-2204 (`plowYankHalo = DRCTechHalo`), `plowYankMore` is called at 1663-1667 |
+| Edge processing | PlowMain.c:1521-1650, 558-660 | adds PlowMain.c:753-771 | the pop loop with the boundary and interrupt checks (`plowPropagateRect`) was missing |
+| Working representation and final geometry | PlowYank.c:537-570 | PlowYank.c:537-565 | the file has 565 lines |
+| Result write-back | PlowYank.c:353-570 | PlowYank.c:353-565 | the file has 565 lines |
+| Covered, fixed, drag and contact rules | PlowRules2.c:60-190, 270-545 | adds PlowRules2.c:645-714 | `plowCoverTopProc`/`plowCoverBotProc` |
+| Outline tracing primitive | PlowSearch.c:660-1317 | PlowSearch.c:60-164, 785-1317 | the outline macros; `plowSrOutline` starts at 785 (660-784 is the shadow/atomize code) |
+
+Checked and kept: plowing technology section (PlowTech.c:769-895; `scmos/scmos.tech.in` plowing section at line 2654), Plowing rules derived from DRC (PlowTech.c:180-640, 643-766, 898-998; plowInt.h:197-202), plow command (PlowCmd.c:84-330, PlowMain.c:55-62), Working representation (PlowMain.c:1832-2042, plowInt.h:160-170), Box plow initial edges (PlowMain.c:491-556, 660-800, 1425-1520), Edge queue ordering and merging (PlowQueue.c:75-120, 154-445, 458-588), Plow search rules (PlowMain.c:2045-2200, 1652-1743, PlowRules1.c:1005-1028), Real width (PlowMain.c:1745-1830, PlowWidth.c:65-558), Umbra rules (PlowRules1.c:74-150), Penumbra rules (PlowRules1.c:150-470), Fixed-RHS penumbra rules (PlowRules2.c:190-270), Sliver rules (PlowRules1.c:470-1000), Inside sliver rule (PlowRules3.c:70-401), Illegal edge rules (PlowRules2.c:545-850), Cell rules (PlowRules2.c:856-1104, PlowMain.c:1540-1580), Jog horizon extension (PlowMain.c:1140-1320), Result write-back (PlowMain.c:558-660, DBlabel.c:648-830), Selection plow (PlowCmd.c:210-300, PlowMain.c:438-470, 828-1140), Plow boundary (PlowMain.c:189-330, 1364-1420, 760-800, 960-975), Straightening (PlowCmd.c:330-385, PlowMain.c:332-436, PlowJogs.c:100-618), Incremental loading (PlowYank.c:107-350), Plowing limitations (PlowRules1.c:1005-1028, PlowQueue.c:170-180, `plow/TODO`), Plow diagnostics (PlowTest.c:100-130, 246-261, PlowTech.c:983-1045, `plow/PlowRandom.c`, PlowCmd.c:385-403), Locked cell uses (database.h.in:496-499, PlowMain.c:558-600), Plow interruption and undo (PlowMain.c:567-568, 628, 769, 941), Technologies without plowing types (PlowTech.c:769-895). "Plow input limits" has no Magic trace (a Hefesto decision).

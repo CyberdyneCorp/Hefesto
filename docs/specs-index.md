@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2061 requirements, 4553 scenarios, 1652 open questions.
+**Totals:** 163 capabilities, 2067 requirements, 4582 scenarios, 1658 open questions.
 
 ## Hefesto product (native)
 
@@ -27,7 +27,7 @@ Decisions: [product.md](decisions/product.md) · [cross-cutting.md](decisions/cr
 | [`hefesto-onboarding-and-help`](../openspec/specs/hefesto-onboarding-and-help/spec.md) | 8 | 11 | Defines how new users get started and how every user finds help (decision P-16). This covers: - a new-project wizard - project templates and example designs per PDK - interactive t… |
 | [`hefesto-output-determinism`](../openspec/specs/hefesto-output-determinism/spec.md) | 5 | 8 | Implements decision X-1 (as amended on 2026-11-06). Hefesto reproduces Magic's ordering wherever that ordering is a deterministic function of the input: Magic's canonical tile deco… |
 | [`hefesto-pdk-manager`](../openspec/specs/hefesto-pdk-manager/spec.md) | 19 | 30 | Defines the in-app PDK manager. On every platform, users browse, download, install, update, pin and remove open PDKs from inside Hefesto. On iPadOS this is the only way to get a PD… |
-| [`hefesto-performance`](../openspec/specs/hefesto-performance/spec.md) | 7 | 20 | Sets measurable performance targets for interactive editing, rendering and batch operations. Each target has a reference workload, so CI benchmarks can catch regressions. The numbe… |
+| [`hefesto-performance`](../openspec/specs/hefesto-performance/spec.md) | 8 | 22 | Sets measurable performance targets for interactive editing, rendering and batch operations. Each target has a reference workload, so CI benchmarks can catch regressions. The numbe… |
 | [`hefesto-platform-targets`](../openspec/specs/hefesto-platform-targets/spec.md) | 4 | 6 | Defines what Hefesto is built from and where it runs: the language standard, the supported compilers, and the supported operating systems and architectures. Every other `hefesto-*`… |
 | [`hefesto-product-operations`](../openspec/specs/hefesto-product-operations/spec.md) | 11 | 20 | Defines how Hefesto runs as a shipped product (decision P-22): - opt-in crash reporting and usage telemetry that never collect design data - signed desktop updates with stable and … |
 | [`hefesto-rendering`](../openspec/specs/hefesto-rendering/spec.md) | 5 | 12 | Defines Hefesto's GPU rendering for the 2D layout view. One internal rendering interface sits over two backends. On the desktop (Linux and macOS) the backend is Vulkan, through Mol… |
@@ -200,7 +200,7 @@ Open questions: [74](decisions/open-questions/AGENT.md) · Golden cases: [CASES.
 | [`agent-device-and-cell-generation`](../openspec/specs/agent-device-and-cell-generation/spec.md) | 3 | 4 | Lets the agent build devices and cells from a description or from a SPICE subcircuit. Examples: "nfet W=2 µm L=0.15 µm with 4 fingers", "a 1 pF MIM capacitor", "an inverter cell ma… |
 | [`agent-drc-lvs-fix-loop`](../openspec/specs/agent-drc-lvs-fix-loop/spec.md) | 3 | 4 | Lets the agent repair layout by iterating. It reads DRC errors and LVS mismatches, proposes edits, re-runs the checks, and repeats until the checks are clean or a limit is reached.… |
 | [`agent-evaluation`](../openspec/specs/agent-evaluation/spec.md) | 3 | 3 | Defines how agent quality is measured and kept from regressing. A benchmark suite of layout tasks is scored by Hefesto's own verification gates. The cases are listed in `tests/gold… |
-| [`agent-mcp-server`](../openspec/specs/agent-mcp-server/spec.md) | 23 | 85 | Defines the Model Context Protocol (MCP) server through which external agents, such as Claude Code and other MCP clients, help design a chip with Hefesto (decision P-25). Hefesto s… |
+| [`agent-mcp-server`](../openspec/specs/agent-mcp-server/spec.md) | 24 | 87 | Defines the Model Context Protocol (MCP) server through which external agents, such as Claude Code and other MCP clients, help design a chip with Hefesto (decision P-25). Hefesto s… |
 | [`agent-model-providers`](../openspec/specs/agent-model-providers/spec.md) | 4 | 6 | Defines the pluggable interface through which the layout agent reaches an AI model, and the confidentiality rules for layout data. Layouts and PDK data are often confidential, and … |
 | [`agent-natural-language-commands`](../openspec/specs/agent-natural-language-commands/spec.md) | 2 | 3 | Lets users describe layout operations in natural language, for example "make a 2 µm wide metal2 strap from pin A to pin B". The agent translates the request into a reviewable seque… |
 | [`agent-safety-and-approval`](../openspec/specs/agent-safety-and-approval/spec.md) | 5 | 5 | Defines how the layout agent operates under human approval. The agent proposes changes, the user reviews them as a visual and structural diff, and only an explicit accept applies t… |
@@ -254,7 +254,7 @@ Open questions: [69](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES
 
 ## Reliability (EM / IR drop) (RELIABILITY)
 
-Open questions: [37](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
+Open questions: [40](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
@@ -320,11 +320,11 @@ Open questions: [87](decisions/open-questions/MISC.md) · Golden cases: [CASES.m
 
 ## Legacy: maze router, plow, wiring (LEGACY)
 
-Open questions: [112](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
+Open questions: [115](decisions/open-questions/LEGACY.md) · Golden cases: [CASES.md](../tests/golden/LEGACY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`plow`](../openspec/specs/plow/spec.md) | 27 | 33 | Defines Magic's plowing facility: the `plow` and `straighten` commands, the `plowing` technology section, the plowing rule tables derived from the DRC section, and the complete edg… |
-| [`router-maze`](../openspec/specs/router-maze/spec.md) | 23 | 65 | Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths an… |
+| [`plow`](../openspec/specs/plow/spec.md) | 31 | 57 | Defines Magic's plowing facility: the `plow` and `straighten` commands, the `plowing` technology section, the plowing rule tables derived from the DRC section, and the complete edg… |
+| [`router-maze`](../openspec/specs/router-maze/spec.md) | 23 | 66 | Defines Magic's maze router ("mzrouter"): the `mzrouter` technology section (styles, route layers, route contacts, spacings, search parameters, widths), the derivation of widths an… |
 | [`router-maze-iroute`](../openspec/specs/router-maze-iroute/spec.md) | 13 | 42 | Defines the `iroute` command: point-to-point routing with the maze router (capability `router-maze`), start/destination specification, endpoint layer selection, result codes, paint… |
 | [`wiring-tool`](../openspec/specs/wiring-tool/spec.md) | 8 | 12 | Defines Magic's wiring interface: the `wiring` technology section (contact definitions used for layer switches), the `wire` command and all its subcommands (type selection, legs, c… |

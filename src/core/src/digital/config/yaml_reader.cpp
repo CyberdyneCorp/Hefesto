@@ -640,8 +640,12 @@ class YamlReader {
 
   // --- flow ------------------------------------------------------------------------
 
+  // Spaces and tabs, as the comment scan (content_length) and PyYAML skip
+  // them in a flow collection: a quote after `{<tab>` opens a quoted scalar
+  // there, so the reader must not take it into a plain one whose ` #...`
+  // the scan never saw as a comment (fuzz_flow_config, nightly run 51490771583).
   void skip_spaces(std::size_t& p, std::size_t e) const noexcept {
-    while (p < e && text_[p] == ' ') {
+    while (p < e && (text_[p] == ' ' || text_[p] == '\t')) {
       ++p;
     }
   }

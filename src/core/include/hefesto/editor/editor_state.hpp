@@ -43,6 +43,7 @@
 #include "hefesto/schem/session.hpp"
 #include "hefesto/platform/file_picker.hpp"
 #include "hefesto/plot/params/params.hpp"
+#include "hefesto/plow/settings.hpp"
 #include "hefesto/reliability/session.hpp"
 #include "hefesto/route/iroute/session.hpp"
 #include "hefesto/script/project.hpp"
@@ -296,6 +297,12 @@ struct EditorState {
   // analysis-network cache, the run in progress, its cancel flag and the
   // desktop's run host.
   reliability::Session reliability;
+
+  // ---- M12 plowing (openspec/changes/m12-plowing/design.md D4) ----
+
+  // CMD: the jog horizon, the straighten-after-plow flag and the plow
+  // boundary (plow/settings.hpp), Magic's defaults at start-up.
+  plow::PlowSettings plow;
 
   // RULES / ENGINE / COMMANDS: the DRC session (drc/session.hpp; each
   // member's owner is named there). Declared last so that it is destroyed

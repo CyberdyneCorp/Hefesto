@@ -89,8 +89,7 @@ TEST_CASE("the reliability area's codes are declared with the REL prefix", SCAFF
     CHECK(diag::find_code(code).has_value());
   }
   CHECK(diag::find_code("CORE-NOTIMPL-017").has_value());
-  CHECK(diag::find_code("CORE-NOTIMPL-015") == std::nullopt);  // reserved by the m12-plowing plan
-  // CORE-NOTIMPL-016 is m10-diff-collab's.
+  // CORE-NOTIMPL-015 is m12-plowing's and CORE-NOTIMPL-016 is m10-diff-collab's.
 }
 
 TEST_CASE("irdrop, emcheck and emrules are registered by exact name only", SCAFFOLD) {

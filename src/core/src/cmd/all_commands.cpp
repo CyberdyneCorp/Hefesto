@@ -51,6 +51,7 @@
 #include "hefesto/ops/cmd/commands.hpp"
 #include "hefesto/ops/cmd/project.hpp"
 #include "hefesto/plugin/registry/plugin_command.hpp"
+#include "hefesto/plow/cmd/commands.hpp"
 
 namespace hefesto::cmd {
 
@@ -130,6 +131,7 @@ bool register_all_commands(CommandRegistry& registry, pdk::CommandHosts pdk_host
   // M10 reliability (openspec/changes/m10-reliability/design.md D3): `irdrop`,
   // `emcheck`, `emrules` (exact names only, the `*script` table).
   ok = reliability::register_reliability_commands(registry) && ok;
+  ok = plow::register_plow_command(registry) && ok;  // m12-plowing design D10: `plow`
   ok = collab::register_diff_command(registry) && ok;  // m10-diff-collab design D6: `diff`
   return ok;
 }

@@ -141,6 +141,9 @@ class LoadClient final : public SectionClient {
     if (section == kSecMzRouter) {
       report_mzrouter_section(s_.d, sink_);
     }
+    if (section == kSecPlowing) {
+      plowing_final(s_);
+    }
     if (section == kSecExtract && s_.magic_compat) {
       s_.d.fringe_halo = s_.d.format_version >= 34;  // Q-TECH-32
     }
@@ -186,12 +189,17 @@ class LoadClient final : public SectionClient {
     if (!is_raw_section(section)) {
       return;
     }
+    if (section == kSecPlowing) {
+      plowing_init(s_);
+    }
     s_.d.raw_sections.push_back(RawSection{section_name(section), {}});
   }
 
   bool raw_line(int section, const TechLine& line) {
     if (section == kSecRouter) {
       router_line(s_, Tokens{line.tokens});  // RtrTechLine's messages; never rejects the line
+    } else if (section == kSecPlowing) {
+      plowing_line(s_, Tokens{line.tokens});  // PlowTechLine; never rejects the line
     }
     s_.d.raw_sections.back().lines.push_back(RawLine{line.tokens, line.where.file, line.where.line});
     return true;

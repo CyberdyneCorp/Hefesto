@@ -359,4 +359,8 @@ diag::Outcome<cmd::Value> tech_drc_query(const RuleSet& rules, const tech::Techn
   return cmd::Value{std::int64_t{directional_surround(rules, t1.value(), t2)}};
 }
 
+std::string mask_to_print(const tech::Technology& technology, const tech::TypeMask& mask) {
+  return mask_to_print(TypeNames{technology, technology.type_count()}, mask);
+}
+
 }  // namespace hefesto::drc
