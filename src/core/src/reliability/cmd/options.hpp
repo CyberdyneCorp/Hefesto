@@ -23,7 +23,7 @@ namespace hefesto::reliability::cmdopt {
 inline constexpr std::string_view kIrdropUsage =
     "irdrop [-net <name>[=<V>][:power|:ground]]... [-source sim|cosim|estimate|table] [-job <job-id>] "
     "[-current <net>=<A>]... [-table <file>] [-mode static|dynamic] [-window <t1> <t2>] [-step <h>] "
-    "[-method be|trap] [-budget <net>=<V>]... [-cell <name>] [--fail-on-violation]";
+    "[-method be|trap] [-budget <net>=<V>]... [-cell <name>] [-prepare] [--fail-on-violation]";
 inline constexpr std::string_view kEmcheckUsage =
     "emcheck [-net <name>]... [-supplies] [-all] [-source irdrop|cosim|redistribute] [-run <irdrop-run-id>] "
     "[-job <job-id>] [-window <t1> <t2>] [-temp <C>] [-warn <ratio>] [-cell <name>] [--fail-on-violation]";

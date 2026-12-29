@@ -62,6 +62,7 @@ inline constexpr std::string_view kCmdUsage = "REL-CMD-001";
 inline constexpr std::string_view kCmdFile = "REL-CMD-002";
 inline constexpr std::string_view kCmdOutput = "REL-CMD-003";
 inline constexpr std::string_view kCmdCancelled = "REL-CMD-004";
+inline constexpr std::string_view kCmdBusy = "REL-CMD-005";  // added in R3
 // Input limits (Q-RELIABILITY-22)
 inline constexpr std::string_view kLimitRuleFile = "REL-LIMIT-001";
 inline constexpr std::string_view kLimitDeviceMap = "REL-LIMIT-002";

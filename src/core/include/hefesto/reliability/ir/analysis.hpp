@@ -37,6 +37,11 @@ struct NetInput {
   std::vector<std::optional<std::size_t>> source_nodes;
   NetLoads loads;              // one waveform per network->loads
   std::vector<double> node_cap;  // F per node (dynamic runs); empty: none
+  /// Added in R3 (task 9.2, `cosim`): the co-simulated voltage of each node
+  /// (one waveform per network->nodes, V). When set, no grid is solved: the
+  /// drops and branch currents come from these voltages ("Load current
+  /// sources": node voltages are read directly from the job).
+  std::vector<Waveform> node_volts;
 };
 
 struct AnalysisSettings {
@@ -66,6 +71,8 @@ struct SupplyResult {
   double volts = 0.0;
   double budget_v = 0.0;
   Method method = Method::cholesky;
+  /// Added in R3: false for a `cosim` net (no grid solve; `method` unused).
+  bool solved = true;
   /// Per node: the drop in V (dynamic: the maximum over the window) and the
   /// time it first occurs (static: t1); NaN for floating nodes.
   std::vector<double> drop;
@@ -99,8 +106,9 @@ struct IrResult {
 [[nodiscard]] diag::Outcome<IrResult> analyse(const std::vector<NetInput>& nets, const AnalysisSettings& settings,
                                               diag::DiagnosticSink& sink);
 
-/// The time points of a dynamic run: the samples of the loads inside
-/// [t1, t2] plus t1 and t2, or t1, t1 + h, ... t2 with a fixed step.
+/// The time points of a dynamic run: the samples of the loads (and, since
+/// R3, of the co-simulated node voltages) inside [t1, t2] plus t1 and t2,
+/// or t1, t1 + h, ... t2 with a fixed step.
 [[nodiscard]] std::vector<double> time_points(const std::vector<NetInput>& nets, const AnalysisSettings& settings);
 
 /// Decimates a series to at most `max_samples` points by keeping each

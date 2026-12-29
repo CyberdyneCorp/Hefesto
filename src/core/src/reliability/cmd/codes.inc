@@ -14,3 +14,4 @@ HEFESTO_REL_CODE("REL-CMD-001", error, "A reliability command (`irdrop`, `emchec
 HEFESTO_REL_CODE("REL-CMD-002", error, "A reliability command cannot read or write a file it names, or has no technology or PDK to work with.")
 HEFESTO_REL_CODE("REL-CMD-003", info, "Console output of the reliability commands (for example one `emrules show` line per rule).")
 HEFESTO_REL_CODE("REL-CMD-004", error, "A reliability run (`irdrop`, `emcheck`) was cancelled; nothing is stored.")
+HEFESTO_REL_CODE("REL-CMD-005", error, "A reliability run (`irdrop`, `emcheck`) was asked for while another one is in progress; nothing is started.")

@@ -2,13 +2,15 @@
 // Copyright 2026 The Hefesto Authors
 //
 // `irdrop`, `emcheck` and `emrules` (design D3). `irdrop` and `emcheck`
-// answer CORE-NOTIMPL-017 until the IR and EM workstreams land them (round
-// 2); `emrules show|validate|export` is implemented (task 3.6).
+// (round 2) run in the background on the session's task executor with
+// progress and cancellation since round 3 (background.hpp); `emrules
+// show|validate|export` is implemented (task 3.6).
 //
 // Owner: IR (`irdrop`), EM (`emcheck`), RULES (`emrules`).
 
 #include "hefesto/reliability/cmd/commands.hpp"
 
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +24,7 @@
 #include "hefesto/reliability/em/run.hpp"
 #include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/tech/technology.hpp"
+#include "reliability/cmd/background.hpp"
 #include "reliability/cmd/options.hpp"
 
 namespace hefesto::reliability {
@@ -134,17 +137,28 @@ CommandResult emrules(CommandContext& ctx, const Invocation& inv) {
 
 /// `--fail-on-violation` (hefesto-cli exit codes): 1 with violations, 2 when
 /// the run failed; without it the session status is left alone.
-void set_exit_status(CommandContext& ctx, bool fail_on_violation, bool ok, bool violations) {
-  if (fail_on_violation && (!ok || violations)) {
-    ctx.session().exit_status = ok ? 1 : 2;
+void set_exit_status(CommandContext& ctx, bool fail_on_violation, const diag::Outcome<RunSummary>& run) {
+  if (fail_on_violation && (!run.ok() || run.value().flagged)) {
+    ctx.session().exit_status = run.ok() ? 1 : 2;
   }
 }
 
-CommandResult finish_run(CommandContext& ctx, diag::CollectingSink& sink, std::string_view kind, const std::string& id,
-                         const platform::Path& folder) {
-  sink.emit(diag::make_native(codes::kCmdOutput, std::string{kind} + ": run " + id + " stored in " +
-                                                     folder.generic_string()));
-  return forward(ctx, sink, CommandResult::success(id));
+/// Runs `work` in the background (background.hpp) and answers with the run
+/// id, printing `<command>: run <id> stored in <folder>`. The diagnostics
+/// the run reported are forwarded once it has ended.
+CommandResult run_command(CommandContext& ctx, editor::EditorState& editor, std::string_view command,
+                          bool fail_on_violation, const std::function<diag::Outcome<RunSummary>(
+                                                      diag::DiagnosticSink&, const ProgressFn&, CancelToken)>& run) {
+  diag::CollectingSink sink;
+  const RunWork work = [&](const ProgressFn& progress, CancelToken cancel) { return run(sink, progress, cancel); };
+  auto summary = run_in_background(editor.reliability, ctx.services().tasks, command, work);
+  set_exit_status(ctx, fail_on_violation, summary);
+  if (!summary.ok()) {
+    return forward(ctx, sink, CommandResult::failure(summary.error()));
+  }
+  sink.emit(diag::make_native(codes::kCmdOutput, std::string{command} + ": run " + summary.value().id +
+                                                     " stored in " + summary.value().folder.generic_string()));
+  return forward(ctx, sink, CommandResult::success(summary.value().id));
 }
 
 CommandResult irdrop(CommandContext& ctx, const Invocation& inv) {
@@ -158,13 +172,17 @@ CommandResult irdrop(CommandContext& ctx, const Invocation& inv) {
   }
   IrOptions options = std::move(parsed.value().options);
   options.app_storage = platform::default_storage_dir();
-  diag::CollectingSink sink;
-  auto run = run_irdrop(options, *editor, ctx.services().files, sink, CancelToken{});
-  set_exit_status(ctx, parsed.value().fail_on_violation, run.ok(), run.ok() && run.value().violations);
-  if (!run.ok()) {
-    return forward(ctx, sink, CommandResult::failure(run.error()));
-  }
-  return finish_run(ctx, sink, "irdrop", run.value().id, run.value().folder);
+  platform::FileSystem& files = ctx.services().files;
+  return run_command(ctx, *editor, "irdrop", parsed.value().fail_on_violation,
+                     [&](diag::DiagnosticSink& sink, const ProgressFn& progress,
+                         CancelToken cancel) -> diag::Outcome<RunSummary> {
+                       options.progress = progress;
+                       auto run = run_irdrop(options, *editor, files, sink, cancel);
+                       if (!run.ok()) {
+                         return run.error();
+                       }
+                       return RunSummary{run.value().id, run.value().folder, run.value().violations};
+                     });
 }
 
 CommandResult emcheck(CommandContext& ctx, const Invocation& inv) {
@@ -178,13 +196,18 @@ CommandResult emcheck(CommandContext& ctx, const Invocation& inv) {
   }
   EmOptions options = std::move(parsed.value().options);
   options.app_storage = platform::default_storage_dir();
-  diag::CollectingSink sink;
-  auto run = run_emcheck(options, *editor, ctx.services().files, sink, CancelToken{});
-  set_exit_status(ctx, parsed.value().fail_on_violation, run.ok(), run.ok() && run.value().failures);
-  if (!run.ok()) {
-    return forward(ctx, sink, CommandResult::failure(run.error()));
-  }
-  return finish_run(ctx, sink, "emcheck", run.value().id, run.value().folder);
+  options.tasks = &ctx.services().tasks;
+  platform::FileSystem& files = ctx.services().files;
+  return run_command(ctx, *editor, "emcheck", parsed.value().fail_on_violation,
+                     [&](diag::DiagnosticSink& sink, const ProgressFn& progress,
+                         CancelToken cancel) -> diag::Outcome<RunSummary> {
+                       options.progress = progress;
+                       auto run = run_emcheck(options, *editor, files, sink, cancel);
+                       if (!run.ok()) {
+                         return run.error();
+                       }
+                       return RunSummary{run.value().id, run.value().folder, run.value().failures};
+                     });
 }
 
 bool add(cmd::CommandRegistry& registry, cmd::CommandSpec spec) {
