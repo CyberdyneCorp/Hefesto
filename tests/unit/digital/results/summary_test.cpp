@@ -13,6 +13,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <optional>
 #include <string>
 
 #include "block/block_fixture.hpp"
@@ -21,6 +22,7 @@
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/digital/results/layout.hpp"
 #include "hefesto/digital/results/summary.hpp"
+#include "hefesto/pcell/framework/tcl_list.hpp"
 
 namespace results = hefesto::digital::results;
 namespace codes = hefesto::digital::codes;
@@ -381,7 +383,13 @@ TEST_CASE("the final layouts of two runs are compared by diff",
   CHECK(plan.notice.empty());
   for (const bool compat : {true, false}) {
     test::BlockSession s{compat};
-    const auto r = s.session.run(plan.command);
+    // Split as the Tcl console does; the plain command line has no braces.
+    auto words = hefesto::pcell::split_tcl_list(plan.command);
+    REQUIRE(words.ok());
+    REQUIRE(words.value().size() == 5);
+    const auto r = s.session.dispatcher->execute(hefesto::cmd::Invocation{
+        words.value()[0], {words.value().begin() + 1, words.value().end()}, hefesto::cmd::Origin::gui, std::nullopt});
+    INFO((r.diagnostics.empty() ? std::string{} : r.diagnostics.back().code + ": " + r.diagnostics.back().text));
     REQUIRE(r.ok());
     std::string text;
     for (const auto& d : r.diagnostics) {

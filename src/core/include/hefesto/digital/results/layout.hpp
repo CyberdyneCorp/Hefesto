@@ -42,8 +42,10 @@ struct FinalLayoutChoice {
 /// m10-diff-collab task 9.1): the `diff` of their final layouts, the
 /// baseline first.
 struct LayoutComparison {
-  std::string command;  // "diff -scope hier <baseline>.mag <other>.mag"; empty when unavailable
-  std::string notice;   // why it is unavailable
+  /// "diff -scope hier <baseline>.mag <other>.mag" for the Tcl console, so a
+  /// path with blanks is in braces; empty when unavailable.
+  std::string command;
+  std::string notice;  // why it is unavailable
 };
 
 /// Both runs need their design's cell in final/mag/, which is what `diff`
