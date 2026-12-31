@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <string>
 
+#include <nlohmann/json.hpp>
+
 #include "../cmd/session_fixture.hpp"
 #include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/reliability/signoff/signoff.hpp"
@@ -149,4 +151,45 @@ TEST_CASE("Stale after edit (REL-EM-12)", ITEM) {
   REQUIRE(s.run("extract").ok());
   run_both(s);
   CHECK(evaluate(s).result == so::Result::pass);
+}
+
+TEST_CASE("signoff run reports the item from the session's runs", ITEM) {
+  Session s;
+  s.device_map();
+  s.job("j7", nfet_job(1.0));
+  project_rules(s, 1e6);
+  run_both(s);
+  s.write("p.json", R"({"id": "mine", "version": 1, "pdk": {"family": "sky130", "variants": ["sky130A"]},
+                        "checks": [{"id": "em-ir"}]})");
+  // A stream file with an empty cell `core`: the item reads the session.
+  std::string gds;
+  const auto record = [&](int type, int data, const std::string& body) {
+    const std::size_t size = body.size() + 4;
+    gds += static_cast<char>(size >> 8U);
+    gds += static_cast<char>(size & 0xFFU);
+    gds += static_cast<char>(type);
+    gds += static_cast<char>(data);
+    gds += body;
+  };
+  const std::string dates(24, '\0');
+  record(0x00, 2, std::string{"\x02\x58", 2});
+  record(0x01, 2, dates);
+  record(0x02, 6, "lib1");
+  record(0x03, 5, std::string{"\x3E\x41\x89\x37\x4B\xC6\xA7\xF0\x39\x44\xB8\x2F\xA0\x9B\x5A\x54", 16});
+  record(0x05, 2, dates);
+  record(0x06, 6, "core");
+  record(0x07, 0, "");
+  record(0x04, 0, "");
+  s.write("core.gds", gds);
+  const auto r = s.run("signoff run -profile p.json -out so core.gds");
+  if (!r.ok()) {
+    FAIL(r.diagnostics.front().code + " " + r.diagnostics.front().text);
+  }
+  const std::string words = r.value.to_string();  // run id, readiness, open items
+  const auto doc = nlohmann::json::parse(s.read("so/" + words.substr(0, words.find(' ')) + "/results.json"));
+  const auto& items = doc.at("items");
+  const auto item = std::find_if(items.begin(), items.end(), [](const auto& i) { return i.at("id") == "em-ir"; });
+  REQUIRE(item != items.end());
+  INFO(item->dump());
+  CHECK(item->at("result") == "pass");
 }
