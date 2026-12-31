@@ -71,3 +71,16 @@ endif()
 # LocalFileSystem read errors with the OS reason (m7-extraction task 10.6):
 # core only, so it builds without the worker and simd targets.
 hefesto_add_unit_test(hefesto_platform_fs_tests SOURCES file_system_test.cpp LIBS hefesto::core)
+
+# m10-diff-collab tasks 6.1, 6.2, 8.1 (GIT, SYNC): the POSIX process limits,
+# the git service with the installed git, and the file-versions service.
+hefesto_add_unit_test(hefesto_platform_collab_tests
+  SOURCES file_versions_test.cpp git_service_test.cpp process_runner_test.cpp
+  LIBS hefesto::platform_posix)
+
+# The probe of golden case COLLAB-GIT-03 (HEFESTO_GIT_LOG_PROBE in its
+# steps.sh; m10-diff-collab task 10.4): prints a file's history as the
+# desktop's git service reads it. scripts/collab_git_cases.py runs it.
+add_executable(hefesto_git_log_probe git_log_probe.cpp)
+target_link_libraries(hefesto_git_log_probe PRIVATE hefesto::core hefesto::platform_posix)
+hefesto_set_warnings(hefesto_git_log_probe)

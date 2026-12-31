@@ -13,7 +13,8 @@
 // openspec/changes/m7-extraction/design.md D5 for the M7 members;
 // openspec/changes/m9-lvs-simulation/design.md D4 for the M9 members;
 // openspec/changes/m10-plot-route/design.md D4 for the plot/route members;
-// openspec/changes/m10-reliability/design.md D6, D18 for the reliability member).
+// openspec/changes/m10-reliability/design.md D6, D18 for the reliability member;
+// openspec/changes/m10-diff-collab/design.md D4 for the collab member).
 // Areas request new members through their open items instead of editing it.
 
 #pragma once
@@ -28,6 +29,7 @@
 #include "hefesto/cell/session.hpp"
 #include "hefesto/cmd/pointer.hpp"
 #include "hefesto/cmd/units.hpp"
+#include "hefesto/collab/session.hpp"
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/lock.hpp"
 #include "hefesto/db/transform.hpp"
@@ -297,6 +299,11 @@ struct EditorState {
   // analysis-network cache, the run in progress, its cancel flag and the
   // desktop's run host.
   reliability::Session reliability;
+
+  // ---- M10 diff and collaboration (openspec/changes/m10-diff-collab/design.md D4) ----
+
+  // GIT: the desktop's read-only git service (collab/session.hpp).
+  collab::Session collab;
 
   // ---- M12 plowing (openspec/changes/m12-plowing/design.md D4) ----
 

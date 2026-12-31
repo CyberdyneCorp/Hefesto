@@ -9,8 +9,9 @@
 //
 // A side is a loaded cell (written to cell-file text in memory with
 // magic-compat ON), a cell file path, `saved:<cell>` (the loaded cell's
-// file on disk) or `git:<rev>:<path>` (desktop git service, round R3; until
-// then COLLAB-GIT-004). With one side, `b` is the loaded cell of the same
+// file on disk) or `git:<rev>:<path>` (the desktop's git service; without
+// one COLLAB-GIT-004, and from a script, key macro, plugin or agent
+// SCRIPT-SANDBOX-001, because it starts a process). With one side, `b` is the loaded cell of the same
 // name. The text form is printed (COLLAB-DIFF-003), the JSON report written
 // with `-json`, and the report returned as a nested Tcl list in the JSON
 // order.
