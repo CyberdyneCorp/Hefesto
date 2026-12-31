@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/cell/disk_changes.hpp"
+#include "hefesto/cell/host.hpp"
 #include "hefesto/db/cell.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mcp/codes.hpp"
@@ -425,6 +427,15 @@ ToolResult save_cell(CallContext& ctx, const Json& args) {
   if (exists && !overwrite) {
     return support::error(codes::kPromptRefused, "File " + file + " already exists; save_cell replaces it only with "
                                                  "\"overwrite\": true.");
+  }
+  if (exists && ctx.editor != nullptr) {
+    // Hook C1 (m10-diff-collab design D3): `save` below no longer sees the
+    // old file, so a change made by another program is refused here.
+    cell::CellSession& session = ctx.editor->cell_session;
+    if (diag::Status same = cell::refuse_changed_on_disk(session.disk, session.file_host(), def.value()->name(), file);
+        !same.ok()) {
+      return support::error(same.error());
+    }
   }
   std::optional<SetAside> old_file;
   if (exists) {

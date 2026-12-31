@@ -65,6 +65,7 @@ inline constexpr std::string_view kBlockDefCellProperty = "HEFESTO_BLOCK_DEF";
 inline constexpr int kExtensionVersion = 1;
 
 class FileLockService;
+struct DiskChanges;
 
 /// Everything a cell read or write touches. Non-owning.
 struct CellIoContext {
@@ -120,6 +121,10 @@ struct CellIoContext {
   /// Hook H1 (m10-digital-flow design D3): resolvers read_cell asks before
   /// the cell search path (hefesto/cell/resolver.hpp); nullptr = none.
   const CellResolvers* resolvers = nullptr;
+  /// Hook C1 (m10-diff-collab design D3): read_cell stamps the file it
+  /// reads and save_cell refuses to overwrite one that changed since
+  /// (hefesto/cell/disk_changes.hpp); nullptr = not checked.
+  DiskChanges* disk = nullptr;
 };
 
 struct ReadOptions {
