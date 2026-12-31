@@ -1,0 +1,5 @@
+--output=/tmp/x
+:(glob)**
+../..
+--
+git version 2.24.1
