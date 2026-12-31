@@ -18,13 +18,13 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/reliability/cmd/commands.hpp"
 #include "hefesto/reliability/codes.hpp"
-#include "hefesto/reliability/not_implemented.hpp"
 #include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/reliability/store/store.hpp"
 #include "hefesto/sim/result/job_json.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "hefesto/version.hpp"
 #include "reliability/cmd/session.hpp"
+#include "reliability/ir/supplies.hpp"
 
 namespace hefesto::reliability {
 
@@ -151,38 +151,6 @@ AnalysisSettings settings_of(const IrOptions& o, const std::optional<SetupFile>&
   return s;
 }
 
-struct Prepared {
-  session::CellContext cell;
-  session::SetupData setup;
-  std::vector<Supply> supplies;
-};
-
-diag::Outcome<Prepared> prepare(const IrOptions& o, editor::EditorState& editor, platform::FileSystem& files) {
-  if (o.prepare) {
-    return not_implemented("irdrop -source cosim -prepare (the grid writer and the job submission)");
-  }
-  auto cell = session::open_cell(editor, files, o.cell);
-  if (!cell.ok()) {
-    return cell.error();
-  }
-  auto setup = session::read_setup(files, o.project, cell.value().name, o.limits);
-  if (!setup.ok()) {
-    return setup.error();
-  }
-  const std::vector<SupplyRequest> from_setup =
-      setup.value().setup ? session::setup_requests(*setup.value().setup, editor, cell.value().um_per_unit)
-                          : std::vector<SupplyRequest>{};
-  auto supplies = resolve_supplies(cell_ports(*cell.value().def), from_setup, o.nets, o.nets_given);
-  if (!supplies.ok()) {
-    return supplies.error();
-  }
-  return Prepared{std::move(cell).value(), std::move(setup).value(), std::move(supplies).value()};
-}
-
-RectUm to_um(const db::Rect& r, double scale) {
-  return RectUm{r.x0 * scale, r.y0 * scale, r.x1 * scale, r.y1 * scale};
-}
-
 json supply_json(const SupplyResult& r, const AnalysisNetwork& n, std::size_t sources) {
   return json{{"net", r.net},
               {"polarity", to_string(r.polarity)},
@@ -220,7 +188,7 @@ json request_json(const IrOptions& o) {
               {"table", o.table},  {"step", o.step ? json(*o.step) : json(nullptr)}};
 }
 
-std::string run_json(const IrOptions& o, const IrRun& run, const Prepared& p, const StalenessRecord& record,
+std::string run_json(const IrOptions& o, const IrRun& run, const supplies::Prepared& p, const StalenessRecord& record,
                      bool stale, const editor::EditorState& editor, std::chrono::system_clock::time_point start) {
   json supplies = json::array();
   for (std::size_t k = 0; k < run.result.supplies.size(); ++k) {
@@ -255,12 +223,17 @@ void report(const IrOptions& o, const std::string& text) {
   }
 }
 
+/// A preparation needs the command's job manager (ir/cosim.hpp).
+diag::Diagnostic needs_command() {
+  return diag::make_native(codes::kCmdUsage, "-prepare is an option of the irdrop command");
+}
+
 diag::Diagnostic cancelled() {
   return diag::make_native(codes::kCmdCancelled, "the IR-drop run was cancelled");
 }
 
 diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& editor, platform::FileSystem& files,
-                                      const Prepared& p, diag::DiagnosticSink& sink, CancelToken cancel) {
+                                      const supplies::Prepared& p, diag::DiagnosticSink& sink, CancelToken cancel) {
   IrRun run;
   run.cell = p.cell.name;
   for (std::size_t k = 0; k < p.supplies.size(); ++k) {
@@ -280,7 +253,7 @@ diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& e
   for (std::size_t k = 0; k < p.supplies.size(); ++k) {
     NetInput in{&run.networks[k], p.supplies[k], {}, {}, node_caps(run.networks[k], p.setup.setup), {}};
     for (const SourcePoint& src : p.supplies[k].sources) {
-      in.source_nodes.push_back(find_node(run.networks[k], to_um(src.rect, p.cell.um_per_unit)));
+      in.source_nodes.push_back(find_node(run.networks[k], supplies::to_um(src.rect, p.cell.um_per_unit)));
     }
     nets.push_back(std::move(in));
   }
@@ -349,7 +322,10 @@ bool run_is_stale(const StoredRun& run, editor::EditorState& editor, platform::F
 
 diag::Outcome<IrRun> analyse_irdrop(const IrOptions& options, editor::EditorState& editor, platform::FileSystem& files,
                                     diag::DiagnosticSink& sink, CancelToken cancel) {
-  auto prepared = prepare(options, editor, files);
+  if (options.prepare) {
+    return needs_command();
+  }
+  auto prepared = supplies::prepare(options, editor, files);
   if (!prepared.ok()) {
     return prepared.error();
   }
@@ -359,7 +335,10 @@ diag::Outcome<IrRun> analyse_irdrop(const IrOptions& options, editor::EditorStat
 diag::Outcome<IrRun> run_irdrop(const IrOptions& options, editor::EditorState& editor, platform::FileSystem& files,
                                 diag::DiagnosticSink& sink, CancelToken cancel) {
   const auto start = options.start.value_or(std::chrono::system_clock::now());
-  auto prepared = prepare(options, editor, files);
+  if (options.prepare) {
+    return needs_command();
+  }
+  auto prepared = supplies::prepare(options, editor, files);
   if (!prepared.ok()) {
     return prepared.error();
   }

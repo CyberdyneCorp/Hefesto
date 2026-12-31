@@ -45,8 +45,9 @@ struct IrOptions {
   bool nets_given = false;            // `-net` restricts the supplies
   LoadSource source = LoadSource::sim;
   std::string job;                            // empty: the newest completed job
-  /// `-prepare` with `-source cosim` ("Preparing a co-simulation"): answers
-  /// CORE-NOTIMPL-017 until the grid writer and the job submission land.
+  /// `-prepare` with `-source cosim` ("Preparing a co-simulation"): the
+  /// `irdrop` command prepares and runs the job first (R4, ir/cosim.hpp);
+  /// run_irdrop and analyse_irdrop themselves refuse it (REL-CMD-001).
   bool prepare = false;
   std::map<std::string, double> currents;     // `-current <net>=<A>`
   std::string table;                          // `-table <file>`

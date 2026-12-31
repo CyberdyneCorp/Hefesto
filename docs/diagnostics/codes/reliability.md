@@ -23,10 +23,9 @@ The rows are sorted while compiling (`src/core/src/diag/sorted_codes.hpp`):
 | `src/core/src/reliability/cmd/codes.inc` | `REL-CMD-*` | IR, EM, RULES |
 | `src/core/src/reliability/store/codes.inc` | `REL-LIMIT-*`, `REL-STORE-*` | IR |
 
-Until a workstream lands its part, the area-contract functions of `vis/` and
-`signoff/` and `irdrop -source cosim` report `CORE-NOTIMPL-017` (`irdrop`,
-`emcheck`, `ir/`, `em/`, `store/` and `devcur/` landed in round 2) ([../codes.md](../codes.md)), retired at
-the change's exit (task 16.1).
+Every area-contract function is implemented since round 4; `CORE-NOTIMPL-017`
+([../codes.md](../codes.md)) has no user left and is retired at the change's exit
+(task 16.1).
 
 Every code is Hefesto-only (`native_only`): Magic has no reliability
 feature. The `REL-LIMIT-*` limits are those of "Reliability input limits"

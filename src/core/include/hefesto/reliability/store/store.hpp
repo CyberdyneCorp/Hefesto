@@ -134,6 +134,11 @@ using RunNetworks = std::vector<const AnalysisNetwork*>;
 /// is 1 or 0.
 [[nodiscard]] std::string render_devices_csv(const IrResult& result, const RunNetworks& networks);
 
+/// The canonical index of each node of a network: its rank in code-point
+/// order of the node names ("Grid solver" step 4); `<net>.g<k>` of a
+/// co-simulation is the node with index k.
+[[nodiscard]] std::vector<std::size_t> canonical_nodes(const AnalysisNetwork& network);
+
 /// The resistors of a network in canonical order: by (smaller, larger
 /// canonical node index, resistance), node indices in code-point order of
 /// node names ("Grid solver" step 4). Item `R<k>` is the k-th of them.
