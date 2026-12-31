@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <ostream>
 #include <string_view>
@@ -80,6 +81,29 @@ struct ExportOptions {
 /// positive or over kMaxPngSide, DISPLAY-EXPORT-003 when zlib fails; nothing
 /// is written on failure.
 [[nodiscard]] diag::Status export_png(const LayoutScene& scene, const ExportOptions& options, std::ostream& out);
+
+/// Added by m10-reliability R4 (reliability-visualization "Touch and
+/// platform parity"): what an overlay draws on a PNG export with, above the
+/// scene. Pixels, y growing upwards from the bottom row.
+class ExportCanvas {
+ public:
+  ExportCanvas() = default;
+  ExportCanvas(const ExportCanvas&) = delete;
+  ExportCanvas& operator=(const ExportCanvas&) = delete;
+  ExportCanvas(ExportCanvas&&) = delete;
+  ExportCanvas& operator=(ExportCanvas&&) = delete;
+  virtual ~ExportCanvas() = default;
+  [[nodiscard]] virtual int width() const = 0;
+  [[nodiscard]] virtual int height() const = 0;
+  /// Blends 0xRRGGBB with opacity `alpha` (0..1) over the pixels
+  /// [x0, x1) x [y0, y1), clipped to the image.
+  virtual void fill(int x0, int y0, int x1, int y1, std::uint32_t rgb, double alpha) = 0;
+};
+using ExportOverlay = std::function<void(ExportCanvas& canvas)>;
+
+/// export_png with `overlay` (empty: none) drawn above the scene.
+[[nodiscard]] diag::Status export_png(const LayoutScene& scene, const ExportOptions& options,
+                                      const ExportOverlay& overlay, std::ostream& out);
 
 /// What export_window_svg reads besides the window (not owned).
 struct WindowSources {
