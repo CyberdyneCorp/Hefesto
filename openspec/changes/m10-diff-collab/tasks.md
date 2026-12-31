@@ -75,8 +75,10 @@ How this plan runs:
 
 ## 6. GIT (R3; after 4)
 
-- [ ] 6.1 `GitService` interface and the POSIX runner with the argument vectors, environment, timeout and output cap of design D9; version check (`COLLAB-GIT-001`). Verify tests with a fake process runner (exact argument vectors) and one with the runner's git.
-- [ ] 6.2 `git:<rev>:<path>` sides and `log` of a cell for the Compare dialog. Verify "Repository configuration cannot run code" (a fsmonitor script that writes a marker file is not run) and COLLAB-GIT-03.
+- [x] 6.1 `GitService` interface and the POSIX runner with the argument vectors, environment, timeout and output cap of design D9; version check (`COLLAB-GIT-001`). Verify tests with a fake process runner (exact argument vectors) and one with the runner's git.
+  - Round note (2026-12-31, R3): `collab/git/` and the POSIX runner (whole process group killed past the timeout or cap). Exact argument vectors, environment, limits and `COLLAB-GIT-001` with a fake runner in `tests/unit/collab/git_test.cpp`; real git 2.53 in `tests/unit/platform/git_service_test.cpp` and `process_runner_test.cpp`. D9 gains `log.showSignature=false`, `protocol.allow=never` and three `GIT_*` variables; codes 002 and 003 stay unused (`COLLAB-LIMIT-006`, `-007`). The desktop does not install the service yet (task 11.2).
+- [x] 6.2 `git:<rev>:<path>` sides and `log` of a cell for the Compare dialog. Verify "Repository configuration cannot run code" (a fsmonitor script that writes a marker file is not run) and COLLAB-GIT-03.
+  - Round note (2026-12-31, R3): `git:` sides and `log`. "Repository configuration cannot run code" attacks real git through fsmonitor, textconv, external diff, hooks, signature programs and a partial clone's remote, each with a control that fires under plain git; removing any of the overrides from the service makes a test fail. COLLAB-GIT-03 passes through `scripts/collab_git_cases.py`. Q-COLLAB-31 is proposed.
 
 ## 7. SETTINGS (R2)
 
@@ -85,14 +87,18 @@ How this plan runs:
 
 ## 8. SYNC (R3)
 
-- [ ] 8.1 `platform::FileVersions` interface and the POSIX implementation (stamp, change detection). Verify unit tests with files changed by size, by mtime only and by content.
-- [ ] 8.2 Hook C1 in the cell save path (no-op without a service); `COLLAB-SYNC-001`. Verify "Changed on disk before save" with a test service, and that the CELL goldens are unchanged without one.
+- [x] 8.1 `platform::FileVersions` interface and the POSIX implementation (stamp, change detection). Verify unit tests with files changed by size, by mtime only and by content.
+  - Round note (2026-12-31, R3): `platform/file_versions.hpp` and `file_versions_posix.cpp`; `tests/unit/platform/file_versions_test.cpp` changes files by size, by mtime only and by content.
+- [x] 8.2 Hook C1 in the cell save path (no-op without a service); `COLLAB-SYNC-001`. Verify "Changed on disk before save" with a test service, and that the CELL goldens are unchanged without one.
+  - Round note (2026-12-31, R3): `cell/disk_changes.{hpp,cpp}`, called from the load and save paths and from the MCP save tool; "Changed on disk before save" with a test service in `tests/unit/collab/disk_changes_test.cpp`. `hefesto-cli` installs no service, and the CELL goldens replay unchanged with the pinned reference data: 39 pass and 12 match their documented deviations.
 - [ ] 8.3 The Apple implementation (`NSFileCoordinator`, `NSFileVersion`) built on macOS legs; unit tests through a fake version store. Verify the macOS CI leg.
-- [ ] 8.4 Two-way per-region resolution in the core (apply chosen regions of one version to a copy of the other). Verify "Conflict on sync" at view-model level with a fake conflict version.
+- [x] 8.4 Two-way per-region resolution in the core (apply chosen regions of one version to a copy of the other). Verify "Conflict on sync" at view-model level with a fake conflict version.
+  - Round note (2026-12-31, R3): `collab/merge/resolve.{hpp,cpp}`, tested with every combination of choices; "Conflict on sync" at view-model level with a fake conflict version in `tests/unit/shell/collab_resolver_model_test.cpp`. Q-COLLAB-32 and -33 are proposed.
 
 ## 9. DIGITAL (R3; after 4)
 
 - [ ] 9.1 Enable the layout comparison of the digital Runs window's Compare tab through `diff` on the two final layouts read into comparison sessions (Q-DIGITAL-29); remove the disabled notice. Verify the DF "Comparing runs" test updated in both modes.
+  - Round note (2026-12-31, R3): core side: `plan_layout_comparison` (`digital/results/layout.hpp`) gives the `diff` line for two runs' final layouts, or the notice when one has none. Open: `DigitalCompareModel::layout_enabled()`, the removal of its notice and the "Comparing runs" test, which need the desktop build.
 
 ## 10. GOLDEN (R1–R2)
 
@@ -103,6 +109,7 @@ How this plan runs:
 - [ ] 10.3 The COLLAB steps of `golden-capture.yml` and the G1-MAGIC capture of COLLAB-SAVE-01..05 and COLLAB-XOR-01..04 from Magic 8.3.694 in CI; references committed by the capture PR. Verify the capture run id and three identical captures.
   - Round note (2026-12-27): the COLLAB step of `golden-capture.yml` (`collab_cases.py --ci-capture`) landed. Open: the G1-MAGIC capture run (`collab_cases.py --dispatch`), three identical captures and the references PR.
 - [ ] 10.4 The real-git CI case COLLAB-GIT-01..03 (setup, diff driver, merge driver on a scripted history). Verify the job on Linux and macOS legs.
+  - Round note (2026-12-31, R3): `scripts/collab_git_cases.py` runs COLLAB-GIT-01..03 in throwaway repositories with an isolated git configuration; all three pass locally (Linux, git 2.53). Open: the workflow step and its Linux and macOS runs.
 - [ ] 10.5 G2-LOAD: capture COLLAB-MLOAD-01..04 (Magic loads the merged outputs of COLLAB-MRG-01..04, DRC count, extraction) in CI. Verify the capture run id.
 
 ## 11. DESIGN and SHELL (R1–R3)
@@ -110,11 +117,17 @@ How this plan runs:
 - [x] 11.1 Boards `docs/design/mockups/CollabCompare.dc.html` and `CollabConflicts.dc.html` (compare dialog, overlay strip, Changes panel, conflict resolver, change-on-disk prompt), the conformance page. Verify the design review (delegable sign-off).
   - Round note (2026-12-27): boards and conformance page landed; the design review is a delegated sign-off. The `hefesto-design-system` "New screen" bullet is spec text flagged on the round PR, needed before task 11.2.
 - [ ] 11.2 File > Compare With ▸ (Saved Version, File…, Git Revision…, Conflict Version) and the comparison session (Q-COLLAB-19). Verify "Comparison does not touch the edit session".
+  - Round note (2026-12-31, R3): view models: `CompareDialogModel` and `CompareSession`; "Comparison does not touch the edit session" passes on them. Open: the menu entries (`menu_bar_model.cpp`), the dialog, and installing the git and file-versions services in the desktop.
 - [ ] 11.3 The overlay pass in `canvas_overlay.cpp` with the styles of Q-COLLAB-18, Previous/Next, Show A/B, counts. Verify "Step through changes" and a headless image test of the three styles.
-- [ ] 11.4 The iPad swipe view model (M14 screen). Verify a view-model test that a swipe toggles A and B.
-- [ ] 11.5 The Changes panel (tree, selection zooms). Verify view-model tests.
-- [ ] 11.6 The conflict resolver for merge sidecars and sync conflicts. Verify view-model tests that resolving every conflict saves the cell and removes the sidecar.
+  - Round note (2026-12-31, R3): stepping, counts and Show A/B are in `CompareSession` ("Step through changes" and "Region order" pass). Open: the overlay in `canvas_overlay.cpp` and its image test.
+- [x] 11.4 The iPad swipe view model (M14 screen). Verify a view-model test that a swipe toggles A and B.
+  - Round note (2026-12-31, R3): `CompareSession::swipe()`; tested in `collab_compare_model_test.cpp`. The screen is M14.
+- [x] 11.5 The Changes panel (tree, selection zooms). Verify view-model tests.
+  - Round note (2026-12-31, R3): `ChangesTree` (tree, filter, a selected row zooms; at most 10000 rows per category); tested in `collab_compare_model_test.cpp`. The panel is not drawn yet; its widget comes with 11.2.
+- [x] 11.6 The conflict resolver for merge sidecars and sync conflicts. Verify view-model tests that resolving every conflict saves the cell and removes the sidecar.
+  - Round note (2026-12-31, R3): `ConflictResolverModel` for sidecars and conflict versions; tests that resolving every conflict saves the cell and removes the sidecar. The dialog is not drawn yet. Q-COLLAB-34 is proposed.
 - [ ] 11.7 The change-on-disk prompt (Reload, Keep mine, Compare) on focus and on save. Verify view-model tests and a CI window test on Linux.
+  - Round note (2026-12-31, R3): `DiskChangeModel` (on focus and on a refused save) with view-model tests. Open: the prompt window and the CI window test.
 
 ## 12. PERF (R3)
 
@@ -125,11 +138,13 @@ How this plan runs:
 - [ ] 13.1 `fuzz_collab_snapshot` (cell text), `fuzz_collab_sidecar` (sidecar JSON), `fuzz_collab_git_args` (git driver argument vectors and `log` output). Verify each builds and runs in the fuzz CI smoke.
   - Round note (2026-12-27): R1 part: `fuzz_collab_snapshot` with its seed corpus (two sides per input, both modes, cell and flat scope); its seeds run as `fuzz-seeds.fuzz_collab_snapshot`. Open: `fuzz_collab_sidecar` (R2) and `fuzz_collab_git_args` (R3), and the fuzz CI smoke run.
   - Round note (2026-12-28, R2): `fuzz_collab_sidecar` (sidecar read back and round trip; three-way merges of NUL-separated sides in both modes) with its seed corpus; its seeds run as `fuzz-seeds.fuzz_collab_sidecar`, and 3000 local mutations replayed clean. `fuzz_collab_snapshot` ran in PR #243's fuzz job (60 s, run 52252915142). Open: the sidecar target in the fuzz CI smoke, and `fuzz_collab_git_args` (R3).
+  - Round note (2026-12-31, R3): `fuzz_collab_git_args` with its seed corpus; its seeds run as `fuzz-seeds.fuzz_collab_git_args`. Open: this target and the sidecar target in the fuzz CI smoke.
 - [ ] 13.2 Ten minutes per target in fuzz-nightly with no finding. Verify the nightly run id.
 
 ## 14. INTEGRATION (R3; exit, design D16)
 
 - [ ] 14.1 Retire this change's `CORE-NOTIMPL` row ("Retired in M10, never reused"). Verify grep and the scaffold test.
 - [ ] 14.2 `docs/contributing/collab.md`, `docs/user/git.md` (setup, drivers, conflicts, the tech-free paint caveat), roadmap M10 status, CHANGELOG, README. Verify review.
+  - Round note (2026-12-31, R3): `docs/contributing/collab.md` and `docs/user/git.md`. Open: roadmap, CHANGELOG, README and the review.
 - [ ] 14.3 Fill the D16 exit table in `docs/roadmap.md` with run ids; the user's items (manual runs on Linux and macOS, the two-device iCloud check, the M3 Pro bench) listed as such. Verify `check_requirement_coverage.py` and `openspec validate --all --strict`.
 - [ ] 14.4 Archive the change after the exit table is met.
