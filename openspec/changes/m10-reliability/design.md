@@ -339,3 +339,16 @@ Round R3, 2026-12-29 (branch `m10-reliability-round3`): the network cache in use
 - **Codes.** Added `REL-CMD-005` (a run is in progress).
 - **Open after R3.** The grid writer and `irdrop -source cosim -prepare` (REL-IR-006, the submission through `sim::JobManager`, "Prepared co-simulation"): the writer has to match the analysis network's load points to the DUT netlist's device cards, whose names in the hierarchical deck are not yet tied to the `.ext` device order (Q-RELIABILITY-33 (c)); the CLI goldens REL-IR-14 and REL-EM-13 (`hefesto-cli` on sg13g2 with the captured job `j7`, G1-SPICE); REL-EM-10 and REL-EM-11 (INV-CHAIN, G1-SPICE); the cross-platform comparison of REL-IR-11 within 1e-9 (the CI legs each run the thread-count test).
 - **For the spec owner.** Q-RELIABILITY-38 (where headless progress goes), -39 (what the cache's "modification stamp" is) and -40 (a second run while one is in progress) are flagged for "The irdrop command", "The emcheck command" and "Power-grid network extraction".
+
+## As landed (R4)
+
+Round R4, 2026-12-31: the bundled device-current maps (7.2), the co-simulation preparation (9.2), the headless view core (section 10), the sign-off item (11.1) and the last fuzz target (15.1).
+
+- **Device-current maps.** Embedded per PDK, read after the project's own map. Source and drain take the drain current with opposite signs. The names and signs wait for REL-IR-15.
+- **Terminal names.** A load point's `s`/`d` now follows the netlister's order of the device card (before, the two could be exchanged for a wrapped device), so a map's sign applies to the terminal the simulator calls source. The unit fixture `nfet_job` had its currents the wrong way round and was corrected with it.
+- **Networks.** Node capacitance is filled from the extraction's distribution, and redistribution and dynamic runs use it. EM runs record the job of their signal nets.
+- **`-prepare` (D10).** The command thread builds the supply networks as the run does (`supplies::prepare`, shared), writes them into the DUT through hook R2, submits the testbench of the base job and waits (`run_waiting`); the run then reads the new job like any `cosim` run. `<net>.g<k>` numbers nodes by canonical index (`canonical_nodes`, shared by writer and reader). A source with no resistance is a 0 V source (`Vsrc_`), one per node, since two in parallel would be a loop. The bulk word stays on the port. Black-box loads are refused with REL-IR-006.
+- **View core (D12-D14).** One reader (`load_run`, `datasets`) feeds the heat map, the 3D field set, the browser, the time cursor and the plugin overlay store; all are value types without UI or GPU headers. New code REL-VIS-004 (`No <target> for <item>`).
+- **Sign-off (D15).** `RunControls::providers` lets a caller register providers. The newest IR run is judged before staleness is: a budget violation fails the item even when the run is stale, and the message says so. A cell that is not loaded counts as stale.
+- **Open after R4.** `ir.current`, values at the cursor's time and current traces of non-cosim runs (Q-RELIABILITY-41); the display-name setting (10.5); the item in the desktop panel and the headless sign-off mode; every CI capture (G1-NET, G1-SPICE, G2-COSIM, REL-IR-15).
+- **For the spec owner.** Q-RELIABILITY-41 is proposed, not approved.

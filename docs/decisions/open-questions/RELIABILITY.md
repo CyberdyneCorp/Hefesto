@@ -386,3 +386,12 @@ Q-RELIABILITY-38 to -40 were raised by round R3 of `openspec/changes/m10-reliabi
 - Recommendation: (a). Runs read the layout and write run folders, so one at a time keeps both simple; the desktop can cancel and retry.
 - Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: option (a), REL-CMD-005 in `reliability/cmd/background.cpp`; flagged for the spec owner.
+
+### Q-RELIABILITY-41: Branch currents and time series in the run folder
+- Kind: gap
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-visualization/spec.md ("Overlay datasets": `ir.current` is each resistor's |branch current|, and dataset values are "copied from the files and never recomputed"; "Time scrubbing": drops and branch currents at the cursor's time; "Cross-probing": "the stored redistributed or IR series"); openspec/specs/reliability-ir-drop/spec.md ("Reliability run storage"), whose files hold no branch current and only each node's worst drop.
+- Options: (a) add files to the run folder: `irdrop-branches.csv` (net, item, current: the static value or the maximum over the window) and a decimated series file for dynamic IR runs and redistributed EM items, within the existing row and size limits; old runs without them stay readable and say the data is not stored; (b) recompute from the run's request when a view needs it; (c) drop `ir.current` and the values at the cursor's time from the spec.
+- Recommendation: (a). The views stay a pure reader of stored files, as the spec asks; (b) breaks that rule and needs the original job and layout, and (c) loses what a designer looks at after a violation.
+- Status: proposed 2026-12-31 — awaiting the user
+- Interim: `ir.current` has no regions and gives the reason, `TimeCursor::values_follow()` is false, and "show current" answers REL-VIS-004 for runs that are not `cosim`.
