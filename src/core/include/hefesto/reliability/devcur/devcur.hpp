@@ -66,6 +66,17 @@ struct DeviceCurrentMap {
 [[nodiscard]] diag::Outcome<DeviceCurrentMap> parse_device_current_map(std::string_view text,
                                                                        const Limits& limits = {});
 
+/// Added in R4 (task 7.2): the bundled map of a PDK, by technology name
+/// (assets/reliability/<pdk>/device-currents.json: sky130A/B, sg13g2,
+/// gf180mcuA-D); nullopt when there is none. MOS devices only: each
+/// terminal is read from the model's drain current, whose sign ngspice
+/// reports for an n-channel device (a conducting p-channel device has a
+/// positive `[id]` too), so `d` is `into` and `s` is `out` for n-channel
+/// devices and the reverse for p-channel ones.
+[[nodiscard]] std::optional<std::string_view> bundled_device_map(std::string_view pdk) noexcept;
+/// The PDKs with a bundled map, sorted.
+[[nodiscard]] std::vector<std::string_view> bundled_device_map_pdks();
+
 /// The simulator vector of terminal `terminal` of instance `instance` of a
 /// device of entry `entry` (lower case), or nullopt when the entry has no
 /// such terminal.
