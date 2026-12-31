@@ -37,7 +37,8 @@ namespace cmd = hefesto::cmd;
 namespace diag = hefesto::diag;
 namespace platform = hefesto::platform;
 
-inline std::string tech_text(const std::string& name) {
+/// `device` is the transistor's `device` line without the keyword.
+inline std::string tech_text(const std::string& name, const std::string& device = "mosfet nfet nfet ndiff None GND") {
   return "tech\n format 35\n " + name +
          "\nend\n"
          "planes\n active,a\n metal1,m1\nend\n"
@@ -50,7 +51,8 @@ inline std::string tech_text(const std::string& name) {
          "cifinput\nend\ndrc\nend\n"
          "extract\n style relrun\n cscale 1\n rscale 1\n lambda 1\n step 100\n planeorder active 0\n"
          " planeorder metal1 1\n resist ndiff 1000\n resist poly 5000\n resist metal1 100\n"
-         " device mosfet nfet nfet ndiff None GND\nend\n";
+         " device " +
+         device + "\nend\n";
 }
 
 /// Two nfets in series: VDD ndiff (0..20), gate g1, net x (22..30), gate
@@ -82,7 +84,7 @@ struct Session {
   /// `tasks` (added in R3): the executor commands run their background work
   /// on; nullptr: the services' inline executor.
   explicit Session(const std::string& tech = "relrun", bool extract = true, const std::string& mag = {},
-                   platform::TaskExecutor* tasks = nullptr) {
+                   platform::TaskExecutor* tasks = nullptr, const std::string& device = "mosfet nfet nfet ndiff None GND") {
     REQUIRE(cmd::register_all_commands(registry));
     const platform::PlatformServices v = services.view();
     const platform::PlatformServices view{v.files,  v.pdks,      v.autosave, v.clock,
@@ -90,7 +92,7 @@ struct Session {
     dispatcher = std::make_unique<cmd::Dispatcher>(registry, view, project, script);
     dispatcher->set_editor(&editor);
     dispatcher->add_sink(printed);
-    write("/w/" + tech + ".tech", tech_text(tech));
+    write("/w/" + tech + ".tech", tech_text(tech, device));
     REQUIRE(run("tech load /w/" + tech + " -noprompt").ok());
     REQUIRE(run("addpath /w").ok());
     write("/w/core.mag", mag.empty() ? core_mag(tech) : mag);
@@ -160,14 +162,17 @@ struct Session {
   }
 };
 
-/// A transient job of the two nfets: each drain current +i_ma mA, source
-/// current -i_ma mA, at 0, 1 and 2 ns, and the net voltages.
+/// A transient job of the two nfets carrying i_ma mA (2 i_ma at 1 ns) from
+/// VDD to VSS, at 0, 1 and 2 ns, and the net voltages. The netlist of `core`
+/// is `M1000 VSS g2 x` and `M1001 x g1 VDD`: the supply end of M1001 is its
+/// source and the ground end of M1000 its drain, so the current enters both
+/// at the source (`[is]` positive) and leaves at the drain.
 inline std::vector<hefesto::sim::Vector> nfet_job(double i_ma) {
   const std::vector<double> t{0.0, 1e-9, 2e-9};
   std::vector<hefesto::sim::Vector> v{{"time", "time", false, t, {}, {}}};
   for (const char* dev : {"m1000", "m1001"}) {
-    v.push_back({std::string{"@m.xdut."} + dev + "[id]", "current", false, {i_ma * 1e-3, i_ma * 2e-3, i_ma * 1e-3}, {}, {}});
-    v.push_back({std::string{"@m.xdut."} + dev + "[is]", "current", false, {-i_ma * 1e-3, -i_ma * 2e-3, -i_ma * 1e-3}, {}, {}});
+    v.push_back({std::string{"@m.xdut."} + dev + "[id]", "current", false, {-i_ma * 1e-3, -i_ma * 2e-3, -i_ma * 1e-3}, {}, {}});
+    v.push_back({std::string{"@m.xdut."} + dev + "[is]", "current", false, {i_ma * 1e-3, i_ma * 2e-3, i_ma * 1e-3}, {}, {}});
   }
   v.push_back({"v(xdut.x)", "voltage", false, {0.0, 0.5, 1.0}, {}, {}});
   return v;

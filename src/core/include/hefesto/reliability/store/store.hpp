@@ -66,6 +66,11 @@ struct StalenessRecord {
   std::string job_digest;
   std::string rules_sha256;  // EM runs
   std::string setup_sha256;  // empty: no setup file
+  /// Added in R4: the job of an EM run's signal nets, when it is not the
+  /// job of the IR run its supply nets came from; empty otherwise (and then
+  /// not written to run.json).
+  std::string signal_job = {};
+  std::string signal_job_digest = {};
 
   friend bool operator==(const StalenessRecord&, const StalenessRecord&) = default;
 };

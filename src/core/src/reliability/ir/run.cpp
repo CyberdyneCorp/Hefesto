@@ -79,8 +79,9 @@ diag::Status cosim_all(const IrOptions& o, platform::FileSystem& files, std::vec
   return diag::Done{};
 }
 
-/// The loads of every net from the run's source.
-diag::Status load_all(const IrOptions& o, platform::FileSystem& files, std::vector<NetInput>& nets,
+/// The loads of every net from the run's source; `pdk` is the technology's
+/// name (it selects the bundled device-current map).
+diag::Status load_all(const IrOptions& o, platform::FileSystem& files, std::string_view pdk, std::vector<NetInput>& nets,
                       LoadOrigin& origin) {
   if (o.source == LoadSource::cosim) {
     return cosim_all(o, files, nets, origin);
@@ -93,7 +94,7 @@ diag::Status load_all(const IrOptions& o, platform::FileSystem& files, std::vect
     if (!j.ok()) {
       return j.error();
     }
-    auto m = session::device_map(files, o.project, o.limits);
+    auto m = session::device_map(files, o.project, pdk, o.limits);
     if (!m.ok()) {
       return m.error();
     }
@@ -119,15 +120,16 @@ diag::Status load_all(const IrOptions& o, platform::FileSystem& files, std::vect
   return diag::Done{};
 }
 
-std::vector<double> decaps_of(const AnalysisNetwork& n, const std::optional<SetupFile>& setup) {
-  std::vector<double> caps;
-  if (!setup || setup->decaps.empty()) {
-    return caps;
-  }
-  caps.assign(n.nodes.size(), 0.0);
+/// The capacitance of each node ("Dynamic analysis"): the network's
+/// distributed capacitance plus the setup file's decoupling capacitance.
+std::vector<double> node_caps(const AnalysisNetwork& n, const std::optional<SetupFile>& setup) {
+  std::vector<double> caps(n.nodes.size(), 0.0);
   for (std::size_t k = 0; k < n.nodes.size(); ++k) {
-    const auto it = setup->decaps.find(n.nodes[k].name);
-    caps[k] = it == setup->decaps.end() ? 0.0 : it->second;
+    caps[k] = n.nodes[k].cap_f;
+    if (setup) {
+      const auto it = setup->decaps.find(n.nodes[k].name);
+      caps[k] += it == setup->decaps.end() ? 0.0 : it->second;
+    }
   }
   return caps;
 }
@@ -276,7 +278,7 @@ diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& e
   }
   std::vector<NetInput> nets;
   for (std::size_t k = 0; k < p.supplies.size(); ++k) {
-    NetInput in{&run.networks[k], p.supplies[k], {}, {}, decaps_of(run.networks[k], p.setup.setup), {}};
+    NetInput in{&run.networks[k], p.supplies[k], {}, {}, node_caps(run.networks[k], p.setup.setup), {}};
     for (const SourcePoint& src : p.supplies[k].sources) {
       in.source_nodes.push_back(find_node(run.networks[k], to_um(src.rect, p.cell.um_per_unit)));
     }
@@ -284,7 +286,7 @@ diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& e
   }
   LoadOrigin origin;
   report(o, "reading load currents (" + std::string{to_string(o.source)} + ")");
-  if (diag::Status st = load_all(o, files, nets, origin); !st.ok()) {
+  if (diag::Status st = load_all(o, files, editor.technology->name(), nets, origin); !st.ok()) {
     return st.error();
   }
   if (cancel.requested()) {
@@ -328,10 +330,13 @@ bool run_is_stale(const StoredRun& run, editor::EditorState& editor, platform::F
   }
   const session::HierarchyState state = session::hierarchy_state(*def, editor, files);
   StalenessRecord now{state.cells, session::extract_style(editor), run.staleness.job, {}, {}, {}};
-  if (!now.job.empty()) {
-    auto job = session::read_job(files, project, now.job);
-    now.job_digest = job.ok() ? job.value().digest : std::string{};
-  }
+  const auto digest_of = [&](const std::string& id) {
+    auto job = id.empty() ? diag::Outcome<session::JobData>{session::JobData{}} : session::read_job(files, project, id);
+    return job.ok() ? job.value().digest : std::string{};
+  };
+  now.job_digest = digest_of(now.job);
+  now.signal_job = run.staleness.signal_job;
+  now.signal_job_digest = digest_of(now.signal_job);
   auto setup = session::read_setup(files, project, run.cell, Limits{});
   now.setup_sha256 = setup.ok() ? setup.value().sha256 : std::string{"unreadable"};
   if (run.kind == RunKind::em) {

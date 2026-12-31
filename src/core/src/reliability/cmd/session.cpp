@@ -11,6 +11,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -100,6 +101,26 @@ extresist::DeviceAnnotations annotations(const CellContext& cell, std::size_t ne
     out.devices.push_back(std::move(nd));
   }
   return out;
+}
+
+/// The load points' terminal names by the `.ext` record (R4): the network
+/// names S/D terminals in layout order, but the netlister writes a device's
+/// source and drain in the record's order, and the device-current map's
+/// signs are the netlist's. A device with one terminal on the net gets the
+/// name of that terminal; with both on the net the layout order stays.
+void name_terminals(const CellContext& cell, std::size_t net, AnalysisNetwork& network) {
+  std::map<std::string_view, std::vector<LoadPoint*>> points;
+  for (LoadPoint& load : network.loads) {
+    points[load.device].push_back(&load);
+  }
+  for (const extresist::NodeDevice& on : cell.input.nodes[net].devices) {
+    const auto it = points.find(cell.device_names[on.device]);
+    const extresist::InputDevice& d = cell.input.devices[on.device];
+    const bool source = d.source == net;
+    if (it != points.end() && it->second.size() == 1 && source != (d.drain == net)) {
+      it->second.front()->terminals = {source ? "s" : "d"};
+    }
+  }
 }
 
 std::optional<NetStart> start_of(const extresist::InputNode& node, const std::vector<SourcePoint>& sources,
@@ -271,16 +292,24 @@ diag::Outcome<AnalysisNetwork> net_network(const CellContext& cell, editor::Edit
   }
   o.limits = limits;
   o.cancel = cancel;
+  o.net_cap_f = cell.input.nodes[*index].cap * 1e-18;  // the `.ext` file's attofarads
+  const auto build = [&] {
+    auto built = build_network(*cell.def, *start, o);
+    if (built.ok()) {
+      name_terminals(cell, *index, built.value());
+    }
+    return built;
+  };
   NetworkCache& cache = *editor.reliability.networks;
   if (cell.unsaved) {
     cache.invalidate_cell(cell.name);
-    return build_network(*cell.def, *start, o);
+    return build();
   }
   const NetworkKey key{cell.name, std::string{net}, cache_digest(cell, sources), extract_style(editor)};
   if (auto hit = cache.find(key)) {
     return AnalysisNetwork{*hit};
   }
-  auto built = build_network(*cell.def, *start, o);
+  auto built = build();
   if (built.ok()) {
     cache.put(key, std::make_shared<const AnalysisNetwork>(built.value()));
   }
@@ -377,10 +406,11 @@ diag::Outcome<SetupData> read_setup(platform::FileSystem& files, const platform:
 }
 
 diag::Outcome<DeviceCurrentMap> device_map(platform::FileSystem& files, const platform::Path& project,
-                                           const Limits& limits) {
+                                           std::string_view pdk, const Limits& limits) {
   const platform::Path path = project / "reliability" / "device-currents.json";
   if (!files.exists(path)) {
-    return DeviceCurrentMap{};
+    const auto bundled = bundled_device_map(pdk);
+    return bundled ? parse_device_current_map(*bundled, limits) : diag::Outcome<DeviceCurrentMap>{DeviceCurrentMap{}};
   }
   auto text = files.read_at_most(path, limits.device_map_bytes + 1);
   if (!text.ok()) {

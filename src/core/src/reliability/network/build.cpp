@@ -102,6 +102,22 @@ void add_black_box_loads(const extresist::Network& network, const BuildOptions& 
   }
 }
 
+/// extresist-network "Path resistance and capacitance distribution": each
+/// node's area (NetNode::cap before reduce()) times C / sum of the areas;
+/// nothing is distributed when no node has an area.
+void distribute_capacitance(const extresist::Network& network, double net_cap_f, AnalysisNetwork& out) {
+  double area = 0.0;
+  for (const extresist::NetNode& n : network.nodes) {
+    area += n.cap;
+  }
+  if (!(area > 0.0) || !(net_cap_f > 0.0)) {
+    return;
+  }
+  for (std::size_t k = 0; k < out.nodes.size(); ++k) {
+    out.nodes[k].cap_f = network.nodes[k].cap * (net_cap_f / area);
+  }
+}
+
 }  // namespace
 
 diag::Outcome<AnalysisNetwork> to_analysis(const extresist::Network& network, std::string_view net,
@@ -119,8 +135,9 @@ diag::Outcome<AnalysisNetwork> to_analysis(const extresist::Network& network, st
   for (std::size_t k = 0; k < network.nodes.size(); ++k) {
     const db::Point p = network.nodes[k].location;
     out.nodes.push_back(AnalysisNode{out.net + ".n" + std::to_string(k), p.x * options.um_per_unit,
-                                     p.y * options.um_per_unit});
+                                     p.y * options.um_per_unit, 0.0});
   }
+  distribute_capacitance(network, options.net_cap_f, out);
   for (const extresist::NetResistor& r : network.resistors) {
     if (r.a >= network.nodes.size() || r.b >= network.nodes.size()) {
       return build_error(net, "a resistor of the network has no end node");

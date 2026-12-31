@@ -129,12 +129,17 @@ json to_json(const StalenessRecord& record) {
   for (const auto& [name, digest] : record.cells) {
     cells.push_back(json{{"cell", name}, {"sha256", digest}});
   }
-  return json{{"cells", cells},
-              {"extractStyle", record.extract_style},
-              {"job", record.job},
-              {"jobDigest", record.job_digest},
-              {"rulesSha256", record.rules_sha256},
-              {"setupSha256", record.setup_sha256}};
+  json out{{"cells", cells},
+           {"extractStyle", record.extract_style},
+           {"job", record.job},
+           {"jobDigest", record.job_digest},
+           {"rulesSha256", record.rules_sha256},
+           {"setupSha256", record.setup_sha256}};
+  if (!record.signal_job.empty()) {
+    out["signalJob"] = record.signal_job;
+    out["signalJobDigest"] = record.signal_job_digest;
+  }
+  return out;
 }
 
 std::optional<StalenessRecord> staleness_from_json(const json& value) {
@@ -153,6 +158,8 @@ std::optional<StalenessRecord> staleness_from_json(const json& value) {
   out.job_digest = string_member(value, "jobDigest");
   out.rules_sha256 = string_member(value, "rulesSha256");
   out.setup_sha256 = string_member(value, "setupSha256");
+  out.signal_job = string_member(value, "signalJob");
+  out.signal_job_digest = string_member(value, "signalJobDigest");
   return out;
 }
 
