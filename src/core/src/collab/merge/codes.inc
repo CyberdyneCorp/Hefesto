@@ -17,3 +17,4 @@ HEFESTO_COLLAB_CODE("COLLAB-MERGE-005", error, "Usage of `hefesto-cli merge` or 
 HEFESTO_COLLAB_CODE("COLLAB-MERGE-006", info, "One conflict of the merge (its kind, where and box), as printed on standard error.")
 HEFESTO_COLLAB_CODE("COLLAB-MERGE-007", error, "The conflict sidecar cannot be read back: not JSON of schema 1 (the resolver opens nothing).")
 HEFESTO_COLLAB_CODE("COLLAB-MERGE-008", error, "`hefesto-cli git setup` cannot read or change a git file or configuration entry.")
+HEFESTO_COLLAB_CODE("COLLAB-MERGE-009", error, "A conflict is still open, or the side chosen for it cannot be taken; nothing is written.")

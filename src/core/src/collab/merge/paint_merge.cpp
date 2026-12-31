@@ -144,6 +144,11 @@ ConflictSide clipped(const Snapshot& s, const PlaneGroup& group, const Box& box)
     if (!inside.empty()) {
       side.paint[type] = std::move(inside);
     }
+    for (const Tri& t : paint_of(s, type).tris) {
+      if (!regions::intersect(window, Region{t.box}).empty()) {
+        side.tris[type].push_back(t);
+      }
+    }
   }
   return side;
 }

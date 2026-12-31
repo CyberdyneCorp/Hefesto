@@ -48,6 +48,14 @@ Json side_json(const Conflict& c, const ConflictSide& side) {
       }
       out[type] = std::move(list);
     }
+    for (const auto& [type, tris] : side.tris) {
+      Json& list = out[type];
+      for (const Tri& t : tris) {
+        Json item = box_json(t.box);
+        item.push_back(std::string{corner_name(t.corner)});
+        list.push_back(std::move(item));
+      }
+    }
     return out;
   }
   return side.record ? Json(*side.record) : Json(nullptr);
@@ -126,6 +134,21 @@ class Reader {
     return Box{integer(v[0], "a box"), integer(v[1], "a box"), integer(v[2], "a box"), integer(v[3], "a box")};
   }
 
+  // `[l, b, r, t, "<corner>"]`.
+  Tri triangle(const Json& v) {
+    Tri tri;
+    tri.box = Box{integer(v[0], "a triangle"), integer(v[1], "a triangle"), integer(v[2], "a triangle"),
+                  integer(v[3], "a triangle")};
+    for (const Corner corner : {Corner::nw, Corner::sw, Corner::se, Corner::ne}) {
+      if (v[4].is_string() && v[4].get<std::string>() == corner_name(corner)) {
+        tri.corner = corner;
+        return tri;
+      }
+    }
+    fail("a triangle has no corner");
+    return tri;
+  }
+
   ConflictSide paint_side(const Json& v) {
     ConflictSide side;
     if (!v.is_object()) {
@@ -133,13 +156,16 @@ class Reader {
       return side;
     }
     for (const auto& [type, list] : v.items()) {
-      std::vector<Box>& boxes = side.paint[type];
       if (!list.is_array()) {
         fail("the rectangles of a type are not an array");
         return side;
       }
       for (const Json& b : list) {
-        boxes.push_back(box(b));
+        if (b.is_array() && b.size() == 5) {
+          side.tris[type].push_back(triangle(b));
+        } else {
+          side.paint[type].push_back(box(b));
+        }
       }
     }
     return side;
