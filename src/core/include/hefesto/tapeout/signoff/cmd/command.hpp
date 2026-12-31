@@ -129,6 +129,9 @@ struct RunOutcome {
 struct RunControls {
   ProgressCallback progress;
   std::function<void(std::atomic<bool>* cancel)> cancel_flag;
+  /// Added by m10-reliability (task 11.1): registers the providers that
+  /// read the caller's session, after the built-in ones; may be empty.
+  std::function<void(ProviderRegistry& providers)> providers = {};
 };
 
 /// Fails (no run folder) on an unknown profile or an unreadable input.
