@@ -57,6 +57,7 @@ inline constexpr std::string_view kEmCutWarning = "REL-EM-021";
 inline constexpr std::string_view kVisStale = "REL-VIS-001";
 inline constexpr std::string_view kVisNoRun = "REL-VIS-002";
 inline constexpr std::string_view kVisUnreadable = "REL-VIS-003";
+inline constexpr std::string_view kVisNoTarget = "REL-VIS-004";  // added in R4
 // Commands
 inline constexpr std::string_view kCmdUsage = "REL-CMD-001";
 inline constexpr std::string_view kCmdFile = "REL-CMD-002";

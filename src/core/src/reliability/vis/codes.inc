@@ -13,3 +13,4 @@
 HEFESTO_REL_CODE("REL-VIS-001", warning, "The reliability run shown is stale: the design, job, rule file or setup changed since it ran.")
 HEFESTO_REL_CODE("REL-VIS-002", info, "There is no reliability run of the requested kind for the cell.")
 HEFESTO_REL_CODE("REL-VIS-003", error, "A stored reliability run file cannot be read or is malformed; the view shows nothing from it.")
+HEFESTO_REL_CODE("REL-VIS-004", info, "A cross-probe target cannot be resolved (`No <target> for <item>`); nothing changes.")

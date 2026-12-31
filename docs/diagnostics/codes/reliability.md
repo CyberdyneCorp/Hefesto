@@ -84,4 +84,5 @@ feature. The `REL-LIMIT-*` limits are those of "Reliability input limits"
 | `REL-VIS-001` | warning | The reliability run shown is stale: the design, job, rule file or setup changed since it ran. |
 | `REL-VIS-002` | info | There is no reliability run of the requested kind for the cell. |
 | `REL-VIS-003` | error | A stored reliability run file cannot be read or is malformed; the view shows nothing from it. |
+| `REL-VIS-004` | info | A cross-probe target cannot be resolved (`No <target> for <item>`); nothing changes. |
 <!-- END DIAGNOSTIC CODES -->
