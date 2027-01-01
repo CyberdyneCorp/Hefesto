@@ -243,7 +243,9 @@ bool has_own_fill(const db::CellDef& design, const std::vector<std::string>& pat
     children[use->def] += use->array.is_array() ? 2 : 1;  // an array is more than one use
   }
   return std::any_of(children.begin(), children.end(), [&](const auto& child) {
-    const auto& [def, count] = child;
+    // Not a structured binding: the lambda below uses def, which Clang before 16 rejects.
+    const db::CellDef* const def = child.first;
+    const int count = child.second;
     if (def == nullptr) {
       return false;
     }

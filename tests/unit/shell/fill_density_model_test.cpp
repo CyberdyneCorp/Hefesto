@@ -233,11 +233,12 @@ TEST_CASE("one fill or density run at a time, with progress and Cancel", kInProc
   CHECK_FALSE(job.cancel());
   CHECK_FALSE(job.start(FillJobKind::fill, "", {}));
   int finished = 0;
-  REQUIRE(job.start(FillJobKind::fill, "fillgen run", [&](const FillJobOutcome& o) {
+  const bool started = job.start(FillJobKind::fill, "fillgen run", [&](const FillJobOutcome& o) {
     ++finished;
     CHECK(o.result == "fail");
     CHECK_FALSE(job.active());
-  }));
+  });
+  REQUIRE(started);
   CHECK_FALSE(job.start(FillJobKind::density, "density check", {}));
   CHECK(posted == std::vector<std::string>{"fillgen run"});
   CHECK(job.card()->title == "Generating fill");
