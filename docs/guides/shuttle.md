@@ -46,14 +46,14 @@ In CI, `hefesto-cli --shuttle <profile> -o <folder>` does the same (`--top`, `--
 
 wafer.space and IHP require a seal ring and fill in the GDS. When the profile requires them:
 
-- A cell below your design whose name matches the profile's pattern passes the step, and nothing is generated.
+- A seal ring cell below your design whose name matches the profile's pattern passes the step, and no second ring is generated.
+- Fill that is your design's own passes too: `<cell>_fill`, `<cell>_fill_pattern`, or a fill macro placed in your top cell. Standard-cell fillers such as `…__fill_1` do not count.
 - Otherwise the export makes a temporary top cell named by `-top`, places your design cell (`-cell`) in it, and generates the seal ring and the PDK's default fill recipe around it. Your cell is not changed and the temporary cell is removed afterwards.
 - Sky130 fill uses the datatypes the program accepts.
 
-Two things to check yourself:
+**Stale fill stops the export.** If you changed the layout after `fillgen run`, the export stops with TAPEOUT-SHUTTLE-332. Run `fillgen run` again and export. `fillgen status` answers `current` or `stale`. Fill named `<cell>_fill` or `<cell>_fill_pattern` that was not made by `fillgen` also counts as stale.
 
-- **Standard-cell fillers match the fill pattern.** The patterns are the programs' own (`*fill*`, `*FILL*`), so a digital block that uses cells such as `…__fill_1` passes the fill step without any metal fill. Run `fillgen status` and `density check` on the top before you export.
-- **Stale fill.** Fill that is already in your design is not regenerated. If you changed the layout after `fillgen run`, run it again; `fillgen status` answers `current` or `stale`. Programs whose checks include a fill item then see it fail in the sign-off run.
+If the session's PDK has no fill recipe, the export cannot generate fill. Any cell below your design that matches the pattern then passes the step, standard-cell fillers included, so run `density check` on the top before you export.
 
 ## What each program gets
 
