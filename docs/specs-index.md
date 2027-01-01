@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2067 requirements, 4583 scenarios, 1664 open questions.
+**Totals:** 163 capabilities, 2067 requirements, 4583 scenarios, 1665 open questions.
 
 ## Hefesto product (native)
 
@@ -221,7 +221,7 @@ Open questions: [74](decisions/open-questions/SCHEM.md) · Golden cases: [CASES.
 
 ## Tapeout readiness (TAPEOUT)
 
-Open questions: [217](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
+Open questions: [218](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
