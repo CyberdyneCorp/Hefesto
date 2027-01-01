@@ -49,6 +49,13 @@ ShuttlePorts ports_in_use() {
   return command_ports() ? *command_ports() : default_ports();
 }
 
+/// The ports of an export in the session of `ctx`: a test's, else the
+/// session's adapters, with their folders in the project's cache.
+ShuttlePorts export_ports(cmd::CommandContext& ctx, editor::EditorState& editor, const fs::path& project) {
+  return command_ports() ? *command_ports()
+                         : session_ports(ctx, editor, project / ".hefesto" / "cache" / "shuttle-sealring");
+}
+
 using Dict = cmd::Value::List;
 
 void put(Dict& dict, std::string key, cmd::Value value) {
@@ -242,9 +249,7 @@ cmd::CommandResult export_command(cmd::CommandContext& ctx, const std::vector<st
   // The session's adapters (task 11.1); a test's ports win. The seal-ring
   // port writes its rings to a folder of its own under the project's cache,
   // removed when the export ends (never a fixed folder shared by users).
-  parsed->request.ports =
-      command_ports() ? *command_ports()
-                      : session_ports(ctx, *editor.value(), parsed->project / ".hefesto" / "cache" / "shuttle-sealring");
+  parsed->request.ports = export_ports(ctx, *editor.value(), parsed->project);
   auto result = run_export(*parsed, *editor.value(), load, notes);
   if (!result) {
     cmd::CommandResult failed = cmd::CommandResult::failure(result.error());
@@ -457,7 +462,7 @@ bool register_shuttle_command(cmd::CommandRegistry& registry) {
 }
 
 int run_cli_shuttle(const CliShuttleOptions& options, editor::EditorState& editor, diag::DiagnosticSink& sink,
-                    const CellLoader& load, const gds::SubtreeLoader& subtree) {
+                    const CellLoader& load, const gds::SubtreeLoader& subtree, cmd::CommandContext* session) {
   ExportArgs args;
   args.profile = options.profile;
   args.request.folder = options.folder;
@@ -467,6 +472,9 @@ int run_cli_shuttle(const CliShuttleOptions& options, editor::EditorState& edito
   args.request.draft = options.draft;
   args.request.subtree = subtree;
   args.project = options.project.value_or(working_directory());
+  if (session != nullptr) {
+    args.request.ports = export_ports(*session, editor, args.project);
+  }
   std::vector<diag::Diagnostic> out;
   auto result = run_export(args, editor, load, out);
   for (const diag::Diagnostic& d : out) {

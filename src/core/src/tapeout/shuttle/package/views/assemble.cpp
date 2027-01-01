@@ -14,6 +14,7 @@
 
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/shuttle/codes.hpp"
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
 
@@ -161,6 +162,20 @@ diag::Status run_ports(const AssemblyRequest& request, const PortSteps& steps, d
   return diag::Done{};
 }
 
+// The fill of the design cell itself (a fill cell below it is not known to
+// belong to this layout).
+FillFreshness design_fill(const editor::EditorState& editor, const db::CellDef& design) {
+  switch (fill::status(editor, design)) {
+    case fill::FillStatus::current:
+      return FillFreshness::current;
+    case fill::FillStatus::stale:
+      return FillFreshness::stale;
+    case fill::FillStatus::none:
+      break;
+  }
+  return FillFreshness::unknown;
+}
+
 bool port_available(const auto& port) {
   return port != nullptr && port->available();
 }
@@ -237,6 +252,9 @@ diag::Outcome<AssemblyResult> assemble_top(const AssemblyRequest& request, edito
   const PortSteps steps = planned.value();
   if (auto ids = check_identification(request, cells); !ids) {
     return ids.error();
+  }
+  if (request.profile.requirements.fill) {
+    result.fill = steps.fill ? FillFreshness::current : design_fill(editor, *design);
   }
   if (!steps.seal && !steps.fill) {
     return result;

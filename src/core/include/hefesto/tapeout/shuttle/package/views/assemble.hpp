@@ -49,6 +49,9 @@ struct AssemblyResult {
   bool scratch = false;            // assembled_top is a scratch cell made by this assembly
   bool seal_ring_skipped = false;  // draft: the seal-ring step could not run
   bool fill_skipped = false;       // draft: the fill step could not run
+  /// The fill of the assembled layout when the profile requires fill:
+  /// current when this assembly generated it, else the design cell's status.
+  FillFreshness fill = FillFreshness::unknown;
   std::vector<diag::Diagnostic> warnings;
 };
 

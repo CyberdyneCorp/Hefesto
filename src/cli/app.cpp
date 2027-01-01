@@ -404,7 +404,8 @@ class Session {
       };
       cmd::CommandContext shuttle_ctx(services_.view(), project_, script_session_, shuttle_sink, registry_, &editor_);
       const int shuttle_status = tapeout::shuttle::run_cli_shuttle(*options_.shuttle, editor_, shuttle_sink, load_cell,
-                                                                   gds::command_subtree_loader(shuttle_ctx, editor_));
+                                                                   gds::command_subtree_loader(shuttle_ctx, editor_),
+                                                                   &shuttle_ctx);
       log(diag::Severity::info, "session end exit=" + std::to_string(shuttle_status));
       return shuttle_status;
     }
