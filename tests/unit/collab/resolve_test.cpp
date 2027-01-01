@@ -324,3 +324,16 @@ TEST_CASE("a sidecar that does not describe its conflicts changes nothing", MERG
     CHECK(open(bad).error().code == collab::codes::kMergeSidecar);
   }
 }
+
+TEST_CASE("areas DRC still has to check are no choice and are kept from both versions", SYNC_TAGS) {
+  const std::string check = "<< checkpaint >>\nrect ";
+  const auto only = versions(mag(check + "0 0 10 10\n"), mag(check + "20 0 30 10\n"));
+  CHECK(only.choices().empty());
+  const std::string mine = mag(check + "0 0 10 10\n<< metal1 >>\nrect 0 0 4 4\nrect 50 0 60 10\n");
+  const std::string theirs = mag(check + "20 0 30 10\n<< metal1 >>\nrect 0 0 4 4\nrect 80 0 90 10\n");
+  const auto r = versions(mine, theirs);
+  REQUIRE(r.choices().size() == 2);
+  CHECK(resolved(r, {Take::mine, Take::mine}) == mine);
+  const std::string both = resolved(r, {Take::mine, Take::theirs});
+  CHECK(both.find("<< checkpaint >>\nrect 0 0 10 10\nrect 20 0 30 10\n") != std::string::npos);
+}

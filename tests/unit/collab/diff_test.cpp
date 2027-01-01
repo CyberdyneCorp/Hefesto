@@ -143,6 +143,30 @@ TEST_CASE("Only timestamps differ", DIFF_TAGS "[golden:COLLAB-DIFF-03]") {
         "c: metadata changed use inv_0 box 0 0 8 12 -> 0 0 8 14\n");
 }
 
+TEST_CASE("Areas DRC still has to check are metadata", DIFF_TAGS) {
+  const std::string metal = "<< metal1 >>\nrect 0 0 4 4\n";
+  const std::string a = mag("<< checkpaint >>\nrect 0 0 10 10\n" + metal);
+  const std::string b = mag("<< checkpaint >>\nrect 5 0 15 20\n" + metal);
+  for (const auto scope : {collab::Scope::cell, collab::Scope::hier, collab::Scope::flat}) {
+    collab::DiffOptions options;
+    options.scope = scope;
+    const auto hidden = diff_texts(a, b, options);
+    CHECK_FALSE(hidden.has_layout_differences());
+    CHECK(only_cell(hidden).paint.empty());
+    CHECK(only_cell(hidden).regions.empty());
+    CHECK(collab::to_text(hidden).empty());
+    options.metadata = true;
+    const auto shown = diff_texts(a, b, options);
+    CHECK_FALSE(shown.has_layout_differences());
+    CHECK(collab::to_text(shown) ==
+          "c: metadata changed checkpaint added 0 -> 150\nc: metadata changed checkpaint removed 50 -> 0\n");
+  }
+  // It does not hide a real change beside it.
+  const auto real = diff_texts(a, mag("<< metal1 >>\nrect 0 0 4 5\n"));
+  REQUIRE(only_cell(real).paint.size() == 1);
+  CHECK(only_cell(real).paint[0].type == "metal1");
+}
+
 TEST_CASE("Different magscale", DIFF_TAGS "[golden:COLLAB-DIFF-04]") {
   const auto r = diff_texts(mag("<< metal1 >>\nrect 0 0 4 4\n", "tech tiny\nmagscale 1 2\ntimestamp 1\n"),
                             mag("<< metal1 >>\nrect 0 0 2 2\n", "tech tiny\ntimestamp 1\n"));

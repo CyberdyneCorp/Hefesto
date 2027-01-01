@@ -172,6 +172,14 @@ diag::Outcome<std::string> Resolution::result(std::span<const Take> takes) const
     return diag::make(codes::kMergeNoTechnology, "Technology " + mine_.tech + " is not available; nothing is written");
   }
   cell.timestamp = std::max(cell.timestamp, theirs_timestamp_);
+  if (!theirs_check_.rects.empty() || !theirs_check_.tris.empty()) {
+    // A mix of both versions: what either marks stays to be checked.
+    TypePaint& check = cell.paint[std::string{kCheckPaint}];
+    check.rects = regions::unite(check.rects, theirs_check_.rects);
+    std::set<Tri> tris(check.tris.begin(), check.tris.end());
+    tris.insert(theirs_check_.tris.begin(), theirs_check_.tris.end());
+    check.tris.assign(tris.begin(), tris.end());
+  }
   return merge_detail::write_result(cell, *tech_);
 }
 
@@ -204,6 +212,7 @@ class ResolutionBuilder {
     if (auto grid = to_common_grid(out_.mine_, theirs_); !grid.ok()) {
       return grid.error();
     }
+    out_.theirs_check_ = paint_of(theirs_, std::string{kCheckPaint});
     const CellReport report = diff_cells(out_.mine_, theirs_);
     if (out_.tech_ == nullptr && differs(report)) {
       whole_cell("no-technology", out_.mine_.tech, {});

@@ -398,6 +398,7 @@ void compare_flat(const SideCells& a, const SideCells& b, const DiffOptions& opt
   const auto pa = Flattener{a.cells, options.limits, report}.run(a.top);
   const auto pb = Flattener{b.cells, options.limits, report}.run(b.top);
   r.paint = diff_detail::diff_paint(pa, pb);
+  diff_detail::diff_checkpaint(pa, pb, r.metadata);
   r.status = r.paint.empty() ? CellStatus::same : CellStatus::changed;
   report.cells.push_back(std::move(r));
 }
