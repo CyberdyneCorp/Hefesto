@@ -30,13 +30,14 @@ What each release still needs (details and task lists in [`docs/roadmap.md`](doc
 - **Desktop Alpha (M4):** signed off 2026-12-05. Left: the App Review inquiry, and the frame-rate runs on the reference M1 Mac and on Linux with a discrete GPU.
 - **Desktop Beta (M9):** live Linux X11/Wayland input and Orca (moved from the Desktop Alpha), the legal review of the ngspice linking, the rest of the SIM/SIMADV golden replay with the engine (38 cases still carry a deviation) and the SCHEM-SIM replay, the rest of netgen's console output (pin tables of unequal pairs, the interactive comparison commands), the flat LVS performance gate, a green scheduled nightly fuzz run, and the outside reviewer and clean-room roster attestation.
 - **M10:**
-  - 3D: the IR-drop and EM overlays, which wait for the reliability analyses (not started); the "Detach view" sign-off (the detached window still misses the front on an occasional first press).
+  - 3D: the IR-drop and EM overlays, which wait for the reliability desktop screens; the "Detach view" sign-off (the detached window still misses the front on an occasional first press).
   - Plotting and routing: the design sign-off and the Linux manual desktop run, then the archive.
   - Digital flow: round 4 (the remaining performance gates, the nightly fuzz run of every target, the LVS panel's sign-off evidence line, the GUI checks against the boards and the manual runs on Linux and macOS with a real LibreLane installation).
-  - Not started: collaboration and layout diff, and the EM/IR reliability analyses.
+  - Collaboration and layout diff: the commands, the git drivers and the conflict resolver's logic work (see [`docs/user/git.md`](docs/user/git.md)). Left: the desktop screens, Apple file versions and the Magic captures.
+  - EM/IR reliability: the analyses, co-simulation and the headless views work. Left: the desktop screens, the CI captures, the performance gates and the exit.
 - **M11 (AI layout agent):** the in-app agent is not started (model providers, the propose-and-approve flow, the four abilities, the benchmark suite; Q-AGENT-1, -3, -4, -6 and Q-SIMADV-12 are still open). MCP server exit: the D21 exit table in [`docs/roadmap.md`](docs/roadmap.md) is met on the merged round-3 branch except the user's items, the manual Claude Code sessions (headless and attached, Linux and macOS) and the M3 Pro desktop frame-time row, which needs a Vulkan desktop build; the change is archived after those.
-- **M12 (plowing):** not started.
-- **Desktop 1.0 (M13):** seal rings for IHP and gf180mcu, chip wrapping and the Seal Ring dialog; fill generation, density reports and the Fill & Density panel; sign-off rounds 2 to 4; shuttle package writing; plugins and the SDK; crash reporting, telemetry and updates; onboarding and tutorials; the Linux packages and the signed macOS app; the performance targets; and the legal counsel review of the clean-room processes.
+- **M12 (plowing):** in progress: the plowing engine's searches and first rules are in the core; `plow` does not plow yet.
+- **Desktop 1.0 (M13):** seal rings for IHP and gf180mcu, chip wrapping and the Seal Ring dialog; the KLayout verdict on the native fill (see [`docs/guides/shuttle.md`](docs/guides/shuttle.md) for the packages), the gf180mcu top-metal fill and the Fill & Density panel; sign-off rounds 2 to 4; shuttle package writing; plugins and the SDK; crash reporting, telemetry and updates; onboarding and tutorials; the Linux packages and the signed macOS app; the performance targets; and the legal counsel review of the clean-room processes.
 - **iPad 1.0 (M14):** not started.
 
 ## Features

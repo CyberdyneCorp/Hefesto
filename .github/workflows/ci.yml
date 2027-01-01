@@ -918,6 +918,13 @@ jobs:
       - name: Test
         if: ${{ !matrix.desktop }}
         run: ctest --preset ${{ matrix.preset }} -LE 'golden-slow|golden-gds-rt'
+      # COLLAB-GIT-01..03 with the runner's git (m10-diff-collab task 10.4): each case runs in a temporary
+      # folder that is also HOME, so the job's own checkout and git configuration are not used.
+      - name: Real-git cases of the diff and merge drivers
+        if: ${{ !matrix.desktop }}
+        run: >-
+          python3 scripts/collab_git_cases.py --cli build/${{ matrix.preset }}/src/cli/hefesto-cli
+          --probe build/${{ matrix.preset }}/tests/unit/platform/hefesto_git_log_probe
 
       # hefesto-pdk-manager (task 7.3): the real Fetchers (in-process HTTPS: libcurl here; and the curl-process
       # fallback) install the pinned sky130A common asset and one small library (about 6.4 MB each, a few
