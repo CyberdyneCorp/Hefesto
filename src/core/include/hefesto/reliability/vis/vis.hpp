@@ -15,9 +15,12 @@
 //   - `em.ratio`: each item's worst ratio, or one metric's; `em.density`:
 //     value / width of the wires; `em.cut`: the per-cut value of the cuts.
 //     Items without the value asked for are drawn hatched (NaN).
-//   - `ir.current`: the run folder holds no branch currents
-//     (Q-RELIABILITY-41, proposed), so the dataset is unavailable and says
-//     so.
+//   - `ir.current`: each resistor's rectangle with its |branch current|. A
+//     resistor without one (floating, or of zero resistance) is not drawn. A
+//     run made before branch currents were stored (Q-RELIABILITY-41) has no
+//     such dataset and says so.
+//   - With DatasetOptions::time_s, `ir.drop` and `ir.current` of a run that
+//     stores its series show the values at that time, interpolated linearly.
 //
 // Owner: VIS.
 
@@ -66,6 +69,7 @@ struct VisDataset {
   std::vector<Region> regions;
   bool stale = false;
   bool truncated = false;  // a file was cut at the row limit
+  std::optional<double> time_s;  // the time the values are for
   /// Why the dataset has no regions although the run's kind has the
   /// quantity; empty when it is available.
   std::string unavailable;
@@ -75,6 +79,9 @@ struct VisDataset {
 /// (`em.density` and `em.cut` then show the value of that metric).
 struct DatasetOptions {
   std::string metric;
+  /// The time cursor (TimeCursor::value_time()); nullopt: the static value or
+  /// the maximum over the window. Ignored by a run without stored series.
+  std::optional<double> time_s = std::nullopt;
 };
 
 /// The datasets of the run's kind: `ir.drop` and `ir.current`, or

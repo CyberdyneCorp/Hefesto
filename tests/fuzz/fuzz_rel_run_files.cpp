@@ -58,7 +58,9 @@ bool take(hefesto::diag::Outcome<rel::Rows<Row>> parsed, std::vector<Row>& into)
 }
 
 void show(const rel::RunData& data) {
-  for (const rel::VisDataset& set : rel::datasets(data)) {
+  rel::DatasetOptions options;
+  options.time_s = 1e-9;
+  for (const rel::VisDataset& set : rel::datasets(data, options)) {
     (void)rel::heat_map_scene(set, rel::HeatView{0.0, 0.0, 10.0, 200, 200});
     (void)rel::region_at(set, 0.0, 0.0);
   }
@@ -74,6 +76,13 @@ void read_csv(std::string_view text) {
   bool rows = take(rel::parse_nodes_csv(text, limits), ir.nodes);
   rows = take(rel::parse_devices_csv(text, limits), ir.devices) || rows;
   rows = take(rel::parse_geometry_csv(text, limits), ir.geometry) || rows;
+  if (auto branches = rel::parse_branches_csv(text, limits); branches.ok()) {
+    ir.branches = std::move(branches.value().rows);
+  }
+  if (auto series = rel::parse_series_csv(text, limits); series.ok()) {
+    ir.series = std::move(series.value().rows);
+  }
+  rows = rows || ir.branches || ir.series;
   rel::RunData em;
   em.run.kind = rel::RunKind::em;
   em.geometry = ir.geometry;

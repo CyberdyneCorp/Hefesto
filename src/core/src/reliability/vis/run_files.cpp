@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <set>
 #include <span>
+#include <tuple>
 #include <utility>
 
 #include "hefesto/reliability/codes.hpp"
@@ -134,6 +136,32 @@ bool read_geometry(Fields f, GeometryRow& r) {
   return kind(f[2], r.cut) && rect(f.subspan(4, 4), r.rect);
 }
 
+bool read_branch(Fields f, BranchRow& r) {
+  r.net = f[0];
+  r.item = f[1];
+  return number(f[2], r.current_a);
+}
+
+/// One sample of a series file.
+struct SeriesRow {
+  std::string_view net;
+  bool node = false;
+  std::string_view name;
+  double t = 0.0;
+  double value = 0.0;
+};
+
+bool read_sample(Fields f, SeriesRow& r) {
+  r.net = f[0];
+  r.node = f[1] == "node";
+  r.name = f[2];
+  return (r.node || f[1] == "item") && number(f[3], r.t) && number(f[4], r.value);
+}
+
+bool same_series(const StoredSeries& s, const SeriesRow& r) {
+  return s.node == r.node && s.name == r.name && s.net == r.net;
+}
+
 /// An `inf` ratio (a zero limit) is the largest double.
 bool ratio(std::string_view text, std::optional<double>& out) {
   if (text == "inf") {
@@ -182,6 +210,13 @@ diag::Outcome<std::string> read_file(platform::FileSystem& files, const platform
   return text;
 }
 
+/// What run.json says about the files of Q-RELIABILITY-41.
+bool declares(const StoredRun& run, const char* key) {
+  const nlohmann::json value = run.run.value(key, nlohmann::json(false));
+  const nlohmann::json stored = value.is_object() ? value.value("stored", nlohmann::json(false)) : value;
+  return stored.is_boolean() && stored.get<bool>();
+}
+
 template <typename Row, typename Parse>
 diag::Status load(platform::FileSystem& files, RunData& data, const char* name, const Limits& limits,
                   diag::DiagnosticSink& sink, std::vector<Row>& into, const Parse& parse) {
@@ -204,7 +239,70 @@ diag::Status load(platform::FileSystem& files, RunData& data, const char* name, 
   return diag::Done{};
 }
 
+/// A file run.json must declare to be there; `into` stays nullopt otherwise.
+template <typename Row, typename Parse>
+diag::Status load_declared(platform::FileSystem& files, RunData& data, const char* key, const char* name,
+                           const Limits& limits, diag::DiagnosticSink& sink, std::optional<std::vector<Row>>& into,
+                           const Parse& parse) {
+  into.reset();
+  if (!declares(data.run, key)) {
+    return diag::Done{};
+  }
+  std::vector<Row> rows;
+  if (diag::Status st = load(files, data, name, limits, sink, rows, parse); !st.ok()) {
+    return st;
+  }
+  into = std::move(rows);
+  return diag::Done{};
+}
+
 }  // namespace
+
+diag::Outcome<Rows<BranchRow>> parse_branches_csv(std::string_view text, const Limits& limits) {
+  return parse_rows<3, BranchRow>(text, "irdrop-branches.csv", "net,item,current_A", limits, read_branch);
+}
+
+diag::Outcome<Rows<StoredSeries>> parse_series_csv(std::string_view text, const Limits& limits) {
+  constexpr std::string_view kName = "series file";
+  auto rows = parse_rows<5, SeriesRow>(text, kName, "net,kind,name,time_s,value", limits, read_sample);
+  if (!rows.ok()) {
+    return rows.error();
+  }
+  Rows<StoredSeries> out;
+  out.truncated = rows.value().truncated;
+  std::set<std::tuple<std::string_view, bool, std::string_view>> seen;
+  for (const SeriesRow& r : rows.value().rows) {
+    if (out.rows.empty() || !same_series(out.rows.back(), r)) {
+      if (!seen.emplace(r.net, r.node, r.name).second) {
+        return diag::make_native(codes::kVisUnreadable, std::string{kName} + ": the samples of " + std::string{r.net} +
+                                                            " " + std::string{r.name} + " are not together");
+      }
+      out.rows.push_back(StoredSeries{std::string{r.net}, r.node, std::string{r.name}, {}});
+    }
+    Waveform& w = out.rows.back().values;
+    if (!w.t.empty() && r.t < w.t.back()) {
+      return diag::make_native(codes::kVisUnreadable, std::string{kName} + ": the samples of " + std::string{r.net} +
+                                                          " " + std::string{r.name} + " go back in time");
+    }
+    w.t.push_back(r.t);
+    w.i.push_back(r.value);
+  }
+  return out;
+}
+
+diag::Status load_currents(platform::FileSystem& files, RunData& data, diag::DiagnosticSink& sink,
+                           const Limits& limits) {
+  const bool em = data.run.kind == RunKind::em;
+  if (!em) {
+    if (diag::Status st = load_declared(files, data, "branchCurrents", "irdrop-branches.csv", limits, sink,
+                                        data.branches, parse_branches_csv);
+        !st.ok()) {
+      return st;
+    }
+  }
+  return load_declared(files, data, "series", em ? "em-series.csv" : "irdrop-series.csv", limits, sink, data.series,
+                       parse_series_csv);
+}
 
 diag::Outcome<Rows<NodeRow>> parse_nodes_csv(std::string_view text, const Limits& limits) {
   return parse_rows<7, NodeRow>(text, "irdrop-nodes.csv", "net,node,x_um,y_um,layer,drop_V,time_s", limits, read_node);
@@ -234,6 +332,9 @@ diag::Outcome<RunData> load_run_data(platform::FileSystem& files, StoredRun run,
   out.stale = run.stale;
   out.run = std::move(run);
   if (diag::Status st = load(files, out, "geometry.csv", limits, sink, out.geometry, parse_geometry_csv); !st.ok()) {
+    return st.error();
+  }
+  if (diag::Status st = load_currents(files, out, sink, limits); !st.ok()) {
     return st.error();
   }
   if (out.run.kind == RunKind::em) {

@@ -52,6 +52,9 @@ struct AnalysisSettings {
   Integration method = Integration::backward_euler;
   SolverOptions solver;
   Limits limits;
+  /// Keep each node's drop at every time point of a dynamic run, for the
+  /// run's series file (Q-RELIABILITY-41).
+  bool keep_series = false;
   /// For the REL-IR-010 locations: the analysed cell and its scale.
   std::string cell;
   double um_per_unit = 1.0;
@@ -82,6 +85,9 @@ struct SupplyResult {
   /// Per resistor of the network (network order): the branch current in A,
   /// positive from a to b: one value (static) or one per time point.
   std::vector<std::vector<double>> branch;
+  /// Per node: the drop at each time point (NaN for a floating node); empty
+  /// unless AnalysisSettings::keep_series and the run is dynamic.
+  std::vector<std::vector<double>> drop_series;
   std::vector<DeviceDrop> devices;  // sorted by device name
   // The summary of "Drop budget and violations".
   double max_drop_v = 0.0;

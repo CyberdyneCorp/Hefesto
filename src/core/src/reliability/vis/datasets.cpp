@@ -88,14 +88,67 @@ bool a_is_first(const Halves& h, const NodeRow* a, const NodeRow* b) {
   return b == nullptr || along(*b) > cut;
 }
 
-void add_drop(VisDataset& d, const GeometryRow& g, const RectUm& rect, const NodeRow* node) {
+using Name = std::pair<std::string_view, std::string_view>;  // (net, node or item)
+
+/// The values of the run's nodes or items at the asked time, from the
+/// stored series; empty without a time or without series.
+std::map<Name, double> values_at(const RunData& data, bool nodes, std::optional<double> time_s) {
+  std::map<Name, double> out;
+  if (!time_s || !data.series) {
+    return out;
+  }
+  for (const StoredSeries& s : *data.series) {
+    if (s.node == nodes) {
+      out.emplace(Name{s.net, s.name}, s.values.at(*time_s));
+    }
+  }
+  return out;
+}
+
+void set_time(VisDataset& d, const RunData& data, std::optional<double> time_s) {
+  d.time_s = data.series ? time_s : std::nullopt;
+}
+
+void add_drop(VisDataset& d, const GeometryRow& g, const RectUm& rect, const NodeRow* node,
+              const std::map<Name, double>& now) {
   if (node != nullptr) {  // else floating: no value, not drawn
-    d.regions.push_back(Region{rect, g.layer, g.net, node->node, g.item, node->drop_v * 1e3});
+    const auto at = now.find(Name{node->net, node->node});
+    const double drop = at == now.end() ? node->drop_v : at->second;
+    d.regions.push_back(Region{rect, g.layer, g.net, node->node, g.item, drop * 1e3});
   }
 }
 
-VisDataset drop_dataset(const RunData& data) {
+/// |I| of each item: at the asked time, else the stored value of the run.
+std::map<Name, double> currents_of(const RunData& data, std::optional<double> time_s) {
+  std::map<Name, double> out = values_at(data, false, time_s);
+  for (const BranchRow& b : *data.branches) {
+    out.emplace(Name{b.net, b.item}, b.current_a);  // kept when the series has the item
+  }
+  return out;
+}
+
+VisDataset current_dataset(const RunData& data, std::optional<double> time_s) {
+  VisDataset d = make_dataset(data, FieldQuantity::ir_current);
+  if (!data.branches) {
+    d.unavailable = "run " + data.run.id +
+                    " does not store its branch currents (it was made before they were stored); run irdrop again";
+    return d;
+  }
+  set_time(d, data, time_s);
+  const std::map<Name, double> currents = currents_of(data, time_s);
+  for (const GeometryRow& g : data.geometry) {
+    if (const auto it = currents.find(Name{g.net, g.item}); it != currents.end()) {
+      d.regions.push_back(Region{g.rect, g.layer, g.net, item_key(g.net, g.item), g.item, std::abs(it->second) * 1e3});
+    }
+  }
+  fit_range(d);
+  return d;
+}
+
+VisDataset drop_dataset(const RunData& data, std::optional<double> time_s) {
   VisDataset d = make_dataset(data, FieldQuantity::ir_drop);
+  set_time(d, data, time_s);
+  const std::map<Name, double> now = values_at(data, true, time_s);
   NodeIndex nodes;
   for (const NodeRow& n : data.nodes) {
     nodes.emplace(n.node, &n);
@@ -106,15 +159,15 @@ VisDataset drop_dataset(const RunData& data) {
   };
   for (const GeometryRow& g : data.geometry) {
     if (g.cut) {
-      add_drop(d, g, g.rect, find(std::min(g.node_a, g.node_b)));
+      add_drop(d, g, g.rect, find(std::min(g.node_a, g.node_b)), now);
       continue;
     }
     const NodeRow* a = find(g.node_a);
     const NodeRow* b = find(g.node_b);
     const Halves h = halves_of(g.rect, a, b);
     const bool a_first = a_is_first(h, a, b);
-    add_drop(d, g, h.first, a_first ? a : b);
-    add_drop(d, g, h.second, a_first ? b : a);
+    add_drop(d, g, h.first, a_first ? a : b, now);
+    add_drop(d, g, h.second, a_first ? b : a, now);
   }
   fit_range(d);
   return d;
@@ -183,9 +236,7 @@ std::string item_key(std::string_view net, std::string_view item) {
 
 std::vector<VisDataset> datasets(const RunData& data, const DatasetOptions& options) {
   if (data.run.kind == RunKind::irdrop) {
-    VisDataset current = make_dataset(data, FieldQuantity::ir_current);
-    current.unavailable = "run " + data.run.id + " stores no branch currents; run emcheck for the current of each item";
-    return {drop_dataset(data), std::move(current)};
+    return {drop_dataset(data, options.time_s), current_dataset(data, options.time_s)};
   }
   const auto rows = shown_rows(data, options.metric);
   std::vector<VisDataset> out;

@@ -7,9 +7,11 @@
 // run of a job, tied to the waveform viewer when that viewer shows the same
 // job, and the "worst time" control.
 //
-// The run folder stores each node's maximum drop and its time, not the
-// series (Q-RELIABILITY-41, proposed), so the overlays show the maximum
-// over the window at every cursor position; values_follow() says so.
+// The overlays of a dynamic IR run that stores its series
+// (Q-RELIABILITY-41) show the values at the cursor; give value_time() to
+// datasets(). Those of an older run show the maximum over the window at
+// every cursor position and values_follow() is false, as it is for the EM
+// datasets, which are statistics of the window.
 //
 // Owner: VIS.
 
@@ -38,7 +40,9 @@ class TimeCursor {
   /// Whether the run has a time axis; the control is hidden otherwise.
   [[nodiscard]] bool enabled() const noexcept { return enabled_; }
   /// Whether the overlay's values change with the cursor.
-  [[nodiscard]] static bool values_follow() noexcept { return false; }
+  [[nodiscard]] bool values_follow() const noexcept { return follows_; }
+  /// DatasetOptions::time_s: the cursor's time when the values follow it.
+  [[nodiscard]] std::optional<double> value_time() const noexcept { return follows_ ? time_ : std::nullopt; }
   [[nodiscard]] const std::string& job() const noexcept { return job_; }
   [[nodiscard]] std::optional<double> time() const noexcept { return time_; }
   [[nodiscard]] std::optional<double> worst() const noexcept { return worst_; }
@@ -57,6 +61,7 @@ class TimeCursor {
   [[nodiscard]] double clamped(double time_s) const;
 
   bool enabled_ = false;
+  bool follows_ = false;
   std::string job_;
   std::optional<double> t1_;
   std::optional<double> t2_;

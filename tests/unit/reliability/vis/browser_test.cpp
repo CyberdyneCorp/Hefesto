@@ -227,7 +227,7 @@ TEST_CASE("an item without a co-simulated network has no current trace", PROBE) 
   const auto trace = rel::current_trace(runs.files, "/p", data, "VDD", "R1");
   REQUIRE_FALSE(trace.ok());
   CHECK(trace.error().code == "REL-VIS-004");
-  CHECK(trace.error().text == "No current trace for VDD/R1");
+  CHECK(trace.error().text == "No current trace for VDD/R1: run 20261106-100000-core-em does not store it");
 }
 
 TEST_CASE("No schematic", PROBE) {

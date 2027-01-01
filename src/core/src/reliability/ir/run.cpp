@@ -189,7 +189,8 @@ json request_json(const IrOptions& o) {
 }
 
 std::string run_json(const IrOptions& o, const IrRun& run, const supplies::Prepared& p, const StalenessRecord& record,
-                     bool stale, const editor::EditorState& editor, std::chrono::system_clock::time_point start) {
+                     bool stale, const SeriesFile& series, const editor::EditorState& editor,
+                     std::chrono::system_clock::time_point start) {
   json supplies = json::array();
   for (std::size_t k = 0; k < run.result.supplies.size(); ++k) {
     supplies.push_back(supply_json(run.result.supplies[k], run.networks[k], p.supplies[k].sources.size()));
@@ -213,6 +214,8 @@ std::string run_json(const IrOptions& o, const IrRun& run, const supplies::Prepa
            {"platform", std::string{sim::host_platform()}},
            {"started", iso8601_utc(start)},
            {"finished", iso8601_utc(std::chrono::system_clock::now())},
+           {"branchCurrents", true},
+           {"series", series_json(series)},
            {"estimated", run.result.estimated}};
   return doc.dump(2) + "\n";
 }
@@ -233,7 +236,8 @@ diag::Diagnostic cancelled() {
 }
 
 diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& editor, platform::FileSystem& files,
-                                      const supplies::Prepared& p, diag::DiagnosticSink& sink, CancelToken cancel) {
+                                      const supplies::Prepared& p, bool keep_series, diag::DiagnosticSink& sink,
+                                      CancelToken cancel) {
   IrRun run;
   run.cell = p.cell.name;
   for (std::size_t k = 0; k < p.supplies.size(); ++k) {
@@ -266,7 +270,15 @@ diag::Outcome<IrRun> analyse_prepared(const IrOptions& o, editor::EditorState& e
     return cancelled();
   }
   report(o, o.dynamic ? "solving (dynamic)" : "solving (static)");
-  auto result = analyse(nets, settings_of(o, p.setup.setup, p.cell.name, p.cell.um_per_unit, cancel), sink);
+  AnalysisSettings settings = settings_of(o, p.setup.setup, p.cell.name, p.cell.um_per_unit, cancel);
+  if (keep_series) {
+    RunNetworks networks;
+    for (const AnalysisNetwork& n : run.networks) {
+      networks.push_back(&n);
+    }
+    settings.keep_series = series_do_not_fit(networks, o.limits).empty();
+  }
+  auto result = analyse(nets, settings, sink);
   if (!result.ok()) {
     return result.error();
   }
@@ -329,7 +341,7 @@ diag::Outcome<IrRun> analyse_irdrop(const IrOptions& options, editor::EditorStat
   if (!prepared.ok()) {
     return prepared.error();
   }
-  return analyse_prepared(options, editor, files, prepared.value(), sink, cancel);
+  return analyse_prepared(options, editor, files, prepared.value(), false, sink, cancel);
 }
 
 diag::Outcome<IrRun> run_irdrop(const IrOptions& options, editor::EditorState& editor, platform::FileSystem& files,
@@ -342,7 +354,7 @@ diag::Outcome<IrRun> run_irdrop(const IrOptions& options, editor::EditorState& e
   if (!prepared.ok()) {
     return prepared.error();
   }
-  auto analysed = analyse_prepared(options, editor, files, prepared.value(), sink, cancel);
+  auto analysed = analyse_prepared(options, editor, files, prepared.value(), true, sink, cancel);
   if (!analysed.ok()) {
     return analysed.error();
   }
@@ -366,11 +378,17 @@ diag::Outcome<IrRun> run_irdrop(const IrOptions& options, editor::EditorState& e
     nets.push_back(&n);
   }
   const tech::Technology& technology = *editor.technology;
-  const std::map<std::string, std::string> contents{
-      {"run.json", run_json(options, run, prepared.value(), record, state.unsaved, editor, start)},
+  SeriesFile series = options.dynamic ? render_ir_series(run.result, nets, options.limits)
+                                      : SeriesFile{{}, 0, "the run is static"};
+  std::map<std::string, std::string> contents{
+      {"run.json", run_json(options, run, prepared.value(), record, state.unsaved, series, editor, start)},
       {"irdrop-nodes.csv", render_nodes_csv(run.result, nets, technology)},
       {"irdrop-devices.csv", render_devices_csv(run.result, nets)},
+      {"irdrop-branches.csv", render_branches_csv(run.result, nets)},
       {"geometry.csv", render_geometry_csv(nets, technology)}};
+  if (!series.text.empty()) {
+    contents["irdrop-series.csv"] = std::move(series.text);
+  }
   if (diag::Status st = write_run_folder(files, run.folder, contents); !st.ok()) {
     return st.error();
   }

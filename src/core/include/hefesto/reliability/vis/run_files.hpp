@@ -22,6 +22,7 @@
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/reliability/common.hpp"
+#include "hefesto/reliability/ir/loads.hpp"
 #include "hefesto/reliability/network/network.hpp"
 #include "hefesto/reliability/store/store.hpp"
 
@@ -80,6 +81,21 @@ struct EmRow {
   std::string source;
 };
 
+/// A row of `irdrop-branches.csv`.
+struct BranchRow {
+  std::string net;
+  std::string item;
+  double current_a = 0.0;  // from node_a to node_b
+};
+
+/// One series of `irdrop-series.csv` or `em-series.csv`.
+struct StoredSeries {
+  std::string net;
+  bool node = false;  // a node's drop (V), else an item's current (A)
+  std::string name;
+  Waveform values;  // times never decrease
+};
+
 /// The rows of one file; `truncated`: the file has more than the limit.
 template <typename Row>
 struct Rows {
@@ -92,6 +108,11 @@ struct Rows {
 [[nodiscard]] diag::Outcome<Rows<GeometryRow>> parse_geometry_csv(std::string_view text, const Limits& limits = {});
 [[nodiscard]] diag::Outcome<Rows<EmRow>> parse_em_items_csv(std::string_view text, const Limits& limits = {});
 
+[[nodiscard]] diag::Outcome<Rows<BranchRow>> parse_branches_csv(std::string_view text, const Limits& limits = {});
+/// The series of a series file; the row limit counts samples. A series whose
+/// samples are not together or go back in time is malformed.
+[[nodiscard]] diag::Outcome<Rows<StoredSeries>> parse_series_csv(std::string_view text, const Limits& limits = {});
+
 /// A stored run with the rows of its files (IR: nodes, devices, geometry;
 /// EM: em, geometry), in file order.
 struct RunData {
@@ -100,6 +121,10 @@ struct RunData {
   std::vector<DeviceRow> devices;
   std::vector<GeometryRow> geometry;
   std::vector<EmRow> em;
+  /// Q-RELIABILITY-41. nullopt: the run does not store them (a run made
+  /// before the files existed, a static run, too many series for the limit).
+  std::optional<std::vector<BranchRow>> branches;
+  std::optional<std::vector<StoredSeries>> series;
   bool truncated = false;
   /// The staleness of the run now (run_is_stale); the caller sets it. The
   /// flag run.json stored is the initial value.
@@ -110,6 +135,12 @@ struct RunData {
 /// malformed; REL-LIMIT-008 to `sink` for each file cut at the row limit.
 [[nodiscard]] diag::Outcome<RunData> load_run_data(platform::FileSystem& files, StoredRun run,
                                                    diag::DiagnosticSink& sink, const Limits& limits = {});
+
+/// Reads only the branch currents and the series of `data.run` into `data`
+/// (load_run_data does it too). A file run.json declares and the folder
+/// lacks is REL-VIS-003; one it does not declare is not stored.
+[[nodiscard]] diag::Status load_currents(platform::FileSystem& files, RunData& data, diag::DiagnosticSink& sink,
+                                         const Limits& limits = {});
 
 /// `estimated`, `approximate`, `estimated, approximate` or empty.
 [[nodiscard]] std::string qualifier_of(const StoredRun& run);

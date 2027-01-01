@@ -38,6 +38,7 @@ std::optional<double> worst_time(const RunData& data) {
 
 TimeCursor::TimeCursor(const RunData& data) : job_(job_of(data.run)), worst_(worst_time(data)) {
   enabled_ = is_dynamic_ir(data.run) || (data.run.kind == RunKind::em && !job_.empty());
+  follows_ = is_dynamic_ir(data.run) && data.series.has_value();
   const auto window = data.run.run.find("window");
   if (window != data.run.run.end() && window->is_array() && window->size() == 2) {
     t1_ = (*window)[0].is_number() ? std::optional{(*window)[0].get<double>()} : std::nullopt;
