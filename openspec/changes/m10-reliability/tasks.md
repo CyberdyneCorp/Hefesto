@@ -155,7 +155,7 @@ How this plan runs:
 
 - [x] 11.1 The optional checklist item registered into `tapeout/signoff`, results from the newest runs with `is_stale`, qualifiers, waivers. Verify "Stale after edit", REL-EM-12.
   - Round note (2026-12-31, R4): `signoff/item.cpp` (`ReliabilityItemProvider`), registered by the `signoff run` command when it runs in a session with an editor; "Stale after edit" and REL-EM-12 pass, and `signoff run` reports the item. Not registered in the desktop's sign-off panel, whose runs are on a worker thread, nor in the headless sign-off mode of `hefesto-cli`, which has no session: there the item still says it is not available.
-  - Round note (2026-12-31, R4 follow-up): `hefesto-cli --signoff` compares the stored runs with the saved layout (Q-RELIABILITY-43, proposed); the Sign-off panel uses a copy of the session's design taken when the run starts. The panel's model is tested; its one hook in `src/shell/desktop/src/signoff_panel.cpp` was not compiled here (no Vulkan SDK). The provider now also looks in the app-storage folder that `irdrop` and `emcheck` use.
+  - Round note (2026-12-31, R4 follow-up): `hefesto-cli --signoff` compares the stored runs with the saved layout (Q-RELIABILITY-43); the Sign-off panel uses a copy of the session's design taken when the run starts. The panel's model is tested; its one hook in `src/shell/desktop/src/signoff_panel.cpp` was not compiled here (no Vulkan SDK). The provider now also looks in the app-storage folder that `irdrop` and `emcheck` use.
 
 ## 12. GOLDEN (R1–R3)
 

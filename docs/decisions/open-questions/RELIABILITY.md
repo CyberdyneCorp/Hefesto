@@ -411,5 +411,5 @@ Q-RELIABILITY-38 to -40 were raised by round R3 of `openspec/changes/m10-reliabi
 - Evidence: openspec/specs/reliability-em-check/spec.md ("Sign-off checklist item": the newest non-stale runs); openspec/specs/reliability-ir-drop/spec.md ("Reliability run storage": stale against the current state and the session's unsaved edits). `hefesto-cli --signoff` checks a stream file and has no session.
 - Options: (a) compare the stored run folders with the saved layout of the top cell, loaded through the command line's search paths with the pinned PDK's technology and its default extract style; no technology, no saved layout, or any difference is `not-run` with the reason; (b) trust the `stale` flag written in `run.json` when the run was made; (c) always `not-run` in headless mode; (d) as (a), and also compare the saved layout with the stream file.
 - Recommendation: (a). (b) would pass a run whose layout changed later; (c) makes the item useless in CI. With (a) a run made with another extract style than the default is `not-run`, which is strict but safe. (d) needs an equivalence rule for streamed layouts that no spec defines.
-- Status: proposed 2026-12-31 — awaiting the user
-- Interim: option (a) is implemented, as the conservative choice that can pass at all.
+- Status: approved 2027-01-01 (user)
+- Resolution: option (a), as implemented in the round. It does not check that the stream file came from the saved layout.

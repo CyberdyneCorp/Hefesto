@@ -353,4 +353,4 @@ Round R4, 2026-12-31: the bundled device-current maps (7.2), the co-simulation p
 - **Currents and series (Q-RELIABILITY-41).** `store/series.cpp` writes signed branch currents and one long-form series format for IR and EM runs; `run.json` declares them, so an old run is told apart from a damaged one. Node series are kept in memory only for a stored dynamic run whose series fit in the row limit. The values at the cursor are interpolated by the one reader.
 - **Design snapshots (Q-RELIABILITY-43).** `store/design.hpp` copies what a stored run is compared with; `stale_reason()` is the one staleness rule and gives the text. The session command, the panel (copy taken on the UI thread) and the headless mode (saved layout in a `SignoffSession::open_technology` session) differ only in where the snapshot comes from.
 - **Open after R4.** A command or screen for `reliability.review-author`; every CI capture (G1-NET, G1-SPICE, G2-COSIM, REL-IR-15).
-- **For the spec owner.** Q-RELIABILITY-41 and -42 are approved (2026-12-31); Q-RELIABILITY-43 is proposed.
+- **For the spec owner.** Q-RELIABILITY-41 and -42 are approved (2026-12-31), Q-RELIABILITY-43 too (2027-01-01).

@@ -1857,6 +1857,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) A documented deviation of `stdout.txt` for those read lines only, with the DRC lines compared through a replay check of the case's other outputs; both modes.
   - (b) Make Hefesto's run read its own ring's GDS too (different structure names, so the lines would still differ).
 - Recommendation: (a). The case is about DRC cleanliness; the read messages belong to the reference's way of getting the ring.
+- Amended 2027-01-01 (approved by the user): one more line is absorbed, `Cell sealring read from current working directory`, which Hefesto prints because its ring cell is a file in the case's folder (`RING_READ_MASK`: that exact line, only right before the result of its `getcell`). The case had been skipped in `ci.yml`, which did not install the seal ring sets; it does now, and `--require-inputs TAPEOUT-SEAL-18` makes a missing set a failure.
 - Implemented: (a), as a mask rather than a whole-file deviation (review fix, 2026-12-21): `GDS_READ_MASK` of `tools/golden/authoring/tapeout_seal_cases.py` (in the case's `stdout.txt`/`stderr.txt` masks) matches the read's block, or nothing, right after the masked script line in both consoles, so only the read lines are absorbed and the DRC lines (`drc listall why`, `drc count total`) are compared by the replay; the former `deviations.toml` entry, which excluded all of `stdout.txt`, is removed. Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`.
 - Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the mask names this row.
 
@@ -2244,12 +2245,14 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 
 ### Q-TAPEOUT-346: The sky130 fill of a session layout uses the legacy fill style
 - Kind: magic-difference
-- Status: proposed 2027-01-01. Raised by `m13-tapeout-fill` round 4 (SKYFILL), from TAPEOUT-FILL-08.
+- Status: approved 2027-01-01 (user: export the session as GDS and run the normal GDS fill on it). Raised by `m13-tapeout-fill` round 4 (SKYFILL), from TAPEOUT-FILL-08.
 - Finding: a layout filled from the session (`fillgen run` without a layout, Q-TAPEOUT-313; with a layout that has unsaved edits, Q-TAPEOUT-317; the shuttle export) takes the `.mag` flow, whose technology is `sky130A.tech`. Its fill style writes x/28, although the recipe's `gds_layers` is `x99` (Q-TAPEOUT-9), and places other li1 fill. So one `chip.gds` gets other fill after an edit that touches no mask layer, such as `fillgen nofill add`. Measured on TAPEOUT-FILL-08 against the reference, outside the "no fill over" box: FOM, poly and met1 to met5 have the same rectangles on x/28 instead of x/99; li1 has 87 rectangles that the reference lacks and lacks 417 of the reference's. No shape touches the box, as Q-TAPEOUT-49 says.
 - Options:
   - (a) When the named layout is a GDS file, or none is named and the top cell did not come from a `.mag` file, write the session's layout as GDS into the tile store and run the `-GDS.tech` flow on it. A `.mag` layout keeps the `.mag` flow.
   - (b) Keep the `.mag` flow and remap x/28 to x/99 when `gds_layers` is `x99`. The li1 fill still differs.
   - (c) Keep as is, and say in the report which layers were written.
 - Recommendation: (a). The fill then depends on the layout and the recipe, not on whether the cell was edited.
-- Implemented: none. TAPEOUT-FILL-08 is deferred with this difference named.
-- Resolution: pending the user.
+- Implemented: (a), and wider where no layout is named: `export_stream` (`sky130/export.cpp`), chosen by `export_session` (`sky130/tiled.cpp`).
+- Resolution: approved 2027-01-01. Every layout filled from the session is written as GDS into the tile store (default output style of the session's technology, in a private session) and filled as `generate_fill.py` fills a stream. That includes a top cell that came from a `.mag` file when no layout is named and on shuttle export: no reference script runs there, and the result goes to a stream whose layers the recipe and the program choose (option (a) as written kept the `.mag` flow for it). Only `fillgen run <layout>.mag` keeps `generate_fill_mag.py`'s flow, edited or not. "In-process execution on every platform" and "Fill and density commands" amended; amends Q-TAPEOUT-313. Test `flow_test.cpp` "A session layout is filled with the recipe's technology".
+- Correction of the finding: the li1 difference of TAPEOUT-FILL-08 (87 rectangles more, 417 fewer) is not the style's and remains. `sky130A.tech` does not know the li1 fill blockage 67/10 that `chip.gds` carries, so `gds read` drops it with an error (GDS-READ-006), and the session's layout has no li1 blockage. The fill is right for that layout and for a stream exported from it; filling the file before it is read keeps the blockage. The case is now a documented deviation.
+

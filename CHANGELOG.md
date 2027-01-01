@@ -23,6 +23,8 @@ release notices.
 ### Fixed
 
 - `fillgen run <layout>` on an edited cell read from GDS writes its output beside the layout.
+- sky130 fill made from the open session, and fill made by `shuttle export`, is written on the recipe's layers (x/99, or x/28 on request) instead of always x/28. Only `fillgen run <layout>.mag` keeps the PDK's own `.mag` style.
+- Known limit: the sky130 li1 fill blockage (67/10) is not a layer of the editing technology, so reading a GDS file drops it with an error, and fill made from the session can then cover that area with li1 fill.
 - `density report` no longer shows a closed session's report.
 - `hefesto-cli --shuttle` uses the real seal-ring and fill steps.
 
@@ -43,7 +45,7 @@ release notices.
 
 - A side of `diff` can be a git revision of the cell, read without running anything the repository configures. Scripts, plugins and agents may not use such sides (see `docs/user/git.md`).
 - The core and view models refuse to save over a file another program changed, and resolve merge conflicts choice by choice. Not yet available in the desktop.
-- Resolving a conflict, or choosing Keep mine after a refused save, first copies the file it replaces to the user's state folder (`hefesto/replaced-files`) and says where. Without a copy nothing is written. Hefesto never removes these copies.
+- Resolving a conflict, or choosing Keep mine when another program changed the file, first copies the file it replaces to the user's state folder (`hefesto/replaced-files`) and says where. Without a copy nothing is written. Hefesto never removes these copies.
 
 ### Changed
 

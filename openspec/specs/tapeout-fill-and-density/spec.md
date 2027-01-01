@@ -415,7 +415,7 @@ Compatibility: native
 ### Requirement: In-process execution on every platform
 Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable; the density checks SHALL also report progress and check for cancellation once per window row of each rule. Cancelling SHALL leave the previous fill cell unchanged.
 
-The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`, the project being the layout's folder; Q-TAPEOUT-313) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. The flow runs the reference's steps in private sessions with their own technology, at most 8 of them (one per worker, never more than the tiles; Q-TAPEOUT-316); the user's session, technology and output style are not changed. Without a layout file, the window's root cell and the cells it uses (the fill cell left out) are written as `.mag` text into the tile store and filled as `generate_fill_mag.py` fills a saved layout (Q-TAPEOUT-313). With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
+The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`, the project being the layout's folder; Q-TAPEOUT-313) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. The flow runs the reference's steps in private sessions with their own technology, at most 8 of them (one per worker, never more than the tiles; Q-TAPEOUT-316); the user's session, technology and output style are not changed. Without a layout file, the window's root cell and the cells it uses (the fill cell left out) are written as GDS into the tile store, with the default output style of the session's technology, and filled as `generate_fill.py` fills a stream, so the fill is on the recipe's layers wherever the cell came from (Q-TAPEOUT-313, Q-TAPEOUT-346). The shuttle export and a named GDS layout with unsaved edits are filled the same way; a named `.mag` layout with unsaved edits is filled as `generate_fill_mag.py` fills the saved one. With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
 
 Compatibility: native
 
@@ -487,7 +487,12 @@ Compatibility: native
 #### Scenario: Fill a named layout with unsaved edits
 - **GIVEN** the cell `chip` open in the session from `chip.mag`, with a metal1 wire painted and not saved
 - **WHEN** `fillgen run chip.mag` runs
-- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as `fillgen run` without a layout fills it, `fillgen status` SHALL then be `current` (Q-TAPEOUT-317), and the output SHALL go where it goes for the unedited file, also when the cell was read from a stream (Q-TAPEOUT-310)
+- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as the saved `chip.mag` would be filled, `fillgen status` SHALL then be `current` (Q-TAPEOUT-317), and the output SHALL go where it goes for the unedited file, also when the cell was read from a stream (Q-TAPEOUT-310)
+
+#### Scenario: Fill of a stream with unsaved edits stays on the recipe's layers
+- **GIVEN** a sky130A session in which `chip.gds` was read and a use then marked "no fill over"
+- **WHEN** `fillgen run chip.gds` runs, or `fillgen run` without a layout
+- **THEN** the fill SHALL be written on the recipe's x/99 layers, not on the x/28 layers of the session technology's own fill style (Q-TAPEOUT-346)
 
 #### Scenario: x/28 from the command line
 - **GIVEN** a sky130A project whose recipe leaves `gds_layers` at `x99`
