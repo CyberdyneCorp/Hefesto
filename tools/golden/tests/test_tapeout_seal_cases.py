@@ -150,7 +150,7 @@ class TapeoutSealCasesTest(unittest.TestCase):
         case = CASES[17]
         masks = case.outputs[0].masks
         self.assertIn(seal.GDS_READ_MASK, masks)
-        self.assertEqual(masks[-1], seal.GDS_READ_MASK)  # after the script-line mask it anchors on
+        self.assertEqual(masks[-2:], (seal.GDS_READ_MASK, seal.RING_READ_MASK))  # after the script-line mask
         read = (b'Warning: Calma reading is not undoable!  I hope that\'s OK.\nLibrary written using GDS-II '
                 b'Release 6.0\nLibrary name: LIB\nReading "sealring$1".\nReading "sealring".\n'
                 b'Reading "ring_top".\n')
@@ -165,6 +165,13 @@ class TapeoutSealCasesTest(unittest.TestCase):
 
         magic = masked(b"commands", read + tail + total)
         self.assertEqual(magic, masked(b"hefesto", tail + total))
+        placed = b"0 sealring_0\n"
+        note = b"Cell sealring read from current working directory\n"
+        with_cell = masked(b"commands", read + placed + tail + total)
+        self.assertEqual(with_cell, masked(b"hefesto", note + placed + tail + total))
+        self.assertNotEqual(with_cell, masked(b"hefesto", note + b"0 sealring_1\n" + tail + total))
+        self.assertNotEqual(with_cell, masked(b"hefesto", placed + note + tail + total))
+        self.assertNotEqual(with_cell, masked(b"hefesto", note.replace(b"sealring", b"chip") + placed + tail + total))
         self.assertNotEqual(magic, masked(b"hefesto", tail + b"Total DRC errors found: 2\n"))
         self.assertNotEqual(magic, masked(b"hefesto", tail.replace(b"25220", b"25000") + total))
         self.assertNotIn("TAPEOUT-SEAL-18", (REPO / "tests" / "golden" / "deviations.toml").read_text(encoding="utf-8"))
