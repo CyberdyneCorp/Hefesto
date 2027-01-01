@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <string>
@@ -241,6 +242,46 @@ bool have_git() {
   return v.ok() && v.value().exit_code == 0;
 }
 
+// Sets (or with nullopt unsets) an environment variable until destroyed.
+class ScopedEnv {
+ public:
+  ScopedEnv(const char* name, const std::optional<std::string>& value) : name_(name) {
+    if (const char* old = std::getenv(name)) {
+      old_ = old;
+    }
+    set(value);
+  }
+  ScopedEnv(const ScopedEnv&) = delete;
+  ScopedEnv& operator=(const ScopedEnv&) = delete;
+  ~ScopedEnv() { set(old_); }
+
+ private:
+  void set(const std::optional<std::string>& value) const {
+    if (value) {
+      ::setenv(name_, value->c_str(), 1);
+    } else {
+      ::unsetenv(name_);
+    }
+  }
+  const char* name_;
+  std::optional<std::string> old_;
+};
+
+// Keeps git inside `folder`. `git setup` writes to the repository it finds, so
+// with the temporary folder inside a repository (TMPDIR in a checkout), or
+// with GIT_DIR set by a git hook, the tests would change that repository.
+class GitSandbox {
+ public:
+  explicit GitSandbox(const fs::path& folder)
+      : ceiling_("GIT_CEILING_DIRECTORIES", fs::canonical(folder).parent_path().string()) {}
+
+ private:
+  ScopedEnv ceiling_;
+  ScopedEnv dir_{"GIT_DIR", std::nullopt};
+  ScopedEnv work_tree_{"GIT_WORK_TREE", std::nullopt};
+  ScopedEnv common_dir_{"GIT_COMMON_DIR", std::nullopt};
+};
+
 Run git_setup(const fs::path& folder, std::vector<std::string> args) {
   std::vector<std::string_view> views(args.begin(), args.end());
   hefesto::platform::LocalFileSystem fs;
@@ -261,6 +302,7 @@ TEST_CASE("git setup writes the attributes, the ignore line and the drivers once
     SKIP("git is not installed");
   }
   const Dir dir;
+  const GitSandbox sandbox(dir.path);
   REQUIRE(runner().run(hefesto::platform::ProcessRequest{"git", {"init", "-q"}, dir.path, {}}).value().exit_code == 0);
   dir.write(".gitignore", "build/");  // no final newline
   fs::create_directories(dir.path / "cells");
@@ -287,20 +329,14 @@ TEST_CASE("git setup --global writes the drivers to the global configuration",
     SKIP("git is not installed");
   }
   const Dir dir;
+  const GitSandbox sandbox(dir.path);
   const std::string global = (dir.path / "gitconfig").string();
-  const char* old = std::getenv("GIT_CONFIG_GLOBAL");
-  const std::string saved = old == nullptr ? std::string{} : std::string{old};
-  ::setenv("GIT_CONFIG_GLOBAL", global.c_str(), 1);
+  const ScopedEnv global_config("GIT_CONFIG_GLOBAL", global);
   const auto r = git_setup(dir.path, {"setup", "--global"});
   CHECK(r.status == 0);
   CHECK(r.out.find("not in a git repository") != std::string::npos);
   CHECK(slurp(global).find("driver = hefesto-cli merge %O %A %B %P") != std::string::npos);
   CHECK(git_setup(dir.path, {"setup", "--global"}).out.find("nothing to change") != std::string::npos);
-  if (old == nullptr) {
-    ::unsetenv("GIT_CONFIG_GLOBAL");
-  } else {
-    ::setenv("GIT_CONFIG_GLOBAL", saved.c_str(), 1);
-  }
 }
 
 TEST_CASE("git setup outside a repository without --global fails", "[cap:hefesto-collaboration-and-diff]") {
@@ -308,6 +344,7 @@ TEST_CASE("git setup outside a repository without --global fails", "[cap:hefesto
     SKIP("git is not installed");
   }
   const Dir dir;
+  const GitSandbox sandbox(dir.path);
   CHECK(git_setup(dir.path, {"setup"}).status == 2);
   CHECK(git_setup(dir.path, {"setup", "--now"}).status == 2);
   CHECK(git_setup(dir.path, {"init"}).status == 2);
