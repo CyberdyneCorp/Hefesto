@@ -597,6 +597,21 @@ FlowInputs inputs_for(const FillRequest& request, const platform::Path& layout, 
   return in;
 }
 
+// The session's layout in the store: an edited `.mag` layout as `.mag`, as
+// generate_fill_mag.py reads the saved one (Q-TAPEOUT-317); else as GDS, so
+// the recipe's technology fills it on the recipe's layers (Q-TAPEOUT-346).
+diag::Outcome<platform::Path> export_session(const FillRequest& request, TileStore& store) {
+  if (!request.named_layout || !is_mag(*request.named_layout)) {
+    return sky130_detail::export_stream(request, store);
+  }
+  diag::Outcome<std::vector<platform::Path>> files =
+      sky130_detail::export_hierarchy(*request.session, *request.top, store);
+  if (!files.ok()) {
+    return files.error();
+  }
+  return files.value().front();
+}
+
 }  // namespace
 
 diag::Outcome<FillResult> generate_tiled(const FillRequest& request) {
@@ -609,8 +624,7 @@ diag::Outcome<FillResult> generate_tiled(const FillRequest& request) {
   TileStore store(fs, cache_folder(anchor), request.controls.limits.tile_spill_bytes);
   platform::Path layout = anchor;
   if (!request.layout) {
-    // The session's layout, as generate_fill_mag.py reads a saved one.
-    diag::Outcome<platform::Path> exported = sky130_detail::export_hierarchy(*request.session, *request.top, store);
+    diag::Outcome<platform::Path> exported = export_session(request, store);
     if (!exported.ok()) {
       return exported.error();
     }

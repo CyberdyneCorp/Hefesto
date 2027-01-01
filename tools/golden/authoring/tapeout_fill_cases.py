@@ -895,17 +895,17 @@ def deferred_cases() -> list[Case]:
 
 
 # Why a captured case still does not replay; DEV_REASON for the others.
-CASE_REASONS = {
-    "TAPEOUT-FILL-08": ("the 'no fill over' mark is an unsaved edit, so the session's layout is filled through the "
-                        ".mag flow (Q-TAPEOUT-317), whose legacy style writes x/28 instead of x/99 and other li1 fill "
-                        "(Q-TAPEOUT-346, proposed); the other layers have the reference's rectangles outside the box "
-                        "of analog_blk_0, and no fill touches the box (Q-TAPEOUT-49)"),
-}
+CASE_REASONS: dict[str, str] = {}
 
 
 # Captured cases that differ from the reference by a decision, not a missing feature: the decisions behind the
 # difference and why. TAPEOUT-FILL-DEN-07: the only difference left is that Hefesto gives Slt.i_* no verdict.
 DECIDED = {
+    "TAPEOUT-FILL-08": (["Q-TAPEOUT-49", "Q-TAPEOUT-346"],
+                        "the reference fills over analog_blk_0, which Hefesto keeps free of fill (Q-TAPEOUT-49), and the "
+                        "session's layout has no li1 fill blockage, because sky130A.tech does not know 67/10 and the "
+                        "read drops it with an error (Q-TAPEOUT-346), so li1 fill differs around the blocked patch; "
+                        "every other layer has the reference's rectangles outside the instance's box"),
     "TAPEOUT-FILL-DEN-07": (["Q-TAPEOUT-248"],
                             "the per-plate slit rules Slt.i_* are listed but not measured (Q-TAPEOUT-248), so "
                             "Hefesto's report says 'not measured' where the deck's says pass; every other rule and "

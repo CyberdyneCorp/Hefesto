@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -241,6 +242,79 @@ TEST_CASE("Fill of a named layout is written beside it, edited or not", FLOW) {
     REQUIRE(run.ok());
     CHECK(other.fs().exists("/in/chip_fill_pattern.gds.gz"));
     CHECK_FALSE(other.fs().exists("chip_fill_pattern.gds.gz"));
+  }
+}
+
+// Regression: an edited cell, and any layout filled from the session or by
+// the shuttle export, was filled with the legacy style of `<variant>.tech`
+// (x/28 on sky130) instead of the recipe's technology (Q-TAPEOUT-346).
+TEST_CASE("A session layout is filled with the recipe's technology", FLOW) {
+  std::string legacy = fill::test::fillt_tech();
+  const std::size_t at = legacy.find("calma 68 99");
+  REQUIRE(at != std::string::npos);
+  legacy.replace(at, 11, "calma 36 28");
+  const auto legacy_console = [&](FillConsole& c) {
+    write_chip(c);
+    REQUIRE(c.fs().write_atomic(fill::test::kFilltMagic / "sky130T.tech", legacy).ok());
+  };
+  const auto sorted_boxes = [](const std::string& gds) {
+    std::vector<std::array<std::int32_t, 6>> out;
+    for (const auto& s : fill::test::gds_shapes(gds)) {
+      out.push_back({s.layer, s.datatype, s.x0, s.y0, s.x1, s.y1});
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+  };
+  const auto only_on = [](const std::string& gds, int layer, int datatype) {
+    const auto shapes = fill::test::gds_shapes(gds);
+    return !shapes.empty() && std::all_of(shapes.begin(), shapes.end(), [&](const auto& s) {
+      return s.layer == layer && s.datatype == datatype;
+    });
+  };
+
+  SECTION("a stream gets the same fill before and after an edit that touches no mask layer") {
+    FillConsole file;
+    legacy_console(file);
+    file.script_lines({"load /work/chip", "gds write /work/chip.gds"});
+    FillConsole edited;
+    legacy_console(edited);
+    REQUIRE(edited.fs().write_atomic("/in/chip.gds", file.file("/work/chip.gds")).ok());
+    REQUIRE(file.fs().write_atomic("/in/chip.gds", file.file("/work/chip.gds")).ok());
+    FillConsole fresh;
+    legacy_console(fresh);
+    REQUIRE(fresh.fs().write_atomic("/in/chip.gds", file.file("/work/chip.gds")).ok());
+    REQUIRE(fresh.run("fillgen run /in/chip.gds").ok());
+    edited.script_lines({"gds read /in/chip.gds", "load chip", "box values 0 0 100 100", "paint comment",
+                         "erase comment"});
+    REQUIRE(edited.editor.cells.find("chip")->flags().modified);
+    const auto run = edited.run("fillgen run /in/chip.gds");
+    INFO(FillConsole::first_error(run));
+    REQUIRE(run.ok());
+    const std::string gds = output(edited, "/in/chip_fill_pattern.gds.gz");
+    CHECK(only_on(gds, 68, 99));
+    CHECK(sorted_boxes(gds) == sorted_boxes(output(fresh, "/in/chip_fill_pattern.gds.gz")));
+  }
+  SECTION("no layout named, the cell read from .mag") {
+    FillConsole c;
+    legacy_console(c);
+    REQUIRE(c.run("load /work/chip").ok());
+    const auto run = c.run("fillgen run");
+    INFO(FillConsole::first_error(run));
+    REQUIRE(run.ok());
+    CHECK(only_on(output(c), 68, 99));
+  }
+  SECTION("a named .mag layout keeps generate_fill_mag.py's style, edited or not") {
+    for (const bool edited : {false, true}) {
+      INFO("edited " << edited);
+      FillConsole c;
+      legacy_console(c);
+      REQUIRE(c.run("load /work/chip").ok());
+      if (edited) {
+        c.script_lines({"box values 2200 400 2600 800", "paint metal1"});
+      }
+      REQUIRE(c.run("fillgen run /work/chip.mag").ok());
+      CHECK(only_on(output(c), 36, 28));
+    }
   }
 }
 

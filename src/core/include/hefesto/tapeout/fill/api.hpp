@@ -126,12 +126,13 @@ struct FillRequest {
   FillHost host;                                 // sky130 flow (round 3)
   /// The layout file the sky130 flow reads, as generate_fill.py and
   /// generate_fill_mag.py do (`fillgen run <layout>`, Q-TAPEOUT-310); empty:
-  /// the session's `top`, written to the flow's cache as `.mag` files and
-  /// read as generate_fill_mag.py reads them.
+  /// the session's `top`, written to the flow's cache as GDS and read as
+  /// generate_fill.py reads it (Q-TAPEOUT-346).
   std::optional<std::filesystem::path> layout;
   /// The layout file the user named when the fill is generated from the
   /// session instead (unsaved edits, Q-TAPEOUT-317): the output still goes
-  /// where the reference writes it for that file (Q-TAPEOUT-310).
+  /// where the reference writes it for that file (Q-TAPEOUT-310), and a
+  /// `.mag` file's cell is still filled as generate_fill_mag.py fills it.
   std::optional<std::filesystem::path> named_layout;
   /// The recipe's rule set (native flow): its boundary layers give the
   /// region filled and its window minimums decide what is a shortfall;
