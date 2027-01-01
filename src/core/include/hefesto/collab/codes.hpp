@@ -34,12 +34,14 @@ inline constexpr std::string_view kMergeUsage = "COLLAB-MERGE-005";      // usag
 inline constexpr std::string_view kMergeConflict = "COLLAB-MERGE-006";   // one conflict line
 inline constexpr std::string_view kMergeSidecar = "COLLAB-MERGE-007";    // sidecar read back
 inline constexpr std::string_view kMergeGitSetup = "COLLAB-MERGE-008";   // git setup failed
+inline constexpr std::string_view kMergeUnresolved = "COLLAB-MERGE-009";  // resolver: open or impossible choice
 
-// COLLAB-GIT (git/, GIT; R3). `git:` sides answer kGitUnavailable until then.
-// 002 and 003 are left to the GIT workstream: design D9 names them for the
-// killed call while D13 gives the same two limits COLLAB-LIMIT-006/-007.
+// COLLAB-GIT (git/, GIT; R3). 002 and 003 are never used: a killed git call
+// is COLLAB-LIMIT-006 or -007 (design D13).
 inline constexpr std::string_view kGitVersion = "COLLAB-GIT-001";
-inline constexpr std::string_view kGitUnavailable = "COLLAB-GIT-004";
+inline constexpr std::string_view kGitUnavailable = "COLLAB-GIT-004";  // no service, no git, or no repository
+inline constexpr std::string_view kGitFailed = "COLLAB-GIT-005";
+inline constexpr std::string_view kGitRevision = "COLLAB-GIT-006";
 
 // COLLAB-SYNC (platform file versions and hook C1, SYNC; R3).
 inline constexpr std::string_view kSyncChanged = "COLLAB-SYNC-001";

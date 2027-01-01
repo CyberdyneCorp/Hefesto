@@ -297,3 +297,49 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Recommendation: (1). A Magic-written file merged with an unchanged side comes back byte for byte (task 5.4).
 - Status: approved 2026-12-28 (user's standing rule of 2026-12-02: follow the recommendation; raised by round R2 of `openspec/changes/m10-diff-collab`)
 - Resolution: option (1). Landed in `collab/merge/result_writer.cpp`.
+
+### Q-COLLAB-30: `checkpaint` in a diff
+- Kind: ambiguity
+- Finding: round R3 (2026-12-31). When a use's `timestamp` is not its child's, loading the cell marks the use's area for DRC, and the cell writer writes that area as `<< checkpaint >>`. So `diff saved:inv inv` right after loading such a cell reports a paint change (`checkpaint`) although nobody edited it.
+- Options:
+  1. Compare `checkpaint` like any other type (what the code does).
+  2. Report `checkpaint` under the hidden `metadata` category, as timestamps are (Q-COLLAB-6), so it never counts as a layout difference.
+- Recommendation: (2). It records what DRC still has to check, not layout. Not implemented: it changes the report, and maybe goldens.
+- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+
+### Q-COLLAB-31: Who may use `git:` sides, and what their path means
+- Kind: ambiguity
+- Finding: round R3 (2026-12-31). Q-COLLAB-15 approves the desktop's read-only git but not who may start it. The security model lets no script start a process (docs/contributing/security.md). Neither the spec nor the design says where `<path>` starts, or where children come from.
+- Options:
+  1. Refuse `git:` sides from scripts, key macros, plugins and agents. The path starts at the session's working directory. Children are read at the same revision; a child whose relative path leaves the repository is missing, and one with an absolute path outside it is read from disk.
+  2. Allow every origin.
+  3. Start the path at the repository's top, as `git show` does.
+- Recommendation: (1). Implemented so, pending the decision.
+- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+
+### Q-COLLAB-32: What one choice is in the two-way resolution
+- Kind: ambiguity
+- Finding: round R3 (2026-12-31). "Document sync" asks for one side per difference region, but labels, ports, properties and elements have no region, and a changed instance can reach into two regions.
+- Options:
+  1. Regions that share a changed instance are one choice; each changed label, port, property or element is a choice of its own. Different or missing technology is one choice for the whole cell. A result that is one version whole is that version's bytes.
+  2. Regions only; records always from mine.
+- Recommendation: (1). (2) would drop the other device's labels silently. Implemented so, pending the decision.
+- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+
+### Q-COLLAB-33: What the resolver needs that the merge sidecar did not hold
+- Kind: ambiguity
+- Finding: round R3 (2026-12-31). Sidecar schema 1 lists rectangles only, so theirs' triangles in a conflict were lost, and a `technology` or `no-technology` conflict holds no theirs at all.
+- Options:
+  1. Keep schema 1 and write a triangle as a five-element entry `[l, b, r, t, "corner"]`. Theirs cannot be taken where a merged triangle lies partly outside the conflict. For whole-cell conflicts, read theirs from git (`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REBASE_HEAD`); without git, only ours can be taken.
+  2. Schema 2 with theirs' whole file in the sidecar.
+- Recommendation: (1). No release has written a sidecar yet, and the sidecar stays small. Implemented so, pending the decision.
+- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+
+### Q-COLLAB-34: How the resolver saves
+- Kind: ambiguity
+- Finding: round R3 (2026-12-31). Board `CollabConflicts.dc.html` shows Save as `save inv`. The result is computed as a cell file, not as edits in the session, and `save <name>` names a file in the working directory rather than the cell's own.
+- Options:
+  1. Write the result to the cell's file atomically, remove the sidecar (or mark the version resolved), then read the cell again with `flush <cell> -noprompt`. Refuse when the cell, the sidecar or the file changed since the resolver opened. "Keep mine" after a refused save runs `writeall force <cell>`.
+  2. Apply the result as undoable edits, then save.
+- Recommendation: (1). The file is exactly what was chosen. The cost is that a resolution cannot be undone in the session. Implemented so, pending the decision; the board's console echo would follow.
+- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)

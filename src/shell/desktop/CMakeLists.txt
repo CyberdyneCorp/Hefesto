@@ -122,6 +122,14 @@ target_sources(hefesto_shell_desktop PRIVATE
   src/schematic_symbols.cpp
   src/schematic_view.cpp)
 
+# M10 (openspec/changes/m10-diff-collab tasks 11.2, 11.4-11.7, SHELL): the
+# view models of the compare dialog, the visual diff, the Changes panel, the
+# conflict resolver and the change-on-disk prompt. Without the desktop
+# build, collab_models/ builds them for their tests.
+target_sources(hefesto_shell_desktop PRIVATE
+  src/collab_compare_model.cpp
+  src/collab_resolver_model.cpp)
+
 # M7 (openspec/changes/m7-extraction task 16.1, SHELL): the top bar's Extract
 # button (view model, and its wiring in the main window).
 target_sources(hefesto_shell_desktop PRIVATE

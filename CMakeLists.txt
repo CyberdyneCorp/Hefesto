@@ -134,6 +134,7 @@ if(HEFESTO_BUILD_DESKTOP)
   add_subdirectory(src/shell/desktop)
 elseif(NOT HEFESTO_IS_IOS)
   add_subdirectory(src/shell/desktop/schematic_models)  # M8 task 13.2: Vulkan-free schematic view models
+  add_subdirectory(src/shell/desktop/collab_models)  # M10 diff-collab: Vulkan-free compare and conflict view models
 endif()
 
 if(HEFESTO_BUILD_TESTS AND NOT HEFESTO_IS_IOS)

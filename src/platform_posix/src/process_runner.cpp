@@ -18,12 +18,18 @@ extern "C" int posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t*,
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
+#include <chrono>
+#include <climits>
 #include <csignal>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <vector>
 
 #include "hefesto/diag/codes.hpp"
@@ -51,6 +57,8 @@ int add_spawn_chdir(posix_spawn_file_actions_t* actions, const char* dir) {
 
 using platform::ProcessOutput;
 using platform::ProcessRequest;
+using platform::ProcessStop;
+using Clock = std::chrono::steady_clock;
 
 diag::Diagnostic process_error(const ProcessRequest& request, std::string_view what, int error) {
   return diag::make(diag::codes::kPlatformProcess, "cannot " + std::string{what} + " '" + request.program +
@@ -129,6 +137,30 @@ class FileActions {
   posix_spawn_file_actions_t actions_{};
 };
 
+// A request with a time or output limit runs in its own process group, so
+// that stopping it also stops whatever it started.
+bool limited(const ProcessRequest& request) {
+  return request.timeout.count() > 0 || request.max_output_bytes > 0;
+}
+
+class SpawnAttributes {
+ public:
+  explicit SpawnAttributes(bool own_group) {
+    ::posix_spawnattr_init(&attributes_);
+    if (own_group) {
+      ::posix_spawnattr_setflags(&attributes_, POSIX_SPAWN_SETPGROUP);
+      ::posix_spawnattr_setpgroup(&attributes_, 0);
+    }
+  }
+  SpawnAttributes(const SpawnAttributes&) = delete;
+  SpawnAttributes& operator=(const SpawnAttributes&) = delete;
+  ~SpawnAttributes() { ::posix_spawnattr_destroy(&attributes_); }
+  [[nodiscard]] const posix_spawnattr_t* get() const noexcept { return &attributes_; }
+
+ private:
+  posix_spawnattr_t attributes_{};
+};
+
 struct ChildPipes {
   Pipe in;
   Pipe out;
@@ -160,12 +192,49 @@ std::vector<char*> make_argv(const ProcessRequest& request, std::vector<std::str
   return argv;
 }
 
+std::vector<char*> make_envp(const ProcessRequest& request, std::vector<std::string>& storage) {
+  storage.clear();
+  for (const auto& [name, value] : *request.environment) {
+    storage.push_back(name + "=" + value);
+  }
+  std::vector<char*> envp;
+  for (auto& s : storage) {
+    envp.push_back(s.data());
+  }
+  envp.push_back(nullptr);
+  return envp;
+}
+
+// posix_spawnp looks a bare name up on the host's PATH; a request with its
+// own environment means that environment's PATH. Only absolute entries are
+// used: an empty or relative one would run a file of the working folder,
+// which may be the untrusted repository. Empty when nothing is found.
+std::string program_file(const ProcessRequest& request) {
+  if (!request.environment || request.program.find('/') != std::string::npos) {
+    return request.program;
+  }
+  const auto path = request.environment->find("PATH");
+  std::string_view rest = path == request.environment->end() ? std::string_view{} : std::string_view{path->second};
+  while (!rest.empty()) {
+    const std::size_t end = std::min(rest.find(':'), rest.size());
+    const std::string file = std::string{rest.substr(0, end)} + "/" + request.program;
+    if (file.front() == '/' && end > 0 && ::access(file.c_str(), X_OK) == 0) {
+      return file;
+    }
+    rest.remove_prefix(std::min(end + 1, rest.size()));
+  }
+  return {};
+}
+
 // Moves data between the parent ends of the pipes until both outputs close.
 class Pump {
  public:
-  Pump(ChildPipes& pipes, std::string_view input, ProcessOutput& output)
-      : pipes_(pipes), input_(input), output_(output) {}
+  Pump(ChildPipes& pipes, const ProcessRequest& request, std::optional<Clock::time_point> deadline,
+       ProcessOutput& output)
+      : pipes_(pipes), input_(request.stdin_data), deadline_(deadline), max_(request.max_output_bytes),
+        output_(output) {}
 
+  // Returns with output_.stopped set when a limit was reached.
   void run() {
     if (input_.empty()) {
       pipes_.in.close_write();
@@ -173,19 +242,40 @@ class Pump {
     while (pipes_.out.read_end() >= 0 || pipes_.err.read_end() >= 0) {
       std::array<pollfd, 3> fds = {pollfd{pipes_.out.read_end(), POLLIN, 0}, pollfd{pipes_.err.read_end(), POLLIN, 0},
                                    pollfd{pipes_.in.write_end(), POLLOUT, 0}};
-      if (::poll(fds.data(), fds.size(), -1) < 0) {
-        if (errno == EINTR) {
-          continue;
-        }
+      const int ready = ::poll(fds.data(), fds.size(), wait_ms());
+      if (ready < 0 && errno != EINTR) {
         return;
       }
-      drain(fds[0], pipes_.out, output_.stdout_data);
-      drain(fds[1], pipes_.err, output_.stderr_data);
-      feed(fds[2]);
+      if (ready > 0) {
+        drain(fds[0], pipes_.out, output_.stdout_data);
+        drain(fds[1], pipes_.err, output_.stderr_data);
+        feed(fds[2]);
+      }
+      if (check_limits()) {
+        return;
+      }
     }
   }
 
  private:
+  // The poll timeout: until the deadline (rounded up), or without end.
+  [[nodiscard]] int wait_ms() const {
+    if (!deadline_) {
+      return -1;
+    }
+    const auto left = std::chrono::ceil<std::chrono::milliseconds>(*deadline_ - Clock::now()).count();
+    return static_cast<int>(std::clamp<std::int64_t>(left, 0, INT_MAX));
+  }
+
+  bool check_limits() {
+    if (max_ > 0 && output_.stdout_data.size() + output_.stderr_data.size() > max_) {
+      output_.stopped = ProcessStop::output_limit;
+    } else if (deadline_ && Clock::now() >= *deadline_) {
+      output_.stopped = ProcessStop::timeout;
+    }
+    return output_.stopped != ProcessStop::none;
+  }
+
   static void drain(const pollfd& fd, Pipe& pipe, std::string& sink) {
     if (fd.fd < 0 || (fd.revents & (POLLIN | POLLHUP | POLLERR)) == 0) {
       return;
@@ -214,6 +304,8 @@ class Pump {
 
   ChildPipes& pipes_;
   std::string_view input_;
+  std::optional<Clock::time_point> deadline_;
+  std::uint64_t max_;
   ProcessOutput& output_;
 };
 
@@ -230,6 +322,30 @@ int wait_for(pid_t pid) {
   return WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1;
 }
 
+// 1 once the child has exited (it stays a zombie, so its pid and process
+// group id are not reused), 0 while it runs, -1 when it cannot be waited for.
+int child_exited(pid_t pid) {
+  siginfo_t info{};
+  if (::waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOHANG | WNOWAIT) != 0) {
+    return errno == EINTR ? 0 : -1;
+  }
+  return info.si_pid == pid ? 1 : 0;
+}
+
+// The end of a limited run: a child that closed its output but still runs
+// has until the deadline; then what is left of its group is killed.
+int finish_group(pid_t pid, std::optional<Clock::time_point> deadline, ProcessOutput& output) {
+  while (output.stopped == ProcessStop::none && child_exited(pid) == 0) {
+    if (deadline && Clock::now() >= *deadline) {
+      output.stopped = ProcessStop::timeout;
+    } else {
+      std::this_thread::sleep_for(std::chrono::milliseconds{2});
+    }
+  }
+  (void)::kill(-pid, SIGKILL);
+  return wait_for(pid);
+}
+
 }  // namespace
 
 PosixProcessRunner::PosixProcessRunner() {
@@ -239,6 +355,13 @@ PosixProcessRunner::PosixProcessRunner() {
 diag::Outcome<ProcessOutput> PosixProcessRunner::run(const ProcessRequest& request) {
   std::vector<std::string> storage;
   std::vector<char*> argv = make_argv(request, storage);
+  std::vector<std::string> env_storage;
+  std::vector<char*> envp = request.environment ? make_envp(request, env_storage) : std::vector<char*>{};
+  const std::string program = program_file(request);
+  if (program.empty()) {
+    return process_error(request, "start", ENOENT);
+  }
+  const SpawnAttributes attributes{limited(request)};
   std::unique_lock spawn_lock{spawn_mutex()};
   ChildPipes pipes;
   if (!pipes.valid()) {
@@ -250,7 +373,10 @@ diag::Outcome<ProcessOutput> PosixProcessRunner::run(const ProcessRequest& reque
   }
 
   pid_t pid = 0;
-  const int rc = ::posix_spawnp(&pid, request.program.c_str(), actions.get(), nullptr, argv.data(), environ);
+  const std::optional<Clock::time_point> deadline =
+      request.timeout.count() > 0 ? std::optional{Clock::now() + request.timeout} : std::nullopt;
+  const int rc = ::posix_spawnp(&pid, program.c_str(), actions.get(), attributes.get(), argv.data(),
+                                request.environment ? envp.data() : environ);
   spawn_lock.unlock();
   if (rc != 0) {
     return process_error(request, "start", rc);
@@ -260,8 +386,8 @@ diag::Outcome<ProcessOutput> PosixProcessRunner::run(const ProcessRequest& reque
   pipes.err.close_write();
 
   ProcessOutput output;
-  Pump{pipes, request.stdin_data, output}.run();
-  output.exit_code = wait_for(pid);
+  Pump{pipes, request, deadline, output}.run();
+  output.exit_code = limited(request) ? finish_group(pid, deadline, output) : wait_for(pid);
   return output;
 }
 

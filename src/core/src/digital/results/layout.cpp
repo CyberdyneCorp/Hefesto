@@ -15,6 +15,7 @@
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gds/read/read.hpp"
+#include "hefesto/pcell/framework/tcl_list.hpp"
 
 namespace hefesto::digital::results {
 
@@ -73,6 +74,23 @@ FinalLayoutChoice choose_final_layout(platform::FileSystem& files, const RunResu
   }
   choice.can_import_block = !files_with(files, final_dir / "lef", ".lef").empty();
   return choice;
+}
+
+LayoutComparison plan_layout_comparison(platform::FileSystem& files, const RunResults& baseline,
+                                        const RunResults& other) {
+  LayoutComparison out;
+  std::vector<std::string> words{"diff", "-scope", "hier"};
+  for (const RunResults* run : {&baseline, &other}) {
+    const std::string design = run->summary.design == kUnknown ? std::string{} : run->summary.design;
+    const auto cell = pick(files_with(files, run->run_dir / "final" / "mag", ".mag"), design, ".mag");
+    if (!cell) {
+      out.notice = "Run " + run->summary.tag + " has no layout of its design in final/mag/ to compare.";
+      return out;
+    }
+    words.push_back(cell->generic_string());
+  }
+  out.command = pcell::merge_tcl_list(words);
+  return out;
 }
 
 diag::Outcome<std::string> open_final_layout(editor::EditorState& editor, platform::FileSystem& files,

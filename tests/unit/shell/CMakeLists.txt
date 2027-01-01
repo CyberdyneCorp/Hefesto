@@ -77,6 +77,11 @@ target_sources(hefesto_shell_tests PRIVATE
   schematic_library_test.cpp
   schematic_panels_test.cpp
   schematic_symbols_test.cpp)
+# M10 visual diff, conflict resolver and change-on-disk prompt
+# (openspec/changes/m10-diff-collab tasks 11.2, 11.4-11.7, SHELL).
+target_sources(hefesto_shell_tests PRIVATE
+  collab_compare_model_test.cpp
+  collab_resolver_model_test.cpp)
 # M7 top bar's Extract button (openspec/changes/m7-extraction task 16.1, SHELL).
 target_sources(hefesto_shell_tests PRIVATE
   m7_extract_button_test.cpp

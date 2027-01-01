@@ -13,6 +13,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <optional>
 #include <string>
 
 #include "block/block_fixture.hpp"
@@ -21,6 +22,7 @@
 #include "hefesto/digital/codes.hpp"
 #include "hefesto/digital/results/layout.hpp"
 #include "hefesto/digital/results/summary.hpp"
+#include "hefesto/pcell/framework/tcl_list.hpp"
 
 namespace results = hefesto::digital::results;
 namespace codes = hefesto::digital::codes;
@@ -359,6 +361,47 @@ TEST_CASE("Open final layout", "[cap:digital-flow-results][req:Opening the final
     REQUIRE(cell != nullptr);
     CHECK(cell->flags().no_edit);  // read-only, closed without saving
   }
+}
+
+TEST_CASE("the final layouts of two runs are compared by diff",
+          "[cap:digital-flow-results][req:Comparing runs][cap:hefesto-collaboration-and-diff]") {
+  test::Scratch scratch;
+  hefesto::platform::LocalFileSystem files;
+  const auto run = [&](const std::string& tag, const std::string& metal) {
+    const fs::path dir = scratch.dir / "a b" / "runs" / tag;  // the path is one word of the command
+    test::write_file(dir / "resolved.json", R"({"DESIGN_NAME": "spm"})");
+    if (!metal.empty()) {
+      test::write_file(dir / "final" / "mag" / "spm.mag",
+                       "magic\ntech blocktech\ntimestamp 1\n<< metal1 >>\nrect " + metal + "\n<< end >>\n");
+      test::write_file(dir / "final" / "mag" / "other.mag", "not read");
+    }
+    return read(dir);
+  };
+  const auto baseline = run("RUN_1", "0 0 10 10");
+  const auto other = run("RUN_2", "0 0 10 12");
+  const auto plan = results::plan_layout_comparison(files, baseline, other);
+  CHECK(plan.notice.empty());
+  for (const bool compat : {true, false}) {
+    test::BlockSession s{compat};
+    // Split as the Tcl console does; the plain command line has no braces.
+    auto words = hefesto::pcell::split_tcl_list(plan.command);
+    REQUIRE(words.ok());
+    REQUIRE(words.value().size() == 5);
+    const auto r = s.session.dispatcher->execute(hefesto::cmd::Invocation{
+        words.value()[0], {words.value().begin() + 1, words.value().end()}, hefesto::cmd::Origin::gui, std::nullopt});
+    INFO((r.diagnostics.empty() ? std::string{} : r.diagnostics.back().code + ": " + r.diagnostics.back().text));
+    REQUIRE(r.ok());
+    std::string text;
+    for (const auto& d : r.diagnostics) {
+      text += d.code == "COLLAB-DIFF-003" ? d.text : std::string{};
+    }
+    CHECK(text == "spm: paint added metal1 0 10 10 12");
+    // The layouts are compared as files: nothing is loaded into the session.
+    CHECK(s.session.editor.cells.find("spm") == nullptr);
+  }
+  const auto missing = results::plan_layout_comparison(files, baseline, run("RUN_3", ""));
+  CHECK(missing.command.empty());
+  CHECK(missing.notice.find("RUN_3") != std::string::npos);
 }
 
 TEST_CASE("No final layout to open (DF-RES-05)", "[cap:digital-flow-results][req:Opening the final layout]") {
