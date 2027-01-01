@@ -38,7 +38,7 @@ struct SignoffModeOptions {
   std::filesystem::path input;
   std::optional<std::string> profile;
   std::optional<std::filesystem::path> out;
-  std::optional<std::string> pdk;  // --pdk <variant>; else the profile's first installed one (Q-TAPEOUT-345)
+  std::optional<std::string> pdk{};  // --pdk <variant>; else the profile's first installed one (Q-TAPEOUT-345)
   friend bool operator==(const SignoffModeOptions&, const SignoffModeOptions&) = default;
 };
 

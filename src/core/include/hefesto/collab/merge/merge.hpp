@@ -43,7 +43,7 @@ struct ConflictSide {
   std::optional<std::string> record;
   std::map<std::string, std::vector<Box>, std::less<>> paint;
   /// The side's triangles that overlap the conflict box, whole.
-  std::map<std::string, std::vector<Tri>, std::less<>> tris;
+  std::map<std::string, std::vector<Tri>, std::less<>> tris{};
   friend bool operator==(const ConflictSide&, const ConflictSide&) = default;
 };
 

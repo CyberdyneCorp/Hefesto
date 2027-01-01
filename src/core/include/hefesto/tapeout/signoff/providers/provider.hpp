@@ -39,7 +39,7 @@ struct ProviderInput {
   const ItemSpec* spec = nullptr; // the item being evaluated
   std::string top;                // the run's top cell, empty if none
   platform::FileSystem* files = nullptr;  // the run's file system (evidence, result files)
-  std::string input_sha256;       // the run key's SHA-256 of the input file
+  std::string input_sha256{};     // the run key's SHA-256 of the input file
 };
 
 /// What a provider returns: the item result, messages, markers, evidence
