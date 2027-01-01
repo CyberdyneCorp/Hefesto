@@ -21,9 +21,12 @@ hefesto_add_unit_test(hefesto_core_tests
     platform_test.cpp
     script_test.cpp
     settings_test.cpp
+    sorted_codes_test.cpp
     util_test.cpp
   LIBS
     hefesto::core)
+# sorted_codes_test.cpp includes a private header of src/core/src/diag/.
+target_include_directories(hefesto_core_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/core/src")
 # diag_test.cpp checks docs/diagnostics/codes.md against the code table;
 # m2_scaffold_test.cpp reads tests/golden/CMDEDIT/CASES.md.
 target_compile_definitions(hefesto_core_tests PRIVATE HEFESTO_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
