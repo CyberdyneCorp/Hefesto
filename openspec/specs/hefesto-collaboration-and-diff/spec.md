@@ -18,7 +18,7 @@ Hefesto SHALL compare two versions of a layout and report the differences in the
 - **Properties:** added, removed or changed properties, keyed by name.
 - **Elements:** added, removed or changed elements, keyed by name.
 - **Cells:** added and removed cells (scope `hier`).
-- **Metadata:** the cell timestamp, the use blocks' timestamps, boxes and paths, and `magscale`. This category is computed but hidden unless asked for; a diff whose only differences are metadata SHALL be reported as having no layout differences (Q-COLLAB-6).
+- **Metadata:** the cell timestamp, the use blocks' timestamps, boxes and paths, `magscale`, and the `checkpaint` areas the cell writer records for DRC still to check, as added and removed area (Q-COLLAB-30). This category is computed but hidden unless asked for; a diff whose only differences are metadata SHALL be reported as having no layout differences (Q-COLLAB-6).
 
 **Scopes** (Q-COLLAB-1):
 - `cell` (default): the two versions of one cell. Use records are compared as written; child cells are not read.
@@ -29,11 +29,11 @@ Hefesto SHALL compare two versions of a layout and report the differences in the
 
 **Units.** With `magscale L0 L1` (default `1 1`), one file unit is L0/L1 lambda. Both sides SHALL be scaled to a common integer grid, the coarsest grid on which both are exact, before comparison. The JSON report gives coordinates as integers of the common grid with its `scale` pair; the text form gives lambda as exact decimals (Q-COLLAB-3).
 
-**Output.** The diff SHALL be available as the command `diff [-scope cell|hier|flat] [-metadata] [-json <file>] <a> [<b>]`, whose sides are a loaded cell, a file path, `saved:<cell>` (the cell's file on disk) or, on the desktop, `git:<rev>:<path>`; with one side, `b` is the loaded cell of the same name. It SHALL return the report, write the JSON report (schema 1, design D6 of change `m10-diff-collab`) when asked, and print a text form of one line per change (Q-COLLAB-7, Q-COLLAB-8).
+**Output.** The diff SHALL be available as the command `diff [-scope cell|hier|flat] [-metadata] [-json <file>] <a> [<b>]`, whose sides are a loaded cell, a file path, `saved:<cell>` (the cell's file on disk) or, on the desktop, `git:<rev>:<path>`; with one side, `b` is the loaded cell of the same name. The `<path>` of a `git:` side SHALL start at the session's working directory, and its child cells SHALL be read at the same revision: a child whose relative path leaves the repository is missing, and one with an absolute path outside it is read from disk. A `git:` side SHALL be refused when a script, key macro, plugin or agent asks for it (Q-COLLAB-31). It SHALL return the report, write the JSON report (schema 1, design D6 of change `m10-diff-collab`) when asked, and print a text form of one line per change (Q-COLLAB-7, Q-COLLAB-8).
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-8; docs/decisions/open-questions/COLLAB.md#Q-COLLAB-1 to Q-COLLAB-8)
+(Hefesto decision: docs/decisions/product.md#P-8; docs/decisions/open-questions/COLLAB.md#Q-COLLAB-1 to Q-COLLAB-8, Q-COLLAB-30, Q-COLLAB-31)
 
 #### Scenario: Moved instance
 - **WHEN** instance `inv_0` is moved by 1 µm between two revisions
@@ -48,6 +48,11 @@ Compatibility: native
 - **GIVEN** two versions of a cell that differ only in the header timestamp and a use block's timestamp
 - **WHEN** `diff` runs without `-metadata`
 - **THEN** it SHALL report no layout differences, and `hefesto-cli diff` SHALL exit 0
+
+#### Scenario: Areas still to check are not a layout difference
+- **GIVEN** two versions of a cell that differ only in their `checkpaint` areas
+- **WHEN** `diff` runs without `-metadata`
+- **THEN** it SHALL report no layout differences, and `diff -metadata` SHALL list the added and removed `checkpaint` area
 
 #### Scenario: Different magscale
 - **GIVEN** revision A with `magscale 1 2` and metal1 `rect 0 0 4 4`, and revision B with no `magscale` line and metal1 `rect 0 0 2 2`
@@ -94,16 +99,17 @@ Hefesto SHALL meet these requirements so that it works well with git:
 - **Merge helper:** Hefesto SHALL ship a three-way merge helper (`hefesto-cli merge <base> <ours> <theirs> [<path>]`, git's `%O %A %B %P`). It SHALL merge non-overlapping paint, instance, label, property and element changes automatically, and SHALL report overlapping edits as conflicts:
   - **Paint:** per plane of the technology, the changed area of a side is the union of its added and removed areas over the plane's types. Two sides conflict on a plane when their changed areas overlap with positive area; touching edges do not conflict; identical changes do not conflict (Q-COLLAB-9).
   - **Keyed records** (instances, labels, ports, properties, elements): a conflict when both sides changed the same key differently, or one side removed a key the other changed.
-  - **Metadata** never conflicts: the cell timestamp is the larger of the two; each use block takes the timestamp and box of the side with the larger child timestamp (Q-COLLAB-11).
+  - **Metadata** never conflicts: the cell timestamp is the larger of the two; each use block takes the timestamp and box of the side with the larger child timestamp (Q-COLLAB-11). `checkpaint` areas are merged like paint, but where both sides changed them, what either side marks stays marked (Q-COLLAB-30).
   - **Technology:** taken from the nearest `hefesto.project` up to the repository root, else from the PDK store by the file's `tech` line, else `--tech <file>`. When none is found, or the sides name different technologies, nothing is merged automatically (Q-COLLAB-12, Q-COLLAB-14).
-  - **Result:** written over `ours` by Hefesto's cell writer with `magic-compat` ON, so that it stays readable by Magic. On conflicts the result holds the base, every non-conflicting change of both sides, and `ours` for each conflict; the conflicts are written to `<file>.conflicts.json` and one line each to stderr, and the helper exits 1 (Q-COLLAB-10, Q-COLLAB-13).
+  - **Result:** written over `ours` by Hefesto's cell writer with `magic-compat` ON, so that it stays readable by Magic. On conflicts the result holds the base, every non-conflicting change of both sides, and `ours` for each conflict; the conflicts are written to `<file>.conflicts.json` and one line each to stderr, and the helper exits 1 (Q-COLLAB-10, Q-COLLAB-13). A triangle in a paint conflict is written as `[l, b, r, t, "corner"]` (Q-COLLAB-33).
+- **Resolving merge conflicts:** the user takes ours or theirs for each conflict of the sidecar. Theirs SHALL NOT be offered where a merged triangle lies partly outside the conflict. For a whole-cell conflict (different or missing technology), theirs is read from git while the operation is in progress; without git only ours can be taken (Q-COLLAB-33). The result SHALL be saved as "Saving a resolution" in Requirement "Document sync" says, and the sidecar removed.
 - **Setup:** `hefesto-cli git setup [--global]` SHALL add `*.mag diff=hefesto merge=hefesto` to `.gitattributes`, `.hefesto/workspace.json` to `.gitignore`, and the driver entries to the repository's `.git/config` (or the user's global configuration with `--global`). It SHALL print each change, change nothing on a second run, and never run on its own (Q-COLLAB-16).
 
 On desktop the git integration SHALL use the user's git installation (2.25 or later, found on the login `PATH` or set in settings), for read-only operations only, run as argument vectors without a shell, with repository-configured programs disabled (fsmonitor, hooks, textconv and external diff), no terminal prompt, a 30 s timeout and an output limit (Q-COLLAB-15). On iPadOS, git operations are out of scope. Collaboration on iPad uses document sync instead.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/cross-cutting.md#X-4; docs/decisions/open-questions/COLLAB.md#Q-COLLAB-9 to Q-COLLAB-16)
+(Hefesto decision: docs/decisions/cross-cutting.md#X-4; docs/decisions/open-questions/COLLAB.md#Q-COLLAB-9 to Q-COLLAB-16, Q-COLLAB-30, Q-COLLAB-33)
 
 #### Scenario: No-op save
 - **WHEN** a cell is opened and saved without edits
@@ -137,13 +143,15 @@ Compatibility: native
 ### Requirement: Document sync
 Projects and cells SHALL be storable in iCloud Drive or another Files provider, and SHALL sync between devices. Hefesto SHALL coordinate file access during sync through the platform's file-versions service (Q-COLLAB-20):
 - **Every platform:** when a cell's file changes on disk while the cell is open (size, modification time or content hash recorded at load, checked when the window gains focus and before every save), Hefesto SHALL NOT overwrite it silently. It SHALL offer "Reload", "Keep mine" and "Compare", where "Compare" opens the visual diff between the file on disk and the edit state.
-- **macOS and iPadOS:** on a concurrent edit conflict reported by the platform's file version API, Hefesto SHALL keep both versions and SHALL offer the structural diff to resolve the conflict. The resolution is two-way: per difference region, the user takes one side; the result is saved and the conflict is marked resolved. Nothing is merged automatically, because no common base is known.
+- **macOS and iPadOS:** on a concurrent edit conflict reported by the platform's file version API, Hefesto SHALL keep both versions and SHALL offer the structural diff to resolve the conflict. The resolution is two-way: per difference region, the user takes one side; the result is saved and the conflict is marked resolved. Nothing is merged automatically, because no common base is known. Regions that share a changed instance are one choice, and each changed label, port, property or element is a choice of its own. Different or missing technology is one choice for the whole cell. A result that is one version whole SHALL be that version's bytes (Q-COLLAB-32). In a mixed result, `checkpaint` areas are kept from both versions (Q-COLLAB-30).
+
+**Saving a resolution** (Q-COLLAB-34). The result of a resolution SHALL be written to the cell's file atomically, and the cell read again from it. It SHALL NOT be written when the cell (other than its `checkpaint` areas), the sidecar or the file changed since the resolver opened, or when the cell or its file is read-only. Before the file is replaced, Hefesto SHALL keep a copy of its current bytes and SHALL tell the user where the copy is. "Keep mine" after a refused save SHALL do the same with the other program's version. When the copy cannot be made, the file, the sidecar and the session SHALL stay as they are. Copies SHALL be kept in the user's state folder beside the crash backups (`replaced-files`, or `ReplacedFiles` on Apple platforms), each in a new private folder as `<file name>.replaced`, so that none replaces an earlier one and neither a cell search nor git sees them. A plain save keeps no copy.
 
 Conflicted copies that other sync tools write under their own names are not recognised.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-8; docs/decisions/open-questions/COLLAB.md#Q-COLLAB-20)
+(Hefesto decision: docs/decisions/product.md#P-8; docs/decisions/open-questions/COLLAB.md#Q-COLLAB-20, Q-COLLAB-30, Q-COLLAB-32, Q-COLLAB-34)
 
 #### Scenario: Conflict on sync
 - **WHEN** the same cell was edited offline on a Mac and on an iPad
@@ -153,6 +161,16 @@ Compatibility: native
 - **GIVEN** cell `inv` open and modified on Linux, and its file replaced on disk by another program
 - **WHEN** the user saves `inv`
 - **THEN** Hefesto SHALL NOT write the file, and SHALL offer "Reload", "Keep mine" and "Compare"
+
+#### Scenario: The replaced file is kept
+- **GIVEN** a save of `inv` that was refused because another program changed its file
+- **WHEN** the user chooses "Keep mine"
+- **THEN** the other program's bytes SHALL be kept as `inv.mag.replaced` in a new folder, `inv` SHALL be saved, and the message SHALL name the copy
+
+#### Scenario: No copy, no replacement
+- **GIVEN** a cell with every conflict resolved, and no place where a copy of its file can be written
+- **WHEN** the user saves the resolution
+- **THEN** the file, the conflict sidecar and the open cell SHALL be unchanged, and the error SHALL say why
 
 ### Requirement: Diff and merge input limits
 Every side read by `diff`, the git drivers and the merge helper SHALL be untrusted input. The cell-reading limits of capability `cell-io-safety` SHALL apply. In addition, in both `magic-compat` modes (Q-COLLAB-21):

@@ -302,10 +302,11 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Kind: ambiguity
 - Finding: round R3 (2026-12-31). When a use's `timestamp` is not its child's, loading the cell marks the use's area for DRC, and the cell writer writes that area as `<< checkpaint >>`. So `diff saved:inv inv` right after loading such a cell reports a paint change (`checkpaint`) although nobody edited it.
 - Options:
-  1. Compare `checkpaint` like any other type (what the code does).
+  1. Compare `checkpaint` like any other type (what round R3 did).
   2. Report `checkpaint` under the hidden `metadata` category, as timestamps are (Q-COLLAB-6), so it never counts as a layout difference.
-- Recommendation: (2). It records what DRC still has to check, not layout. Not implemented: it changes the report, and maybe goldens.
-- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+- Recommendation: (2). It records what DRC still has to check, not layout.
+- Status: approved 2026-12-31 (by the user, as recommended; raised by round R3 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (2). `checkpaint` is the metadata items `checkpaint added` and `checkpaint removed`, with their areas in square units of the report's scale. It never conflicts in a merge: where both sides changed it, what either marks stays marked. It is no choice in a two-way resolution, whose mixed results keep the marks of both versions. DRC marking or checking areas while the resolver is open does not count as a change of the cell. No golden changes: no COLLAB case holds `checkpaint`.
 
 ### Q-COLLAB-31: Who may use `git:` sides, and what their path means
 - Kind: ambiguity
@@ -314,8 +315,9 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
   1. Refuse `git:` sides from scripts, key macros, plugins and agents. The path starts at the session's working directory. Children are read at the same revision; a child whose relative path leaves the repository is missing, and one with an absolute path outside it is read from disk.
   2. Allow every origin.
   3. Start the path at the repository's top, as `git show` does.
-- Recommendation: (1). Implemented so, pending the decision.
-- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+- Recommendation: (1).
+- Status: approved 2026-12-31 (by the user, as recommended; raised by round R3 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Specified in "Structural layout diff"; `tests/unit/collab/git_test.cpp`.
 
 ### Q-COLLAB-32: What one choice is in the two-way resolution
 - Kind: ambiguity
@@ -323,8 +325,9 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Options:
   1. Regions that share a changed instance are one choice; each changed label, port, property or element is a choice of its own. Different or missing technology is one choice for the whole cell. A result that is one version whole is that version's bytes.
   2. Regions only; records always from mine.
-- Recommendation: (1). (2) would drop the other device's labels silently. Implemented so, pending the decision.
-- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+- Recommendation: (1). (2) would drop the other device's labels silently.
+- Status: approved 2026-12-31 (by the user, as recommended; raised by round R3 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Specified in "Document sync"; `tests/unit/collab/resolve_test.cpp`.
 
 ### Q-COLLAB-33: What the resolver needs that the merge sidecar did not hold
 - Kind: ambiguity
@@ -332,8 +335,9 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Options:
   1. Keep schema 1 and write a triangle as a five-element entry `[l, b, r, t, "corner"]`. Theirs cannot be taken where a merged triangle lies partly outside the conflict. For whole-cell conflicts, read theirs from git (`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REBASE_HEAD`); without git, only ours can be taken.
   2. Schema 2 with theirs' whole file in the sidecar.
-- Recommendation: (1). No release has written a sidecar yet, and the sidecar stays small. Implemented so, pending the decision.
-- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+- Recommendation: (1). No release has written a sidecar yet, and the sidecar stays small.
+- Status: approved 2026-12-31 (by the user, as recommended; raised by round R3 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1). Specified in "Git-friendly workflow"; `tests/unit/collab/resolve_test.cpp`.
 
 ### Q-COLLAB-34: How the resolver saves
 - Kind: ambiguity
@@ -341,5 +345,6 @@ All rows were raised by `openspec/changes/m10-diff-collab` (plan of 2026-12-25) 
 - Options:
   1. Write the result to the cell's file atomically, remove the sidecar (or mark the version resolved), then read the cell again with `flush <cell> -noprompt`. Refuse when the cell, the sidecar or the file changed since the resolver opened. "Keep mine" after a refused save runs `writeall force <cell>`.
   2. Apply the result as undoable edits, then save.
-- Recommendation: (1). The file is exactly what was chosen. The cost is that a resolution cannot be undone in the session. Implemented so, pending the decision; the board's console echo would follow.
-- Status: proposed (raised by round R3 of `openspec/changes/m10-diff-collab`; needs the user's decision)
+- Recommendation: (1). The file is exactly what was chosen. The cost is that a resolution cannot be undone in the session.
+- Status: approved 2026-12-31 (by the user, as recommended, with an added backup; raised by round R3 of `openspec/changes/m10-diff-collab`)
+- Resolution: option (1), with a backup the user added. Before a resolution, or "Keep mine" after a refused save, replaces the cell's file, its current bytes are copied and the message names the copy. If the copy cannot be made, nothing changes (`COLLAB-SYNC-003`). Copies follow the crash backups' convention (the user's state folder, private, outside the project): `~/.local/state/hefesto/replaced-files/` (`$XDG_STATE_HOME` respected) or `~/Library/Application Support/Hefesto/ReplacedFiles/`, one new folder per copy, file name `<name>.mag.replaced`. They are not cells, never in a repository, never overwritten and never removed by Hefesto. Plain saves are unchanged. Landed in `cell/replaced_files.cpp`.

@@ -16,7 +16,7 @@ This adds one line to `.gitattributes` (`*.mag diff=hefesto merge=hefesto`), one
 
 ## See what changed
 
-`git diff` and `git show --ext-diff` print the layout differences: paint per layer, instances, labels, ports and properties, with coordinates in lambda. Timestamps alone are not a difference. Git compares one file at a time, so a changed subcell appears under its own file.
+`git diff` and `git show --ext-diff` print the layout differences: paint per layer, instances, labels, ports and properties, with coordinates in lambda. Timestamps, and the areas marked for a design-rule check, are not a difference; `--metadata` lists them. Git compares one file at a time, so a changed subcell appears under its own file.
 
 Without git:
 
@@ -57,6 +57,13 @@ Diff needs no technology. It compares paint by the layer names written in the fi
 ## Files changed by another program
 
 A desktop session that has the file-versions service refuses to save over a file that another program (git, a sync tool, a second editor) changed since it was loaded: `COLLAB-SYNC-001`. The file is left as it is. `hefesto-cli` does not make this check.
+
+If you then choose to keep your own version, Hefesto first copies the other program's version and tells you where. It does the same with the file it replaces when you resolve conflicts in the desktop. If the copy cannot be made, nothing is written. The copies are in:
+
+- Linux: `~/.local/state/hefesto/replaced-files/` (or under `$XDG_STATE_HOME`)
+- macOS: `~/Library/Application Support/Hefesto/ReplacedFiles/`
+
+Each copy has a folder of its own and is named like `inv.mag.replaced`. To get it back, copy it over the cell's file. Hefesto never removes these copies, so delete old ones yourself. A plain save makes no copy. Neither does "Keep mine" when Hefesto asks as you return to its window: your next save then replaces the other version.
 
 ## Is it safe to open someone else's repository?
 

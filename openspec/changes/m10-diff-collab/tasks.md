@@ -78,7 +78,7 @@ How this plan runs:
 - [x] 6.1 `GitService` interface and the POSIX runner with the argument vectors, environment, timeout and output cap of design D9; version check (`COLLAB-GIT-001`). Verify tests with a fake process runner (exact argument vectors) and one with the runner's git.
   - Round note (2026-12-31, R3): `collab/git/` and the POSIX runner (whole process group killed past the timeout or cap). Exact argument vectors, environment, limits and `COLLAB-GIT-001` with a fake runner in `tests/unit/collab/git_test.cpp`; real git 2.53 in `tests/unit/platform/git_service_test.cpp` and `process_runner_test.cpp`. D9 gains `log.showSignature=false`, `protocol.allow=never` and three `GIT_*` variables; codes 002 and 003 stay unused (`COLLAB-LIMIT-006`, `-007`). The desktop does not install the service yet (task 11.2).
 - [x] 6.2 `git:<rev>:<path>` sides and `log` of a cell for the Compare dialog. Verify "Repository configuration cannot run code" (a fsmonitor script that writes a marker file is not run) and COLLAB-GIT-03.
-  - Round note (2026-12-31, R3): `git:` sides and `log`. "Repository configuration cannot run code" attacks real git through fsmonitor, textconv, external diff, hooks, signature programs and a partial clone's remote, each with a control that fires under plain git; removing any of the overrides from the service makes a test fail. COLLAB-GIT-03 passes through `scripts/collab_git_cases.py`. Q-COLLAB-31 is proposed.
+  - Round note (2026-12-31, R3): `git:` sides and `log`. "Repository configuration cannot run code" attacks real git through fsmonitor, textconv, external diff, hooks, signature programs and a partial clone's remote, each with a control that fires under plain git; removing any of the overrides from the service makes a test fail. COLLAB-GIT-03 passes through `scripts/collab_git_cases.py`. Q-COLLAB-31 was approved on 2026-12-31.
 
 ## 7. SETTINGS (R2)
 
@@ -93,7 +93,7 @@ How this plan runs:
   - Round note (2026-12-31, R3): `cell/disk_changes.{hpp,cpp}`, called from the load and save paths and from the MCP save tool; "Changed on disk before save" with a test service in `tests/unit/collab/disk_changes_test.cpp`. `hefesto-cli` installs no service, and the CELL goldens replay unchanged with the pinned reference data: 39 pass and 12 match their documented deviations.
 - [ ] 8.3 The Apple implementation (`NSFileCoordinator`, `NSFileVersion`) built on macOS legs; unit tests through a fake version store. Verify the macOS CI leg.
 - [x] 8.4 Two-way per-region resolution in the core (apply chosen regions of one version to a copy of the other). Verify "Conflict on sync" at view-model level with a fake conflict version.
-  - Round note (2026-12-31, R3): `collab/merge/resolve.{hpp,cpp}`, tested with every combination of choices; "Conflict on sync" at view-model level with a fake conflict version in `tests/unit/shell/collab_resolver_model_test.cpp`. Q-COLLAB-32 and -33 are proposed.
+  - Round note (2026-12-31, R3): `collab/merge/resolve.{hpp,cpp}`, tested with every combination of choices; "Conflict on sync" at view-model level with a fake conflict version in `tests/unit/shell/collab_resolver_model_test.cpp`. Q-COLLAB-32 and -33 were approved on 2026-12-31.
 
 ## 9. DIGITAL (R3; after 4)
 
@@ -125,7 +125,7 @@ How this plan runs:
 - [x] 11.5 The Changes panel (tree, selection zooms). Verify view-model tests.
   - Round note (2026-12-31, R3): `ChangesTree` (tree, filter, a selected row zooms; at most 10000 rows per category); tested in `collab_compare_model_test.cpp`. The panel is not drawn yet; its widget comes with 11.2.
 - [x] 11.6 The conflict resolver for merge sidecars and sync conflicts. Verify view-model tests that resolving every conflict saves the cell and removes the sidecar.
-  - Round note (2026-12-31, R3): `ConflictResolverModel` for sidecars and conflict versions; tests that resolving every conflict saves the cell and removes the sidecar. The dialog is not drawn yet. Q-COLLAB-34 is proposed.
+  - Round note (2026-12-31, R3): `ConflictResolverModel` for sidecars and conflict versions; tests that resolving every conflict saves the cell and removes the sidecar. The dialog is not drawn yet. Follow-up of the same day: a copy of the replaced file is kept first, also for "Keep mine" after a refused save (Q-COLLAB-34, approved with that backup), and `checkpaint` is metadata in the diff and merge (Q-COLLAB-30).
 - [ ] 11.7 The change-on-disk prompt (Reload, Keep mine, Compare) on focus and on save. Verify view-model tests and a CI window test on Linux.
   - Round note (2026-12-31, R3): `DiskChangeModel` (on focus and on a refused save) with view-model tests. Open: the prompt window and the CI window test.
 

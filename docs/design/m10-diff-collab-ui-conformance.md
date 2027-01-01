@@ -67,6 +67,8 @@ Requirements cited below are those of `hefesto-collaboration-and-diff`: **VD** =
 | Change-on-disk prompt, on save | DS (scenario "Changed on disk before save": the file is not written) | as above plus ■ `danger` line with COLLAB-SYNC-001 (hook C1) | pin 8 | 11.7 | alertdialog "inv changed on disk, not saved"; "Keep my version of inv and save it"; Reload and Compare as above | **model** (R3, `DiskChangeModel`) |
 | Console echo | DS, GW | console with ■ / ● shapes and text | refused `save`, `diff saved:inv inv`, `flush inv`, `save inv` (pin 9) | 11.7 | console transcript | board only (R1); screen lands in R2/R3 |
 
+Gaps against the board, from Q-COLLAB-34 (2026-12-31): the board's console echo shows `save inv`, but a resolution is written as a file and read again with `flush inv -noprompt`, and "Keep mine" after a refused save runs `writeall force inv`. The result line also names the copy of the replaced file, which the board does not draw; the shell must leave room for a long path.
+
 ## Accessibility labels
 
 Every control on the boards carries the label listed in the tables (in the HTML as `aria-label`, `role` and, for the three overlay keys, `aria-keyshortcuts`). Rules for SHELL:
