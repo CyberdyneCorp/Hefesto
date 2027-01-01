@@ -663,6 +663,9 @@ void check_rule(const DensityRule& rule, const json& value, const std::string& p
   if (const std::string problem = LayerExpression(rule.layer).problem(); !problem.empty()) {
     fail(child(path, "layer"), problem);
   }
+  if (rule.exclusive && !rule.min && !rule.max) {
+    fail(child(path, "exclusive"), "exclusive needs min or max");
+  }
   if (rule.min && rule.max && *rule.min > *rule.max) {
     fail(child(path, "min"), "min is greater than max");
   }
@@ -670,7 +673,7 @@ void check_rule(const DensityRule& rule, const json& value, const std::string& p
 
 DensityRule parse_rule(const json& value, const std::string& path, const Limits& limits) {
   object_at(value, path,
-            {"id", "layer", "scope", "window_um", "step_um", "min", "max", "blocking", "source", "note"});
+            {"id", "layer", "scope", "window_um", "step_um", "min", "max", "blocking", "exclusive", "source", "note"});
   DensityRule out;
   out.id = required_string(value, path, "id");
   out.layer = required_string(value, path, "layer");
@@ -680,6 +683,7 @@ DensityRule parse_rule(const json& value, const std::string& path, const Limits&
   out.min = optional_fraction(value, path, "min");
   out.max = optional_fraction(value, path, "max");
   out.blocking = optional_bool(value, path, "blocking", out.min.has_value() || out.max.has_value());
+  out.exclusive = optional_bool(value, path, "exclusive", false);
   out.source = parse_trace(required(value, path, "source"), child(path, "source"));
   check_rule(out, value, path, limits);
   return out;

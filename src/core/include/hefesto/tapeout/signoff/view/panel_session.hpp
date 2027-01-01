@@ -34,6 +34,7 @@
 
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/tapeout/fill/cell/written.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
 #include "hefesto/tapeout/signoff/view/panel_model.hpp"
 
@@ -78,8 +79,9 @@ class SignoffPanelSession {
   void set_session_providers(std::function<RegisterProviders()> capture) { capture_ = std::move(capture); }
 
   /// Starts a run of the settings' file and profile; false when a run is
-  /// going or no file is set.
-  bool start_run();
+  /// going or no file is set. `written`: the session's `gds write` records
+  /// (EditorState::written_layouts, Q-TAPEOUT-344), as `signoff run` uses.
+  bool start_run(std::shared_ptr<const fill::WrittenLayouts> written = nullptr);
   /// Sets the running run's cancel flag (the run ends `incomplete`).
   void cancel();
   [[nodiscard]] bool busy() const noexcept;

@@ -333,7 +333,7 @@ TEST_CASE("hefesto-cli --signoff looks for stored EM and IR runs of the top cell
       "pdk": {"family": "sky130", "variants": ["sky130A"]}, "checks": [{"id": "em-ir", "severity": "blocking"}]})");
   const hefesto::editor::EditorState editor;
   hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, false, true}};
-  const hefesto::cli::SignoffModeOptions options{dir.path / "top.gds", (dir.path / "em.json").string(), dir.path / "out"};
+  const hefesto::cli::SignoffModeOptions options{dir.path / "top.gds", (dir.path / "em.json").string(), dir.path / "out", {}};
   CollectSink sink;
   std::ostringstream out;
   CHECK(hefesto::cli::run_signoff_mode(options, services.view(), true, so::KlayoutSettings{}, sink, out, &editor) == 1);
@@ -345,6 +345,27 @@ TEST_CASE("hefesto-cli --signoff looks for stored EM and IR runs of the top cell
   }
   CHECK(results.find("not run: no EM run of top is stored") != std::string::npos);
   CHECK(results.find("not available in this build") == std::string::npos);
+}
+
+TEST_CASE("Default PDK variant", "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
+  // Q-TAPEOUT-345: the first installed variant of the profile, else its
+  // first one; --pdk names one.
+  ScratchDir dir{"variant"};
+  write_file(dir.path / "top.gds", tiny_gds());
+  write_file(dir.path / "pdk/sky130B/libs.tech/magic/sky130B.tech", "tech\nend\n");
+  write_file(dir.path / "two.json",
+             R"({"id": "two", "version": 1, "pdk": {"family": "sky130", "variants": ["sky130A", "sky130B"]},
+                 "checks": [{"id": "top-cell"}]})");
+  hefesto::cli::SignoffModeOptions options{dir.path / "top.gds", (dir.path / "two.json").string(), dir.path / "out", {}};
+  CollectSink sink;
+  std::string printed;
+  (void)headless(options, {dir.path / "pdk"}, sink, &printed);
+  CHECK(printed.find("  pdk: sky130B\n") != std::string::npos);
+  (void)headless(options, {}, sink, &printed);  // none installed
+  CHECK(printed.find("  pdk: sky130A\n") != std::string::npos);
+  options.pdk = "sky130A";
+  (void)headless(options, {dir.path / "pdk"}, sink, &printed);
+  CHECK(printed.find("  pdk: sky130A\n") != std::string::npos);
 }
 
 TEST_CASE("TAPEOUT-SIGNOFF-16 replay: headless reports and exit codes",
@@ -628,13 +649,12 @@ nlohmann::json named_run(const fs::path& file, const std::string& name) {
 }  // namespace
 
 // Round 4 (tasks.md 18.1): the generic profiles with the registered seal
-// ring and density providers. Two differences from the case as written:
-// - its oracle expects `density` not-run because "no density provider" is
-//   its premise; with the provider the item has the density check's verdict
-//   (scenario "Density by the density check"), checked here by itself;
-// - `-pdk` names the pinned variant, because the default is the profile's
-//   first one (Q-TAPEOUT-191), gf180mcuA here, which is not in the pinned
-//   set (Q-TAPEOUT-345, proposed).
+// ring and density providers. One difference from the case as written: its
+// oracle expects `density` not-run because "no density provider" is its
+// premise; with the provider the item has the density check's verdict
+// (scenario "Density by the density check"), checked here by itself. The run
+// names no variant: gf180mcuD, the only one installed, is found
+// (Q-TAPEOUT-345).
 TEST_CASE("TAPEOUT-SIGNOFF-22 replay: the generic profiles with the registered providers",
           "[cap:tapeout-signoff-checklist][req:Checklist profiles][req:Results from other capabilities]") {
   struct Run {
@@ -659,11 +679,12 @@ TEST_CASE("TAPEOUT-SIGNOFF-22 replay: the generic profiles with the registered p
   ScratchDir dir{"replay22-" + run.name};
   LocalConsole console{{run.root}};
   CHECK(console
-            .signoff({"run", "-profile", command["profile"].get<std::string>(), "-pdk", run.variant, "-out",
+            .signoff({"run", "-profile", command["profile"].get<std::string>(), "-out",
                       (dir.path / "out").string(), (folder / command["input"].get<std::string>()).string()})
             .ok());
   const auto got = latest_results(dir.path / "out");
   compare_oracle_run(want, got);
+  CHECK(got["pdk"]["variant"] == run.variant);
   const auto* density = result_item(got, "density");
   REQUIRE(density != nullptr);
   CHECK((*density)["result"] == run.density);

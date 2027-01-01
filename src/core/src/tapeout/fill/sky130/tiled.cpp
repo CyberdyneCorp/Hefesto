@@ -604,7 +604,8 @@ diag::Outcome<FillResult> generate_tiled(const FillRequest& request) {
     return ok.error();
   }
   platform::FileSystem& fs = request.host.services->files;
-  const platform::Path anchor = request.layout ? *request.layout : platform::Path{request.top->file_path()};
+  const std::optional<platform::Path>& named = request.layout ? request.layout : request.named_layout;
+  const platform::Path anchor = named ? *named : platform::Path{request.top->file_path()};
   TileStore store(fs, cache_folder(anchor), request.controls.limits.tile_spill_bytes);
   platform::Path layout = anchor;
   if (!request.layout) {

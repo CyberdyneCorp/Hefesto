@@ -271,8 +271,8 @@ CommandResult fill_generate(cmd::CommandContext& ctx, editor::EditorState& edito
     request.controls.output_dir = std::filesystem::path{*out};
   }
   request.host = FillHost{&ctx.registry(), &ctx.services(), ctx.project().compat.magic_compat};
-  if (from_file) {
-    request.layout = std::filesystem::path{words.positional.front()};
+  if (!words.positional.empty()) {
+    (from_file ? request.layout : request.named_layout) = std::filesystem::path{words.positional.front()};
   }
   diag::Outcome<FillResult> result = run_generate(editor, std::move(request));
   if (!result.ok()) {

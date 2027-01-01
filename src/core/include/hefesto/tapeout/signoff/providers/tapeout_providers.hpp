@@ -25,15 +25,19 @@
 //   layout's top cell and is not in the stream, so only a host that wrote
 //   the input from its session knows the status: the shuttle export
 //   registers the provider; a run over a file keeps the record fallback
-//   (freshness `warning`).
+//   (freshness `warning`), unless `gds write` made that very file (same
+//   SHA-256) in this session: WrittenFillProvider (Q-TAPEOUT-344).
 //
 // Owner: PROVIDERS (m13-tapeout-signoff round 3, INTEGRATION 18.1).
 
 #pragma once
 
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/cell/written.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
 
 namespace hefesto::tapeout::signoff {
@@ -52,6 +56,16 @@ class FillStateProvider final : public FillStatusProvider {
 
  private:
   fill::FillStatus status_;
+};
+
+class WrittenFillProvider final : public FillStatusProvider {
+ public:
+  explicit WrittenFillProvider(std::shared_ptr<const fill::WrittenLayouts> written) noexcept
+      : written_(std::move(written)) {}
+  [[nodiscard]] ProviderOutcome run(const ProviderInput& input) override;
+
+ private:
+  std::shared_ptr<const fill::WrittenLayouts> written_;
 };
 
 class DensityCheckProvider final : public DensityProvider {

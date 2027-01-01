@@ -19,7 +19,9 @@
 #include "../flow_fixture.hpp"
 #include "hefesto/cell/mag_io.hpp"
 #include "hefesto/db/cell.hpp"
+#include "hefesto/pdk/sha256.hpp"
 #include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/cell/written.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
 #include "hefesto/tapeout/fill/recipe/catalog.hpp"
 #include "hefesto/tapeout/fill/sky130/tiled.hpp"
@@ -215,6 +217,78 @@ TEST_CASE("An unsaved layout is filled from the session, not its file", FLOW) {
     CHECK_FALSE(overlaps(s, 22000, 4000, 26000, 8000));  // the unsaved wire (nm)
   }
   CHECK(unsaved.run("fillgen status").value.to_string() == "current");
+}
+
+// Regression: the output of an edited cell went to the working folder when
+// the cell came from a stream and so had no file of its own; TAPEOUT-FILL-08
+// then found no fill_pattern file beside its layout (Q-TAPEOUT-310, -317).
+TEST_CASE("Fill of a named layout is written beside it, edited or not", FLOW) {
+  for (const bool edited : {false, true}) {
+    INFO("edited " << edited);
+    FillConsole c;
+    write_chip(c);
+    c.script_lines({"load /work/chip", "gds write /work/chip.gds"});
+    FillConsole other;
+    REQUIRE(other.fs().create_directories("/in").ok());
+    REQUIRE(other.fs().write_atomic("/in/chip.gds", c.file("/work/chip.gds")).ok());
+    other.script_lines({"gds read /in/chip.gds", "load chip"});
+    if (edited) {
+      other.script_lines({"fillgen nofill add blk_0"});
+      REQUIRE(other.editor.cells.find("chip")->flags().modified);
+    }
+    const auto run = other.run("fillgen run /in/chip.gds");
+    INFO(FillConsole::first_error(run));
+    REQUIRE(run.ok());
+    CHECK(other.fs().exists("/in/chip_fill_pattern.gds.gz"));
+    CHECK_FALSE(other.fs().exists("chip_fill_pattern.gds.gz"));
+  }
+}
+
+TEST_CASE("gds write keeps the fill status of a layout with fill for the sign-off run",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  FillConsole c;
+  write_chip(c);
+  c.script_lines({"load /work/chip", "gds write /work/plain.gds"});
+  CHECK(c.editor.written_layouts == nullptr);  // no fill: nothing read back or kept
+  c.script_lines({"fillgen run /work/chip.mag", "gds write /work/chip.gds"});
+  REQUIRE(c.editor.written_layouts != nullptr);
+  const auto first = c.editor.written_layouts;
+  REQUIRE(first->entries.size() == 1);
+  const std::string text = c.file("/work/chip.gds");
+  hefesto::pdk::Sha256 hash;
+  hash.update(text);
+  const std::string sha = hash.finish_hex();
+  CHECK(first->entries[0].size == text.size());
+  CHECK(first->entries[0].sha256 == sha);
+  CHECK(first->entries[0].status == fill::FillStatus::current);
+  CHECK(text.find("HEFESTO_FILL_DIGEST") == std::string::npos);  // the stream is as before
+  // An edit after the fill: the next write is stale, the first keeps its record.
+  c.script_lines({"box values 2200 400 2600 800", "paint metal1", "gds write /work/later.gds"});
+  REQUIRE(c.editor.written_layouts->entries.size() == 2);
+  CHECK(c.editor.written_layouts->entries[1].status == fill::FillStatus::stale);
+  CHECK(c.editor.written_layouts->find(sha)->status == fill::FillStatus::current);
+  CHECK(first->entries.size() == 1);  // a run's copy does not change
+  // The run uses them by SHA-256.
+  REQUIRE(c.fs()
+              .write_atomic("/work/p.json", R"({"id": "p", "version": 1, "pdk": {"family": "sky130",
+                  "variants": ["sky130T"]}, "requires": {"fill": true}, "checks": [{"id": "top-cell"}, {"id": "fill"}]})")
+              .ok());
+  const auto blocking = [&](const std::string& file) {
+    const auto run = c.run("signoff run -profile /work/p.json -out /work/so " + file);
+    INFO(FillConsole::first_error(run));
+    REQUIRE(run.ok());
+    return run.value.to_string();
+  };
+  // `layers` always blocks here (the synthetic PDK has no .lyp); the fill item only when stale.
+  CHECK(blocking("/work/chip.gds").find("fill") == std::string::npos);
+  CHECK(blocking("/work/later.gds").find("fill") != std::string::npos);
+  // The list is bounded, and a path holds one entry.
+  for (int i = 0; i < 20; ++i) {
+    REQUIRE(c.run("gds write /work/n" + std::to_string(i) + ".gds").ok());
+  }
+  REQUIRE(c.run("gds write /work/n19.gds").ok());
+  CHECK(c.editor.written_layouts->entries.size() == fill::WrittenLayouts::kMax);
+  CHECK(c.editor.written_layouts->entries.back().path == Path{"/work/n19.gds"});
 }
 
 TEST_CASE("Cancelling before apply leaves the layout unchanged",

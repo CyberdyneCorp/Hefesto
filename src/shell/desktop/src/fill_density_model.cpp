@@ -37,6 +37,9 @@ std::string bound_value(double value) {
 }
 
 std::string bound_text(const fill::RuleResult& rule) {
+  if (rule.exclusive && rule.min.has_value() != rule.max.has_value()) {
+    return rule.min ? "> " + bound_value(*rule.min) : "< " + bound_value(*rule.max);
+  }
   if (rule.min && rule.max) {
     return bound_value(*rule.min) + " – " + bound_value(*rule.max);
   }
@@ -70,7 +73,12 @@ std::string kind_name(const fill::Recipe& r) {
   return "native lattice · " + fixed(static_cast<double>(r.window) / 1000.0, 0) + " µm windows";
 }
 
-// How far a value is outside its rule's bounds: 0 inside them.
+// Whether an exclusive rule fails `value` for being a bound (Q-TAPEOUT-341).
+bool at_exclusive_bound(const fill::RuleResult& rule, double value) {
+  return rule.exclusive && ((rule.min && value == *rule.min) || (rule.max && value == *rule.max));
+}
+
+// How far a value is outside its rule's bounds: 0 inside them (or at one).
 double excess(const fill::RuleResult& rule, double value) {
   if (rule.min && value < *rule.min) {
     return *rule.min - value;
@@ -84,7 +92,10 @@ const fill::DensityWindow* shown_window(const fill::RuleResult& rule) {
   const auto worse = [&rule](const fill::DensityWindow& a, const fill::DensityWindow& b) {
     const double ea = excess(rule, a.value);
     const double eb = excess(rule, b.value);
-    return ea != eb ? ea > eb : a.value < b.value;
+    if (ea != eb) {
+      return ea > eb;
+    }
+    return a.pass != b.pass ? !a.pass : a.value < b.value;  // a failing one at an exclusive bound first
   };
   const auto it = std::min_element(rule.windows.begin(), rule.windows.end(), worse);
   return it == rule.windows.end() ? nullptr : &*it;
@@ -139,6 +150,9 @@ Verdict verdict(const fill::RuleResult& rule) {
 }
 
 std::string window_verdict(const fill::RuleResult& rule, double value) {
+  if (at_exclusive_bound(rule, value)) {
+    return "at " + bound_value(value);
+  }
   if (rule.min && value < *rule.min) {
     return "below " + bound_value(*rule.min);
   }
@@ -314,7 +328,8 @@ DensityRuleRow FillDensityModel::rule_row(const fill::RuleResult& rule) const {
   if (rule.stopped) {
     row.note = rule.stopped->code + ": " + rule.stopped->text;
   } else if (rule.unmerged_value) {
-    const bool changes = (excess(rule, *rule.unmerged_value) == 0.0) != rule.pass;
+    const double unmerged = *rule.unmerged_value;
+    const bool changes = (excess(rule, unmerged) == 0.0 && !at_exclusive_bound(rule, unmerged)) != rule.pass;
     row.note = "unmerged sum " + fixed(*rule.unmerged_value, 3);
     if (changes) {
       row.note += std::string{rule.pass ? " would fail (" : " would pass ("} +

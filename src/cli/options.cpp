@@ -119,10 +119,14 @@ class ArgParser {
     return true;
   }
 
-  // -o, --lvs and --pdk belong to --netlist, which runs no scripts.
+  // -o, --lvs and --pdk belong to --netlist, which runs no scripts; the
+  // --pdk of --signoff is moved there.
   void check_netlist() {
     if (result_.error) {
       return;
+    }
+    if (signoff_given_ && !netlist_given_) {
+      signoff_.pdk = std::exchange(netlist_.pdk, std::nullopt);
     }
     if (netlist_given_) {
       if (!result_.options.sources.empty() || !result_.options.files.empty() || result_.options.magic_mode) {
@@ -644,7 +648,8 @@ std::string usage_text() {
          "       hefesto-cli [options] --shuttle <profile> -o <folder> [--top <cell>] [--slot <name>]\n"
          "                   [--zip <file>] [--draft]\n"
          "       hefesto-cli [options] --block-import <source> [--name <n>]\n"
-         "       hefesto-cli [options] --signoff <file> [--profile <id|file>] [--out <dir>]\n"
+         "       hefesto-cli [options] --signoff <file> [--profile <id|file>] [--pdk <variant>]\n"
+         "                   [--out <dir>]\n"
          "       hefesto-cli [options] --density <layout> [--rules <id>] [-o <dir>]\n"
          "       hefesto-cli [options] --fill <layout> [-keep] [-gds_layers x99|x28] [-o <dir>]\n"
          "       hefesto-cli [options] --flow-run <design dir> --allow-external-flow [run options]\n"

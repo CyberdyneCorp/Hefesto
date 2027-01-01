@@ -223,6 +223,23 @@ TEST_CASE("the IHP density rules", kRules) {
   }
 }
 
+TEST_CASE("only the IHP window rules have exclusive bounds", kRules) {
+  // Q-TAPEOUT-341: density.drc selects windows with the closed ranges
+  // 0.0..min and max..1.0, and compares its global rules with < and >.
+  std::size_t exclusive = 0;
+  for (const char* family : {"sky130", "gf180mcu", "ihp"}) {
+    const fill::CatalogFile file = bundled(family);
+    for (const fill::RuleSet& set : file.rule_sets) {
+      for (const fill::DensityRule& r : set.rules) {
+        INFO(set.id << "/" << r.id);
+        CHECK(r.exclusive == (set.id == "ihp-density" && r.scope == fill::RuleScope::window));
+        exclusive += r.exclusive ? 1 : 0;
+      }
+    }
+  }
+  CHECK(exclusive == 12);
+}
+
 TEST_CASE("the IHP native recipe has a square lattice per layer on the filler datatype",
           "[cap:tapeout-fill-and-density][req:Native fill for KLayout-only PDKs]") {
   const fill::CatalogFile file = bundled("ihp");

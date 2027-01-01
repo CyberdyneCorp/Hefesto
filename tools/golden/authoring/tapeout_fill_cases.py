@@ -896,23 +896,21 @@ def deferred_cases() -> list[Case]:
 
 # Why a captured case still does not replay; DEV_REASON for the others.
 CASE_REASONS = {
-    "TAPEOUT-FILL-DEN-07": ("captured from the reference; LBE.i, Slt.i_* and the missing (0, 0) window follow the "
-                            "deck since 2026-12-31 (Q-TAPEOUT-248); left: the deck reports a window exactly at its "
-                            "bound (M1Fil.k at 0.75) as a violation, the native rules do not (Q-TAPEOUT-341, "
-                            "proposed)"),
+    "TAPEOUT-FILL-08": ("the 'no fill over' mark is an unsaved edit, so the session's layout is filled through the "
+                        ".mag flow (Q-TAPEOUT-317), whose legacy style writes x/28 instead of x/99 and other li1 fill "
+                        "(Q-TAPEOUT-346, proposed); the other layers have the reference's rectangles outside the box "
+                        "of analog_blk_0, and no fill touches the box (Q-TAPEOUT-49)"),
 }
 
 
 # Captured cases that differ from the reference by a decision, not a missing feature: the decisions behind the
-# difference and why. TAPEOUT-FILL-08: Hefesto keeps fill off the "no fill over" instance (Q-TAPEOUT-49, spec
-# "Analog block protected"), where the reference fills over it; outside the instance box every layer equals the
-# reference (round 3 local replay: per layer the rectangles outside the box are the same set, none inside).
+# difference and why. TAPEOUT-FILL-DEN-07: the only difference left is that Hefesto gives Slt.i_* no verdict.
 DECIDED = {
-    "TAPEOUT-FILL-08": (["Q-TAPEOUT-49"],
-                        "the instance analog_blk_0 is marked 'no fill over' on the Hefesto side (HEFESTO_NOFILL, "
-                        "Q-TAPEOUT-49), so Hefesto places no fill shape that overlaps its box while the reference "
-                        "fills over it; the fill outside the box, the fillblock patch included, equals the "
-                        "reference's"),
+    "TAPEOUT-FILL-DEN-07": (["Q-TAPEOUT-248"],
+                            "the per-plate slit rules Slt.i_* are listed but not measured (Q-TAPEOUT-248), so "
+                            "Hefesto's report says 'not measured' where the deck's says pass; every other rule and "
+                            "window of the two reports matches, the windows at exactly a bound included "
+                            "(Q-TAPEOUT-341)"),
 }
 
 

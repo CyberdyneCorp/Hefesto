@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// `hefesto-cli --signoff <file> [--profile <id|file>] [--out <dir>]`
+// `hefesto-cli --signoff <file> [--profile <id|file>] [--pdk <variant>]
+// [--out <dir>]`
 // (capability tapeout-signoff-checklist "Sign-off command and headless
 // mode"; openspec/changes/m13-tapeout-signoff/design.md D3 CMD,
 // Q-TAPEOUT-67): one headless run through the same path as `signoff run`,
@@ -37,6 +38,7 @@ struct SignoffModeOptions {
   std::filesystem::path input;
   std::optional<std::string> profile;
   std::optional<std::filesystem::path> out;
+  std::optional<std::string> pdk;  // --pdk <variant>; else the profile's first installed one (Q-TAPEOUT-345)
   friend bool operator==(const SignoffModeOptions&, const SignoffModeOptions&) = default;
 };
 
@@ -49,7 +51,7 @@ struct SignoffModeOptions {
 /// host, so that `signoff run` in scripts runs KLayout decks too.
 void install_cli_signoff_host(const tapeout::signoff::KlayoutSettings& klayout);
 
-/// Runs the checklist headless; prints the run id, state, blocking items
+/// Runs the checklist headless; prints the run id, state, blocking items, PDK variant
 /// and report folder to `out`, diagnostics to `sink`; the exit status above.
 /// `session` is the started editor: the em-ir item finds the saved layouts
 /// its stored runs are compared with through its search paths (nullptr: the

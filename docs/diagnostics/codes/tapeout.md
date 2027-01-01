@@ -661,6 +661,8 @@ file.
 - `TAPEOUT-SHUTTLE-331`: `the package GDS <file> is larger than <n> MiB` or
   `the package GDS structure table needs more than 256 MiB at byte <offset>`
   (Q-TAPEOUT-246).
+- `TAPEOUT-SHUTTLE-332`: `the fill of <cell> is stale: ...; run fillgen run
+  and export again` (Q-TAPEOUT-343).
 
 ### Command
 
@@ -801,6 +803,7 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
 | `TAPEOUT-SHUTTLE-330` | warning | A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-245). |
 | `TAPEOUT-SHUTTLE-331` | error | The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-246). |
+| `TAPEOUT-SHUTTLE-332` | error | The design's own fill cell is stale (the layout changed after its fill was made, or the fill was not made by `fillgen`) while the fill generator is available; run `fillgen run` and export again. Nothing is written (Q-TAPEOUT-343). |
 | `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
 | `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
 | `TAPEOUT-SHUTTLE-402` | error | `shuttle metadata`: the profile has no metadata file, the package folder has none, or the key is not there. |

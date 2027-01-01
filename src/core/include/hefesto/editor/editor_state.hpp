@@ -79,6 +79,7 @@ class DbRecorder;
 
 namespace hefesto::tapeout::fill {
 struct DensityReport;  // tapeout/fill/api.hpp
+struct WrittenLayouts;  // tapeout/fill/cell/written.hpp
 }
 
 namespace hefesto::editor {
@@ -320,6 +321,10 @@ struct EditorState {
   // COMMANDS: the last `density check` report of this session (`density
   // report`, the Fill & Density panel); nullptr before the first run.
   std::shared_ptr<const tapeout::fill::DensityReport> density_report;
+  // The layouts with fill this session wrote, for the fill item of
+  // `signoff run` (Q-TAPEOUT-344). Replaced, never changed in place, so a
+  // run on another thread keeps its copy; nullptr before the first.
+  std::shared_ptr<const tapeout::fill::WrittenLayouts> written_layouts;
 
   // RULES / ENGINE / COMMANDS: the DRC session (drc/session.hpp; each
   // member's owner is named there). Declared last so that it is destroyed

@@ -94,7 +94,8 @@ diag::Outcome<LvsPairSummary> summarize_pair(const json& pair) {
 
 ProviderInput provider_input(ItemContext& item, const structure::StructureTable* records, SignoffSession* session) {
   return ProviderInput{item.request, records,      session, item.context.cancel, item.evidence_dir,
-                       &item.spec,   item.run.top, &item.context.files};
+                       &item.spec,   item.run.top, &item.context.files,
+                       item.run.key.input_sha256};
 }
 
 const structure::StructureTable* records_of(ItemContext& item, structure::StructurePass* pass) {

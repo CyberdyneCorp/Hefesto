@@ -357,7 +357,7 @@ void SignoffPanel::run_or_cancel() {
     print_("signoff: cancel requested", false);
     return;
   }
-  if (!session_.start_run()) return;
+  if (!session_.start_run(ctx_.editor().written_layouts)) return;
   redraw_markers(overlay_.clear());
   main_->buttons.at(kRun)->set_tooltip("Cancel the running sign-off");
   refresh();

@@ -179,7 +179,8 @@ using BoundaryBoxes = std::function<std::optional<db::Rect>(const BoundaryLayer&
 
 // ---- arithmetic -----------------------------------------------------------
 
-/// Inclusive bounds: a value fails only when strictly outside.
+/// Inclusive bounds: a value fails only when strictly outside. A rule with
+/// `exclusive` also fails at the bound itself (Q-TAPEOUT-341).
 [[nodiscard]] bool within_bounds(const DensityRule& rule, double value) noexcept;
 
 /// A global rule's value and verdict.

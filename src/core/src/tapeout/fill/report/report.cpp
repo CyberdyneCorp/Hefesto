@@ -156,12 +156,19 @@ std::string rule_json(const RuleResult& r, double um, const std::string& indent)
     o.raw("max", json_number(*r.max));
   }
   o.str("label", r.native_not_signoff ? "native (not sign-off)" : "exact");
+  if (r.exclusive) {
+    o.boolean("exclusive", true);
+  }
   o.boolean("checked", r.checked);
   o.boolean("blocking", r.blocking);
   o.optional("value", r.global_value);
   o.optional("true_window", r.global_true_window);
   o.optional("unmerged", r.unmerged_value);
-  o.boolean("pass", r.pass);
+  if (r.checked) {
+    o.boolean("pass", r.pass);
+  } else {
+    o.str("result", "not measured");  // no verdict: never a `pass` (Q-TAPEOUT-248)
+  }
   if (r.stopped) {
     o.raw("stopped", diagnostic_json(*r.stopped, indent + "  "));
   }
@@ -187,7 +194,7 @@ std::string padded(std::string s, std::size_t width) {
 
 std::string table_result(const RuleResult& r) {
   if (!r.checked) {
-    return "not checked (region rule)";
+    return "not measured (region rule)";
   }
   if (r.stopped) {
     return "stopped: " + r.stopped->code;
@@ -306,6 +313,16 @@ std::string python_repr(double v) {
   return out + digits.substr(0, whole) + "." + digits.substr(whole);
 }
 
+std::string unmeasured_rules(const DensityReport& report) {
+  std::string out;
+  for (const RuleResult& r : report.rules) {
+    if (!r.checked) {
+      out += (out.empty() ? "" : ", ") + r.rule_id;
+    }
+  }
+  return out;
+}
+
 std::string to_json(const DensityReport& report) {
   JsonObject o("");
   o.str("schema", kDensitySchema);
@@ -348,7 +365,9 @@ std::string to_table(const DensityReport& report) {
   for (const diag::Diagnostic& d : report.notes) {
     out += d.code + ": " + d.text + "\n";
   }
-  out += std::string{"\nVerdict: "} + (report.pass ? "PASS" : "FAIL") + "\n";
+  const std::string unmeasured = unmeasured_rules(report);
+  out += std::string{"\nVerdict: "} + (report.pass ? "PASS" : "FAIL") +
+         (unmeasured.empty() ? "" : " of the measured rules; not measured: " + unmeasured) + "\n";
   return out;
 }
 

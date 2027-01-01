@@ -19,6 +19,8 @@ signoff profiles               ;# the generic profiles, then the program profile
 signoff panel                  ;# the desktop's Sign-off panel (PLATFORM-UNSUPPORTED-001 in hefesto-cli)
 ```
 
+A run without `--pdk <variant>` (`-pdk` in the command) uses the first variant of the profile that is installed, else the first one listed, and prints and reports it (Q-TAPEOUT-345). Name the variant when several are installed: `generic-gf180mcu` lists `gf180mcuA` first.
+
 Each run writes `signoff/<run-id>/` with `results.json`, `results.md`, `results.xml` (JUnit, for CI) and each item's evidence (the Magic DRC text report, imported `.lyrdb` files, the density reports, the LVS files); `signoff/latest.json` names the newest complete run.
 
 ### Profiles
@@ -69,7 +71,7 @@ Density, fill freshness, seal ring, LVS and EM/IR results come through the provi
 |---|---|---|
 | `seal-ring` | `SealRingQueryProvider`: `tapeout::sealring::place::find_seal_ring` on the read-back (Q-TAPEOUT-322) | the record rule: a recipe or profile cell placed by the top, or the gf180mcu 167/5 marker anywhere below it |
 | `density` | `DensityCheckProvider`: `tapeout::fill::check` with the PDK's default rule set, reports as evidence (Q-TAPEOUT-323) | `not-run`, "not available in this build" (TAPEOUT-SIGNOFF-401) |
-| `fill` (freshness) | `FillStateProvider`, in a shuttle export only: the `tapeout::fill::status` of the layout the export wrote (the digest is a cell property and is not in the GDS file) | fill presence on the records, freshness a `warning` (every `signoff run` over a file) |
+| `fill` (freshness) | `FillStateProvider` in a shuttle export: the `tapeout::fill::status` of the layout the export wrote (the digest is a cell property and is not in the GDS file). `WrittenFillProvider` in `signoff run` and the desktop panel: the status `gds write` recorded in this session for a file with the input's SHA-256 (Q-TAPEOUT-344) | fill presence on the records, freshness a `warning` (any other file, and every `hefesto-cli --signoff`) |
 | `lvs` | `LvsCommandProvider`: `lvs ... -json` in the sign-off session | — |
 | `em-ir` | `ReliabilityItemProvider` (`reliability/signoff/signoff.hpp`): the stored EM and IR runs, compared with the session (`signoff run`, the Sign-off panel) or with the saved layout (`hefesto-cli --signoff`) | `not-run`, as in a shuttle export |
 
