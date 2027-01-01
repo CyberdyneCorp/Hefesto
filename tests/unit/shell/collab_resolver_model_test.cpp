@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,8 @@
 #include "hefesto/collab/merge/merge.hpp"
 #include "hefesto/collab/merge/sidecar.hpp"
 #include "hefesto/collab/snapshot/cell_text.hpp"
+#include "hefesto/db/hierarchy.hpp"
+#include "hefesto/drc/engine/marking.hpp"
 #include "hefesto/shell/collab_resolver_model.hpp"
 
 namespace collab = hefesto::collab;
@@ -33,6 +36,8 @@ using collab::test::Session;
 
 namespace {
 
+constexpr const char* kKept = "/state/replaced-files";
+
 struct Desk : Session {
   FakeVersions* versions = nullptr;
   Desk() {
@@ -40,6 +45,17 @@ struct Desk : Session {
     auto service = std::make_unique<FakeVersions>(files());
     versions = service.get();
     editor.cell_session.disk.service = std::move(service);
+    editor.cell_session.replaced_directory = kKept;
+  }
+  /// The copies of replaced files, oldest name first.
+  std::vector<std::string> kept() {
+    std::vector<std::string> out;
+    if (const auto folders = files().list(kKept); folders.ok()) {
+      for (const auto& folder : folders.value()) {
+        out.push_back((folder / "inv.mag.replaced").generic_string());
+      }
+    }
+    return out;
   }
   void open(const std::string& text) {
     write("/w/inv.mag", text);
@@ -113,7 +129,10 @@ TEST_CASE("resolving every merge conflict saves the cell and removes the sidecar
   if (!saved.ok()) {
     FAIL(saved.error().text);
   }
-  CHECK(saved.value() == "Saved inv; /w/inv.mag.conflicts.json removed. Run git add /w/inv.mag");
+  REQUIRE(d.kept().size() == 1);
+  CHECK(saved.value() == "Saved inv; /w/inv.mag.conflicts.json removed. The file it replaced is kept as " +
+                             d.kept().front() + ". Run git add /w/inv.mag");
+  CHECK(d.files().read(d.kept().front()).value() == before);
   const std::string expected =
       mag("<< ndiffusion >>\nrect 0 0 5 10\n<< polysilicon >>\nrect 5 0 15 10\n<< properties >>\nstring k two\n");
   CHECK(same_layout(d.disk(), expected));
@@ -207,7 +226,7 @@ TEST_CASE("a cell changed on disk asks when the window gains focus", SYNC_TAGS) 
   Desk d;
   const std::string other = mag("<< metal1 >>\nrect 0 0 5 5\n");
   d.open(mag("<< metal1 >>\nrect 0 0 10 10\n"));
-  shell::DiskChangeModel m(d.editor);
+  shell::DiskChangeModel m(d.editor, d.files());
   m.on_focus();
   CHECK_FALSE(m.prompt());
   d.paint("50 0 60 10");
@@ -251,7 +270,7 @@ TEST_CASE("a refused save asks, and Keep mine then saves", SYNC_TAGS) {
   Desk d;
   d.open(mag("<< metal1 >>\nrect 0 0 10 10\n"));
   d.paint("50 0 60 10");
-  shell::DiskChangeModel m(d.editor);
+  shell::DiskChangeModel m(d.editor, d.files());
   m.on_save_result("inv", hefesto::cmd::CommandResult::success());
   CHECK_FALSE(m.prompt());
   const std::string other = mag("<< metal1 >>\nrect 0 0 5 5\n");
@@ -268,6 +287,121 @@ TEST_CASE("a refused save asks, and Keep mine then saves", SYNC_TAGS) {
   CHECK_FALSE(d.modified());
   CHECK_FALSE(d.files().exists("inv.mag"));  // its own file, not one in the working folder
   CHECK_FALSE(m.prompt());
+  REQUIRE(d.kept().size() == 1);
+  CHECK(d.files().read(d.kept().front()).value() == other);
+}
+
+TEST_CASE("Keep mine keeps every version it replaces", SYNC_TAGS) {
+  Desk d;
+  d.open(mag("<< metal1 >>\nrect 0 0 10 10\n"));
+  shell::DiskChangeModel m(d.editor, d.files());
+  std::set<std::string> others;
+  for (int i = 1; i <= 3; ++i) {
+    d.paint("50 0 60 " + std::to_string(10 * i));
+    others.insert(mag("<< metal1 >>\nrect 0 0 5 " + std::to_string(i) + "\n"));
+    d.write("/w/inv.mag", mag("<< metal1 >>\nrect 0 0 5 " + std::to_string(i) + "\n"));
+    m.on_save_result("inv", d.run("save"));
+    const auto r = m.keep_mine(*d.dispatcher);
+    REQUIRE(r.ok());
+    REQUIRE(Session::texts(r, codes::kSyncKept).size() == 1);
+  }
+  std::set<std::string> kept;
+  for (const std::string& path : d.kept()) {
+    kept.insert(d.files().read(path).value());
+  }
+  CHECK(kept == others);
+  // A plain save makes no copy.
+  d.paint("80 0 90 10");
+  REQUIRE(d.run("save").ok());
+  CHECK(d.kept().size() == 3);
+}
+
+TEST_CASE("a file that cannot be backed up is not replaced", SYNC_TAGS) {
+  Desk d;
+  // No home directory, so no folder to keep it in.
+  d.editor.cell_session.replaced_directory.clear();
+  d.editor.path_variables.variable = [](std::string_view) { return std::nullopt; };
+  d.editor.path_variables.home_of = [](std::string_view) { return std::nullopt; };
+  d.merge(kBase, kOurs, kTheirs);
+  const std::string file = d.disk();
+  const std::string sidecar = d.files().read("/w/inv.mag.conflicts.json").value();
+  const std::string cell = d.cell();
+  auto resolver = opened(shell::ConflictResolverModel::open_merge(d.editor, d.files(), "inv"));
+  resolver.choose(0, Take::theirs);
+  resolver.choose(1, Take::theirs);
+  CHECK(resolver.save(*d.dispatcher).error().code == codes::kSyncBackup);
+  CHECK(d.disk() == file);
+  CHECK(d.files().read("/w/inv.mag.conflicts.json").value() == sidecar);
+  CHECK(d.cell() == cell);
+
+  const std::string other = mag("<< metal1 >>\nrect 0 0 5 5\n");
+  d.paint("50 0 60 10");
+  d.write("/w/inv.mag", other);
+  shell::DiskChangeModel m(d.editor, d.files());
+  m.on_save_result("inv", d.run("save"));
+  CHECK_FALSE(m.keep_mine(*d.dispatcher).ok());
+  CHECK(d.disk() == other);
+  CHECK(d.modified());
+  REQUIRE(m.prompt());  // still to be answered
+  CHECK(m.prompt()->on_save);
+  CHECK(Session::texts(d.run("save"), codes::kSyncChanged).size() == 1);  // and the next save still refuses
+}
+
+TEST_CASE("a sync resolution keeps the file it replaces", SYNC_TAGS) {
+  Desk d;
+  const std::string mine = mag("<< metal1 >>\nrect 0 0 10 10\n");
+  d.open(mine);
+  d.write("/versions/7", mag("<< metal1 >>\nrect 0 0 20 10\n"));
+  d.versions->conflicts = {{"7", "iPad", 0, "/versions/7"}};
+  auto m = opened(shell::ConflictResolverModel::open_sync(d.editor, d.files(), "inv", d.versions->conflicts.front()));
+  m.choose(0, Take::theirs);
+  const auto saved = m.save(*d.dispatcher);
+  REQUIRE(saved.ok());
+  REQUIRE(d.kept().size() == 1);
+  CHECK(saved.value() == "Saved inv; the sync conflict is resolved. The file it replaced is kept as " + d.kept().front());
+  CHECK(d.files().read(d.kept().front()).value() == mine);
+}
+
+TEST_CASE("a read-only cell is not resolved over its file", GIT_TAGS) {
+  Desk d;
+  d.merge(kBase, kOurs, kTheirs);
+  auto m = opened(shell::ConflictResolverModel::open_merge(d.editor, d.files(), "inv"));
+  m.choose(0, Take::theirs);
+  m.choose(1, Take::theirs);
+  const std::string before = d.disk();
+  d.editor.cells.find("inv")->flags().no_edit = true;
+  CHECK(m.save(*d.dispatcher).error().code == codes::kMergeWrite);
+  CHECK(d.disk() == before);
+  CHECK(d.kept().empty());
+}
+
+TEST_CASE("a cell use locked meanwhile stops a resolution", SYNC_TAGS) {
+  Desk d;
+  d.write("/w/leaf.mag", mag("<< metal1 >>\nrect 0 0 5 5\n"));
+  const std::string use = "use leaf leaf_0\ntimestamp 100\ntransform 1 0 40 0 1 0\nbox 0 0 5 5\n";
+  d.open(mag(use + "<< metal1 >>\nrect 0 0 10 10\n"));
+  d.write("/versions/7", mag(use + "<< metal1 >>\nrect 0 0 20 10\n"));
+  d.versions->conflicts = {{"7", "iPad", 0, "/versions/7"}};
+  auto m = opened(shell::ConflictResolverModel::open_sync(d.editor, d.files(), "inv", d.versions->conflicts.front()));
+  m.choose(0, Take::theirs);
+  const std::string before = d.disk();
+  auto& uses = d.editor.cells.find("inv")->uses();
+  REQUIRE(uses.size() == 1);
+  hefesto::db::set_use_locked(*uses.front(), true);
+  CHECK(m.save(*d.dispatcher).error().code == codes::kMergeUnresolved);
+  CHECK(d.disk() == before);
+}
+
+TEST_CASE("areas DRC marks meanwhile do not stop a resolution", GIT_TAGS) {
+  Desk d;
+  d.merge(kBase, kOurs, kTheirs);
+  auto m = opened(shell::ConflictResolverModel::open_merge(d.editor, d.files(), "inv"));
+  m.choose(0, Take::theirs);
+  m.choose(1, Take::theirs);
+  const std::string before = d.cell();
+  hefesto::drc::check_this(d.editor, *d.editor.cells.find("inv"), hefesto::db::Rect{0, 0, 30, 30});
+  REQUIRE(d.cell() != before);
+  CHECK(m.save(*d.dispatcher).ok());
 }
 
 TEST_CASE("several changed cells are asked about one after the other", SYNC_TAGS) {
@@ -275,7 +409,7 @@ TEST_CASE("several changed cells are asked about one after the other", SYNC_TAGS
   d.write("/w/b.mag", mag(""));
   REQUIRE(d.run("load /w/b").ok());
   d.open(mag(""));
-  shell::DiskChangeModel m(d.editor);
+  shell::DiskChangeModel m(d.editor, d.files());
   for (const char* f : {"/w/inv.mag", "/w/b.mag"}) {
     d.write(f, mag("<< metal1 >>\nrect 0 0 5 5\n"));
   }

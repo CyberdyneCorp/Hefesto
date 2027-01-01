@@ -84,9 +84,11 @@ class ConflictResolverModel {
   /// "Resolve every conflict first (2 left)"; empty when Save is enabled.
   [[nodiscard]] std::string save_tooltip() const;
 
-  /// Writes the resolved cell to its file, removes the sidecar (or marks the
+  /// Keeps a copy of the cell's file (Q-COLLAB-34; the status line says
+  /// where), writes the resolved cell to it, removes the sidecar (or marks the
   /// conflict version resolved) and reads the cell again through
-  /// `dispatcher`. Nothing is written when a choice is open, the cell or the
+  /// `dispatcher`. Nothing is written when a choice is open, the copy cannot
+  /// be made (COLLAB-SYNC-003), the cell is read-only, the cell or the
   /// sidecar changed since the resolver opened, or the file changed on disk
   /// (COLLAB-SYNC-001). The status line on success.
   [[nodiscard]] diag::Outcome<std::string> save(cmd::Dispatcher& dispatcher);
@@ -125,7 +127,7 @@ struct DiskChangePrompt {
 /// One prompt per changed cell; several queue in name order.
 class DiskChangeModel {
  public:
-  explicit DiskChangeModel(editor::EditorState& editor) : editor_(editor) {}
+  DiskChangeModel(editor::EditorState& editor, platform::FileSystem& files) : editor_(editor), files_(files) {}
 
   /// The window gained focus: queues every loaded cell whose file changed.
   void on_focus();
@@ -138,7 +140,10 @@ class DiskChangeModel {
   /// Reads the cell again from disk, discarding its changes (`flush`).
   cmd::CommandResult reload(cmd::Dispatcher& dispatcher);
   /// Keeps the edit state: the file on disk counts as seen, so the next save
-  /// writes over it. A refused save is run again.
+  /// writes over it. A refused save is run again, after a copy of the other
+  /// program's version is kept (Q-COLLAB-34; COLLAB-SYNC-004 says where).
+  /// When the copy or the save fails, the prompt stays and the next save is
+  /// refused again.
   cmd::CommandResult keep_mine(cmd::Dispatcher& dispatcher);
   /// `diff saved:<cell> <cell>`; the prompt stays, because comparing decides
   /// nothing.
@@ -152,7 +157,10 @@ class DiskChangeModel {
   [[nodiscard]] std::optional<std::string> changed_file(const std::string& cell) const;
   void queue(const std::string& cell, bool on_save);
 
+  cmd::CommandResult replace_file(cmd::Dispatcher& dispatcher, const Entry& entry, const std::string& file);
+
   editor::EditorState& editor_;
+  platform::FileSystem& files_;
   std::deque<Entry> queue_;
 };
 

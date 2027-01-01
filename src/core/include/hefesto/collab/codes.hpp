@@ -46,6 +46,8 @@ inline constexpr std::string_view kGitRevision = "COLLAB-GIT-006";
 // COLLAB-SYNC (platform file versions and hook C1, SYNC; R3).
 inline constexpr std::string_view kSyncChanged = "COLLAB-SYNC-001";
 inline constexpr std::string_view kSyncConflictUnreadable = "COLLAB-SYNC-002";
+inline constexpr std::string_view kSyncBackup = "COLLAB-SYNC-003";
+inline constexpr std::string_view kSyncKept = "COLLAB-SYNC-004";
 
 // COLLAB-LIMIT ("Diff and merge input limits", Q-COLLAB-21), in the order
 // of the requirement's table.
