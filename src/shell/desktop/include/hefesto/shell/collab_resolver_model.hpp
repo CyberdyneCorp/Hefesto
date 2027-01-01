@@ -140,10 +140,10 @@ class DiskChangeModel {
   /// Reads the cell again from disk, discarding its changes (`flush`).
   cmd::CommandResult reload(cmd::Dispatcher& dispatcher);
   /// Keeps the edit state: the file on disk counts as seen, so the next save
-  /// writes over it. A refused save is run again, after a copy of the other
-  /// program's version is kept (Q-COLLAB-34; COLLAB-SYNC-004 says where).
-  /// When the copy or the save fails, the prompt stays and the next save is
-  /// refused again.
+  /// writes over it. A copy of the other program's version is kept first,
+  /// whether a save was refused or not (Q-COLLAB-34; COLLAB-SYNC-004 says
+  /// where); a refused save is then run again. When the copy or the save
+  /// fails, the prompt stays and the next save is refused again.
   cmd::CommandResult keep_mine(cmd::Dispatcher& dispatcher);
   /// `diff saved:<cell> <cell>`; the prompt stays, because comparing decides
   /// nothing.
@@ -157,7 +157,7 @@ class DiskChangeModel {
   [[nodiscard]] std::optional<std::string> changed_file(const std::string& cell) const;
   void queue(const std::string& cell, bool on_save);
 
-  cmd::CommandResult replace_file(cmd::Dispatcher& dispatcher, const Entry& entry, const std::string& file);
+  cmd::CommandResult keep_over(cmd::Dispatcher& dispatcher, const Entry& entry, const std::string& file);
 
   editor::EditorState& editor_;
   platform::FileSystem& files_;

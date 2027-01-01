@@ -247,12 +247,17 @@ TEST_CASE("a cell changed on disk asks when the window gains focus", SYNC_TAGS) 
   }
   SECTION("Keep mine") {
     const std::string mine = d.cell();
-    REQUIRE(m.keep_mine(*d.dispatcher).ok());
+    const auto r = m.keep_mine(*d.dispatcher);
+    REQUIRE(r.ok());
+    CHECK(Session::texts(r, codes::kSyncKept).size() == 1);
     CHECK(d.disk() == other);  // nothing is written until the next save
+    REQUIRE(d.kept().size() == 1);  // but that save will replace it, so the copy is made now
+    CHECK(d.files().read(d.kept().front()).value() == other);
     m.on_focus();
     CHECK_FALSE(m.prompt());
     REQUIRE(d.run("save").ok());
     CHECK(same_layout(d.disk(), mine));
+    CHECK(d.kept().size() == 1);
   }
   SECTION("Compare") {
     const auto r = m.compare(*d.dispatcher);
@@ -339,6 +344,11 @@ TEST_CASE("a file that cannot be backed up is not replaced", SYNC_TAGS) {
   d.write("/w/inv.mag", other);
   shell::DiskChangeModel m(d.editor, d.files());
   m.on_save_result("inv", d.run("save"));
+  shell::DiskChangeModel focus(d.editor, d.files());
+  focus.on_focus();  // the same change, found before a save
+  REQUIRE(focus.prompt());
+  CHECK_FALSE(focus.keep_mine(*d.dispatcher).ok());
+  CHECK(focus.prompt());
   CHECK_FALSE(m.keep_mine(*d.dispatcher).ok());
   CHECK(d.disk() == other);
   CHECK(d.modified());

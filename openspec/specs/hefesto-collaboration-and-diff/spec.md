@@ -145,7 +145,7 @@ Projects and cells SHALL be storable in iCloud Drive or another Files provider, 
 - **Every platform:** when a cell's file changes on disk while the cell is open (size, modification time or content hash recorded at load, checked when the window gains focus and before every save), Hefesto SHALL NOT overwrite it silently. It SHALL offer "Reload", "Keep mine" and "Compare", where "Compare" opens the visual diff between the file on disk and the edit state.
 - **macOS and iPadOS:** on a concurrent edit conflict reported by the platform's file version API, Hefesto SHALL keep both versions and SHALL offer the structural diff to resolve the conflict. The resolution is two-way: per difference region, the user takes one side; the result is saved and the conflict is marked resolved. Nothing is merged automatically, because no common base is known. Regions that share a changed instance are one choice, and each changed label, port, property or element is a choice of its own. Different or missing technology is one choice for the whole cell. A result that is one version whole SHALL be that version's bytes (Q-COLLAB-32). In a mixed result, `checkpaint` areas are kept from both versions (Q-COLLAB-30).
 
-**Saving a resolution** (Q-COLLAB-34). The result of a resolution SHALL be written to the cell's file atomically, and the cell read again from it. It SHALL NOT be written when the cell (other than its `checkpaint` areas), the sidecar or the file changed since the resolver opened, or when the cell or its file is read-only. Before the file is replaced, Hefesto SHALL keep a copy of its current bytes and SHALL tell the user where the copy is. "Keep mine" after a refused save SHALL do the same with the other program's version. When the copy cannot be made, the file, the sidecar and the session SHALL stay as they are. Copies SHALL be kept in the user's state folder beside the crash backups (`replaced-files`, or `ReplacedFiles` on Apple platforms), each in a new private folder as `<file name>.replaced`, so that none replaces an earlier one and neither a cell search nor git sees them. A plain save keeps no copy.
+**Saving a resolution** (Q-COLLAB-34). The result of a resolution SHALL be written to the cell's file atomically, and the cell read again from it. It SHALL NOT be written when the cell (other than its `checkpaint` areas), the sidecar or the file changed since the resolver opened, or when the cell or its file is read-only. Before the file is replaced, Hefesto SHALL keep a copy of its current bytes and SHALL tell the user where the copy is. "Keep mine" SHALL do the same with the other program's version, whether a save was refused or the change was found before any save. When the copy cannot be made, the file, the sidecar and the session SHALL stay as they are. Copies SHALL be kept in the user's state folder beside the crash backups (`replaced-files`, or `ReplacedFiles` on Apple platforms), each in a new private folder as `<file name>.replaced`, so that none replaces an earlier one and neither a cell search nor git sees them. A plain save keeps no copy.
 
 Conflicted copies that other sync tools write under their own names are not recognised.
 
@@ -166,6 +166,11 @@ Compatibility: native
 - **GIVEN** a save of `inv` that was refused because another program changed its file
 - **WHEN** the user chooses "Keep mine"
 - **THEN** the other program's bytes SHALL be kept as `inv.mag.replaced` in a new folder, `inv` SHALL be saved, and the message SHALL name the copy
+
+#### Scenario: Keep mine before a save
+- **GIVEN** `inv` open, and its file changed by another program and noticed when the window gained focus
+- **WHEN** the user chooses "Keep mine"
+- **THEN** the other program's bytes SHALL be kept as a copy and the message SHALL name it, the file SHALL stay as it is, and the next save of `inv` SHALL write it without asking
 
 #### Scenario: No copy, no replacement
 - **GIVEN** a cell with every conflict resolved, and no place where a copy of its file can be written

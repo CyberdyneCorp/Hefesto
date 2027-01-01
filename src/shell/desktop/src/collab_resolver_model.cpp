@@ -431,20 +431,15 @@ cmd::CommandResult DiskChangeModel::keep_mine(cmd::Dispatcher& dispatcher) {
     return cmd::CommandResult::success();
   }
   const Entry entry = queue_.front();
-  cell::CellSession& session = editor_.cell_session;
-  const auto file = changed_file(entry.cell);
-  if (entry.on_save && file) {
-    return replace_file(dispatcher, entry, *file);
+  if (const auto file = changed_file(entry.cell)) {
+    return keep_over(dispatcher, entry, *file);
   }
   queue_.pop_front();
-  if (file) {
-    cell::record_disk_stamp(session.disk, session.file_host(), *file);
-  }
   return entry.on_save ? write_cell(dispatcher, entry.cell) : cmd::CommandResult::success();
 }
 
-cmd::CommandResult DiskChangeModel::replace_file(cmd::Dispatcher& dispatcher, const Entry& entry,
-                                                 const std::string& file) {
+cmd::CommandResult DiskChangeModel::keep_over(cmd::Dispatcher& dispatcher, const Entry& entry,
+                                              const std::string& file) {
   cell::CellSession& session = editor_.cell_session;
   const auto before = session.disk.stamps;
   // The stamp first: a change made after it is refused by the save, so what
@@ -456,9 +451,9 @@ cmd::CommandResult DiskChangeModel::replace_file(cmd::Dispatcher& dispatcher, co
     dispatcher.report(kept.error());
     return cmd::CommandResult::failure(kept.error());
   }
-  cmd::CommandResult result = write_cell(dispatcher, entry.cell);
+  cmd::CommandResult result = entry.on_save ? write_cell(dispatcher, entry.cell) : cmd::CommandResult::success();
   const db::CellDef* def = editor_.cells.find(entry.cell);
-  if ((def != nullptr && def->flags().modified) || has_error(result)) {
+  if (entry.on_save && ((def != nullptr && def->flags().modified) || has_error(result))) {
     session.disk.stamps = before;  // still the other program's file: ask again
   } else {
     queue_.pop_front();
