@@ -100,6 +100,18 @@ struct BackupEdges {
 [[nodiscard]] std::vector<db::Point> window_origins(const db::Rect& region, db::Coord size, db::Coord step,
                                                     BackupEdges backup = {});
 
+/// The grid lines of windows of `size` at `origins`, clipped at `hi`: each
+/// window's low and high edge.
+[[nodiscard]] std::vector<db::Coord> window_edges(const std::vector<db::Coord>& origins, db::Coord size,
+                                                  db::Coord hi);
+
+/// Q-TAPEOUT-248: the IHP density deck reports nothing for a base grid of a
+/// single window (its 1 x 1 pass), only for the backup windows beside it, so
+/// an IHP rule set leaves that lower-left window out when the region has a
+/// backup window. A region of one window only is still measured.
+[[nodiscard]] bool deck_skips_first_window(const RuleSet& rules, const db::Rect& region, db::Coord size,
+                                           db::Coord step);
+
 /// Areas over a grid of cells, summed in prefix sums, so the area under any
 /// rectangle whose edges are grid lines costs O(1). Rectangle areas are kept
 /// doubled in 64-bit integers (exact); the triangles of split tiles are

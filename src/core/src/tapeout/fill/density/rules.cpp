@@ -135,6 +135,11 @@ std::size_t index_of(const std::vector<db::Coord>& lines, db::Coord v) {
 
 std::int64_t rect_area(const db::Rect& r) noexcept { return r.width() * r.height(); }
 
+bool ihp_rule_set(const RuleSet& rules) {
+  return std::any_of(rules.pdks.begin(), rules.pdks.end(),
+                     [](const std::string& pdk) { return pdk.rfind("ihp-", 0) == 0; });
+}
+
 }  // namespace
 
 // ---- layer expressions ------------------------------------------------------
@@ -201,6 +206,27 @@ std::vector<db::Point> window_origins(const db::Rect& region, db::Coord size, db
     }
   }
   return out;
+}
+
+std::vector<db::Coord> window_edges(const std::vector<db::Coord>& origins, db::Coord size, db::Coord hi) {
+  std::vector<db::Coord> out;
+  out.reserve(origins.size() * 2);
+  for (const db::Coord o : origins) {
+    out.push_back(o);
+    out.push_back(static_cast<db::Coord>(std::min<std::int64_t>(std::int64_t{o} + size, hi)));
+  }
+  return out;
+}
+
+bool deck_skips_first_window(const RuleSet& rules, const db::Rect& region, db::Coord size, db::Coord step) {
+  if (!ihp_rule_set(rules)) {
+    return false;
+  }
+  const std::size_t base_x = axis_origins(region.x0, region.x1, size, step, false).size();
+  const std::size_t base_y = axis_origins(region.y0, region.y1, size, step, false).size();
+  const std::size_t all_x = axis_origins(region.x0, region.x1, size, step, true).size();
+  const std::size_t all_y = axis_origins(region.y0, region.y1, size, step, true).size();
+  return base_x == 1 && base_y == 1 && all_x + all_y > 2;
 }
 
 // ---- AreaGrid -----------------------------------------------------------------
@@ -369,11 +395,6 @@ std::optional<db::Rect> fixed_bbox(const db::CellDef& top) {
 }
 
 namespace {
-
-bool ihp_rule_set(const RuleSet& rules) {
-  return std::any_of(rules.pdks.begin(), rules.pdks.end(),
-                     [](const std::string& pdk) { return pdk.rfind("ihp-", 0) == 0; });
-}
 
 // TAPEOUT-DENSITY-004 when the two IHP boundary layers both exist and differ.
 void check_ihp_layers(const RuleSet& rules, const BoundaryBoxes& boxes, const db::Rect& first, Boundary& out) {

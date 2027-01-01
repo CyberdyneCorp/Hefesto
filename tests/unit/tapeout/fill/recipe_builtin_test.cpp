@@ -164,6 +164,25 @@ TEST_CASE("gf180mcu-native uses a 100 um window and step, retargeted from the de
   CHECK(recipe->window == 100'000);
   CHECK(recipe->step == 100'000);
   CHECK_FALSE(recipe->provisional);
+  // The design manual's dummy squares and the deck's spacings (tasks.md 8.1).
+  const fill::FillLayer& comp = recipe->layers.at(0);
+  CHECK(comp.paint_type == "filldiff");
+  CHECK(comp.lattice->cell == 5'000);           // DCF.1c
+  CHECK(comp.lattice->pitch == 8'000);          // DCF.2a
+  CHECK(comp.lattice->drawn_spacing == 3'500);  // DCF.4
+  const fill::FillLayer& poly = recipe->layers.at(1);
+  CHECK(poly.on == "COMP");                     // DPF.1
+  CHECK(poly.lattice->cell == 5'600);
+  CHECK(poly.lattice->pitch == comp.lattice->pitch);
+  CHECK(poly.lattice->drawn_spacing == 5'000);  // DPF.5
+  for (std::size_t i = 2; i < recipe->layers.size(); ++i) {
+    const fill::FillLayer& metal = recipe->layers[i];
+    INFO(metal.name);
+    CHECK(metal.lattice->cell == 2'000);           // DM.1
+    CHECK(metal.lattice->pitch == 3'200);          // DM.2a
+    CHECK(metal.lattice->drawn_spacing == 2'000);  // DM.3
+    CHECK(metal.keepouts.size() == 6);             // DM.8
+  }
 }
 
 TEST_CASE("the IHP density rules", kRules) {
@@ -186,6 +205,9 @@ TEST_CASE("the IHP density rules", kRules) {
       {"M5Fil.k", fill::RuleScope::window, std::nullopt, 0.75},
       {"TM1.c", fill::RuleScope::global, 0.25, std::nullopt},
       {"TM2.d", fill::RuleScope::global, std::nullopt, 0.70},
+      {"LBE.i", fill::RuleScope::global, std::nullopt, 0.20},             // Q-TAPEOUT-248
+      {"Slt.i_M1", fill::RuleScope::region, std::nullopt, std::nullopt},  // per plate, not measured
+      {"Slt.i_TM2", fill::RuleScope::region, std::nullopt, std::nullopt},
   };
   for (const Expect& e : expected) {
     INFO(e.id);
@@ -214,5 +236,7 @@ TEST_CASE("the IHP native recipe has a square lattice per layer on the filler da
     REQUIRE(layer.lattice.has_value());
     CHECK(layer.lattice->pitch > layer.lattice->cell);
     CHECK(layer.target.has_value());
+    CHECK_FALSE(layer.paint_type.empty());
+    CHECK_FALSE(layer.keepouts.empty());
   }
 }

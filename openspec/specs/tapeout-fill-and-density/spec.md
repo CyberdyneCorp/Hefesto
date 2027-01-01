@@ -316,8 +316,10 @@ The built-in rule sets SHALL include:
 | ihp-sg13g2 | M1.j/k, Mn.j/k (n = 2..5) | global | 0.35 ≤ Mn ≤ 0.60 |
 | ihp-sg13g2 | MnFil.h/k (n = 1..5) | window 800 µm, step 400 µm | 0.25 ≤ Mn + filler ≤ 0.75 |
 | ihp-sg13g2 | TM1.c/d, TM2.c/d | global | 0.25 ≤ TMn ≤ 0.70 |
+| ihp-sg13g2 | LBE.i | global | LBE ≤ 0.20 |
+| ihp-sg13g2 | Slt.i_M1 … Slt.i_M5, Slt.i_TM1, Slt.i_TM2 | region | slit density ≥ 6 % per metal plate wider than 35 µm: listed, not measured natively (Q-TAPEOUT-248) |
 
-A layer expression is style-layer names or GDS terms `L/D` joined by `+` and `-`, applied left to right. A GDS term SHALL measure the geometry the layout writes to that GDS layer: every non-temporary layer of the session's current output style whose GDS layer and datatype the term matches, generated flat over the boundary; a term that no style layer matches measures zero (Q-TAPEOUT-236). Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
+A layer expression is style-layer names or GDS terms `L/D` joined by `+` and `-`, applied left to right. A GDS term SHALL measure the geometry the layout writes to that GDS layer: every non-temporary layer of the session's current output style whose GDS layer and datatype the term matches, generated flat over the boundary; a term that no style layer matches measures zero (Q-TAPEOUT-236). Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. When only one whole window fits the chip in each direction and a backup window is added, the deck does not report the first, lower-left window, and the IHP rule sets SHALL leave it out too, with `magic-compat` ON or OFF; a chip of one window only SHALL be measured (Q-TAPEOUT-248). The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
 
 Compatibility: behavioral
 
@@ -332,6 +334,11 @@ Compatibility: behavioral
 - **GIVEN** an ihp-sg13g2 chip 1000 µm wide
 - **WHEN** the 800/400 µm Activ window rules run
 - **THEN** windows SHALL start at x = 0 and, because 800 + 0·400 < 1000, a right-edge backup column ending at x = 1000 SHALL also be evaluated
+
+#### Scenario: IHP chip of one whole window
+- **GIVEN** an ihp-sg13g2 chip of 1000 µm × 1000 µm
+- **WHEN** the 800/400 µm window rules run
+- **THEN** the windows at (200, 0), (0, 200) and (200, 200) µm SHALL be reported and the one at (0, 0) SHALL not, as the deck reports them; on an 800 µm × 800 µm chip the window at (0, 0) SHALL be reported (Q-TAPEOUT-248)
 
 #### Scenario: Unmerged sum informational
 - **GIVEN** a sky130 chip boundary of 1 mm² with merged met2 ∪ met2fill area 0.55 mm² and unmerged sum 0.65 mm²

@@ -28,6 +28,17 @@
 
 #include "hefesto/cmd/command.hpp"
 #include "hefesto/cmd/registry.hpp"
+#include "hefesto/diag/outcome.hpp"
+#include "hefesto/tapeout/fill/recipe/limits.hpp"
+#include "hefesto/tapeout/fill/recipe/recipe.hpp"
+
+namespace hefesto::cmd {
+class CommandContext;
+}
+
+namespace hefesto::editor {
+struct EditorState;
+}
 
 namespace hefesto::tapeout::fill {
 
@@ -62,6 +73,23 @@ struct CliDensityOptions {
   std::optional<std::filesystem::path> output_dir;
   friend bool operator==(const CliDensityOptions&, const CliDensityOptions&) = default;
 };
+
+/// A fill recipe as `fillgen run` uses it in a session: the PDK variant of
+/// the session's technology, the recipe and its rule set (the native flow's
+/// boundary and window minimums).
+struct SessionRecipe {
+  std::string variant;
+  Recipe recipe;
+  std::optional<RuleSet> rules;
+  Limits limits;                            // with the setting tapeout.fill.max-shapes
+  std::vector<diag::Diagnostic> rejected;  // data files left out, for the caller to show
+};
+
+/// The recipe `id` of the session's catalog (the file of the setting
+/// tapeout.fill.recipes, the PDK pack, then the bundled file), or without one the PDK's default. TAPEOUT-FILLGEN-001 when there
+/// is none, TAPEOUT-FILLGEN-003 for a wrong tapeout.fill.max-shapes. Also used by the shuttle export's fill port.
+[[nodiscard]] diag::Outcome<SessionRecipe> session_recipe(cmd::CommandContext& ctx, const editor::EditorState& editor,
+                                                          const std::optional<std::string>& id = std::nullopt);
 
 /// The command line --density runs: `density check <layout> [-rules <id>] [-o <dir>]`.
 [[nodiscard]] std::vector<std::string> cli_density_words(const CliDensityOptions& options);

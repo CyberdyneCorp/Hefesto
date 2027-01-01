@@ -17,23 +17,20 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "hefesto/editor/editor_state.hpp"
-#include "hefesto/mask/gen/generate.hpp"
 #include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
-#include "hefesto/tapeout/fill/density/coverage.hpp"
 #include "hefesto/tapeout/fill/density/rules.hpp"
 #include "hefesto/tapeout/fill/density/stepped.hpp"
+#include "tapeout/fill/density/style_layers.hpp"
 
 namespace hefesto::tapeout::fill {
 
@@ -132,53 +129,16 @@ diag::Outcome<DensityReport> stepped_report(const DensityRequest& request) {
 
 // ---- native rule sets ---------------------------------------------------------
 
-/// Mask units are internal units times the style's scale factor; one mask
-/// unit is 10 nm / expander (centimicrons, or finer with `units`).
-struct Units {
-  std::int64_t scale = 1;
-  double nm_per_mask = 10.0;
-
-  explicit Units(const mask::OutputStyle& style)
-      : scale(std::max<std::int64_t>(style.scale.scale_factor, 1)),
-        nm_per_mask(10.0 / static_cast<double>(std::max(style.scale.expander, 1))) {}
-
-  [[nodiscard]] db::Coord to_mask(Nm nm) const { return static_cast<db::Coord>(std::llround(static_cast<double>(nm) / nm_per_mask)); }
-  [[nodiscard]] db::Rect to_mask(const db::Rect& r) const {
-    return db::Rect{static_cast<db::Coord>(r.x0 * scale), static_cast<db::Coord>(r.y0 * scale),
-                    static_cast<db::Coord>(r.x1 * scale), static_cast<db::Coord>(r.y1 * scale)};
-  }
-  [[nodiscard]] db::Rect to_internal(const db::Rect& r) const {
-    const auto down = [this](std::int64_t v) { return static_cast<db::Coord>(v / scale); };
-    return db::Rect{down(r.x0), down(r.y0), down(r.x1), down(r.y1)};
-  }
-  [[nodiscard]] Nm to_nm(std::int64_t mask) const { return std::llround(static_cast<double>(mask) * nm_per_mask); }
-};
-
 struct ParsedRule {
   const DensityRule* rule = nullptr;
-  std::vector<LayerTerm> terms;
-  std::vector<std::vector<std::size_t>> layers;  // per term
+  detail::ResolvedExpression layers;
 };
-
-std::string join_names(const mask::OutputStyle& style, const std::vector<bool>& wanted) {
-  std::set<std::string> names;
-  for (std::size_t i = 0; i < wanted.size(); ++i) {
-    if (wanted[i]) {
-      names.insert(style.layers[i].name);
-    }
-  }
-  std::string out;
-  for (const std::string& n : names) {
-    out += (out.empty() ? "" : ",") + n;
-  }
-  return out;
-}
 
 class NativeRun {
  public:
   NativeRun(const DensityRequest& request, std::shared_ptr<const mask::OutputStyle> style)
-      : request_(request), editor_(*request.session), style_(std::move(style)), units_(*style_),
-        source_(coverage_source(editor_, session_compat(editor_))) {}
+      : request_(request), layers_(*request.session, std::move(style), *request.top, session_compat(*request.session)),
+        units_(layers_.units()) {}
 
   diag::Outcome<DensityReport> run() {
     diag::Status parsed = parse_rules();
@@ -186,11 +146,11 @@ class NativeRun {
       return parsed.error();
     }
     const Boundary boundary = select_boundary(*request_.top, *request_.rules,
-                                              [this](const BoundaryLayer& b) { return boundary_box(b); });
+                                              [this](const BoundaryLayer& b) { return layers_.boundary_box(b); });
     report_.boundary = boundary.box;
     report_.boundary_source = boundary.source;
     report_.notes = boundary.notes;
-    report_.um_per_unit = units_.nm_per_mask * static_cast<double>(units_.scale) / 1000.0;
+    report_.um_per_unit = units_.nm_per_internal() / 1000.0;
     region_ = units_.to_mask(boundary.box);
     generate();
     progress_total_ = progress_total();
@@ -215,8 +175,8 @@ class NativeRun {
       if (!terms.ok()) {
         return terms.error();
       }
-      ParsedRule p{&rule, std::move(terms).value(), {}};
-      p.layers = resolve_terms(p.terms, *style_);
+      ParsedRule p{&rule, {std::move(terms).value(), {}}};
+      p.layers.layers = resolve_terms(p.layers.terms, layers_.style());
       parsed_.push_back(std::move(p));
     }
     return diag::Done{};
@@ -233,55 +193,12 @@ class NativeRun {
     }
   }
 
-  // The layers' planes generated flat over `area_internal` (mask units).
-  mask::LayerPlanes generate_layers(const std::vector<bool>& wanted, const db::Rect& area_internal) {
-    const std::string names = join_names(*style_, wanted);
-    if (names.empty() || area_internal.x1 <= area_internal.x0 || area_internal.y1 <= area_internal.y0) {
-      return {};
-    }
-    diag::Outcome<mask::LayerSelection> sel = mask::select_layers(*style_, names);
-    if (!sel.ok()) {
-      return {};
-    }
-    mask::GenerateOptions options;
-    options.layers = sel.value().depend;
-    options.report_errors = false;
-    return mask::generate_flat(source_, *request_.top, area_internal, *style_, ctx_, options);
-  }
-
-  std::optional<db::Rect> boundary_box(const BoundaryLayer& layer) {
-    std::vector<bool> wanted(style_->layers.size(), false);
-    for (std::size_t i = 0; i < style_->layers.size(); ++i) {
-      const mask::OutputLayer& l = style_->layers[i];
-      wanted[i] = !l.temporary && l.gds && l.gds->layer == layer.gds.layer && l.gds->datatype == layer.gds.datatype;
-    }
-    db::Rect area = request_.top->bbox();
-    if (const std::optional<db::Rect> fixed = fixed_bbox(*request_.top)) {
-      area = db::include(area, *fixed);
-    }
-    const mask::LayerPlanes planes = generate_layers(wanted, area);
-    std::optional<db::Rect> box;
-    for (std::size_t i = 0; i < wanted.size(); ++i) {
-      if (!wanted[i] || planes[i] == nullptr) {
-        continue;
-      }
-      for (const db::Rect& r : planes[i]->solid_rects()) {
-        box = box ? db::include(*box, r) : r;
-      }
-    }
-    return box ? std::optional{units_.to_internal(*box)} : std::nullopt;
-  }
-
   void generate() {
-    std::vector<bool> wanted(style_->layers.size(), false);
+    std::vector<bool> wanted = layers_.none();
     for (const ParsedRule& p : parsed_) {
-      for (const auto& term : p.layers) {
-        for (const std::size_t i : term) {
-          wanted[i] = true;
-        }
-      }
+      detail::StyleLayers::select(p.layers, wanted);
     }
-    planes_ = generate_layers(wanted, report_.boundary);
+    planes_ = layers_.generate(wanted, report_.boundary);
   }
 
   [[nodiscard]] std::uint64_t progress_total() const {
@@ -296,20 +213,8 @@ class NativeRun {
     return total;
   }
 
-  // The rule's merged plane: terms applied left to right.
-  void merge(const ParsedRule& p, mask::MaskPlane& merged) const {
-    for (std::size_t t = 0; t < p.terms.size(); ++t) {
-      for (const std::size_t i : p.layers[t]) {
-        if (planes_[i] == nullptr) {
-          continue;
-        }
-        (void)(p.terms[t].subtract ? merged.subtract(*planes_[i]) : merged.unite(*planes_[i]));
-      }
-    }
-  }
-
   // The unmerged sum: each added layer's area outside the subtracted ones.
-  [[nodiscard]] double unmerged_area(const ParsedRule& p) const {
+  [[nodiscard]] double unmerged_area(const detail::ResolvedExpression& p) const {
     mask::MaskPlane minus;
     for (std::size_t t = 0; t < p.terms.size(); ++t) {
       for (const std::size_t i : p.layers[t]) {
@@ -353,7 +258,7 @@ class NativeRun {
       return out;
     }
     mask::MaskPlane merged;
-    merge(p, merged);
+    merge_expression(p.layers, planes_, merged);
     if (p.rule->scope == RuleScope::global) {
       evaluate_global(p, merged, out);
       step();
@@ -365,7 +270,7 @@ class NativeRun {
 
   void evaluate_global(const ParsedRule& p, const mask::MaskPlane& merged, RuleResult& out) {
     const double region_area = static_cast<double>(region_.width()) * static_cast<double>(region_.height());
-    const GlobalValue g = global_value(*p.rule, merged.solid_area(), unmerged_area(p), region_area);
+    const GlobalValue g = global_value(*p.rule, merged.solid_area(), unmerged_area(p.layers), region_area);
     out.global_value = g.value;
     out.unmerged_value = g.unmerged;
     out.pass = g.pass;
@@ -391,7 +296,8 @@ class NativeRun {
     const db::Coord step_size = units_.to_mask(rule.step);
     const std::vector<db::Coord> xs = axis_origins(region_.x0, region_.x1, size, step_size, true);
     const std::vector<db::Coord> ys = axis_origins(region_.y0, region_.y1, size, step_size, true);
-    AreaGrid grid(edges(xs, size, region_.x1), edges(ys, size, region_.y1));
+    AreaGrid grid(window_edges(xs, size, region_.x1), window_edges(ys, size, region_.y1));
+    const bool skip_first = deck_skips_first_window(*request_.rules, region_, size, step_size);
     for (const db::TileView& t : merged.solid_tiles()) {
       grid.add(t);
     }
@@ -401,21 +307,14 @@ class NativeRun {
         return;  // run() reports the cancellation
       }
       for (const db::Coord x : xs) {
+        if (skip_first && x == xs.front() && y == ys.front()) {
+          continue;  // Q-TAPEOUT-248
+        }
         out.windows.push_back(window(rule, grid, x, y, size));
         out.pass = out.pass && out.windows.back().pass;
       }
       step();
     }
-  }
-
-  static std::vector<db::Coord> edges(const std::vector<db::Coord>& origins, db::Coord size, db::Coord hi) {
-    std::vector<db::Coord> out;
-    out.reserve(origins.size() * 2);
-    for (const db::Coord o : origins) {
-      out.push_back(o);
-      out.push_back(static_cast<db::Coord>(std::min<std::int64_t>(std::int64_t{o} + size, hi)));
-    }
-    return out;
   }
 
   DensityWindow window(const DensityRule& rule, const AreaGrid& grid, db::Coord x, db::Coord y,
@@ -441,11 +340,8 @@ class NativeRun {
   }
 
   const DensityRequest& request_;
-  const editor::EditorState& editor_;
-  std::shared_ptr<const mask::OutputStyle> style_;
-  Units units_;
-  mask::GenerationSource source_;
-  mask::GenerationContext ctx_;
+  detail::StyleLayers layers_;
+  detail::StyleUnits units_;
   std::vector<ParsedRule> parsed_;
   mask::LayerPlanes planes_;
   db::Rect region_{0, 0, 0, 0};

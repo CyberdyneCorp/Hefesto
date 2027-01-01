@@ -12,7 +12,7 @@
 // status() are FILLCELL's (fill/cell/), check() is RULES' (fill/density/
 // check.cpp), and write_reports() is REPORT's (fill/report/).
 // Round 2 added fields to RuleResult and DensityReport, round 3 to
-// FillRequest (host, layout), FillCellPlan (painted shapes' types, the tile
+// FillRequest (host, layout; round 4: rules), FillCellPlan (painted shapes' types, the tile
 // abstracts of sky130) and FillResult (notes, output); all additive, the
 // four function signatures are unchanged.
 //
@@ -67,7 +67,7 @@ struct RunControls {
 struct FillShape {
   std::string layer;   // the recipe's fill layer name
   db::Rect rect;
-  std::string type;    // the layout type apply() paints (magic-paint-style: the recipe's paint_type)
+  std::string type;    // the layout type apply() paints (the recipe's paint_type)
   friend bool operator==(const FillShape&, const FillShape&) = default;
 };
 
@@ -129,6 +129,10 @@ struct FillRequest {
   /// the session's `top`, written to the flow's cache as `.mag` files and
   /// read as generate_fill_mag.py reads them.
   std::optional<std::filesystem::path> layout;
+  /// The recipe's rule set (native flow): its boundary layers give the
+  /// region filled and its window minimums decide what is a shortfall;
+  /// nullptr: FIXED_BBOX or the bounding box, and the layers' targets.
+  const RuleSet* rules = nullptr;
 };
 
 struct FillResult {

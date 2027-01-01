@@ -15,6 +15,7 @@
 // Owner: RECIPE.
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -23,6 +24,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -292,9 +294,41 @@ Lattice parse_lattice(const json& value, const std::string& path, const Limits& 
   return out;
 }
 
+std::vector<Keepout> parse_keepouts(const json& layer, const std::string& path, const Limits& limits) {
+  std::vector<Keepout> out;
+  const json* list = field(layer, "keepouts");
+  if (list == nullptr) {
+    return out;
+  }
+  const std::string at = child(path, "keepouts");
+  const std::size_t count = array_at(*list, at).size();
+  if (count > limits.max_keepouts) {
+    fail_limit(codes::kFillLimit, at,
+               "keepouts per fill layer: " + std::to_string(count) + " exceeds the limit of " +
+                   std::to_string(limits.max_keepouts));
+  }
+  for (std::size_t i = 0; i < count; ++i) {
+    const std::string row = child(at, i);
+    const json& item = (*list)[i];
+    object_at(item, row, {"gds", "spacing_um", "mode", "rule"});
+    Keepout k;
+    k.gds = gds_pair(required(item, row, "gds"), child(row, "gds"));
+    k.spacing = optional_distance(item, row, "spacing_um", limits);
+    k.rule = required_string(item, row, "rule");
+    const std::string mode = optional_string(item, row, "mode");
+    if (!mode.empty() && mode != "area" && mode != "edge") {
+      fail(child(row, "mode"), "unknown mode '" + mode + "' (area or edge)");
+    }
+    k.mode = mode == "edge" ? KeepoutMode::edge : KeepoutMode::area;
+    out.push_back(std::move(k));
+  }
+  return out;
+}
+
 FillLayer fill_layer(const json& value, const std::string& path, const Limits& limits) {
   object_at(value, path,
-            {"name", "paint_type", "gds", "drawn", "target", "lattice", "on_request", "source", "note"});
+            {"name", "paint_type", "gds", "drawn", "target", "lattice", "keepouts", "on", "on_request", "source",
+             "note"});
   FillLayer out;
   out.name = required_string(value, path, "name");
   out.paint_type = optional_string(value, path, "paint_type");
@@ -304,6 +338,8 @@ FillLayer fill_layer(const json& value, const std::string& path, const Limits& l
   if (const json* l = field(value, "lattice")) {
     out.lattice = parse_lattice(*l, child(path, "lattice"), limits);
   }
+  out.keepouts = parse_keepouts(value, path, limits);
+  out.on = optional_string(value, path, "on");
   out.on_request = optional_bool(value, path, "on_request", false);
   out.source = optional_trace(value, path, "source");
   return out;
@@ -388,6 +424,37 @@ void check_tiled(const Recipe& recipe, const json& value, const std::string& pat
   }
 }
 
+// A single GDS layer/datatype, `L/D` (a native recipe's blockage).
+bool is_gds_term(const std::string& text) {
+  int layer = 0;
+  int datatype = 0;
+  const char* const end = text.data() + text.size();
+  const auto first = std::from_chars(text.data(), end, layer);
+  if (first.ec != std::errc{} || first.ptr == end || *first.ptr != '/') {
+    return false;
+  }
+  const auto second = std::from_chars(first.ptr + 1, end, datatype);
+  return second.ec == std::errc{} && second.ptr == end && layer >= 0 && layer <= 65535 && datatype >= 0 &&
+         datatype <= 65535;
+}
+
+// `on` names an earlier layer with the same pitch, so a site of one is a
+// site of the other (their cells are concentric).
+void check_base_layer(const Recipe& recipe, std::size_t index, const std::string& path) {
+  const FillLayer& layer = recipe.layers[index];
+  if (layer.on.empty()) {
+    return;
+  }
+  const auto end = recipe.layers.begin() + static_cast<std::ptrdiff_t>(index);
+  const auto base = std::find_if(recipe.layers.begin(), end, [&](const FillLayer& l) { return l.name == layer.on; });
+  if (base == end) {
+    fail(child(path, "on"), "'" + layer.on + "' is not an earlier fill layer of this recipe");
+  }
+  if (base->lattice->pitch != layer.lattice->pitch) {
+    fail(child(path, "on"), "'" + layer.on + "' has a different pitch");
+  }
+}
+
 void check_native(const Recipe& recipe, const json& value, const std::string& path, const Limits& limits) {
   if (recipe.window == 0 || recipe.step == 0) {
     static_cast<void>(required_size(value, path, recipe.window == 0 ? "window_um" : "step_um", limits));
@@ -397,8 +464,15 @@ void check_native(const Recipe& recipe, const json& value, const std::string& pa
   }
   for (std::size_t i = 0; i < recipe.layers.size(); ++i) {
     const FillLayer& layer = recipe.layers[i];
-    if (!layer.lattice || !layer.target) {
-      fail(child(child(path, "layers"), i), "a native fill layer needs a lattice and a target");
+    const std::string at = child(child(path, "layers"), i);
+    if (!layer.lattice || !layer.target || !layer.drawn) {
+      fail(at, "a native fill layer needs a lattice, a target and its drawn layer");
+    }
+    check_base_layer(recipe, i, at);
+  }
+  for (std::size_t i = 0; i < recipe.blockages.size(); ++i) {
+    if (!is_gds_term(recipe.blockages[i])) {
+      fail(child(child(path, "blockages"), i), "a native recipe's blockage is a GDS layer/datatype");
     }
   }
 }

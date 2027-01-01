@@ -10,15 +10,85 @@
       "window_um": 100,
       "step_um": 100,
       "rule_set": "gf180mcu-precheck",
-      "note": "Retargeted by tasks.md 4.5 (Q-TAPEOUT-7, Q-TAPEOUT-77): each layer fills every 100 um window (100 um step, Q-TAPEOUT-123) to the global minimum of its gf180mcu density deck rule (DCF.1b COMP 0.25, PL.8 Poly2 0.14, M1.4..M5.4 metal 0.30; TAPEOUT-FILL-DEN-10), so the chip meets the global rule; no deck rule bounds a window. The lattice follows the metfill slot geometry and obstruction halo; layers a variant lacks are skipped.",
+      "note": "Retargeted by tasks.md 4.5 (Q-TAPEOUT-7, Q-TAPEOUT-77): each layer fills every 100 um window (100 um step, Q-TAPEOUT-123) to the global minimum of its gf180mcu density deck rule (DCF.1b COMP 0.25, PL.8 Poly2 0.14, M1.4..M5.4 metal 0.30; TAPEOUT-FILL-DEN-10), so the chip meets the global rule; no deck rule bounds a window. The lattices and spacings are the design manual's dummy fill rules (sections 13.1 to 13.3: 5 um COMP squares, Poly2 on top of them, 2 um metal squares) and the deck's DCF, DPF and DM rules (tasks.md 8.1); layers a variant lacks are skipped.",
       "layers": [
-        { "name": "COMP", "gds": [22, 4], "drawn": [22, 0], "target": 0.25, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: DIFFFILL calma 22 4", "lines": "85-87" } },
-        { "name": "Poly2", "gds": [30, 4], "drawn": [30, 0], "target": 0.14, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: POLYFILL calma 30 4", "lines": "290-292" } },
-        { "name": "Metal1", "gds": [34, 4], "drawn": [34, 0], "target": 0.30, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M1FILL calma 34 4", "lines": "336-338" } },
-        { "name": "Metal2", "gds": [36, 4], "drawn": [36, 0], "target": 0.30, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M2FILL calma 36 4", "lines": "372-374" } },
-        { "name": "Metal3", "gds": [42, 4], "drawn": [42, 0], "target": 0.30, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M3FILL calma 42 4", "lines": "409-411" } },
-        { "name": "Metal4", "gds": [46, 4], "drawn": [46, 0], "target": 0.30, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M4FILL calma 46 4", "lines": "446-448" } },
-        { "name": "Metal5", "gds": [81, 4], "drawn": [81, 0], "target": 0.30, "lattice": { "cell_um": 2.0, "pitch_um": 3.0, "drawn_spacing_um": 2.01, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style metfill: slots 0 2000 1000 (2 um fill, 1 um space); obstruct grow 2010", "lines": "653-688" } }, "source": { "file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M5FILL calma 81 4", "lines": "488-490" } }
+        {"name": "COMP", "paint_type": "filldiff", "gds": [22, 4], "drawn": [22, 0], "target": 0.25, "lattice": {"cell_um": 5.0, "pitch_um": 8.0, "drawn_spacing_um": 3.5, "source": {"file": "klayout/drc/rule_decks/dummy_comp.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DCF.1c 5 um squares, DCF.2a 3 um apart (DCF.2b needs 1.9), DCF.4 3.5 um to COMP", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_1"}},
+          "keepouts": [
+            {"gds": [30, 0], "spacing_um": 1.5, "rule": "DCF.5"},
+            {"gds": [21, 0], "spacing_um": 1.3, "mode": "edge", "rule": "DCF.6a"},
+            {"gds": [12, 0], "spacing_um": 4.0, "mode": "edge", "rule": "DCF.6b"},
+            {"gds": [204, 0], "spacing_um": 1.3, "mode": "edge", "rule": "DCF.6c"},
+            {"gds": [55, 0], "spacing_um": 1.3, "mode": "edge", "rule": "DCF.6d"},
+            {"gds": [110, 5], "spacing_um": 3.5, "rule": "DCF.8a"},
+            {"gds": [111, 5], "spacing_um": 3.5, "rule": "DCF.11a"},
+            {"gds": [151, 5], "spacing_um": 3.0, "rule": "DCF.12"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: DIFFFILL calma 22 4", "lines": "85-87"}},
+        {"name": "Poly2", "paint_type": "fillpoly", "gds": [30, 4], "drawn": [30, 0], "target": 0.14, "lattice": {"cell_um": 5.6, "pitch_um": 8.0, "drawn_spacing_um": 5.0, "source": {"file": "klayout/drc/rule_decks/dummy_poly2.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DPF.1 the dummy COMP square grown by 0.3 um, DPF.2a 2.4 um apart (DPF.2b needs 1.1), DPF.5 5 um to Poly2", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_2"}}, "on": "COMP",
+          "keepouts": [
+            {"gds": [22, 0], "spacing_um": 3.2, "rule": "DPF.4"},
+            {"gds": [21, 0], "spacing_um": 1.0, "mode": "edge", "rule": "DPF.6a"},
+            {"gds": [12, 0], "spacing_um": 2.0, "mode": "edge", "rule": "DPF.6b"},
+            {"gds": [204, 0], "spacing_um": 1.0, "mode": "edge", "rule": "DPF.6c"},
+            {"gds": [55, 0], "spacing_um": 1.0, "mode": "edge", "rule": "DPF.6d"},
+            {"gds": [110, 5], "spacing_um": 19.7, "rule": "DPF.8"},
+            {"gds": [37, 0], "spacing_um": 6.7, "rule": "DPF.9"},
+            {"gds": [111, 5], "spacing_um": 29.7, "rule": "DPF.11"},
+            {"gds": [151, 5], "spacing_um": 3.0, "rule": "DPF.14"},
+            {"gds": [122, 5], "spacing_um": 3.0, "rule": "DPF.16"},
+            {"gds": [152, 5], "spacing_um": 8.0, "rule": "DPF.19"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: POLYFILL calma 30 4", "lines": "290-292"}},
+        {"name": "Metal1", "paint_type": "fillm1", "gds": [34, 4], "drawn": [34, 0], "target": 0.3, "lattice": {"cell_um": 2.0, "pitch_um": 3.2, "drawn_spacing_um": 2.0, "source": {"file": "klayout/drc/rule_decks/dummy_metal.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DM.1 2 um squares, DM.2a 1.2 um apart (DM.2b needs 0.98), DM.3 2 um to the circuit metal", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_3"}},
+          "keepouts": [
+            {"gds": [75, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [220, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [96, 1], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [152, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [122, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [173, 5], "spacing_um": 6.0, "rule": "DM.8"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M1FILL calma 34 4", "lines": "336-338"}},
+        {"name": "Metal2", "paint_type": "fillm2", "gds": [36, 4], "drawn": [36, 0], "target": 0.3, "lattice": {"cell_um": 2.0, "pitch_um": 3.2, "drawn_spacing_um": 2.0, "source": {"file": "klayout/drc/rule_decks/dummy_metal.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DM.1 2 um squares, DM.2a 1.2 um apart (DM.2b needs 0.98), DM.3 2 um to the circuit metal", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_3"}},
+          "keepouts": [
+            {"gds": [75, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [220, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [96, 1], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [152, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [122, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [173, 5], "spacing_um": 6.0, "rule": "DM.8"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M2FILL calma 36 4", "lines": "372-374"}},
+        {"name": "Metal3", "paint_type": "fillm3", "gds": [42, 4], "drawn": [42, 0], "target": 0.3, "lattice": {"cell_um": 2.0, "pitch_um": 3.2, "drawn_spacing_um": 2.0, "source": {"file": "klayout/drc/rule_decks/dummy_metal.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DM.1 2 um squares, DM.2a 1.2 um apart (DM.2b needs 0.98), DM.3 2 um to the circuit metal", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_3"}},
+          "keepouts": [
+            {"gds": [75, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [220, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [96, 1], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [152, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [122, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [173, 5], "spacing_um": 6.0, "rule": "DM.8"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M3FILL calma 42 4", "lines": "409-411"}},
+        {"name": "Metal4", "paint_type": "fillm4", "gds": [46, 4], "drawn": [46, 0], "target": 0.3, "lattice": {"cell_um": 2.0, "pitch_um": 3.2, "drawn_spacing_um": 2.0, "source": {"file": "klayout/drc/rule_decks/dummy_metal.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DM.1 2 um squares, DM.2a 1.2 um apart (DM.2b needs 0.98), DM.3 2 um to the circuit metal", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_3"}},
+          "keepouts": [
+            {"gds": [75, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [220, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [96, 1], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [152, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [122, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [173, 5], "spacing_um": 6.0, "rule": "DM.8"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M4FILL calma 46 4", "lines": "446-448"}},
+        {"name": "Metal5", "paint_type": "fillm5", "gds": [81, 4], "drawn": [81, 0], "target": 0.3, "lattice": {"cell_um": 2.0, "pitch_um": 3.2, "drawn_spacing_um": 2.0, "source": {"file": "klayout/drc/rule_decks/dummy_metal.rb", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DM.1 2 um squares, DM.2a 1.2 um apart (DM.2b needs 0.98), DM.3 2 um to the circuit metal", "lines": "drawing sizes from the GF180MCU design manual, docs/physical_verification/design_manual/drm_13_3"}},
+          "keepouts": [
+            {"gds": [75, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [220, 0], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [96, 1], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [152, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [122, 5], "spacing_um": 6.0, "rule": "DM.8"},
+            {"gds": [173, 5], "spacing_um": 6.0, "rule": "DM.8"}
+          ],
+          "source": {"file": "gf180mcuD/libs.tech/magic/gf180mcuD-cifout.tech", "ref": "open_pdks 5740c4a81c42f9fe4af5ef2ee258a99151053d28", "rule": "style gdsii: M5FILL calma 81 4", "lines": "488-490"}}
       ],
       "blockages": ["111/5", "152/5"],
       "source": { "file": "klayout/drc/gf180mcu.drc", "ref": "gf180mcu_fd_pv 6290c6342fdbf2849179bda6d345c72ed15b285b", "rule": "DCF.1b, PL.8, M1.4-M5.4 global minimums as the per-window targets (Q-TAPEOUT-7, Q-TAPEOUT-77); window per Q-TAPEOUT-123", "lines": "captured as TAPEOUT-FILL-DEN-10 expected/rules.json (KLayout 0.30.0)" }

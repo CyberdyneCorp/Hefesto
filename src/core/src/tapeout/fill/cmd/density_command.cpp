@@ -22,9 +22,7 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
-#include <map>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,29 +44,6 @@ namespace {
 
 constexpr std::array<std::string_view, 2> kCheckValues = {"-rules", "-o"};
 constexpr std::array<std::string_view, 1> kRulesValues = {"-json"};
-
-// The last report of each session (`density report`).
-class LastReports {
- public:
-  void set(const editor::EditorState* editor, std::shared_ptr<const DensityReport> report) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    reports_[editor] = std::move(report);
-  }
-  std::shared_ptr<const DensityReport> get(const editor::EditorState* editor) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    const auto it = reports_.find(editor);
-    return it == reports_.end() ? nullptr : it->second;
-  }
-
- private:
-  std::mutex mutex_;
-  std::map<const editor::EditorState*, std::shared_ptr<const DensityReport>> reports_;
-};
-
-LastReports& last_reports() {
-  static LastReports reports;
-  return reports;
-}
 
 bool is_gds(const std::filesystem::path& path) {
   const std::string name = path.filename().string();
@@ -162,7 +137,7 @@ diag::Outcome<std::string> check_target(editor::EditorState& editor, const Targe
   }
   report.value().layout_file = target.layout_file;
   auto shared = std::make_shared<const DensityReport>(std::move(report).value());
-  last_reports().set(&editor, shared);
+  editor.density_report = shared;
   const std::optional<std::string> out = words.value("-o");
   ReportPaths paths{out ? std::filesystem::path{*out} : target.default_dir, target.top->name(), &fs};
   const diag::Status written = write_reports(*shared, paths);
@@ -181,6 +156,7 @@ CommandResult density_check(cmd::CommandContext& ctx, editor::EditorState& edito
   if (!catalog.ok()) {
     return fail(diag::make(codes::kNoRuleSet, catalog.error().text));
   }
+  show_rejected(ctx, catalog.value().rejected);
   diag::Outcome<const RuleSet*> rules = pick_rule_set(catalog.value(), variant, words);
   if (!rules.ok()) {
     return fail(rules.error());
@@ -239,6 +215,7 @@ CommandResult density_rules(cmd::CommandContext& ctx, const editor::EditorState&
   if (!catalog.ok()) {
     return fail(diag::make(codes::kNoRuleSet, catalog.error().text));
   }
+  show_rejected(ctx, catalog.value().rejected);
   if (json) {
     const RuleSet* set = is_pdk ? default_rule_set(catalog.value(), name) : find_rule_set(catalog.value(), name);
     if (set == nullptr) {
@@ -261,7 +238,7 @@ CommandResult density_report(const editor::EditorState& editor, const Words& wor
   if (words.positional.size() > 1 || (format != "text" && format != "json")) {
     return usage(kDensitySynopsis);
   }
-  const std::shared_ptr<const DensityReport> report = last_reports().get(&editor);
+  const std::shared_ptr<const DensityReport> report = editor.density_report;
   if (report == nullptr) {
     return fail(diag::make(codes::kNoRuleSet, "No density report yet: run density check first."));
   }

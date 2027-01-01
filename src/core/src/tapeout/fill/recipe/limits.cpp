@@ -8,6 +8,7 @@
 
 #include "hefesto/tapeout/fill/recipe/limits.hpp"
 
+#include <charconv>
 #include <limits>
 #include <string>
 
@@ -54,6 +55,17 @@ diag::Diagnostic limit(std::string_view code, std::string_view what, std::uint64
 
 }  // namespace
 
+diag::Outcome<std::uint64_t> parse_max_shapes(std::string_view text) {
+  std::uint64_t value = 0;
+  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+  if (error != std::errc{} || end != text.data() + text.size() || value == 0 || value > kMaxShapesCeiling) {
+    return diag::make(codes::kFillLimit, "setting " + std::string{kMaxShapesSetting} + ": '" +
+                                             std::string{text.substr(0, 40)} + "' is not a whole number from 1 to " +
+                                             std::to_string(kMaxShapesCeiling));
+  }
+  return value;
+}
+
 std::uint64_t tile_count(Nm width, Nm height, Nm size) noexcept {
   return saturating_product(ceil_div(width, size), ceil_div(height, size));
 }
@@ -83,6 +95,21 @@ diag::Status check_rule_windows(std::string_view rule_id, Nm width, Nm height, N
 diag::Status check_fill_shapes(std::uint64_t shapes, const Limits& limits) {
   if (shapes > limits.max_shapes) {
     return limit(codes::kFillLimit, "fill shapes per run (tapeout.fill.max-shapes):", shapes, limits.max_shapes);
+  }
+  return diag::Done{};
+}
+
+diag::Status check_lattice_sites(std::string_view layer, std::uint64_t sites, const Limits& limits) {
+  if (sites > limits.max_lattice_sites) {
+    return limit(codes::kFillLimit, "fill layer " + std::string{layer} + ": lattice sites:", sites,
+                 limits.max_lattice_sites);
+  }
+  return diag::Done{};
+}
+
+diag::Status check_fill_windows(std::uint64_t windows, const Limits& limits) {
+  if (windows > limits.max_windows_per_rule) {
+    return limit(codes::kFillLimit, "fill windows per layer:", windows, limits.max_windows_per_rule);
   }
   return diag::Done{};
 }
