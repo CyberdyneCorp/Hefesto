@@ -182,6 +182,9 @@ diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args, platf
   apply_host(context, signoff_host());
   add_default_evaluators(context, signoff_host().klayout);
   register_tapeout_providers(context.providers);  // seal ring and density adapters (18.1)
+  if (controls.providers) {
+    controls.providers(context.providers);
+  }
   context.progress = controls.progress;
   if (controls.cancel_flag) {
     controls.cancel_flag(&context.cancel);

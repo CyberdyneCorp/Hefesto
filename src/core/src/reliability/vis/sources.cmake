@@ -5,4 +5,12 @@
 # Owner: VIS. Add new files here.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/stubs.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/browser.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/cross_probe.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/datasets.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/export.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/heat_map.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/notes.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/plugin_overlay.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/run_files.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/time_cursor.cpp)

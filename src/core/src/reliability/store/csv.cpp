@@ -42,17 +42,6 @@ std::vector<std::string> node_layers(const AnalysisNetwork& n, const tech::Techn
   return out;
 }
 
-std::vector<std::size_t> canonical_nodes(const AnalysisNetwork& n) {
-  std::vector<std::size_t> order(n.nodes.size());
-  std::iota(order.begin(), order.end(), std::size_t{0});
-  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return n.nodes[a].name < n.nodes[b].name; });
-  std::vector<std::size_t> rank(n.nodes.size());
-  for (std::size_t k = 0; k < order.size(); ++k) {
-    rank[order[k]] = k;
-  }
-  return rank;
-}
-
 template <typename Row>
 void sort_rows(std::vector<Row>& rows) {
   std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
@@ -70,6 +59,17 @@ std::string join_rows(const std::string& header, const std::vector<std::string>&
 }
 
 }  // namespace
+
+std::vector<std::size_t> canonical_nodes(const AnalysisNetwork& n) {
+  std::vector<std::size_t> order(n.nodes.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return n.nodes[a].name < n.nodes[b].name; });
+  std::vector<std::size_t> rank(n.nodes.size());
+  for (std::size_t k = 0; k < order.size(); ++k) {
+    rank[order[k]] = k;
+  }
+  return rank;
+}
 
 std::vector<std::size_t> canonical_resistors(const AnalysisNetwork& network) {
   const std::vector<std::size_t> rank = canonical_nodes(network);

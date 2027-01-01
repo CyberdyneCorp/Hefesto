@@ -98,3 +98,25 @@ TEST_CASE("a device-current map above 1 MiB is not read", LIMITS) {
   CHECK(map.error().code == "REL-LIMIT-002");
   CHECK(map.error().text.find("1048576") != std::string::npos);
 }
+
+TEST_CASE("every bundled device-current map reads, with opposite signs for source and drain", LOADS) {
+  CHECK(rel::bundled_device_map_pdks() == std::vector<std::string_view>{"gf180mcuA", "gf180mcuB", "gf180mcuC",
+                                                                        "gf180mcuD", "sg13g2", "sky130A", "sky130B"});
+  CHECK_FALSE(rel::bundled_device_map("scmos").has_value());
+  for (const std::string_view pdk : rel::bundled_device_map_pdks()) {
+    INFO(pdk);
+    const auto map = rel::parse_device_current_map(*rel::bundled_device_map(pdk));
+    REQUIRE(map.ok());
+    CHECK(map.value().pdk == pdk);
+    CHECK_FALSE(map.value().devices.empty());
+    for (const auto& [model, entry] : map.value().devices) {
+      INFO(model);
+      const bool p_channel = model.find("pfet") != std::string::npos || model.find("pmos") != std::string::npos;
+      CHECK(entry.terminals.at("d").sign == (p_channel ? -1.0 : 1.0));
+      CHECK(entry.terminals.at("s").sign == (p_channel ? 1.0 : -1.0));
+    }
+  }
+  const auto sky = rel::parse_device_current_map(*rel::bundled_device_map("sky130A"));
+  CHECK(rel::terminal_vector(*sky.value().find("sky130_fd_pr__nfet_01v8"), "s", "xdut.X0") ==
+        "@m.xdut.x0.msky130_fd_pr__nfet_01v8[id]");
+}

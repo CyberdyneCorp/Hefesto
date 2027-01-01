@@ -108,9 +108,10 @@ struct SetupData {
                                                   std::string_view cell, const Limits& limits);
 
 /// The device-current map: the project's `reliability/device-currents.json`
-/// when present, else none (the bundled maps are task 7.2).
+/// when present, else the bundled map of `pdk`, the technology's name (task
+/// 7.2), else an empty map.
 [[nodiscard]] diag::Outcome<DeviceCurrentMap> device_map(platform::FileSystem& files, const platform::Path& project,
-                                                         const Limits& limits);
+                                                         std::string_view pdk, const Limits& limits);
 
 /// The cells of the analysed hierarchy with the SHA-256 of their saved
 /// files (the file each cell resolves to through the search path, as `load`

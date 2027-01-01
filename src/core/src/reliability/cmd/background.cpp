@@ -8,6 +8,8 @@
 
 #include "reliability/cmd/background.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <exception>
 #include <future>
 #include <memory>
@@ -84,6 +86,21 @@ ProgressFn progress_of(RunHost* host) {
   };
 }
 
+diag::Diagnostic busy(std::string_view command, const std::string& running) {
+  return diag::make_native(codes::kCmdBusy, std::string{command} + ": a reliability run (" + running +
+                                                ") is in progress; wait for it or cancel it");
+}
+
+void start(RunHost* host, std::string_view command, const std::shared_ptr<std::atomic<bool>>& cancel) {
+  if (host == nullptr) {
+    return;
+  }
+  try {
+    host->run_started(command, cancel);
+  } catch (...) {  // NOLINT(bugprone-empty-catch): a host must not throw
+  }
+}
+
 void tell(RunHost* host, std::string_view command, bool ok) {
   if (host == nullptr) {
     return;
@@ -107,22 +124,43 @@ bool cancel_run(Session& session) {
   return true;
 }
 
+diag::Outcome<std::string> run_waiting(
+    Session& session, std::string_view command,
+    const std::function<diag::Outcome<std::string>(const ProgressFn&, const WaitFn&)>& work) {
+  if (session.running) {
+    return busy(command, *session.running);
+  }
+  const RunningGuard guard{session, command};
+  session.cancel->store(false);
+  RunHost* host = session.host;
+  start(host, command, session.cancel);
+  auto last = std::chrono::steady_clock::now();
+  const WaitFn waiting = [&] {
+    const auto now = std::chrono::steady_clock::now();
+    if (host != nullptr && now - last >= host->wait_interval()) {
+      last = now;
+      try {
+        host->run_waiting();
+      } catch (...) {  // NOLINT(bugprone-empty-catch): a host must not throw
+      }
+    }
+    return !session.cancel->load();
+  };
+  auto result = work(progress_of(host), waiting);
+  tell(host, command, result.ok());
+  return result;
+}
+
 Result run_in_background(Session& session, platform::TaskExecutor& tasks, std::string_view command,
                          const RunWork& work) {
   if (session.running) {
-    return diag::make_native(codes::kCmdBusy, std::string{command} + ": a reliability run (" + *session.running +
-                                                  ") is in progress; wait for it or cancel it");
+    return busy(command, *session.running);
   }
   const RunningGuard guard{session, command};
   session.cancel->store(false);
   const std::shared_ptr<std::atomic<bool>> flag = session.cancel;
   RunHost* host = session.host;
-  if (host != nullptr) {
-    try {
-      host->run_started(command, flag);
-    } catch (...) {  // NOLINT(bugprone-empty-catch): a host must not throw
-    }
-  }
+  start(host, command, flag);
   Result result = failed("not run");
   try {
     // The task owns the promise and the flag: a task the executor destroys

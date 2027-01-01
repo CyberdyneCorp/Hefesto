@@ -386,8 +386,7 @@ TEST_CASE("irdrop -source cosim reads the job's node voltages without a grid sol
   REQUIRE_FALSE(missing.ok());
   CHECK(missing.error().text.find("net VSS") != std::string::npos);
 
-  // Preparing a co-simulation is not implemented yet.
-  const auto prepare = s.run("irdrop -source cosim -prepare -job jc");
-  REQUIRE_FALSE(prepare.ok());
-  CHECK(prepare.diagnostics.front().code == "CORE-NOTIMPL-017");
+  // -prepare needs the command's job manager.
+  o.prepare = true;
+  CHECK(rel::run_irdrop(o, s.editor, s.files(), sink, {}).error().code == "REL-CMD-001");
 }

@@ -1,0 +1,58 @@
+{
+  "devices": {
+    "sg13_hv_nmos": {
+      "element": "nsg13_hv_nmos",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@n.{inst}.{element}[ids]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@n.{inst}.{element}[ids]"
+        }
+      }
+    },
+    "sg13_hv_pmos": {
+      "element": "nsg13_hv_pmos",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@n.{inst}.{element}[ids]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@n.{inst}.{element}[ids]"
+        }
+      }
+    },
+    "sg13_lv_nmos": {
+      "element": "nsg13_lv_nmos",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@n.{inst}.{element}[ids]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@n.{inst}.{element}[ids]"
+        }
+      }
+    },
+    "sg13_lv_pmos": {
+      "element": "nsg13_lv_pmos",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@n.{inst}.{element}[ids]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@n.{inst}.{element}[ids]"
+        }
+      }
+    }
+  },
+  "pdk": "sg13g2",
+  "schema": 1
+}

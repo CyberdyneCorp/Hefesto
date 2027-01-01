@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -226,6 +227,25 @@ void import_deck_measurements(Call& call, const PreparedDeck& deck, std::vector<
   });
 }
 
+}  // namespace
+
+diag::Outcome<JobId> submit_deck(Call& call, const Testbench& tb, PreparedDeck deck) {
+  PreparedDeck kept = deck;
+  auto id = call.jobs().submit(std::move(deck), JobOptions{tb.name, tb.corner.empty() ? "default" : tb.corner,
+                                                           std::nullopt, 1, layout_dut(tb)});
+  if (!id.ok()) {
+    return id;
+  }
+  call.remember_job(id.value());
+  // M9 R7 fix pass: stored when it ends, with or without -wait (job.json too).
+  keep_for_store(call.ctx, call.session, id.value(), std::move(kept));
+  call.jobs().poll();
+  store_finished_jobs(call.ctx, call.session);
+  return id;
+}
+
+namespace {
+
 Result run_single(Call& call, const Testbench& base, const std::optional<std::string>& corner, bool wait) {
   Testbench tb = base;
   if (corner) {
@@ -237,17 +257,10 @@ Result run_single(Call& call, const Testbench& base, const std::optional<std::st
   }
   std::vector<diag::Diagnostic> warnings;
   import_deck_measurements(call, deck.value(), warnings);  // `base` may be replaced from here on
-  PreparedDeck kept = deck.value();
-  auto id = call.jobs().submit(std::move(deck.value()), JobOptions{tb.name, tb.corner.empty() ? "default" : tb.corner,
-                                                                   std::nullopt, 1, layout_dut(tb)});
+  auto id = submit_deck(call, tb, std::move(deck.value()));
   if (!id.ok()) {
     return Call::fail(id.error());
   }
-  call.remember_job(id.value());
-  // M9 R7 fix pass: stored when it ends, with or without -wait (job.json too).
-  keep_for_store(call.ctx, call.session, id.value(), std::move(kept));
-  call.jobs().poll();
-  store_finished_jobs(call.ctx, call.session);
   if (wait) {
     call.wait_for({id.value()});
     store_finished_jobs(call.ctx, call.session);
@@ -703,3 +716,38 @@ Result engine_cmd(Call& call) {
 }
 
 }  // namespace hefesto::sim::cmdimpl
+
+namespace hefesto::sim {
+
+diag::Outcome<JobId> submit_testbench(cmd::CommandContext& ctx, editor::EditorState& editor, const Testbench& tb,
+                                      const DutPostProcessor& dut) {
+  cmdimpl::Call call{ctx, editor, "run", {}};
+  call.jobs();
+  if (call.session.engine == EngineStatus::unavailable) {
+    return diag::make(cmd_codes::kEngine, "simulation engine unavailable: " + call.session.engine_reason);
+  }
+  auto deck = call.prepare_deck(tb, dut);
+  if (!deck.ok()) {
+    return deck.error();
+  }
+  return cmdimpl::submit_deck(call, tb, std::move(deck.value()));
+}
+
+JobState wait_for_job(cmd::CommandContext& ctx, Session& session, const JobId& id,
+                      const std::function<bool()>& waiting) {
+  bool asked = false;
+  for (auto state = session.jobs.state(id); state; state = session.jobs.state(id)) {
+    if (*state == JobState::completed || *state == JobState::failed || *state == JobState::cancelled) {
+      store_finished_jobs(ctx, session);
+      return *state;
+    }
+    if (!asked && waiting && !waiting()) {
+      asked = true;
+      (void)session.jobs.cancel(id);
+    }
+    session.jobs.poll_for(std::chrono::milliseconds(5));
+  }
+  return JobState::failed;
+}
+
+}  // namespace hefesto::sim

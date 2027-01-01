@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -106,9 +107,30 @@ std::string png_bytes(const Raster& raster, bool alpha, const std::vector<unsign
   return out;
 }
 
+/// The overlay's canvas over the raster.
+class RasterCanvas final : public ExportCanvas {
+ public:
+  explicit RasterCanvas(Raster& raster) : raster_(raster) {}
+  [[nodiscard]] int width() const override { return static_cast<int>(raster_.width()); }
+  [[nodiscard]] int height() const override { return static_cast<int>(raster_.height()); }
+  void fill(int x0, int y0, int x1, int y1, std::uint32_t rgb, double alpha) override {
+    export_detail::Rgba8 color = export_detail::rgb_color(rgb);
+    color.a = static_cast<std::uint8_t>(std::lround(std::clamp(alpha, 0.0, 1.0) * 255.0));
+    raster_.fill_rect(export_detail::PixelRect{x0, y0, x1, y1}, color, nullptr);
+  }
+
+ private:
+  Raster& raster_;
+};
+
 }  // namespace
 
 diag::Status export_png(const LayoutScene& scene, const ExportOptions& options, std::ostream& out) {
+  return export_png(scene, options, ExportOverlay{}, out);
+}
+
+diag::Status export_png(const LayoutScene& scene, const ExportOptions& options, const ExportOverlay& overlay,
+                        std::ostream& out) {
   if (options.width < 1 || options.height < 1 || options.width > kMaxPngSide || options.height > kMaxPngSide) {
     return diag::make(codes::kExportSize, "PNG export size " + std::to_string(options.width) + " x " +
                                               std::to_string(options.height) + " is outside 1.." +
@@ -119,6 +141,10 @@ diag::Status export_png(const LayoutScene& scene, const ExportOptions& options, 
   if (options.transparent_background) background.a = 0;
   Raster raster(map.width(), map.height(), background);
   export_detail::draw_scene(raster, map, scene);
+  if (overlay) {
+    RasterCanvas canvas(raster);
+    overlay(canvas);
+  }
   auto idat = deflate_rows(raster, options.transparent_background);
   if (!idat.ok()) return idat.error();
   const std::string bytes = png_bytes(raster, options.transparent_background, idat.value());

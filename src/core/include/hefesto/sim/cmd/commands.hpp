@@ -22,6 +22,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,10 +31,14 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/file_system.hpp"
+#include "hefesto/sim/deck/deck.hpp"
 #include "hefesto/sim/engine/job.hpp"
 
 namespace hefesto::cmd {
 class CommandContext;
+}
+namespace hefesto::editor {
+struct EditorState;
 }
 
 namespace hefesto::sim {
@@ -122,6 +127,20 @@ platform::Path store_job(cmd::CommandContext& ctx, Session& session, const JobId
 /// stored): keeps the prepared deck of a submitted job `id` until the job
 /// is stored (Session::unstored), and sets up the result store.
 void keep_for_store(cmd::CommandContext& ctx, Session& session, const JobId& id, PreparedDeck deck);
+
+/// Added for m10-reliability (`irdrop -source cosim -prepare`): prepares
+/// the deck of `tb`, which need not be a testbench of the session, as `sim
+/// run` does, its layout DUT handed to `dut` (empty: unchanged), and submits
+/// it. Returns the job id; the job is stored like any other. SIM-CMD-009
+/// when the engine is unavailable.
+[[nodiscard]] diag::Outcome<JobId> submit_testbench(cmd::CommandContext& ctx, editor::EditorState& editor,
+                                                    const Testbench& tb, const DutPostProcessor& dut);
+
+/// Added for m10-reliability: polls until job `id` is final and stored, and
+/// returns its state (`failed` for an unknown job). `waiting`, called
+/// between polls, cancels the job by returning false.
+[[nodiscard]] JobState wait_for_job(cmd::CommandContext& ctx, Session& session, const JobId& id,
+                                    const std::function<bool()>& waiting);
 
 /// M9 R7 fix pass: stores every kept job that reached a final state
 /// (store_job), so a job submitted without `-wait` is stored by the next

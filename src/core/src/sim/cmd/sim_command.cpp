@@ -176,8 +176,9 @@ std::string project_folder() {
 
 }  // namespace
 
-diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb) const {
+diag::Outcome<PreparedDeck> Call::prepare_deck(const Testbench& tb, const DutPostProcessor& dut) const {
   DeckContext context;
+  context.dut_post_processor = dut;
   context.files = &ctx.services().files;
   // M9 R7: "Model library resolution" rule 6, and a relative `sim dut
   // schematic <file>` resolves against the project folder, so its document

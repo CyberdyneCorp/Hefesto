@@ -2,7 +2,7 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The reliability scaffold (openspec/changes/m10-reliability tasks 2.1,
-// 2.2) and `emrules` (task 3.6): the codes, the CORE-NOTIMPL-017 stubs, the
+// 2.2) and `emrules` (task 3.6): the codes, the area contract, the
 // registration by exact name only, help, and the commands on a session.
 //
 // Owner: SCAFFOLD; `emrules` cases by RULES.
@@ -25,9 +25,7 @@
 #include "hefesto/reliability/devcur/devcur.hpp"
 #include "hefesto/reliability/em/run.hpp"
 #include "hefesto/reliability/ir/ir.hpp"
-#include "hefesto/reliability/signoff/signoff.hpp"
 #include "hefesto/reliability/store/store.hpp"
-#include "hefesto/reliability/vis/vis.hpp"
 #include "hefesto/settings/project_settings.hpp"
 
 namespace rel = hefesto::reliability;
@@ -153,7 +151,7 @@ TEST_CASE("irdrop and emcheck run since round 2 (no edit cell: REL-NET-001)", SC
   CHECK(first_code(h.run("emcheck", {"-supplies"})) == "REL-NET-001");
 }
 
-TEST_CASE("the area-contract stubs of round 3 answer CORE-NOTIMPL-017; the round 2 ones are implemented",
+TEST_CASE("the area-contract functions answer their own codes, not CORE-NOTIMPL-017",
           SCAFFOLD) {
   hefesto::editor::EditorState editor;
   platform::MemoryFileSystem fs;
@@ -162,8 +160,6 @@ TEST_CASE("the area-contract stubs of round 3 answer CORE-NOTIMPL-017; the round
   CHECK(rel::run_emcheck({}, editor, fs, sink, {}).error().code == "REL-NET-001");
   CHECK(rel::read_run(fs, "/r").error().code == "REL-VIS-003");
   CHECK(rel::parse_device_current_map("{}").error().code == "REL-DEVCUR-001");
-  CHECK(rel::datasets(rel::StoredRun{}).error().code == "CORE-NOTIMPL-017");
-  CHECK(rel::register_signoff_item().error().code == "CORE-NOTIMPL-017");
 }
 
 TEST_CASE("emrules show prints the bundled sg13g2 rules", AUTHORING) {

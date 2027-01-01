@@ -1,0 +1,175 @@
+{
+  "devices": {
+    "sky130_fd_pr__nfet_01v8": {
+      "element": "msky130_fd_pr__nfet_01v8",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__nfet_01v8_lvt": {
+      "element": "msky130_fd_pr__nfet_01v8_lvt",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__nfet_03v3_nvt": {
+      "element": "msky130_fd_pr__nfet_03v3_nvt",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__nfet_05v0_nvt": {
+      "element": "msky130_fd_pr__nfet_05v0_nvt",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__nfet_g5v0d10v5": {
+      "element": "msky130_fd_pr__nfet_g5v0d10v5",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__nfet_g5v0d16v0": {
+      "element": "msky130_fd_pr__nfet_g5v0d16v0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__pfet_01v8": {
+      "element": "msky130_fd_pr__pfet_01v8",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__pfet_01v8_hvt": {
+      "element": "msky130_fd_pr__pfet_01v8_hvt",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__pfet_01v8_lvt": {
+      "element": "msky130_fd_pr__pfet_01v8_lvt",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__pfet_g5v0d10v5": {
+      "element": "msky130_fd_pr__pfet_g5v0d10v5",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__pfet_g5v0d16v0": {
+      "element": "msky130_fd_pr__pfet_g5v0d16v0",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__special_nfet_01v8": {
+      "element": "msky130_fd_pr__special_nfet_01v8",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "sky130_fd_pr__special_pfet_01v8_hvt": {
+      "element": "msky130_fd_pr__special_pfet_01v8_hvt",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    }
+  },
+  "pdk": "sky130B",
+  "schema": 1
+}

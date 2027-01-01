@@ -26,6 +26,7 @@
 #include "hefesto/tech/technology.hpp"
 #include "reliability/cmd/background.hpp"
 #include "reliability/cmd/options.hpp"
+#include "reliability/ir/cosim.hpp"
 
 namespace hefesto::reliability {
 
@@ -161,6 +162,27 @@ CommandResult run_command(CommandContext& ctx, editor::EditorState& editor, std:
   return forward(ctx, sink, CommandResult::success(summary.value().id));
 }
 
+/// `-prepare`: runs the co-simulation job and makes it the run's job.
+diag::Status prepare_cosim(CommandContext& ctx, editor::EditorState& editor, IrOptions& options) {
+  if (!options.prepare) {
+    return diag::Done{};
+  }
+  if (options.source != LoadSource::cosim) {
+    return diag::make_native(codes::kCmdUsage, "irdrop: -prepare needs -source cosim");
+  }
+  auto job = run_waiting(editor.reliability, "irdrop", [&](const ProgressFn& progress, const WaitFn& waiting) {
+    progress("running the co-simulation job");
+    return cosim::prepare_job(ctx, editor, options, waiting);
+  });
+  if (!job.ok()) {
+    return job.error();
+  }
+  ctx.emit(diag::make_native(codes::kCmdOutput, "irdrop: co-simulation job " + job.value() + " completed"));
+  options.job = std::move(job).value();
+  options.prepare = false;
+  return diag::Done{};
+}
+
 CommandResult irdrop(CommandContext& ctx, const Invocation& inv) {
   auto parsed = cmdopt::parse_irdrop(inv.args);
   if (!parsed.ok()) {
@@ -172,6 +194,10 @@ CommandResult irdrop(CommandContext& ctx, const Invocation& inv) {
   }
   IrOptions options = std::move(parsed.value().options);
   options.app_storage = platform::default_storage_dir();
+  if (diag::Status st = prepare_cosim(ctx, *editor, options); !st.ok()) {
+    set_exit_status(ctx, parsed.value().fail_on_violation, st.error());
+    return CommandResult::failure(st.error());
+  }
   platform::FileSystem& files = ctx.services().files;
   return run_command(ctx, *editor, "irdrop", parsed.value().fail_on_violation,
                      [&](diag::DiagnosticSink& sink, const ProgressFn& progress,

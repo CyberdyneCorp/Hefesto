@@ -1,0 +1,36 @@
+[
+  {
+    "key": {
+      "net": "VDD",
+      "layer": "metal1",
+      "rule": "JMAXM1",
+      "box": [
+        10.0,
+        5.0,
+        12.0,
+        5.4
+      ]
+    },
+    "status": "reviewed",
+    "comment": "wide enough",
+    "author": "",
+    "time": "2026-11-06T14:30:00Z"
+  },
+  {
+    "key": {
+      "net": "VSS",
+      "layer": "via1",
+      "rule": "JMAXVIA1",
+      "box": [
+        -1.25,
+        0,
+        0.01,
+        1000000000000.0
+      ]
+    },
+    "status": "reviewed",
+    "comment": "\u00b5",
+    "author": "A",
+    "time": ""
+  }
+]

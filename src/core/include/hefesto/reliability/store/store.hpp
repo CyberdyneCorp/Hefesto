@@ -66,6 +66,11 @@ struct StalenessRecord {
   std::string job_digest;
   std::string rules_sha256;  // EM runs
   std::string setup_sha256;  // empty: no setup file
+  /// Added in R4: the job of an EM run's signal nets, when it is not the
+  /// job of the IR run its supply nets came from; empty otherwise (and then
+  /// not written to run.json).
+  std::string signal_job = {};
+  std::string signal_job_digest = {};
 
   friend bool operator==(const StalenessRecord&, const StalenessRecord&) = default;
 };
@@ -128,6 +133,11 @@ using RunNetworks = std::vector<const AnalysisNetwork*>;
 /// by drop descending, then net, then device (code points); `violation`
 /// is 1 or 0.
 [[nodiscard]] std::string render_devices_csv(const IrResult& result, const RunNetworks& networks);
+
+/// The canonical index of each node of a network: its rank in code-point
+/// order of the node names ("Grid solver" step 4); `<net>.g<k>` of a
+/// co-simulation is the node with index k.
+[[nodiscard]] std::vector<std::size_t> canonical_nodes(const AnalysisNetwork& network);
 
 /// The resistors of a network in canonical order: by (smaller, larger
 /// canonical node index, resistance), node indices in code-point order of

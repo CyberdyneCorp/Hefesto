@@ -1,0 +1,149 @@
+{
+  "devices": {
+    "nfet_03v3": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "nfet_03v3_dss": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "nfet_05v0": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "nfet_06v0": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "nfet_06v0_dss": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "nfet_06v0_nvt": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "pfet_03v3": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "pfet_03v3_dss": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "pfet_05v0": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "pfet_06v0": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    },
+    "pfet_06v0_dss": {
+      "element": "m0",
+      "terminals": {
+        "d": {
+          "sign": "out",
+          "vector": "@m.{inst}.{element}[id]"
+        },
+        "s": {
+          "sign": "into",
+          "vector": "@m.{inst}.{element}[id]"
+        }
+      }
+    }
+  },
+  "pdk": "gf180mcuC",
+  "schema": 1
+}

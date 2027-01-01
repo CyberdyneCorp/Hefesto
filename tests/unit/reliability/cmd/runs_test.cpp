@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -403,4 +404,87 @@ TEST_CASE("Co-simulation preferred for a signal net: a job holding the net's net
   CHECK(doc["nets"][0]["source"] == "cosim");
   CHECK(doc["nets"][0]["approximate"] == false);
   CHECK(s.read("reliability/" + r.value.to_string() + "/em-items.csv").find("approximate") == std::string::npos);
+}
+
+namespace {
+
+/// A job that holds the co-simulated network of `net` (up to 64 nodes).
+void add_grid(std::vector<hefesto::sim::Vector>& v, const std::string& net, double volts, double step) {
+  for (int k = 0; k < 64; ++k) {
+    const double at = volts - step * k;
+    v.push_back({"xdut." + net + ".g" + std::to_string(k), "voltage", false, {at, at}, {}, {}});
+  }
+}
+
+}  // namespace
+
+TEST_CASE("emcheck replays a cosim IR run from the job's node voltages", SOURCES) {
+  Session s;
+  std::vector<hefesto::sim::Vector> v{{"time", "time", false, {0.0, 1e-9}, {}, {}}};
+  add_grid(v, "vdd", 1.8, 0.001);
+  add_grid(v, "vss", 0.0, -0.001);
+  s.job("jg", v);
+  REQUIRE(s.run("irdrop -net VDD=1.8 -net VSS -source cosim -job jg").ok());
+  // The job has no device currents: replaying the run as `sim` would fail.
+  const auto r = s.run("emcheck -supplies");
+  REQUIRE(r.ok());
+  const json doc = json::parse(s.read("reliability/" + r.value.to_string() + "/run.json"));
+  CHECK(doc["job"] == "jg");
+  CHECK(doc["nets"][0]["source"] == "irdrop");
+}
+
+TEST_CASE("an EM run of a signal net records its job, and is stale when the job's result changes", STORAGE) {
+  Session s;
+  s.device_map();
+  s.job("j7", nfet_job(1.0));
+  const auto r = s.run("emcheck -net x -job j7");
+  REQUIRE(r.ok());
+  const std::string folder = "reliability/" + r.value.to_string();
+  const json doc = json::parse(s.read(folder + "/run.json"));
+  CHECK(doc["job"] == "j7");
+  CHECK(doc["staleness"]["job"] == "j7");
+  CHECK_FALSE(doc["staleness"].contains("signalJob"));
+  const auto stored = rel::read_run(s.files(), folder);
+  REQUIRE(stored.ok());
+  CHECK_FALSE(rel::run_is_stale(stored.value(), s.editor, s.files(), ""));
+  s.job("j7", nfet_job(2.0));
+  CHECK(rel::run_is_stale(stored.value(), s.editor, s.files(), ""));
+}
+
+TEST_CASE("an EM run whose signal nets use another job than its IR run records both", STORAGE) {
+  Session s;
+  s.device_map();
+  s.job("j7", nfet_job(1.0));
+  s.job("j8", nfet_job(1.0));
+  REQUIRE(s.run("irdrop -net VDD=1.2 -net VSS:ground -job j7").ok());
+  const auto r = s.run("emcheck -supplies -net x -job j8");
+  REQUIRE(r.ok());
+  const std::string folder = "reliability/" + r.value.to_string();
+  const json record = json::parse(s.read(folder + "/run.json"))["staleness"];
+  CHECK(record["job"] == "j7");
+  CHECK(record["signalJob"] == "j8");
+  const auto stored = rel::read_run(s.files(), folder);
+  REQUIRE(stored.ok());
+  CHECK_FALSE(rel::run_is_stale(stored.value(), s.editor, s.files(), ""));
+  s.job("j8", nfet_job(2.0));
+  CHECK(rel::run_is_stale(stored.value(), s.editor, s.files(), ""));
+}
+
+TEST_CASE("Currents of a wrapped PDK device", "[cap:reliability-ir-drop][req:Load current sources]") {
+  // The transistors are the PDK's wrapper subcircuit; the project has no
+  // device-currents.json, so the bundled sky130A map names the vectors.
+  Session s("sky130A", true, {}, nullptr, "msubcircuit sky130_fd_pr__nfet_01v8 nfet ndiff ndiff None GND");
+  std::vector<hefesto::sim::Vector> v{{"time", "time", false, {0.0, 1e-9}, {}, {}}};
+  for (const char* inst : {"x0", "x1"}) {
+    v.push_back({std::string{"@m.xdut."} + inst + ".msky130_fd_pr__nfet_01v8[id]", "current", false, {2e-3, 2e-3}, {}, {}});
+  }
+  s.job("jw", v);
+  const auto r = s.run("irdrop -net VDD=1.8 -net VSS:ground -job jw");
+  REQUIRE(r.ok());
+  const json doc = json::parse(s.read("reliability/" + r.value.to_string() + "/run.json"));
+  REQUIRE(doc["supplies"].size() == 2);
+  CHECK(std::abs(std::abs(doc["supplies"][0]["totalCurrentA"].get<double>()) - 2e-3) < 1e-12);
+  // What enters on one supply leaves on the other.
+  CHECK(std::abs(doc["supplies"][0]["totalCurrentA"].get<double>() + doc["supplies"][1]["totalCurrentA"].get<double>()) <
+        1e-12);
 }
