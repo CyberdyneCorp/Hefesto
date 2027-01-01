@@ -104,6 +104,7 @@ class Resolution {
   std::optional<std::string> theirs_text_;  // taken when every choice is theirs
   Snapshot mine_;
   std::int64_t theirs_timestamp_ = 0;
+  TypePaint theirs_check_;  // theirs' kCheckPaint, kept with any of theirs (Q-COLLAB-30)
   const tech::Technology* tech_ = nullptr;
   std::vector<Choice> choices_;
   std::vector<Edit> edits_;  // one per choice

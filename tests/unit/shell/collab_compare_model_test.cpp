@@ -54,9 +54,9 @@ class FakeGit final : public collab::GitService {
 };
 
 std::string leaf(int x, int y) {
-  // The child's own timestamp: a different one marks its area for DRC, which
-  // `load` keeps as checkpaint and `diff` reports (Q-COLLAB-30).
-  return "use leaf inv_0 /w\ntimestamp 100\ntransform 1 0 " + std::to_string(x) + " 0 1 " + std::to_string(y) +
+  // No timestamp, so it is not the child's: `load` marks the area for DRC,
+  // which is no layout difference (Q-COLLAB-30).
+  return "use leaf inv_0 /w\ntransform 1 0 " + std::to_string(x) + " 0 1 " + std::to_string(y) +
          "\nbox 0 0 15 20\n";
 }
 

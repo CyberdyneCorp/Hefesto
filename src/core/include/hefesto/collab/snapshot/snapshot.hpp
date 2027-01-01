@@ -116,6 +116,11 @@ struct PropertyRec {
   std::vector<std::int64_t> numbers;  // the scaled integers when `scaled`
 };
 
+/// The type the cell writer gives the areas DRC still has to check. It
+/// records DRC's progress, not layout: the diff lists it with the metadata,
+/// and it never conflicts (Q-COLLAB-30).
+inline constexpr std::string_view kCheckPaint = "checkpaint";
+
 /// One side's cell.
 struct Snapshot {
   std::string cell;

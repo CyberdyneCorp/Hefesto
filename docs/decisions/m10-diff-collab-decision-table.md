@@ -8,10 +8,10 @@ The M10 collaboration change (`openspec/changes/m10-diff-collab`: `hefesto-colla
 | New entries raised by this plan (Q-COLLAB-1 to -22, new file `docs/decisions/open-questions/COLLAB.md`) | 22 |
 | New entries raised by round R1 (Q-COLLAB-23 to -25, 2026-12-27) | 3 |
 | New entries raised by round R2 (Q-COLLAB-26 to -29, 2026-12-28) | 4 |
-| New entries raised by round R3 (Q-COLLAB-30 to -34, 2026-12-31), **proposed, not approved** | 5 |
+| New entries raised by round R3 (Q-COLLAB-30 to -34, 2026-12-31) | 5 |
 | Total rows below | 34 |
 
-**Status: approved 2026-12-25, except Q-COLLAB-30 to -34 (proposed).** Every other row was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-COLLAB-21 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line. The answers are in the change's spec deltas, synced into the living specs at gate G0 (task 1.3).
+**Status: approved 2026-12-25; Q-COLLAB-23 to -29 on the dates in their rows; Q-COLLAB-30 to -34 on 2026-12-31 by the user.** Every row of the plan was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-COLLAB-21 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line. The answers are in the change's spec deltas, synced into the living specs at gate G0 (task 1.3).
 
 **Not decided here (the user's items, not decisions):** the manual runs on Linux and macOS, the two-device iCloud sync check on the user's Mac and iPad, and the M3 Pro benchmark run (design D16).
 
@@ -54,11 +54,11 @@ Evidence tags: **[S]** a Hefesto capability spec; **[D]** a Hefesto decision; **
 | Q-COLLAB-27 | Project PDK that is not the files' technology | use the project's pin only when its variant is the `tech` line (approved 2026-12-28) | R2 | MERGE | [D] Q-COLLAB-14 |
 | Q-COLLAB-28 | Who writes `workspace.json` | every project save with a non-empty workspace; `workspace.json` wins over old keys (approved 2026-12-28) | R2 | SETTINGS | [S] `hefesto-settings` "Project files" |
 | Q-COLLAB-29 | `property compat` of the merged file | ON unless a side has a typed property record (approved 2026-12-28) | R2 | MERGE | [D] Q-CELL-7 |
-| Q-COLLAB-30 | `checkpaint` in a diff | report it as metadata (**proposed**; not implemented) | R3 | DIFF | [D] Q-COLLAB-6 |
-| Q-COLLAB-31 | Who may use `git:` sides; their path | typed and desktop origins only; path from the working directory; children at the same revision (**proposed**) | R3 | GIT | [D] Q-COLLAB-15 |
-| Q-COLLAB-32 | One choice in the two-way resolution | joined regions, and one choice per changed record (**proposed**) | R3 | SYNC | [S] "Document sync" |
-| Q-COLLAB-33 | Triangles and whole-cell theirs for the resolver | five-element entries in schema 1; theirs read from git (**proposed**) | R3 | SYNC | [D] Q-COLLAB-10 |
-| Q-COLLAB-34 | How the resolver saves | atomic file write, then `flush` (**proposed**) | R3 | SHELL | board `CollabConflicts.dc.html` |
+| Q-COLLAB-30 | `checkpaint` in a diff | report it as metadata (approved 2026-12-31) | R3 | DIFF | [D] Q-COLLAB-6 |
+| Q-COLLAB-31 | Who may use `git:` sides; their path | typed and desktop origins only; path from the working directory; children at the same revision (approved 2026-12-31) | R3 | GIT | [D] Q-COLLAB-15 |
+| Q-COLLAB-32 | One choice in the two-way resolution | joined regions, and one choice per changed record (approved 2026-12-31) | R3 | SYNC | [S] "Document sync" |
+| Q-COLLAB-33 | Triangles and whole-cell theirs for the resolver | five-element entries in schema 1; theirs read from git (approved 2026-12-31) | R3 | SYNC | [D] Q-COLLAB-10 |
+| Q-COLLAB-34 | How the resolver saves | backup of the replaced file, atomic write, then `flush` (approved 2026-12-31, backup added by the user) | R3 | SHELL | board `CollabConflicts.dc.html` |
 
 ## Spec changes
 

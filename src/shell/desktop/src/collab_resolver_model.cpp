@@ -12,7 +12,9 @@
 #include "collab_text.hpp"
 #include "hefesto/cell/disk_changes.hpp"
 #include "hefesto/cell/host.hpp"
+#include "hefesto/cell/replaced_files.hpp"
 #include "hefesto/collab/codes.hpp"
+#include "hefesto/collab/diff/diff.hpp"
 #include "hefesto/collab/git/git_service.hpp"
 #include "hefesto/collab/snapshot/cell_text.hpp"
 #include "hefesto/db/cell.hpp"
@@ -83,6 +85,33 @@ std::string kind_text(const collab::Choice& choice) {
     numbers.push_back(std::to_string(r + 1));
   }
   return (numbers.size() == 1 ? "region " : "regions ") + joined(numbers);
+}
+
+/// Whether two texts of `cell` differ at most in the areas DRC still has to
+/// check, which DRC marks and clears by itself (Q-COLLAB-30; the scale the
+/// writer picks can follow from them). Anything else, lock flags and paths
+/// included, or a text not read completely, is a change.
+bool same_but_checkpaint(const std::string& cell, const std::string& a, const std::string& b) {
+  if (a == b) {
+    return true;
+  }
+  const auto side = [&cell](const std::string& text) {
+    collab::Side out;
+    out.cell = cell;
+    out.top.text = text;
+    return out;
+  };
+  collab::DiffOptions options;
+  options.metadata = true;
+  const auto report = collab::diff(side(a), side(b), options);
+  if (!report || report->truncated || !report->diagnostics.empty() || report->cells.size() != 1 ||
+      report->has_layout_differences()) {
+    return false;
+  }
+  const auto& items = report->cells.front().metadata;
+  return std::all_of(items.begin(), items.end(), [](const collab::MetadataDiff& d) {
+    return d.item == "magscale" || d.item.starts_with(collab::kCheckPaint);
+  });
 }
 
 collab::MergeOptions options_for(const std::string& cell) {
@@ -241,9 +270,12 @@ std::string ConflictResolverModel::save_tooltip() const {
 
 diag::Status ConflictResolverModel::check_unchanged() {
   const db::CellDef* def = editor_->cells.find(cell_);
-  if (def == nullptr || cell_file(*def) != file_ || collab::write_cell_text(*editor_, *def) != mine_) {
+  if (def == nullptr || cell_file(*def) != file_ || !same_but_checkpaint(cell_, collab::write_cell_text(*editor_, *def), mine_)) {
     return diag::make(codes::kMergeUnresolved,
                       "Cell " + cell_ + " changed since the resolver opened; open it again. Nothing is written");
+  }
+  if (def->flags().no_edit || (files_->exists(file_) && !editor_->cell_session.file_host().writable(file_))) {
+    return diag::make(codes::kMergeWrite, file_ + " is read-only; nothing is written");
   }
   if (!sync()) {
     const auto text = read_sidecar(*files_, collab::sidecar_path(file_), collab::Limits{});
@@ -272,24 +304,52 @@ diag::Outcome<std::string> ConflictResolverModel::save(cmd::Dispatcher& dispatch
   if (auto same = check_unchanged(); !same.ok()) {
     return same.error();
   }
+  cell::CellSession& session = editor_->cell_session;
+  const auto kept = cell::keep_replaced_file(*files_, session, editor_->path_variables, file_);
+  if (!kept.ok()) {
+    return kept.error();
+  }
+  // Again: the copy must be of what is replaced.
+  if (auto same = cell::refuse_changed_on_disk(session.disk, session.file_host(), cell_, file_); !same.ok()) {
+    return same.error();
+  }
   if (auto written = files_->write_atomic(file_, text.value()); !written.ok()) {
     return diag::make(codes::kMergeWrite, "Cannot write " + file_ + ": " + written.error().text);
   }
-  cell::record_disk_stamp(editor_->cell_session.disk, editor_->cell_session.file_host(), file_);
+  cell::record_disk_stamp(session.disk, session.file_host(), file_);
+  const std::string where =
+      kept.value() ? ". The file it replaced is kept as " + kept.value()->generic_string() : std::string{};
   const auto finished = finish();
   const auto reread =
       dispatcher.execute(cmd::Invocation{"flush", {cell_, "-noprompt"}, cmd::Origin::gui, std::nullopt});
   if (!finished.ok()) {
-    return diag::make(codes::kMergeWrite, "Saved " + cell_ + ", but its conflict is still marked: " + finished.error().text);
+    return diag::make(codes::kMergeWrite,
+                      "Saved " + cell_ + ", but its conflict is still marked: " + finished.error().text + where);
   }
   if (!reread.ok()) {
-    return diag::make(codes::kMergeWrite, "Saved " + file_ + ", but " + cell_ + " could not be read again");
+    return diag::make(codes::kMergeWrite, "Saved " + file_ + ", but " + cell_ + " could not be read again" + where);
   }
-  return sync() ? "Saved " + cell_ + "; the sync conflict is resolved"
-                : "Saved " + cell_ + "; " + collab::sidecar_path(file_) + " removed. Run git add " + file_;
+  return sync() ? "Saved " + cell_ + "; the sync conflict is resolved" + where
+                : "Saved " + cell_ + "; " + collab::sidecar_path(file_) + " removed" + where + ". Run git add " + file_;
 }
 
 // --- changed on disk ----------------------------------------------------------------------
+
+namespace {
+
+/// Writes `cell` to its own file. Not `save <cell>`: its argument is a file
+/// name in the working directory.
+cmd::CommandResult write_cell(cmd::Dispatcher& dispatcher, const std::string& cell) {
+  return dispatcher.execute(cmd::Invocation{"writeall", {"force", cell}, cmd::Origin::gui, std::nullopt});
+}
+
+bool has_error(const cmd::CommandResult& result) {
+  return !result.ok() || std::any_of(result.diagnostics.begin(), result.diagnostics.end(), [](const diag::Diagnostic& d) {
+           return d.severity == diag::Severity::error;
+         });
+}
+
+}  // namespace
 
 std::optional<std::string> DiskChangeModel::changed_file(const std::string& cell) const {
   const db::CellDef* def = editor_.cells.find(cell);
@@ -371,17 +431,45 @@ cmd::CommandResult DiskChangeModel::keep_mine(cmd::Dispatcher& dispatcher) {
     return cmd::CommandResult::success();
   }
   const Entry entry = queue_.front();
-  queue_.pop_front();
   cell::CellSession& session = editor_.cell_session;
-  if (const auto file = changed_file(entry.cell)) {
+  const auto file = changed_file(entry.cell);
+  if (entry.on_save && file) {
+    return replace_file(dispatcher, entry, *file);
+  }
+  queue_.pop_front();
+  if (file) {
     cell::record_disk_stamp(session.disk, session.file_host(), *file);
   }
-  if (!entry.on_save) {
-    return cmd::CommandResult::success();
+  return entry.on_save ? write_cell(dispatcher, entry.cell) : cmd::CommandResult::success();
+}
+
+cmd::CommandResult DiskChangeModel::replace_file(cmd::Dispatcher& dispatcher, const Entry& entry,
+                                                 const std::string& file) {
+  cell::CellSession& session = editor_.cell_session;
+  const auto before = session.disk.stamps;
+  // The stamp first: a change made after it is refused by the save, so what
+  // is replaced is never newer than the copy.
+  cell::record_disk_stamp(session.disk, session.file_host(), file);
+  const auto kept = cell::keep_replaced_file(files_, session, editor_.path_variables, file);
+  if (!kept.ok()) {
+    session.disk.stamps = before;
+    dispatcher.report(kept.error());
+    return cmd::CommandResult::failure(kept.error());
   }
-  // Not `save <cell>`: its argument is a file name in the working directory,
-  // not the cell's own file.
-  return dispatcher.execute(cmd::Invocation{"writeall", {"force", entry.cell}, cmd::Origin::gui, std::nullopt});
+  cmd::CommandResult result = write_cell(dispatcher, entry.cell);
+  const db::CellDef* def = editor_.cells.find(entry.cell);
+  if ((def != nullptr && def->flags().modified) || has_error(result)) {
+    session.disk.stamps = before;  // still the other program's file: ask again
+  } else {
+    queue_.pop_front();
+  }
+  if (kept.value()) {
+    const auto where = diag::make(codes::kSyncKept, "The other version of " + file + " is kept as " +
+                                                        kept.value()->generic_string());
+    dispatcher.report(where);
+    result.diagnostics.push_back(where);
+  }
+  return result;
 }
 
 cmd::CommandResult DiskChangeModel::compare(cmd::Dispatcher& dispatcher) {

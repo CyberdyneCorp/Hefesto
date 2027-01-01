@@ -312,6 +312,26 @@ TEST_CASE("use metadata follows the newer child", MERGE_TAGS) {
   CHECK(merged.uses[0].path == "lib");
 }
 
+TEST_CASE("areas DRC still has to check never conflict", MERGE_TAGS) {
+  // Q-COLLAB-30. Only triangles, which are whole records, could disagree.
+  const std::string base = dt("<< checkpaint >>\nrect 40 0 50 10\n");
+  const std::string ours = dt("<< checkpaint >>\ntri 0 0 10 10 s\nrect 40 0 50 10\n<< metal1 >>\nrect 60 0 70 10\n");
+  const std::string theirs = dt("<< checkpaint >>\nrect 0 0 5 5\nrect 20 0 30 10\n");
+  const auto r = merge_texts(base, ours, theirs);
+  CHECK(r.conflicts.empty());
+  const auto merged = read(r.text);
+  CHECK(merged.paint.contains("metal1"));
+  const auto other = merge_texts(base, theirs, ours);
+  CHECK(other.conflicts.empty());
+  for (const auto& text : {r.text, other.text}) {
+    const auto check = read(text).paint.at("checkpaint");
+    INFO(text);
+    CHECK(std::count(check.rects.begin(), check.rects.end(), Box{20, 0, 30, 10}) == 1);  // theirs' mark
+    CHECK(std::count(check.rects.begin(), check.rects.end(), Box{40, 0, 50, 10}) == 0);  // theirs cleared it
+    CHECK(check.rects.size() + check.tris.size() > 1);                                   // ours' mark too
+  }
+}
+
 TEST_CASE("a side that cannot be read completely merges nothing", MERGE_TAGS) {
   for (const bool compat : {true, false}) {
     collab::MergeOptions options;

@@ -84,8 +84,9 @@ struct NamedDiff {
   std::optional<std::string> to;
 };
 
-/// A metadata difference (Q-COLLAB-6): `item` is `timestamp`, `magscale`
-/// or `use <id> timestamp|box|path|locked`.
+/// A metadata difference (Q-COLLAB-6): `item` is `timestamp`, `magscale`,
+/// `use <id> timestamp|box|path|locked`, or `checkpaint added|removed`
+/// with the area (Q-COLLAB-30).
 struct MetadataDiff {
   std::string item;
   std::string from;

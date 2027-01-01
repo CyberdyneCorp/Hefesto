@@ -88,6 +88,9 @@ struct CellSession {
   /// Hook C1 (m10-diff-collab design D3, D10): the file-versions service and
   /// the stamps of the loaded files; no service = nothing is checked.
   DiskChanges disk;
+  /// Where the files a conflict resolution replaces are kept; empty: the
+  /// platform folder (hefesto/cell/replaced_files.hpp, Q-COLLAB-34).
+  platform::Path replaced_directory;
   /// The host to use: `host` or the local disk.
   [[nodiscard]] FileHost& file_host();
 

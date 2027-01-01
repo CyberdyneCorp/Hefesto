@@ -179,6 +179,7 @@ std::vector<MetadataDiff> diff_metadata(const Snapshot& a, const Snapshot& b) {
       use_metadata(*ma.at(d.from->id), *mb.at(d.to->id), out);
     }
   }
+  diff_checkpaint(a.paint, b.paint, out);
   return out;
 }
 
