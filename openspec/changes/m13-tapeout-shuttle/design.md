@@ -325,3 +325,5 @@ All approved 2026-12-02 under the user's standing rule of 2026-12-02 (follow the
 - INTEGRATION (task 11.3, Q-TAPEOUT-335): `.github/workflows/shuttle-drift.yml` and `tools/golden/shuttle_drift.py`.
 - PROFILE (task 11.2, Q-TAPEOUT-336): the PDK catalog has no `programs` index on main; `CatalogProfileSource` is a later item.
 - Decisions raised: Q-TAPEOUT-330 to -339, approved 2026-12-17 under the standing rule; Q-TAPEOUT-340 (the manifest hash out of the export ratios, hashing gated by its throughput; D15), approved 2026-12-23 by the user (Option 1 of the D15 gate decision).
+
+**As landed in round 4 (2026-12-31).** `ports/fill_adapter.{hpp,cpp}` `FillSessionPort` replaces the fill stub in `session_ports()`: a current fill is kept, otherwise the PDK's default recipe fills the assembled top. The checklist adapter registers the seal ring and density providers and, when the export knows it, the fill status (`SignoffRequest::fill`, `FillFreshness`). `run_cli_shuttle` takes the session's command context, so `hefesto-cli --shuttle` runs with the same ports as the command. Open: Q-TAPEOUT-343 (proposed).

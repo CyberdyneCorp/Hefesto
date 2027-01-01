@@ -19,8 +19,7 @@
 # Add files to your module's sources.cmake; never edit this file.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/api.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/not_implemented.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/api.cpp)
 
 foreach(_fill_mod IN ITEMS recipe sky130 paint native obstruct cell density report cmd)
   if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/${_fill_mod}/sources.cmake")

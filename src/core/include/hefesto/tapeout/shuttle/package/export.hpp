@@ -95,6 +95,7 @@ struct ExportResult {
   TargetKind target = TargetKind::empty;
   std::vector<std::string> files;  // relative paths written or kept, sorted
   std::string manifest_sha256;
+  FillFreshness fill = FillFreshness::unknown;  // of the assembled layout, for the sign-off run
   std::vector<diag::Diagnostic> validation;
   std::vector<diag::Diagnostic> warnings;  // assembly, views, stale earlier files
   SignoffSummary signoff;

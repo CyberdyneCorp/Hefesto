@@ -19,7 +19,7 @@ timeout_s = 3600
 
 [hefesto]
 args = ["--no-log", "{input}/hefesto.tcl"]
-requires_commands = ["density"]
+requires_commands = ["density", "fillgen"]
 
 [[external]]
 source = "pdk"

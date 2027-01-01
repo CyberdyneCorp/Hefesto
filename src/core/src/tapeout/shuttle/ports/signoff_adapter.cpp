@@ -13,6 +13,7 @@
 #include <array>
 #include <atomic>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -22,8 +23,10 @@
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/platform/storage.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/shuttle/codes.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
+#include "hefesto/tapeout/signoff/providers/tapeout_providers.hpp"
 #include "hefesto/tapeout/signoff/run/order.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
 #include "hefesto/tapeout/signoff/waivers/waivers.hpp"
@@ -313,6 +316,11 @@ diag::Outcome<SignoffSummary> ChecklistSignoffPort::run(const SignoffRequest& re
     }
   };
   so::add_default_evaluators(context, so::signoff_host().klayout);
+  so::register_tapeout_providers(context.providers);
+  if (request.fill != FillFreshness::unknown) {
+    context.providers.set_fill_status(std::make_shared<so::FillStateProvider>(
+        request.fill == FillFreshness::current ? fill::FillStatus::current : fill::FillStatus::stale));
+  }
   auto ran = so::run_signoff(run_request, context);
   if (!ran.ok()) {
     return ran.error();

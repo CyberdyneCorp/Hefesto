@@ -11,12 +11,14 @@
 
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
+#include "hefesto/app/settings_stack.hpp"
 #include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/cmd/registry.hpp"
@@ -29,6 +31,8 @@
 #include "hefesto/tapeout/fill/cell/fill_cell.hpp"
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
+#include "hefesto/tapeout/fill/recipe/limits.hpp"
+#include "hefesto/tapeout/fill/recipe/catalog.hpp"
 #include "hefesto/tech/technology.hpp"
 
 namespace cmd = hefesto::cmd;
@@ -176,8 +180,18 @@ TEST_CASE("density check with an unknown rule set or option fails", kCommands) {
   CHECK(first_code(f.run("density", {"check", "-bogus"})) == hefesto::diag::codes::kCmdUsage);
   CHECK(first_code(f.run("density", {"report", "xml"})) == hefesto::diag::codes::kCmdUsage);
   CHECK(first_code(f.run("density", {})) == hefesto::diag::codes::kCmdUsage);
-  CommandFixture fresh;
-  CHECK(first_code(fresh.run("density", {"report"})) == fill::codes::kNoRuleSet);  // nothing run yet
+}
+
+TEST_CASE("density report belongs to its session", kCommands) {
+  // Regression: the reports were kept by the session's address, so a new
+  // session at the address of a closed one printed the old report.
+  auto first = std::make_unique<std::optional<CommandFixture>>();
+  for (int round = 0; round < 2; ++round) {
+    CommandFixture& f = first->emplace();
+    CHECK(first_code(f.run("density", {"report"})) == fill::codes::kNoRuleSet);  // nothing run yet
+    REQUIRE(f.run("density", {"check", "-o", "/out"}).ok());
+    CHECK(f.run("density", {"report"}).ok());
+  }
 }
 
 TEST_CASE("density rules lists the rule sets and writes the gf180mcu rules of TAPEOUT-FILL-DEN-10", kCommands) {
@@ -249,13 +263,52 @@ TEST_CASE("fillgen run checks its options and the session's recipe", kCommands) 
   CHECK(first_code(f.run("fillgen", {"run", "-gds_layers", "x77"})) == hefesto::diag::codes::kCmdUsage);
   CHECK(first_code(f.run("fillgen", {"run", "a.gds", "b.gds"})) == hefesto::diag::codes::kCmdUsage);
   CHECK(first_code(f.run("fillgen", {"clear", "a.gds"})) == hefesto::diag::codes::kCmdUsage);
-  // The fixture's PDK (ihp-sg13g2) fills with the native recipe, which answers CORE-NOTIMPL-011 until
-  // NATIVE (tasks.md 8) lands; an unknown recipe id is TAPEOUT-FILLGEN-001.
-  CHECK(first_code(f.run("fillgen", {"run", "-gds_layers", "x28", "-keep"})) ==
-        hefesto::diag::codes::kTapeoutNotImplemented);
+  // The fixture's PDK (ihp-sg13g2) fills with the native recipe, which needs a GDS output style of the
+  // technology (the fixture has none); an unknown recipe id is TAPEOUT-FILLGEN-001 too.
+  CHECK(first_code(f.run("fillgen", {"run", "-gds_layers", "x28", "-keep"})) == fill::codes::kNoRecipe);
   CHECK(first_code(f.run("fillgen", {"run", "-recipe", "no-such-recipe"})) == fill::codes::kNoRecipe);
   CHECK(fill::cli_fill_words(fill::CliFillOptions{"chip.gds", std::nullopt, true, "x28", std::nullopt}) ==
         std::vector<std::string>{"fillgen", "run", "chip.gds", "-gds_layers", "x28", "-keep"});
   CHECK(fill::cli_density_words(fill::CliDensityOptions{"chip.gds", "ihp-density", std::nullopt}) ==
         std::vector<std::string>{"density", "check", "chip.gds", "-rules", "ihp-density"});
+}
+
+TEST_CASE("the setting tapeout.fill.recipes names the project's data file",
+          "[cap:tapeout-fill-and-density][req:Fill recipe and rule-set data]") {
+  CommandFixture f;
+  const auto rows = [&f] { return f.run("fillgen", {"recipe", "list"}).value.to_string(); };
+  const std::string bundled = rows();
+  f.ed.settings.set(hefesto::app::SettingLayer::project, fill::kRecipesSetting, "/proj/fill.json");
+  // A missing or invalid file is reported and the bundled recipes stay.
+  const auto missing = f.run("fillgen", {"recipe", "list"});
+  REQUIRE(missing.ok());
+  CHECK(missing.value.to_string() == bundled);
+  CHECK(first_code(missing) == hefesto::diag::codes::kPlatformNotFound);
+  REQUIRE(f.services.view().files.create_directories("/proj").ok());
+  REQUIRE(f.services.view().files.write_atomic("/proj/fill.json", R"({"schema": 1, "recipe": []})").ok());
+  const auto invalid = f.run("fillgen", {"recipe", "list"});
+  CHECK(invalid.value.to_string() == bundled);
+  CHECK(first_code(invalid) == fill::codes::kInvalidRecipeFile);
+  CHECK(first_code(f.run("density", {"rules"})) == fill::codes::kInvalidRecipeFile);
+  std::string text{fill::bundled_file("ihp").value()};
+  const std::string id = fill::load_catalog({nullptr, "ihp-sg13g2", {}, {}}, {}).value().recipes.front().id;
+  text.replace(text.find('"' + id + '"'), id.size() + 2, "\"my-recipe\"");
+  REQUIRE(f.services.view().files.write_atomic("/proj/fill.json", text).ok());
+  CHECK(rows().starts_with("{my-recipe"));
+  CHECK(rows().find("/proj/fill.json") != std::string::npos);
+  CHECK(f.run("fillgen", {"recipe", "show", "my-recipe"}).ok());
+  CHECK(f.run("fillgen", {"recipe", "show", id}).ok());  // the bundled file still adds its own ids
+}
+
+TEST_CASE("the setting tapeout.fill.max-shapes caps a run", "[cap:tapeout-fill-and-density][req:Fill and density input limits]") {
+  CHECK(fill::parse_max_shapes("1").value() == 1);
+  CHECK(fill::parse_max_shapes("1000000000").value() == 1'000'000'000);
+  for (const char* bad : {"", "0", "-1", "1000000001", "99999999999999999999999", "5x", " 5", "1e6"}) {
+    INFO(bad);
+    REQUIRE_FALSE(fill::parse_max_shapes(bad).ok());
+    CHECK(fill::parse_max_shapes(bad).error().code == fill::codes::kFillLimit);
+  }
+  CommandFixture f;
+  f.ed.settings.set(hefesto::app::SettingLayer::project, fill::kMaxShapesSetting, "lots");
+  CHECK(first_code(f.run("fillgen", {"run"})) == fill::codes::kFillLimit);
 }

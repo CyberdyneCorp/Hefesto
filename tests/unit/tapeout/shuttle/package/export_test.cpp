@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/cell/fill_cell.hpp"
 #include "hefesto/tapeout/shuttle/package/export.hpp"
 #include "hefesto/tapeout/shuttle/package/fs/atomic_writer.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
@@ -274,6 +276,27 @@ TEST_CASE("assembly with unavailable ports: existing cells, refusal and draft", 
   REQUIRE(ok.ok());
   CHECK(ok.value().assembled_top == "chip_top");
   CHECK_FALSE(ok.value().scratch);
+  CHECK(ok.value().fill == shuttle::FillFreshness::unknown);  // a cell of another layout matches the pattern
+}
+
+TEST_CASE("the assembly knows whether the design's own fill is stale", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
+  namespace fill = hefesto::tapeout::fill;
+  Session session;
+  db::CellDef& top = session.cell("chip_top");
+  session.paint(top, session.m1, db::Rect{0, 0, 100, 100});
+  session.place(top, session.cell("my_sealring"), "seal");
+  session.place(top, session.cell("chip_top_fill"), "fill");
+  shuttle::AssemblyRequest request{builtin("waferspace-gf180mcu"), "chip_top", "", "0p5x1", "", false,
+                                   shuttle::stub_ports()};
+  db::set_property(top, fill::kFillDigestProperty,
+                   db::PropertyValue{fill::digest_property_value(fill::fill_digest(session.ed, top), "gf180mcu-native")});
+  auto current = shuttle::assemble_top(request, session.ed);
+  REQUIRE(current.ok());
+  CHECK(current.value().fill == shuttle::FillFreshness::current);
+  session.paint(top, session.m1, db::Rect{200, 0, 300, 100});
+  auto stale = shuttle::assemble_top(request, session.ed);
+  REQUIRE(stale.ok());
+  CHECK(stale.value().fill == shuttle::FillFreshness::stale);
 }
 
 TEST_CASE("an available port places into a scratch cell, never the user's", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
@@ -288,6 +311,7 @@ TEST_CASE("an available port places into a scratch cell, never the user's", "[ca
   REQUIRE(r.ok());
   CHECK(r.value().scratch);
   CHECK(r.value().assembled_top == "chip_top");
+  CHECK(r.value().fill == shuttle::FillFreshness::current);  // the port made it
   CHECK(seal->placed_slots() == std::vector<std::string>{"0p5x1"});
   CHECK(fill->calls() == 1);
   db::CellDef* scratch = session.ed.cells.find("chip_top");

@@ -31,6 +31,8 @@ namespace hefesto::tapeout::fill {
 
 /// The project setting of the fill shape cap.
 inline constexpr std::string_view kMaxShapesSetting = "tapeout.fill.max-shapes";
+/// The largest value the setting accepts.
+inline constexpr std::uint64_t kMaxShapesCeiling = 1'000'000'000;
 /// The project setting naming the project's recipe file (Q-TAPEOUT-45).
 inline constexpr std::string_view kRecipesSetting = "tapeout.fill.recipes";
 
@@ -59,10 +61,16 @@ struct Limits {
   std::uint64_t max_fill_tiles = 65'536;                        // sky130 tiles per run
   std::uint64_t max_windows_per_rule = 4'194'304;               // density tiles or windows
   std::uint64_t max_shapes = kPlatformMaxShapes;                // tapeout.fill.max-shapes
+  std::size_t max_keepouts = 64;                                // keepouts per fill layer
+  std::uint64_t max_lattice_sites = std::uint64_t{1} << 28U;    // native lattice sites per layer (one byte each)
   std::size_t max_nofill_entries = 65'536;                      // HEFESTO_NOFILL uses
   std::size_t max_property_bytes = std::size_t{1} << 20U;       // HEFESTO_NOFILL, HEFESTO_FILL_DIGEST
   std::uint64_t tile_spill_bytes = std::uint64_t{512} << 20U;   // tile streams in memory (Q-TAPEOUT-47)
 };
+
+/// The value of tapeout.fill.max-shapes: a whole number from 1 to
+/// kMaxShapesCeiling; TAPEOUT-FILLGEN-003 otherwise.
+[[nodiscard]] diag::Outcome<std::uint64_t> parse_max_shapes(std::string_view text);
 
 /// ceil(extent / size) per axis for a positive size; 0 for an empty extent.
 [[nodiscard]] std::uint64_t tile_count(Nm width, Nm height, Nm size) noexcept;
@@ -81,6 +89,11 @@ struct Limits {
 
 /// TAPEOUT-FILLGEN-003 when `shapes` exceeds the fill shape cap.
 [[nodiscard]] diag::Status check_fill_shapes(std::uint64_t shapes, const Limits& limits);
+
+/// TAPEOUT-FILLGEN-003 when a native layer's lattice sites or a recipe's
+/// density windows exceed their caps.
+[[nodiscard]] diag::Status check_lattice_sites(std::string_view layer, std::uint64_t sites, const Limits& limits);
+[[nodiscard]] diag::Status check_fill_windows(std::uint64_t windows, const Limits& limits);
 
 /// TAPEOUT-FILLGEN-003 when a HEFESTO_NOFILL list or a property value is too large.
 [[nodiscard]] diag::Status check_nofill_entries(std::size_t entries, const Limits& limits);

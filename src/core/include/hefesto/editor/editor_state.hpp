@@ -75,6 +75,10 @@ namespace hefesto::undo {
 class DbRecorder;
 }
 
+namespace hefesto::tapeout::fill {
+struct DensityReport;  // tapeout/fill/api.hpp
+}
+
 namespace hefesto::editor {
 
 /// The `snap` command's unit for typed and printed coordinates.
@@ -303,6 +307,12 @@ struct EditorState {
   // CMD: the jog horizon, the straighten-after-plow flag and the plow
   // boundary (plow/settings.hpp), Magic's defaults at start-up.
   plow::PlowSettings plow;
+
+  // ---- M13 tapeout-fill (openspec/changes/m13-tapeout-fill/design.md) ----
+
+  // COMMANDS: the last `density check` report of this session (`density
+  // report`, the Fill & Density panel); nullptr before the first run.
+  std::shared_ptr<const tapeout::fill::DensityReport> density_report;
 
   // RULES / ENGINE / COMMANDS: the DRC session (drc/session.hpp; each
   // member's owner is named there). Declared last so that it is destroyed

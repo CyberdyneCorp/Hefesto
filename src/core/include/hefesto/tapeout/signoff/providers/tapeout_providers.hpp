@@ -20,9 +20,12 @@
 //   (no rule set, a layout under the window size, a cancel) makes the item
 //   `not-run` with the reason.
 //
-// The fill-freshness provider waits for tapeout::fill::status (declared
-// by m13-tapeout-fill, landing in parallel): the record-based fallback
-// (fill presence, freshness `warning`) stays until then.
+// - FillStateProvider adds a known fill status to the record-based fill
+//   presence. The digest of tapeout::fill::status() is a property of the
+//   layout's top cell and is not in the stream, so only a host that wrote
+//   the input from its session knows the status: the shuttle export
+//   registers the provider; a run over a file keeps the record fallback
+//   (freshness `warning`).
 //
 // Owner: PROVIDERS (m13-tapeout-signoff round 3, INTEGRATION 18.1).
 
@@ -38,6 +41,17 @@ namespace hefesto::tapeout::signoff {
 class SealRingQueryProvider final : public SealRingProvider {
  public:
   [[nodiscard]] ProviderOutcome run(const ProviderInput& input) override;
+};
+
+class FillStateProvider final : public FillStatusProvider {
+ public:
+  /// `status` is that of the layout the input was written from; `none`
+  /// leaves the record-based result as it is.
+  explicit FillStateProvider(fill::FillStatus status) noexcept : status_(status) {}
+  [[nodiscard]] ProviderOutcome run(const ProviderInput& input) override;
+
+ private:
+  fill::FillStatus status_;
 };
 
 class DensityCheckProvider final : public DensityProvider {

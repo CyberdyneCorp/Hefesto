@@ -151,15 +151,36 @@ TEST_CASE("IHP edge window, end to end", kRules) {
   set.rules = {afil};
   const fill::DensityReport r = run(f, top, set);
   const auto& windows = r.rules[0].windows;
-  REQUIRE(windows.size() == 4);
-  CHECK(windows[0].window == db::Rect{0, 0, 800, 800});
-  CHECK(windows[1].window == db::Rect{200, 0, 1000, 800});  // the backup column ends at 1000
-  CHECK(windows[2].window == db::Rect{0, 200, 800, 1000});
-  CHECK(windows[0].value == Catch::Approx(0.25));
-  CHECK(windows[0].pass);  // inclusive bound
-  CHECK(windows[1].value == 0.0);
-  CHECK_FALSE(windows[1].pass);
+  REQUIRE(windows.size() == 3);  // no (0, 0) window (Q-TAPEOUT-248)
+  CHECK(windows[0].window == db::Rect{200, 0, 1000, 800});  // the backup column ends at 1000
+  CHECK(windows[1].window == db::Rect{0, 200, 800, 1000});
+  CHECK(windows[2].window == db::Rect{200, 200, 1000, 1000});
+  CHECK(windows[1].value == Catch::Approx(0.25));
+  CHECK(windows[1].pass);  // inclusive bound
+  CHECK(windows[0].value == 0.0);
+  CHECK_FALSE(windows[0].pass);
   CHECK_FALSE(r.rules[0].pass);
+}
+
+TEST_CASE("IHP chip of one whole window", kRules) {
+  // Q-TAPEOUT-248: the deck's 1 x 1 base grid reports nothing next to a
+  // backup window; without one it is measured, as other PDKs always are.
+  struct Expect {
+    const char* pdk;
+    db::Coord side;
+    std::size_t windows;
+  };
+  for (const Expect& e : {Expect{"ihp-sg13g2", 1000, 3}, Expect{"ihp-sg13g2", 800, 1}, Expect{"ihp-sg13g2", 1200, 4},
+                          Expect{"sky130A", 1000, 4}}) {
+    INFO(e.pdk << " " << e.side);
+    NativeFixture f;
+    db::CellDef& top = f.cell("chip");
+    f.paint(top, f.nwell, db::Rect{0, 0, e.side, e.side});
+    fill::RuleSet set = precheck();
+    set.pdks = {e.pdk};
+    set.rules = {window_rule("w", "68/20", 800, 400)};
+    CHECK(run(f, top, set).rules[0].windows.size() == e.windows);
+  }
 }
 
 TEST_CASE("Too many windows, end to end", kLimits) {

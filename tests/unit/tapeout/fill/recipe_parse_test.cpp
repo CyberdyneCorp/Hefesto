@@ -29,7 +29,7 @@ constexpr const char* kLimits = "[cap:tapeout-fill-and-density][req:Fill and den
 std::string native_file(std::string_view extra = "", std::string_view layer_extra = "") {
   return std::string{R"({"schema": 1, "family": "test", "recipes": [{"id": "r", "pdks": ["p"], "kind": "native",
     "window_um": 100, "step_um": 50, )"} +
-         std::string{extra} + R"("layers": [{"name": "M1", "gds": [8, 22], "target": 0.3, )" +
+         std::string{extra} + R"("layers": [{"name": "M1", "gds": [8, 22], "drawn": [8, 0], "target": 0.3, )" +
          std::string{layer_extra} +
          R"("lattice": {"cell_um": 2, "pitch_um": 3.2, "drawn_spacing_um": 1,
            "source": {"file": "f", "ref": "r"}}}]}]})";
@@ -76,6 +76,41 @@ TEST_CASE("a valid native recipe file is read with its sizes in nanometres", kDa
   REQUIRE(r.layers.front().lattice.has_value());
   CHECK(r.layers.front().lattice->pitch == 3'200);
   CHECK(r.layers.front().gds == fill::GdsPair{8, 22});
+}
+
+TEST_CASE("the keepouts and the base layer of a native fill layer", kData) {
+  const auto file = fill::parse_catalog_json(
+      native_file(R"("blockages": ["8/23", "160/0"], )",
+                  R"("keepouts": [{"gds": [26, 0], "spacing_um": 1, "rule": "M1Fil.d"},
+                     {"gds": [31, 0], "spacing_um": 1.1, "mode": "edge", "rule": "GFil.e"}], )"),
+      "project.json", limits());
+  INFO((file.ok() ? std::string{} : file.error().text));
+  REQUIRE(file.ok());
+  const auto& keepouts = file.value().recipes.front().layers.front().keepouts;
+  REQUIRE(keepouts.size() == 2);
+  CHECK(keepouts[0] == fill::Keepout{{26, 0}, 1'000, fill::KeepoutMode::area, "M1Fil.d"});
+  CHECK(keepouts[1] == fill::Keepout{{31, 0}, 1'100, fill::KeepoutMode::edge, "GFil.e"});
+
+  constexpr auto kBad = fill::codes::kInvalidRecipeFile;
+  check_rejected(native_file("", R"("keepouts": [{"gds": [26, 0], "mode": "near", "rule": "r"}], )"), kBad,
+                 "/recipes/0/layers/0/keepouts/0/mode");
+  check_rejected(native_file("", R"("keepouts": [{"gds": [26, 0]}], )"), kBad,
+                 "/recipes/0/layers/0/keepouts/0/rule");
+  check_rejected(native_file("", R"("on": "M0", )"), kBad, "/recipes/0/layers/0/on");
+  check_rejected(native_file("", R"("on": "M1", )"), kBad, "/recipes/0/layers/0/on");  // itself is not earlier
+  for (const char* term : {"fillblock", "8", "8/", "/23", "8/23x", "8/-1", "99999/0"}) {
+    check_rejected(native_file(R"("blockages": ["8/23", ")" + std::string{term} + R"("], )"), kBad,
+                   "/recipes/0/blockages/1");
+  }
+}
+
+TEST_CASE("more than 64 keepouts in a fill layer stop the load with TAPEOUT-FILLGEN-003", kLimits) {
+  std::string rows;
+  for (int i = 0; i < 65; ++i) {
+    rows += std::string{i == 0 ? "" : ", "} + R"({"gds": [26, 0], "rule": "r"})";
+  }
+  check_rejected(native_file("", R"("keepouts": [)" + rows + "], "), fill::codes::kFillLimit,
+                 "/recipes/0/layers/0/keepouts");
 }
 
 TEST_CASE("Unknown field rejected", kData) {

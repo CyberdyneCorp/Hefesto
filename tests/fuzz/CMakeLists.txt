@@ -68,6 +68,7 @@ set(HEFESTO_FUZZ_TARGETS
   fuzz_fill_recipe      # fill recipe data files and their lookup (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_density_rules    # density rule-set data files and window caps (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_fill_commands    # crafted fillgen and density command lines (tapeout-fill-and-density; m13-tapeout-fill design D17)
+  fuzz_native_fill      # crafted native recipes and small layouts through the lattice fill (tapeout-fill-and-density; m13-tapeout-fill design D17)
   fuzz_shuttle_profile  # shuttle program profiles read and validated (tapeout-shuttle-packages; m13-tapeout-shuttle design D14)
   fuzz_shuttle_info_yaml  # Tiny Tapeout info.yaml YAML subset, read, validated and round-trip written (tapeout-shuttle-packages; m13-tapeout-shuttle D14)
   fuzz_shuttle_ihp_info_json  # IHP doc/info.json read, merged, set and validated (tapeout-shuttle-packages; m13-tapeout-shuttle D14)

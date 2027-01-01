@@ -37,6 +37,10 @@
 #include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/tapeout/shuttle/ports/shuttle_ports.hpp"
 
+namespace hefesto::cmd {
+class CommandContext;
+}
+
 namespace hefesto::editor {
 struct EditorState;
 }
@@ -71,9 +75,11 @@ using CellLoader = std::function<bool(std::string_view cell)>;
 /// opened), prints the readiness summary and diagnostics to `sink`, and
 /// returns the exit status (0, 1 or 2). `load` loads the top cell when the
 /// editor does not hold it; `subtree` reads its unavailable subcells for the
-/// layout writers.
+/// layout writers. With `session`, the context of the CLI's session, the
+/// seal-ring, fill and sign-off steps run in it as for `shuttle export`;
+/// without one they are default_ports().
 [[nodiscard]] int run_cli_shuttle(const CliShuttleOptions& options, editor::EditorState& editor,
                                   diag::DiagnosticSink& sink, const CellLoader& load = {},
-                                  const gds::SubtreeLoader& subtree = {});
+                                  const gds::SubtreeLoader& subtree = {}, cmd::CommandContext* session = nullptr);
 
 }  // namespace hefesto::tapeout::shuttle
