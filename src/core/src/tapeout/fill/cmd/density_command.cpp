@@ -185,7 +185,7 @@ std::string rule_json(const DensityRule& r) {
          "\", \"min\": " + number_or_null(r.min) + ", \"max\": " + number_or_null(r.max) +
          ", \"window_um\": " + python_repr(static_cast<double>(r.window) / 1000.0) +
          ", \"step_um\": " + python_repr(static_cast<double>(r.step) / 1000.0) +
-         ", \"blocking\": " + (r.blocking ? "true" : "false") +
+         ", \"blocking\": " + (r.blocking ? "true" : "false") + (r.exclusive ? ", \"exclusive\": true" : "") +
          ", \"source\": " + json_quote(r.source.file + " @ " + r.source.ref + ": " + r.source.rule) + "}";
 }
 

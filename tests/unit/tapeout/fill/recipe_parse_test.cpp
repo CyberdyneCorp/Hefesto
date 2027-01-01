@@ -163,6 +163,20 @@ TEST_CASE("a rule without bounds is informational and not blocking", kData) {
   CHECK_FALSE(rule.max.has_value());
 }
 
+TEST_CASE("a rule's exclusive flag is optional and needs a bound", kData) {
+  const auto plain = fill::parse_catalog_json(rule_file(R"("scope": "global", "max": 0.3)"), "f.json", limits());
+  REQUIRE(plain.ok());
+  CHECK_FALSE(plain.value().rule_sets.front().rules.front().exclusive);
+  const auto set = fill::parse_catalog_json(rule_file(R"("scope": "global", "max": 0.3, "exclusive": true)"), "f.json",
+                                            limits());
+  REQUIRE(set.ok());
+  CHECK(set.value().rule_sets.front().rules.front().exclusive);
+  check_rejected(rule_file(R"("scope": "global", "exclusive": true)"), fill::codes::kInvalidRuleFile,
+                 "exclusive needs min or max");
+  check_rejected(rule_file(R"("scope": "global", "max": 0.3, "exclusive": 1)"), fill::codes::kInvalidRuleFile,
+                 "exclusive");
+}
+
 TEST_CASE("Tiny tile rejected", kLimits) {
   // Spec scenario: a 0.5 µm tile is a value out of range in the file.
   check_rejected(tiled_file("0.5", "0"), fill::codes::kInvalidRecipeFile, "/recipes/0/tile_um");

@@ -30,6 +30,7 @@
 #include "hefesto/tapeout/fill/codes.hpp"
 #include "hefesto/tapeout/fill/density/rules.hpp"
 #include "hefesto/tapeout/fill/density/stepped.hpp"
+#include "hefesto/tapeout/fill/report/report.hpp"
 #include "tapeout/fill/density/style_layers.hpp"
 
 namespace hefesto::tapeout::fill {
@@ -247,13 +248,14 @@ class NativeRun {
     out.max = rule.max;
     out.native_not_signoff = true;
     out.blocking = rule.blocking;
+    out.exclusive = rule.exclusive;
     return out;
   }
 
   RuleResult evaluate(const ParsedRule& p) {
     RuleResult out = base_result(*p.rule);
     if (p.rule->scope == RuleScope::region) {
-      out.checked = false;  // Q-TAPEOUT-135
+      out.checked = false;  // Q-TAPEOUT-235
       step();
       return out;
     }
@@ -329,7 +331,17 @@ class NativeRun {
     return out;
   }
 
+  // The rules without a verdict, named in one note of every report.
+  void note_unmeasured() {
+    const std::string names = unmeasured_rules(report_);
+    if (!names.empty()) {
+      report_.notes.push_back(diag::make(codes::kNativeNotSignoff, "Not measured: " + names +
+                                                                       "; only the PDK's deck checks these rules."));
+    }
+  }
+
   void finish_verdict() {
+    note_unmeasured();
     report_.pass = true;
     for (const RuleResult& r : report_.rules) {
       if (r.blocking && !r.pass) {

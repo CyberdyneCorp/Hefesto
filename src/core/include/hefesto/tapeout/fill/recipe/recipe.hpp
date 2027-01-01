@@ -153,6 +153,9 @@ struct DensityRule {
   std::optional<double> min;
   std::optional<double> max;
   bool blocking = true;
+  /// A value equal to a bound fails too, as the rule's deck reports it
+  /// (Q-TAPEOUT-341); false: only a value strictly outside fails.
+  bool exclusive = false;
   SourceTrace source;
   friend bool operator==(const DensityRule&, const DensityRule&) = default;
 };

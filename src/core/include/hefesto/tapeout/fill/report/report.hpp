@@ -25,8 +25,9 @@ inline constexpr std::string_view kDensitySchema = "hefesto.density/1";
 /// The JSON report: fixed key order (schema, pdk, version, rule_set,
 /// rule_set_origin, boundary_source, boundary [µm], pass, notes, rules);
 /// per rule id, layer, scope, min, max, label ("exact" or "native (not
-/// sign-off)"), checked, blocking, value/value_raw, true_window, unmerged,
-/// pass, stopped, windows (origin and size in µm, value, reference,
+/// sign-off)"), exclusive (only when true), checked, blocking,
+/// value/value_raw, true_window, unmerged, pass (for a rule that is not
+/// checked `result: "not measured"` instead, never a pass), stopped, windows (origin and size in µm, value, reference,
 /// true_window, differs, pass), windows y then x. Values print with three
 /// decimals; `<key>_raw` holds the shortest exact decimal of the double.
 [[nodiscard]] std::string to_json(const DensityReport& report);
@@ -36,6 +37,10 @@ inline constexpr std::string_view kDensitySchema = "hefesto.density/1";
 /// the data lines and the report part exactly; Magic's console lines are
 /// not reproduced (Q-TAPEOUT-78).
 [[nodiscard]] std::string to_reference_text(const DensityReport& report);
+
+/// The ids of the rules with no verdict (`checked` false), joined with ", ";
+/// empty when every rule was measured.
+[[nodiscard]] std::string unmeasured_rules(const DensityReport& report);
 
 /// `s` as a JSON string literal (quotes and control characters escaped).
 [[nodiscard]] std::string json_quote(std::string_view s);

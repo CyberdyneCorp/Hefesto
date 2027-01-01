@@ -442,6 +442,9 @@ Boundary select_boundary(const db::CellDef& top, const RuleSet& rules, const Bou
 // ---- arithmetic -------------------------------------------------------------------
 
 bool within_bounds(const DensityRule& rule, double value) noexcept {
+  if (rule.exclusive && ((rule.min && value == *rule.min) || (rule.max && value == *rule.max))) {
+    return false;  // Q-TAPEOUT-341
+  }
   return !(rule.min && value < *rule.min) && !(rule.max && value > *rule.max);
 }
 

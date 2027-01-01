@@ -503,7 +503,7 @@
           ]
         }
       ],
-      "note": "Rules of density.drc with the values of sg13g2_tech_default.json; computed natively and labelled native (not sign-off) (Q-TAPEOUT-51). Windows include the deck's backup top row and right column. LBE.i and the per-plate Slt.i_* rules follow the deck (Q-TAPEOUT-248).",
+      "note": "Rules of density.drc with the values of sg13g2_tech_default.json; computed natively and labelled native (not sign-off) (Q-TAPEOUT-51). Windows include the deck's backup top row and right column. The window rules are exclusive: the deck selects failing windows with the closed ranges 0.0..min and max..1.0, and its captured report includes both ends (Q-TAPEOUT-341); its global rules compare with < and >. LBE.i and the per-plate Slt.i_* rules follow the deck (Q-TAPEOUT-248).",
       "rules": [
         {
           "id": "AFil.g",
@@ -534,6 +534,7 @@
           "window_um": 800,
           "step_um": 400,
           "min": 0.25,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -547,6 +548,7 @@
           "window_um": 800,
           "step_um": 400,
           "max": 0.65,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -681,6 +683,7 @@
           "window_um": 800,
           "step_um": 400,
           "min": 0.25,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -694,6 +697,7 @@
           "window_um": 800,
           "step_um": 400,
           "max": 0.75,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -707,6 +711,7 @@
           "window_um": 800,
           "step_um": 400,
           "min": 0.25,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -720,6 +725,7 @@
           "window_um": 800,
           "step_um": 400,
           "max": 0.75,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -733,6 +739,7 @@
           "window_um": 800,
           "step_um": 400,
           "min": 0.25,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -746,6 +753,7 @@
           "window_um": 800,
           "step_um": 400,
           "max": 0.75,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -759,6 +767,7 @@
           "window_um": 800,
           "step_um": 400,
           "min": 0.25,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -772,6 +781,7 @@
           "window_um": 800,
           "step_um": 400,
           "max": 0.75,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -785,6 +795,7 @@
           "window_um": 800,
           "step_um": 400,
           "min": 0.25,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",
@@ -798,6 +809,7 @@
           "window_um": 800,
           "step_um": 400,
           "max": 0.75,
+          "exclusive": true,
           "source": {
             "file": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/density.drc",
             "ref": "IHP-Open-PDK 5e6d592e4002946a4616f798c357f0f3c06cf3b6",

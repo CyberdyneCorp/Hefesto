@@ -25,6 +25,7 @@
 #include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
 #include "hefesto/tapeout/fill/density/stepped.hpp"
+#include "hefesto/tapeout/fill/report/report.hpp"
 
 namespace fill = hefesto::tapeout::fill;
 namespace db = hefesto::db;
@@ -162,6 +163,27 @@ TEST_CASE("IHP edge window, end to end", kRules) {
   CHECK_FALSE(r.rules[0].pass);
 }
 
+TEST_CASE("Window at an exclusive bound, end to end", kRules) {
+  // TAPEOUT-FILL-DEN-07: the IHP deck reports M1Fil.k at exactly 0.75.
+  for (const bool exclusive : {false, true}) {
+    NativeFixture f;
+    db::CellDef& top = f.cell("chip");
+    f.paint(top, f.nwell, db::Rect{0, 0, 800, 800});
+    f.paint(top, f.metal[0], db::Rect{0, 0, 600, 800});
+    fill::RuleSet set = precheck();
+    fill::DensityRule rule = window_rule("M1Fil.k", "68/20", 800, 400);
+    rule.max = 0.75;
+    rule.exclusive = exclusive;
+    set.rules = {rule};
+    const fill::DensityReport r = run(f, top, set);
+    REQUIRE(r.rules[0].windows.size() == 1);
+    CHECK(r.rules[0].windows[0].value == 0.75);
+    CHECK(r.rules[0].windows[0].pass == !exclusive);
+    CHECK(r.pass == !exclusive);
+    CHECK((fill::to_json(r).find("\"exclusive\": true") != std::string::npos) == exclusive);
+  }
+}
+
 TEST_CASE("IHP chip of one whole window", kRules) {
   // Q-TAPEOUT-248: the deck's 1 x 1 base grid reports nothing next to a
   // backup window; without one it is measured, as other PDKs always are.
@@ -221,7 +243,7 @@ TEST_CASE("IHP native density on iPadOS", kDecks) {
   CHECK(has_note(r, fill::codes::kNativeNotSignoff));
 }
 
-TEST_CASE("a region rule is listed and not measured", kRules) {
+TEST_CASE("Region rule listed, not measured", kRules) {
   NativeFixture f;
   db::CellDef& top = f.cell("chip");
   f.paint(top, f.nwell, db::Rect{0, 0, 1000, 1000});
@@ -231,11 +253,27 @@ TEST_CASE("a region rule is listed and not measured", kRules) {
   dcf.layer = "22/0 + 22/4";
   dcf.scope = fill::RuleScope::region;
   dcf.blocking = false;
-  set.rules = {dcf};
+  set.rules.push_back(dcf);
   const fill::DensityReport r = run(f, top, set);
-  CHECK_FALSE(r.rules[0].checked);
-  CHECK(r.rules[0].pass);
-  CHECK(r.pass);
+  CHECK(r.rules[0].checked);
+  CHECK_FALSE(r.rules[1].checked);
+  CHECK(r.pass);  // the measured rule's verdict
+  CHECK(fill::unmeasured_rules(r) == "DCF.1a");
+  // No report reads as a pass of the rule: the JSON has no `pass` for it,
+  // the table and a note name it.
+  const std::string json = fill::to_json(r);
+  const std::size_t at = json.find("\"DCF.1a\"");
+  REQUIRE(at != std::string::npos);
+  const std::string rule = json.substr(at, json.find('}', at) - at);
+  CHECK(rule.find("\"checked\": false") != std::string::npos);
+  CHECK(rule.find("\"result\": \"not measured\"") != std::string::npos);
+  CHECK(rule.find("\"pass\"") == std::string::npos);
+  const std::string table = fill::to_table(r);
+  CHECK(table.find("not measured (region rule)") != std::string::npos);
+  CHECK(table.find("Verdict: PASS of the measured rules; not measured: DCF.1a\n") != std::string::npos);
+  CHECK(std::any_of(r.notes.begin(), r.notes.end(),
+                    [](const auto& d) { return d.text.starts_with("Not measured: DCF.1a;"); }));
+  CHECK(fill::unmeasured_rules(run(f, top, precheck())).empty());
 }
 
 TEST_CASE("No boundary layer, end to end", "[cap:tapeout-fill-and-density][req:Density boundary selection]") {

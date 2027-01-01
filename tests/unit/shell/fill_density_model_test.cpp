@@ -152,6 +152,34 @@ TEST_CASE("the rule rows show value, bound, result and notes", kReport) {
   CHECK(rows[3].note == "TAPEOUT-DENSITY-007: too many windows");
 }
 
+TEST_CASE("a rule that fails at its exclusive bound, and one that is not measured", kReport) {
+  auto report = std::make_shared<fill::DensityReport>();
+  report->um_per_unit = 0.01;
+  fill::RuleResult at;  // M1Fil.k of TAPEOUT-FILL-DEN-07 (Q-TAPEOUT-341)
+  at.rule_id = "M1Fil.k";
+  at.scope = fill::RuleScope::window;
+  at.max = 0.75;
+  at.exclusive = true;
+  at.pass = false;
+  at.windows = {{db::Rect{0, 0, 80'000, 80'000}, 0.5, 0.5, 0.5, false, true},
+                {db::Rect{20'000, 0, 100'000, 80'000}, 0.75, 0.75, 0.75, false, false}};
+  fill::RuleResult slit;
+  slit.rule_id = "Slt.i_M1";
+  slit.scope = fill::RuleScope::region;
+  slit.checked = false;
+  slit.blocking = false;
+  report->rules = {at, slit};
+  FillDensityModel m = model_for("sky130A");
+  m.set_report(report);
+  const auto rows = m.rule_rows();
+  REQUIRE(rows.size() == 2);
+  CHECK(rows[0].bound == "< 0.75");
+  CHECK(rows[0].value == "0.750 ref · 0.750 true");  // the failing window, not the lowest one
+  CHECK(rows[0].result == "1 window fails");
+  CHECK(rows[1].result == "not measured");
+  CHECK(rows[1].tone == FillTone::neutral);
+}
+
 TEST_CASE("imported KLayout values stand next to the native ones", kDecks) {
   FillDensityModel m = model_for("sky130A");
   m.set_report(sample_report());

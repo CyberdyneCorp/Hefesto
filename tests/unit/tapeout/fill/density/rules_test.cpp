@@ -184,6 +184,22 @@ TEST_CASE("Unmerged sum informational", kRules) {
   CHECK(fill::global_value(m2, 0.0, 0.0, 0.0).value == 0.0);
 }
 
+TEST_CASE("Value at an exclusive bound", kRules) {
+  // Q-TAPEOUT-341: the bound itself fails only for a rule that says so.
+  fill::DensityRule rule;
+  rule.min = 0.25;
+  rule.max = 0.75;
+  CHECK(fill::within_bounds(rule, 0.25));
+  CHECK(fill::within_bounds(rule, 0.75));
+  rule.exclusive = true;
+  CHECK_FALSE(fill::within_bounds(rule, 0.25));
+  CHECK_FALSE(fill::within_bounds(rule, 0.75));
+  CHECK(fill::within_bounds(rule, 0.7499));
+  CHECK(fill::within_bounds(rule, 0.2501));
+  CHECK_FALSE(fill::within_bounds(rule, 0.7501));
+  CHECK_FALSE(fill::global_value(rule, 0.75, 0.75, 1.0).pass);
+}
+
 TEST_CASE("No boundary layer", kBoundary) {
   // Spec scenario: neither 235/4 nor FIXED_BBOX: the bounding box, stated.
   db::CellDef top("chip", 1);

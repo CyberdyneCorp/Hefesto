@@ -299,7 +299,7 @@ Each PDK profile SHALL define density rules as data. Each rule has:
 - id
 - layer expression (drawn ∪ fill datatypes)
 - scope: `global` over the chip boundary, `window` with a size and a step, or `region` for a deck rule that bounds no density (gf180mcu DCF.1a), which is listed with its trace but not measured natively and never blocks (Q-TAPEOUT-235)
-- min and/or max (inclusive bounds; a violation is strictly outside)
+- min and/or max (inclusive bounds; a violation is strictly outside), and optionally `exclusive` (default false): a value equal to a bound is then a violation too. It is set for the IHP window rules, whose deck selects failing windows with closed ranges (Q-TAPEOUT-341)
 - the source deck rule name
 
 The built-in rule sets SHALL include:
@@ -348,7 +348,12 @@ Compatibility: behavioral
 #### Scenario: Region rule listed, not measured
 - **GIVEN** the bundled gf180mcuD rule set
 - **WHEN** density rules run
-- **THEN** rule DCF.1a SHALL be listed with scope `region` and its deck trace, reported as not checked, and SHALL NOT fail the report (Q-TAPEOUT-235)
+- **THEN** rule DCF.1a SHALL be listed with scope `region` and its deck trace, reported as "not measured" in the JSON, the table and a note, never as a pass, and SHALL NOT fail the report (Q-TAPEOUT-235, Q-TAPEOUT-248)
+
+#### Scenario: Value at an exclusive bound
+- **GIVEN** a native window rule with max 0.75 and a window whose density is exactly 0.75
+- **WHEN** the rule runs
+- **THEN** the window SHALL pass, and SHALL fail when the rule is `exclusive` (Q-TAPEOUT-341)
 
 #### Scenario: GDS terms measure the written layers
 - **GIVEN** a sky130 layout whose output style writes met2 as 69/20 and met2 fill as 41/28
@@ -386,6 +391,7 @@ Compatibility: behavioral
 Every density run SHALL produce:
 - a structured report (JSON) with PDK, version, rule set, boundary source, per-rule results (window origin, size, measured value with 3 decimals, bound, pass or fail) and global values
 - a human-readable table
+- for a rule that is not measured, the words "not measured" and no pass or fail; the verdict line SHALL name these rules
 - for `exact` recipes, the reference text output, equal to it under the `density-text` comparator rules: time stamps, Magic's build date and `rlim_cur` masked; the script's first line, the run's data lines (XTILES, YTILES, XFRAC, YFRAC, the per-tile header and coverage lines) in order, the exit line and the report part compared; Magic's own console lines (banner, start-up and read messages) not compared, since Hefesto runs the check in-process (Q-TAPEOUT-78, Q-TAPEOUT-238)
 - an on-canvas heat map per layer, with failing windows outlined and selectable
 
@@ -481,7 +487,7 @@ Compatibility: native
 #### Scenario: Fill a named layout with unsaved edits
 - **GIVEN** the cell `chip` open in the session from `chip.mag`, with a metal1 wire painted and not saved
 - **WHEN** `fillgen run chip.mag` runs
-- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as `fillgen run` without a layout fills it, and `fillgen status` SHALL then be `current` (Q-TAPEOUT-317)
+- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as `fillgen run` without a layout fills it, `fillgen status` SHALL then be `current` (Q-TAPEOUT-317), and the output SHALL go where it goes for the unedited file, also when the cell was read from a stream (Q-TAPEOUT-310)
 
 #### Scenario: x/28 from the command line
 - **GIVEN** a sky130A project whose recipe leaves `gds_layers` at `x99`
