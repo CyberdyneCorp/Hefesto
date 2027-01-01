@@ -12,14 +12,16 @@
 #include <string_view>
 #include <vector>
 
+#include "hefesto/cell/search_path.hpp"
+#include "hefesto/db/cell.hpp"
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/reliability/cmd/commands.hpp"
 #include "hefesto/reliability/codes.hpp"
-#include "hefesto/reliability/ir/ir.hpp"
 #include "hefesto/reliability/store/store.hpp"
 #include "hefesto/tapeout/signoff/drc/magic_drc.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
+#include "hefesto/tapeout/signoff/session/session.hpp"
 
 namespace hefesto::reliability {
 
@@ -29,10 +31,10 @@ namespace {
 
 using json = nlohmann::json;
 
-/// A stored run and whether it is stale now.
+/// A stored run and why it is stale now (empty: it is not).
 struct Checked {
   StoredRun run;
-  bool stale = false;
+  std::string stale;
 };
 
 struct Newest {
@@ -80,25 +82,26 @@ std::uint64_t violations(const StoredRun& run) {
 /// The message of a run that does not count, or nothing.
 bool usable(const std::optional<Checked>& run, std::string_view what, const std::string& top, so::ItemOutcome& out) {
   if (!run) {
-    add_message(out, codes::kVisNoRun, "not run: no " + std::string{what} + " run of " + top);
+    add_message(out, codes::kVisNoRun, "not run: no " + std::string{what} + " run of " + top + " is stored");
     return false;
   }
-  if (run->stale) {
-    add_message(out, codes::kVisStale, "not run: the " + std::string{what} + " run " + named(run->run) + " is stale");
+  if (!run->stale.empty()) {
+    add_message(out, codes::kVisStale,
+                "not run: the " + std::string{what} + " run " + named(run->run) + " is stale: " + run->stale);
     return false;
   }
   return true;
 }
 
 void set_fingerprint(so::Fingerprint& fingerprint, const char* name, const std::optional<Checked>& run) {
-  fingerprint.set(name, run ? run->run.id + (run->stale ? " stale" : "") : "none");
+  fingerprint.set(name, run ? run->run.id + (run->stale.empty() ? "" : " stale") : "none");
 }
 
 class Evaluation {
  public:
-  Evaluation(editor::EditorState& editor, platform::FileSystem& files, const platform::Path& project,
+  Evaluation(const DesignSnapshot& design, platform::FileSystem& files, const platform::Path& project,
              const platform::Path& app_storage, const std::string& top)
-      : editor_(editor), files_(files), project_(project), roots_{project / "reliability", app_storage / "reliability"},
+      : design_(design), files_(files), project_(project), roots_{project / "reliability", app_storage / "reliability"},
         top_(top) {}
 
   /// The newest run and the newest non-stale one of a kind. A run folder
@@ -118,10 +121,10 @@ class Evaluation {
 
   [[nodiscard]] bool has_rules() const {
     diag::NullSink quiet;
-    if (editor_.technology == nullptr) {
-      return false;
+    if (design_.technology == nullptr) {
+      return true;  // not known to have none
     }
-    const auto rules = effective_rules(files_, project_, editor_.technology->name(), *editor_.technology, quiet);
+    const auto rules = effective_rules(files_, project_, design_.technology->name(), *design_.technology, quiet);
     return !rules.ok() || !rules.value().text.empty();  // a broken rule file is not "no rules"
   }
 
@@ -131,22 +134,72 @@ class Evaluation {
     if (!stored.ok()) {
       return;
     }
-    const bool stale = run_is_stale(stored.value(), editor_, files_, project_);
-    Checked checked{std::move(stored).value(), stale};
-    if (!stale) {
+    std::string why = stale_reason(stored.value(), design_, files_, project_);
+    const Checked checked{std::move(stored).value(), std::move(why)};
+    if (checked.stale.empty()) {
       out.fresh = checked;
     }
     if (!out.newest) {
-      out.newest = std::move(checked);
+      out.newest = checked;
     }
   }
 
-  editor::EditorState& editor_;
+  const DesignSnapshot& design_;
   platform::FileSystem& files_;
   const platform::Path& project_;
   std::vector<platform::Path> roots_;
   const std::string& top_;
 };
+
+DesignSnapshot unavailable(std::string why) {
+  DesignSnapshot out;
+  out.unavailable = std::move(why);
+  return out;
+}
+
+DesignSnapshot not_open(std::shared_ptr<const tech::Technology> technology, const std::string& top) {
+  DesignSnapshot out = unavailable("cell " + top + " is not open in the session, so the run cannot be compared");
+  out.technology = std::move(technology);
+  return out;
+}
+
+RegisterProviders register_design(ReliabilityItemProvider::DesignSource design, platform::Path project) {
+  return [design = std::move(design), project = std::move(project)](so::ProviderRegistry& registry) {
+    registry.set_reliability(std::make_shared<ReliabilityItemProvider>(design, project));
+  };
+}
+
+/// The design of the saved layout of `top`, with the checklist's technology
+/// in a session of its own. Nobody edits there: what loading marks as
+/// modified is not an unsaved edit.
+DesignSnapshot saved_design(const so::ProviderInput& input, const editor::EditorState& editor,
+                            platform::PlatformServices services, bool magic_compat, platform::FileSystem& files,
+                            const std::string& top) {
+  auto opened = so::SignoffSession::open_technology(input.request, services, so::SessionOptions{magic_compat});
+  if (!opened.ok()) {
+    return unavailable("the saved layout cannot be compared: " + opened.error().text);
+  }
+  so::SignoffSession& session = *opened.value();
+  session.editor().search_paths = editor.search_paths;
+  session.editor().path_variables = editor.path_variables;
+  DesignSnapshot none = unavailable("no saved layout of " + top + " was found, so the run cannot be compared");
+  none.technology = session.editor().technology;
+  diag::NullSink quiet;
+  cell::LookupContext lookup{files, editor.search_paths, editor.path_variables, quiet};
+  if (!cell::find_cell_file(lookup, top, "", false)) {
+    return none;
+  }
+  const auto loaded = session.load_saved(top);
+  if (!loaded.ok()) {
+    none.unavailable = loaded.error().text;
+    return none;
+  }
+  DesignSnapshot out = snapshot_design(session.editor(), files, loaded.value());
+  for (auto& [name, cell] : out.cells) {
+    cell.modified = false;
+  }
+  return out;
+}
 
 /// Adds the failures of the two runs; whether there is one.
 bool add_failures(const Newest& em, const Newest& ir, so::ItemOutcome& out) {
@@ -159,7 +212,7 @@ bool add_failures(const Newest& em, const Newest& ir, so::ItemOutcome& out) {
   if (const std::uint64_t n = ir.newest ? violations(ir.newest->run) : 0; n > 0) {
     add_message(out, codes::kIrBudget,
                 std::to_string(n) + " devices over the drop budget in run " + named(ir.newest->run) +
-                    (ir.newest->stale ? ", which is stale" : ""));
+                    (ir.newest->stale.empty() ? "" : ", which is stale: " + ir.newest->stale));
     failed = true;
   }
   return failed;
@@ -167,9 +220,19 @@ bool add_failures(const Newest& em, const Newest& ir, so::ItemOutcome& out) {
 
 }  // namespace
 
+ReliabilityItemProvider::ReliabilityItemProvider(const editor::EditorState& editor, platform::Path project,
+                                                 platform::Path app_storage)
+    : ReliabilityItemProvider(
+          [&editor](const so::ProviderInput*, platform::FileSystem& files, const std::string& top) {
+            const db::CellDef* def = editor.cells.find(top);
+            return def != nullptr ? snapshot_design(editor, files, def) : not_open(editor.technology, top);
+          },
+          std::move(project), std::move(app_storage)) {}
+
 so::ProviderOutcome ReliabilityItemProvider::evaluate(platform::FileSystem& files, const std::string& top,
-                                                      const so::ItemSpec& spec) const {
-  const Evaluation runs(editor_, files, project_, app_storage_, top);
+                                                      const so::ItemSpec& spec, const so::ProviderInput* input) const {
+  const DesignSnapshot design = design_(input, files, top);
+  const Evaluation runs(design, files, project_, app_storage_, top);
   const Newest em = runs.newest(RunKind::em);
   const Newest ir = runs.newest(RunKind::irdrop);
   so::ItemOutcome out;
@@ -202,11 +265,32 @@ so::ProviderOutcome ReliabilityItemProvider::run(const so::ProviderInput& input)
     add_message(out, codes::kVisNoRun, "not run: the checklist found no top cell to look up runs for");
     return out;
   }
-  return evaluate(*input.files, input.top, input.spec != nullptr ? *input.spec : so::ItemSpec{});
+  return evaluate(*input.files, input.top, input.spec != nullptr ? *input.spec : so::ItemSpec{}, &input);
 }
 
 void register_signoff_item(so::ProviderRegistry& registry, editor::EditorState& editor, platform::Path project) {
   registry.set_reliability(std::make_shared<ReliabilityItemProvider>(editor, std::move(project)));
+}
+
+RegisterProviders snapshot_signoff_item(const editor::EditorState& editor, platform::FileSystem& files,
+                                        platform::Path project) {
+  auto design = std::make_shared<const DesignSnapshot>(snapshot_design(editor, files));
+  return register_design(
+      [design](const so::ProviderInput*, platform::FileSystem&, const std::string& top) {
+        return design->cells.contains(top) ? *design : not_open(design->technology, top);
+      },
+      std::move(project));
+}
+
+RegisterProviders saved_signoff_item(const editor::EditorState& editor, platform::PlatformServices services,
+                                     bool magic_compat, platform::Path project) {
+  return register_design(
+      [&editor, services, magic_compat](const so::ProviderInput* input, platform::FileSystem& files,
+                                        const std::string& top) {
+        return input != nullptr ? saved_design(*input, editor, services, magic_compat, files, top)
+                                : unavailable("there is no checklist run");
+      },
+      std::move(project));
 }
 
 }  // namespace hefesto::reliability

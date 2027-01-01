@@ -27,6 +27,10 @@
 #include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/signoff/klayout/evaluator.hpp"
 
+namespace hefesto::editor {
+struct EditorState;
+}
+
 namespace hefesto::cli {
 
 struct SignoffModeOptions {
@@ -47,8 +51,12 @@ void install_cli_signoff_host(const tapeout::signoff::KlayoutSettings& klayout);
 
 /// Runs the checklist headless; prints the run id, state, blocking items
 /// and report folder to `out`, diagnostics to `sink`; the exit status above.
+/// `session` is the started editor: the em-ir item finds the saved layouts
+/// its stored runs are compared with through its search paths (nullptr: the
+/// item is not available).
 [[nodiscard]] int run_signoff_mode(const SignoffModeOptions& options, platform::PlatformServices services,
                                    bool magic_compat, const tapeout::signoff::KlayoutSettings& klayout,
-                                   diag::DiagnosticSink& sink, std::ostream& out);
+                                   diag::DiagnosticSink& sink, std::ostream& out,
+                                   const editor::EditorState* session = nullptr);
 
 }  // namespace hefesto::cli

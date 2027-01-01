@@ -307,31 +307,6 @@ std::string_view to_string(LoadSource source) noexcept {
   return "sim";
 }
 
-bool run_is_stale(const StoredRun& run, editor::EditorState& editor, platform::FileSystem& files,
-                  const platform::Path& project) {
-  db::CellDef* def = editor.cells.find(run.cell);
-  if (def == nullptr || editor.technology == nullptr) {
-    return true;
-  }
-  const session::HierarchyState state = session::hierarchy_state(*def, editor, files);
-  StalenessRecord now{state.cells, session::extract_style(editor), run.staleness.job, {}, {}, {}};
-  const auto digest_of = [&](const std::string& id) {
-    auto job = id.empty() ? diag::Outcome<session::JobData>{session::JobData{}} : session::read_job(files, project, id);
-    return job.ok() ? job.value().digest : std::string{};
-  };
-  now.job_digest = digest_of(now.job);
-  now.signal_job = run.staleness.signal_job;
-  now.signal_job_digest = digest_of(now.signal_job);
-  auto setup = session::read_setup(files, project, run.cell, Limits{});
-  now.setup_sha256 = setup.ok() ? setup.value().sha256 : std::string{"unreadable"};
-  if (run.kind == RunKind::em) {
-    diag::NullSink quiet;
-    auto rules = effective_rules(files, project, editor.technology->name(), *editor.technology, quiet);
-    now.rules_sha256 = rules.ok() ? sha256_hex(rules.value().text) : std::string{"unreadable"};
-  }
-  return is_stale(run.staleness, now, state.unsaved);
-}
-
 diag::Outcome<IrRun> analyse_irdrop(const IrOptions& options, editor::EditorState& editor, platform::FileSystem& files,
                                     diag::DiagnosticSink& sink, CancelToken cancel) {
   if (options.prepare) {

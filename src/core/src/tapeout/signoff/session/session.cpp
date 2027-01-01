@@ -14,11 +14,14 @@
 #include <utility>
 
 #include "hefesto/cmd/all_commands.hpp"
+#include "hefesto/cmd/context.hpp"
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/drc/rules/cif_catalog.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
 #include "hefesto/ui/line.hpp"
@@ -89,9 +92,9 @@ platform::Path technology_path(const RunRequest& request) {
   return request.pdk_root / request.pdk.variant / "libs.tech" / "magic" / (request.pdk.variant + ".tech");
 }
 
-diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open(const RunRequest& request,
-                                                                    platform::PlatformServices services,
-                                                                    const SessionOptions& options) {
+diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open_technology(const RunRequest& request,
+                                                                               platform::PlatformServices services,
+                                                                               const SessionOptions& options) {
   auto impl = std::make_unique<Impl>(services, options);
   (void)cmd::register_all_commands(impl->registry);
   impl->dispatcher = std::make_unique<cmd::Dispatcher>(impl->registry, services, impl->project, impl->script);
@@ -110,6 +113,17 @@ diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open(const RunReq
   if (auto window = session->open_window(); !window.ok()) {
     return window.error();
   }
+  return session;
+}
+
+diag::Outcome<std::unique_ptr<SignoffSession>> SignoffSession::open(const RunRequest& request,
+                                                                    platform::PlatformServices services,
+                                                                    const SessionOptions& options) {
+  auto opened = open_technology(request, services, options);
+  if (!opened.ok()) {
+    return opened.error();
+  }
+  std::unique_ptr<SignoffSession> session = std::move(opened).value();
   const std::string read = is_oasis(request.input) ? "oasis read " + quoted(request.input)
                                                    : "gds maskhints yes; gds read " + quoted(request.input);
   auto r = session->run(read);
@@ -173,6 +187,23 @@ diag::Outcome<db::CellDef*> SignoffSession::load_top(std::string_view top) {
   }
   (void)run("select top cell; expand");
   impl_->root = cell;
+  return cell;
+}
+
+diag::Outcome<db::CellDef*> SignoffSession::load_saved(std::string_view top) {
+  if (auto r = run("load " + quote_word(top)); !r.ok()) {
+    return diag::make(session_codes::kReadBack, "cannot load the saved layout of " + std::string{top});
+  }
+  db::CellDef* cell = impl_->editor.cells.find(std::string{top});
+  if (cell == nullptr) {
+    return diag::make(session_codes::kReadBack, "cannot load the saved layout of " + std::string{top});
+  }
+  diag::NullSink quiet;
+  cmd::CommandContext ctx(impl_->services, impl_->project, impl_->script, quiet, impl_->registry, &impl_->editor);
+  const auto read = gds::load_subtree(*cell, gds::command_subtree_loader(ctx, impl_->editor), false, impl_->project.compat);
+  if (!read.ok()) {
+    return diag::make(session_codes::kReadBack, "cannot load the hierarchy below " + std::string{top});
+  }
   return cell;
 }
 

@@ -414,7 +414,7 @@ class Session {
       DispatcherSink signoff_sink{*dispatcher_};
       std::ostringstream signoff_out;
       const int signoff_status = run_signoff_mode(*options_.signoff, services_.view(), project_.compat.magic_compat,
-                                                  klayout_settings(options_.settings), signoff_sink, signoff_out);
+                                                  klayout_settings(options_.settings), signoff_sink, signoff_out, &editor_);
       std::fputs(signoff_out.str().c_str(), out_);
       log(diag::Severity::info, "session end exit=" + std::to_string(signoff_status));
       return signoff_status;

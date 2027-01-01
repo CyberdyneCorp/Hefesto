@@ -25,13 +25,16 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/tapeout/signoff/providers/provider.hpp"
 #include "hefesto/tapeout/signoff/view/panel_model.hpp"
 
 namespace hefesto::tapeout::signoff {
@@ -65,6 +68,14 @@ class SignoffPanelSession {
   /// The profile picker's entries: the generic profiles, then the built-in
   /// program profiles.
   [[nodiscard]] static std::vector<std::string> profile_ids();
+
+  /// Registers a run's providers (RunControls::providers), on the worker.
+  using RegisterProviders = std::function<void(ProviderRegistry&)>;
+  /// `capture` is called on the caller's thread each time a run starts; it
+  /// copies what the run's providers need of the user's session and returns
+  /// their registration, which runs on the worker and must not use the
+  /// session (m10-reliability: the em-ir item).
+  void set_session_providers(std::function<RegisterProviders()> capture) { capture_ = std::move(capture); }
 
   /// Starts a run of the settings' file and profile; false when a run is
   /// going or no file is set.
@@ -103,6 +114,7 @@ class SignoffPanelSession {
 
   platform::PlatformServices services_;
   bool magic_compat_ = true;
+  std::function<RegisterProviders()> capture_;
   PanelSettings settings_;
   SignoffPanelModel model_;
   std::string run_id_;
