@@ -134,6 +134,7 @@ if(HEFESTO_BUILD_DESKTOP)
   endforeach()
 elseif(TARGET hefesto_shell_schematic_models)
   add_subdirectory(shell/schematic_models)  # M8 task 13.2: the schematic view-model tests without Vulkan
+  add_subdirectory(shell/fill_models)       # M13 fill task 10.2: the Fill & Density view-model tests
 endif()
 
 # platform/: PLATFORM and SIMD (m9-lvs-simulation tasks 5.3, 5.4): the POSIX
