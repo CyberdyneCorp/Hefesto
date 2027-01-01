@@ -82,6 +82,8 @@ target_sources(hefesto_shell_tests PRIVATE
 target_sources(hefesto_shell_tests PRIVATE
   collab_compare_model_test.cpp
   collab_resolver_model_test.cpp)
+# collab_fixture.hpp and fake_versions.hpp, shared with the collab area's tests.
+target_include_directories(hefesto_shell_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests/unit/collab")
 # M7 top bar's Extract button (openspec/changes/m7-extraction task 16.1, SHELL).
 target_sources(hefesto_shell_tests PRIVATE
   m7_extract_button_test.cpp
