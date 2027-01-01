@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -133,6 +134,30 @@ class Repo {
   hefesto::platform_posix::PosixProcessRunner runner;
 };
 
+/// A variable of this process's own environment, put back afterwards.
+class HostVariable {
+ public:
+  HostVariable(const char* name, const std::string& value) : name_(name) {
+    if (const char* old = std::getenv(name)) {
+      old_ = old;
+    }
+    ::setenv(name, value.c_str(), 1);
+  }
+  ~HostVariable() {
+    if (old_) {
+      ::setenv(name_, old_->c_str(), 1);
+    } else {
+      ::unsetenv(name_);
+    }
+  }
+  HostVariable(const HostVariable&) = delete;
+  HostVariable& operator=(const HostVariable&) = delete;
+
+ private:
+  const char* name_;
+  std::optional<std::string> old_;
+};
+
 bool have_git() {
   hefesto::platform_posix::PosixProcessRunner runner;
   auto v = runner.run(platform::ProcessRequest{"git", {"--version"}, std::nullopt, {}});
@@ -145,6 +170,38 @@ bool have_git() {
   }
 
 }  // namespace
+
+TEST_CASE("these tests never reach the repository the host's environment names", GIT_TAGS) {
+  NEED_GIT();
+  // Another throwaway repository stands for the one a hook or a developer's
+  // shell has in GIT_DIR.
+  Repo decoy;
+  decoy.write("cells/inv.mag", "magic\ndecoy\n");
+  decoy.commit("Decoy");
+  const auto state = [&] {
+    std::map<std::string, std::string> out;
+    for (const auto& entry : fs::recursive_directory_iterator(decoy.repo)) {
+      if (entry.is_regular_file()) {
+        std::ifstream in(entry.path(), std::ios::binary);
+        out[entry.path().string()] = std::string{std::istreambuf_iterator<char>{in}, {}};
+      }
+    }
+    return out;
+  };
+  const auto before = state();
+  const HostVariable dir("GIT_DIR", (decoy.repo / ".git").string());
+  const HostVariable tree("GIT_WORK_TREE", decoy.repo.string());
+  const HostVariable index("GIT_INDEX_FILE", (decoy.repo / ".git" / "index").string());
+  Repo r;
+  r.write("cells/inv.mag", "magic\nmine\n");
+  r.commit("Mine");
+  const auto git = r.service();
+  const auto file = git->locate((r.repo / "cells" / "inv.mag").string());
+  REQUIRE(file.ok());
+  CHECK(file.value().toplevel == r.repo.string());
+  CHECK(git->show("HEAD", file.value()).value() == "magic\nmine\n");
+  CHECK(state() == before);
+}
 
 TEST_CASE("the git service lists a cell's history and reads its revisions", GIT_TAGS) {
   NEED_GIT();
