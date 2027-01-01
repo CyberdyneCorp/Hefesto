@@ -132,18 +132,22 @@ How this plan runs:
 
 ## 10. VIS core (R3; after 6, 8)
 
-- [ ] 10.1 `read_run` and `datasets()` (values copied, qualifiers, ranges, limits), node regions from `geometry.csv` (Q-RELIABILITY-14, -27). Verify "Values come from the run", "Wire split between its two nodes".
+- [x] 10.1 `read_run` and `datasets()` (values copied, qualifiers, ranges, limits), node regions from `geometry.csv` (Q-RELIABILITY-14, -27). Verify "Values come from the run", "Wire split between its two nodes".
   - Round note (2026-12-31, R4): `vis/run_files.hpp` (readers of the four CSV files with the row limit) and `vis/datasets.cpp`; "Values come from the run" (REL-VIS-01 on a unit fixture) and "Wire split between its two nodes" pass. Open: `ir.current` has no regions and says why: no run file stores branch currents (Q-RELIABILITY-41, proposed).
+  - Round note (2026-12-31, R4 follow-up): `ir.current` reads `irdrop-branches.csv` or the series at the cursor (Q-RELIABILITY-41, approved); a run without them says so.
 - [x] 10.2 2D heat-map scene: colour maps shared with the 3D view, hatch for unchecked, opacity, legend, 8×8-pixel worst markers. Verify "Violation visible when zoomed out", "Overlay not saved", REL-VIS-01..03.
   - Round note (2026-12-31, R4): `vis/heat_map.cpp`: a draw-list scene (colours of the 3D view's bands, hatch, opacity, legend, worst marker per 8 x 8 pixel bin). "Violation visible when zoomed out" (REL-VIS-02), "Overlay not saved" (REL-VIS-03) and REL-VIS-01 pass at model level on unit fixtures; the pixel probe of the running application is 13.x.
-- [ ] 10.3 Time scrubbing model shared with the waveform cursor; "worst time". Verify "Jump to worst time", REL-VIS-05.
+- [x] 10.3 Time scrubbing model shared with the waveform cursor; "worst time". Verify "Jump to worst time", REL-VIS-05.
   - Round note (2026-12-31, R4): `vis/time_cursor.cpp`; "Jump to worst time" (REL-VIS-05) passes at model level. Open: the overlay values at the cursor's time, which no run file stores (Q-RELIABILITY-41, proposed); `TimeCursor::values_follow()` is false until then.
+  - Round note (2026-12-31, R4 follow-up): the IR overlays follow the cursor when the run stores its series (`DatasetOptions::time_s`, `TimeCursor::value_time()`).
 - [x] 10.4 Violation browser model (sort, filter, step, counts, stale). Verify "Select violation" at view-model level, REL-VIS-06.
   - Round note (2026-12-31, R4): `vis/browser.cpp`; "Select violation" and REL-VIS-06 pass at view-model level.
-- [ ] 10.5 Review notes with the settings display name (Q-RELIABILITY-24). Verify "Note carried to a new run", "No display name", REL-VIS-07.
+- [x] 10.5 Review notes with the settings display name (Q-RELIABILITY-24). Verify "Note carried to a new run", "No display name", REL-VIS-07.
   - Round note (2026-12-31, R4): `vis/notes.cpp` (`review.json`, keyed by net, layer, rule and box); "Note carried to a new run" (REL-VIS-07) and "No display name" pass. Open: the settings key of the display name does not exist yet, so callers pass the author and the default is empty.
-- [ ] 10.6 Cross-probe targets (current trace, schematic net, layout selection, diagnostics). Verify "Show current waveform", "No schematic", REL-VIS-08.
+  - Round note (2026-12-31, R4 follow-up): the setting `reliability.review-author` (Q-RELIABILITY-42, approved), user layer only, empty by default. No command or settings screen edits it yet; it is read from `preferences.json`.
+- [x] 10.6 Cross-probe targets (current trace, schematic net, layout selection, diagnostics). Verify "Show current waveform", "No schematic", REL-VIS-08.
   - Round note (2026-12-31, R4): `vis/cross_probe.cpp`; "Show current waveform", "No schematic" and REL-VIS-08 pass, with REL-VIS-004 for a target that cannot be resolved. Open: the current trace of runs that are not `cosim`, whose series no run file stores (Q-RELIABILITY-41, proposed).
+  - Round note (2026-12-31, R4 follow-up): "show current" also uses the series of the EM run or of its IR run, and the constant current of a static IR run.
 - [x] 10.7 PNG export of the heat map with legend through `display/export/`; plugin overlay registration when the host exists. Verify an export test and a registration test with a fake host.
   - Round note (2026-12-31, R4): `vis/export.cpp` over `display/export/` (an optional overlay of `export_png`), and `vis/plugin_overlay.cpp`; the export test and the registration test (the plugin host's overlay store) pass.
 
@@ -151,6 +155,7 @@ How this plan runs:
 
 - [x] 11.1 The optional checklist item registered into `tapeout/signoff`, results from the newest runs with `is_stale`, qualifiers, waivers. Verify "Stale after edit", REL-EM-12.
   - Round note (2026-12-31, R4): `signoff/item.cpp` (`ReliabilityItemProvider`), registered by the `signoff run` command when it runs in a session with an editor; "Stale after edit" and REL-EM-12 pass, and `signoff run` reports the item. Not registered in the desktop's sign-off panel, whose runs are on a worker thread, nor in the headless sign-off mode of `hefesto-cli`, which has no session: there the item still says it is not available.
+  - Round note (2026-12-31, R4 follow-up): `hefesto-cli --signoff` compares the stored runs with the saved layout (Q-RELIABILITY-43, proposed); the Sign-off panel uses a copy of the session's design taken when the run starts. The panel's model is tested; its one hook in `src/shell/desktop/src/signoff_panel.cpp` was not compiled here (no Vulkan SDK). The provider now also looks in the app-storage folder that `irdrop` and `emcheck` use.
 
 ## 12. GOLDEN (R1–R3)
 
