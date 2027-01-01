@@ -352,7 +352,8 @@ json counts_json(const std::vector<ItemResult>& items, const std::string& net, c
 }
 
 std::string run_json(const Context& c, const EmRun& run, const std::map<std::string, NetCurrents>& currents,
-                     const EffectiveRules& rules, const StalenessRecord& record, bool stale, const std::string& ir_run,
+                     const EffectiveRules& rules, const StalenessRecord& record, bool stale, const SeriesFile& series,
+                     const std::string& ir_run,
                      std::chrono::system_clock::time_point start) {
   json nets = json::array();
   bool approximate = false;
@@ -377,6 +378,7 @@ std::string run_json(const Context& c, const EmRun& run, const std::map<std::str
            {"temperatureC", run.temp_c ? json(*run.temp_c) : json(nullptr)},
            {"warnRatio", c.options.warn_ratio},
            {"limitations", em_limitations()},
+           {"series", series_json(series)},
            {"hefestoVersion", std::string{version()}},
            {"platform", std::string{sim::host_platform()}},
            {"started", iso8601_utc(start)},
@@ -494,14 +496,23 @@ diag::Status store(const Context& c, const Gathered& g, const EffectiveRules& ru
     record.signal_job_digest = g.signal_job.digest;
   }
   std::vector<const AnalysisNetwork*> networks;
+  std::vector<ItemSeries> redistributed;  // stored: no other file holds these currents
   for (const auto& [net, nc] : g.currents) {
     networks.push_back(nc.network);
+    if (nc.source == CurrentSource::redistribute) {
+      redistributed.push_back(ItemSeries{nc.network, &nc.branch});
+    }
   }
+  SeriesFile series = redistributed.empty() ? SeriesFile{{}, 0, "no net of the run was redistributed"}
+                                            : render_item_series(redistributed, c.options.limits);
   const tech::Technology& technology = *c.editor.technology;
-  const std::map<std::string, std::string> contents{
-      {"run.json", run_json(c, run, g.currents, rules, record, state.unsaved, g.ir.id, start)},
+  std::map<std::string, std::string> contents{
+      {"run.json", run_json(c, run, g.currents, rules, record, state.unsaved, series, g.ir.id, start)},
       {"em-items.csv", render_em_csv(run.items, technology)},
       {"geometry.csv", render_geometry_csv(networks, technology)}};
+  if (!series.text.empty()) {
+    contents["em-series.csv"] = std::move(series.text);
+  }
   return write_run_folder(c.files, run.folder, contents);
 }
 

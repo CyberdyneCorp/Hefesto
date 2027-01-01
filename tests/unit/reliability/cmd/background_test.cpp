@@ -260,7 +260,7 @@ TEST_CASE("REL-IR-11: MESH10 run with 1, 4 and 8 threads gives byte-identical CS
     Session s("relrun", true, mesh_mag(10), &pool);
     const std::string id = run_id(s.run("irdrop -net VDD=1.2:power -source estimate -current VDD=0.01"));
     std::vector<std::string> files;
-    for (const char* name : {"irdrop-nodes.csv", "irdrop-devices.csv", "geometry.csv"}) {
+    for (const char* name : {"irdrop-nodes.csv", "irdrop-devices.csv", "geometry.csv", "irdrop-branches.csv"}) {
       files.push_back(s.read("reliability/" + id + "/" + name));
     }
     CHECK(files[1].find("VDD,M1009,") != std::string::npos);  // ten loaded columns

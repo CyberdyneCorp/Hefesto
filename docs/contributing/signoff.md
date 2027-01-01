@@ -71,7 +71,7 @@ Density, fill freshness, seal ring, LVS and EM/IR results come through the provi
 | `density` | `DensityCheckProvider`: `tapeout::fill::check` with the PDK's default rule set, reports as evidence (Q-TAPEOUT-323) | `not-run`, "not available in this build" (TAPEOUT-SIGNOFF-401) |
 | `fill` (freshness) | `FillStateProvider`, in a shuttle export only: the `tapeout::fill::status` of the layout the export wrote (the digest is a cell property and is not in the GDS file) | fill presence on the records, freshness a `warning` (every `signoff run` over a file) |
 | `lvs` | `LvsCommandProvider`: `lvs ... -json` in the sign-off session | — |
-| `em-ir` | none | `not-run` |
+| `em-ir` | `ReliabilityItemProvider` (`reliability/signoff/signoff.hpp`): the stored EM and IR runs, compared with the session (`signoff run`, the Sign-off panel) or with the saved layout (`hefesto-cli --signoff`) | `not-run`, as in a shuttle export |
 
 `signoff run`, `hefesto-cli --signoff` and the shuttle export register the seal ring and density providers (`register_tapeout_providers`) and the LVS provider (`register_builtin_providers`). A capability that adds a provider adds its registration next to them:
 

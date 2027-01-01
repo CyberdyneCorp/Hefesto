@@ -225,10 +225,19 @@ The folder SHALL contain:
 | `run.json` | id, kind, cell, staleness record, extract style, PDK and version, EM rule source (for EM), supplies or nets, current source and job id, window, temperature, options, solver method, Hefesto version, platform, start and finish times (ISO 8601, UTC), `estimated` flag, and `stale` flag |
 | `irdrop-nodes.csv` | IR runs: `net,node,x_um,y_um,layer,drop_V,time_s`, one row per non-floating node |
 | `irdrop-devices.csv` | IR runs: `net,device,node,drop_V,budget_V,violation` |
+| `irdrop-branches.csv` | IR runs: `net,item,current_A`, one row per resistor of the analysis networks that has a current (not floating, and not of zero resistance), sorted by net, then item index |
+| `irdrop-series.csv` | dynamic IR runs: the time series of the node drops and the branch currents (below) |
+| `em-series.csv` | EM runs with a `redistribute` net: the time series of the branch currents of those nets (below) |
 | `em-items.csv` | EM runs: defined in capability `reliability-em-check` |
 | `geometry.csv` | IR and EM runs: `net,item,kind,layer,x1_um,y1_um,x2_um,y2_um,node_a,node_b`, one row per resistor of the analysis networks (`item` as in `em-items.csv`, `kind` `wire` or `cut`, the source rectangle of Requirement "Power-grid network extraction"), sorted by net, then item index. Views read the geometry from this file and never rebuild networks (Q-RELIABILITY-27). |
 
 CSV files SHALL use `,` separators, `\n` line ends, a header row, numbers in C `%.6e` format, coordinates in `%.4f`, and rows sorted as the requirement that defines each file says. `irdrop-nodes.csv` is sorted by drop descending, then net, then node, by code point. If the project folder is not writable, runs SHALL be stored in app storage, and the user SHALL be told where.
+
+**Branch currents and series** (Q-RELIABILITY-41). A branch current is signed: it is positive when it flows from `node_a` to `node_b` of the resistor's row in `geometry.csv`. `current_A` is the static value or, for a dynamic run, the sample of the largest magnitude over the window (the first of equal ones).
+
+Both series files have the columns `net,kind,name,time_s,value`, one row per sample. `kind` is `node` (`name` is the node, `value` its drop in V) or `item` (`name` is `R<k>` as in `em-items.csv`, `value` the branch current in A). Rows are sorted by net, then nodes before items, then node name by code point or item index, then time, so that the samples of one series are together. Two samples MAY have the same time after rounding. A series with a value that is not finite is left out. Each series is decimated, by keeping each interval's minimum and maximum, to the largest number of samples that is at most 2000 and keeps the file within the row limit of Requirement "Reliability input limits". When not even two samples per series fit, the file SHALL NOT be written.
+
+`run.json` SHALL say what is stored: `branchCurrents` (`true`), and `series` as `{"stored": true, "maxSamples": <n>}` or `{"stored": false, "reason": <text>}`. A reader SHALL treat a file that `run.json` declares and the folder lacks, or a malformed one, as an unreadable run file. A run whose `run.json` does not declare them (a run made before these files existed) SHALL stay readable, and the views SHALL say that the run does not store the data.
 
 **Staleness record** (Q-RELIABILITY-18). `run.json` SHALL record the SHA-256 of each saved cell file of the analysed hierarchy (in cell-name code-point order), the extract style, the job id and the digest of its result, the SHA-256 of the effective EM rule file (EM runs) and the SHA-256 of the setup file. A run SHALL be marked stale when any of these differs from the current state, or when a cell of the analysed hierarchy has unsaved edits in the session.
 
@@ -236,11 +245,25 @@ CSV files SHALL use `,` separators, `\n` line ends, a header row, numbers in C `
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-21) (See Q-RELIABILITY-17, Q-RELIABILITY-18, Q-RELIABILITY-19.)
+(Hefesto decision: docs/decisions/product.md#P-21) (See Q-RELIABILITY-17, Q-RELIABILITY-18, Q-RELIABILITY-19, Q-RELIABILITY-41.)
 
 #### Scenario: Stored IR run
 - **WHEN** a static IR run of cell `core` starts at 2026-11-06 14:30:00 UTC
 - **THEN** `reliability/20261106-143000-core-irdrop/` SHALL contain `run.json`, `irdrop-nodes.csv` and `irdrop-devices.csv`
+
+#### Scenario: Branch currents of a static run
+- **WHEN** a static IR run is stored
+- **THEN** its folder SHALL contain `irdrop-branches.csv` and no `irdrop-series.csv`, and `run.json` SHALL give `series` as not stored with the reason `the run is static`
+
+#### Scenario: Series within the row limit
+- **GIVEN** a row limit of 50 and a dynamic run with five series of 100 samples
+- **WHEN** the run is stored
+- **THEN** each series SHALL have at most 10 samples, its minimum and maximum among them
+
+#### Scenario: Run made before the series files
+- **GIVEN** a stored IR run whose `run.json` declares neither `branchCurrents` nor `series`
+- **WHEN** a view reads it
+- **THEN** the node drops SHALL be shown, and `ir.current` SHALL say that the run does not store its branch currents
 
 #### Scenario: Two runs in the same second
 - **GIVEN** the folder `reliability/20261106-143000-core-irdrop/` exists

@@ -15,6 +15,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "hefesto/diag/sink.hpp"
 #include "hefesto/reliability/codes.hpp"
 #include "hefesto/reliability/store/format.hpp"
 #include "hefesto/reliability/vis/vis.hpp"
@@ -27,8 +28,9 @@ namespace {
 
 using json = nlohmann::json;
 
-diag::Diagnostic no_target(std::string_view target, std::string_view item) {
-  return diag::make_native(codes::kVisNoTarget, "No " + std::string{target} + " for " + std::string{item});
+diag::Diagnostic no_target(std::string_view target, std::string_view item, std::string_view why = {}) {
+  return diag::make_native(codes::kVisNoTarget, "No " + std::string{target} + " for " + std::string{item} +
+                                                    (why.empty() ? "" : ": ") + std::string{why});
 }
 
 std::string lower(std::string_view text) {
@@ -129,6 +131,92 @@ std::vector<TraceLine> lines_of(const EmRow& row) {
   return out;
 }
 
+std::optional<Waveform> stored_series(const RunData& data, std::string_view net, std::string_view item) {
+  if (!data.series) {
+    return std::nullopt;
+  }
+  const auto it = std::find_if(data.series->begin(), data.series->end(),
+                               [&](const StoredSeries& s) { return !s.node && s.net == net && s.name == item; });
+  return it == data.series->end() ? std::nullopt : std::optional{it->values};
+}
+
+bool is_static(const StoredRun& run) {
+  const auto mode = run.run.find("mode");
+  return mode != run.run.end() && *mode == "static";
+}
+
+std::optional<Waveform> static_current(const RunData& data, std::string_view net, std::string_view item) {
+  if (!data.branches || !is_static(data.run)) {
+    return std::nullopt;
+  }
+  const auto it = std::find_if(data.branches->begin(), data.branches->end(),
+                               [&](const BranchRow& b) { return b.net == net && b.item == item; });
+  return it == data.branches->end() ? std::nullopt : std::optional{Waveform{{}, {it->current_a}}};
+}
+
+/// Whether `ir` was made from what the EM run was made from: its items are
+/// then the EM run's items.
+bool same_design(const StoredRun& em, const StoredRun& ir) {
+  const StalenessRecord& a = em.staleness;
+  const StalenessRecord& b = ir.staleness;
+  return a.cells == b.cells && a.extract_style == b.extract_style && a.setup_sha256 == b.setup_sha256 &&
+         a.job == b.job && a.job_digest == b.job_digest;
+}
+
+/// The IR run the EM run's supply nets came from, with its currents.
+std::optional<RunData> ir_run_of(platform::FileSystem& files, const platform::Path& project, const StoredRun& em) {
+  const auto id = em.run.find("irRun");
+  if (id == em.run.end() || !id->is_string()) {
+    return std::nullopt;
+  }
+  const std::string name = id->get<std::string>();
+  if (name.find_first_of("/\\") != std::string::npos || name.starts_with(".")) {
+    return std::nullopt;  // not a run id
+  }
+  for (const platform::Path& root : {em.folder.parent_path(), project / "reliability"}) {
+    auto stored = read_run(files, root / name);
+    if (!stored.ok() || stored.value().kind != RunKind::irdrop || !same_design(em, stored.value())) {
+      continue;
+    }
+    RunData data;
+    data.run = std::move(stored).value();
+    diag::NullSink quiet;
+    if (load_currents(files, data, quiet).ok()) {
+      return data;
+    }
+  }
+  return std::nullopt;
+}
+
+/// A stored current and the job it came from.
+struct Stored {
+  std::string job;
+  Waveform current;
+};
+
+std::optional<Stored> stored_current(platform::FileSystem& files, const platform::Path& project, const RunData& data,
+                                     const EmRow& row) {
+  if (auto own = stored_series(data, row.net, row.item)) {
+    const std::vector<std::string> jobs = jobs_of(data.run);
+    return Stored{jobs.empty() ? std::string{} : jobs.front(), std::move(*own)};
+  }
+  const auto ir = row.source.starts_with("irdrop") ? ir_run_of(files, project, data.run) : std::nullopt;
+  if (!ir) {
+    return std::nullopt;
+  }
+  auto current = stored_series(*ir, row.net, row.item);
+  if (!current) {
+    current = static_current(*ir, row.net, row.item);
+  }
+  return current ? std::optional{Stored{ir->run.staleness.job, std::move(*current)}} : std::nullopt;
+}
+
+CurrentTrace trace_of(std::string job, Waveform current, const EmRow& row, const StoredRun& run) {
+  return CurrentTrace{std::move(job),          "I(" + item_key(row.net, row.item) + ")",
+                      std::move(current),      lines_of(row),
+                      window_end(run.run, 0), window_end(run.run, 1)};
+}
+
 void add_net_results(const RunData& data, const std::string& net, SelectionResults& out) {
   for (const NodeRow& n : data.nodes) {
     if (n.net == net) {
@@ -174,11 +262,13 @@ diag::Outcome<CurrentTrace> current_trace(platform::FileSystem& files, const pla
                     : diag::Outcome<session::JobData>{no_target("current trace", key)};
     auto current = job.ok() ? card_current(job.value(), *card) : std::nullopt;
     if (current) {
-      return CurrentTrace{id, "I(" + key + ")", std::move(*current), lines_of(*row), window_end(data.run.run, 0),
-                          window_end(data.run.run, 1)};
+      return trace_of(id, std::move(*current), *row, data.run);
     }
   }
-  return no_target("current trace", key);
+  if (auto stored = stored_current(files, project, data, *row)) {
+    return trace_of(std::move(stored->job), std::move(stored->current), *row, data.run);
+  }
+  return no_target("current trace", key, "run " + data.run.id + " does not store it");
 }
 
 diag::Outcome<SchematicTarget> schematic_target(const BrowserRow& row, const SchematicLookup& lookup) {

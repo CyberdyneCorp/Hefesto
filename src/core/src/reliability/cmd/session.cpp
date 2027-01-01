@@ -166,17 +166,6 @@ void collect(const db::CellDef& def, std::set<const db::CellDef*>& seen) {
   }
 }
 
-std::string saved_digest(const db::CellDef& def, const editor::EditorState& editor, platform::FileSystem& files) {
-  diag::NullSink quiet;
-  cell::LookupContext lookup{files, editor.search_paths, editor.path_variables, quiet};
-  const auto found = cell::find_cell_file(lookup, def.name(), def.file_path().generic_string(), false);
-  if (!found) {
-    return {};
-  }
-  auto text = files.read(found->path);
-  return text.ok() ? sha256_hex(text.value()) : std::string{};
-}
-
 std::string lower(std::string text) {
   std::transform(text.begin(), text.end(), text.begin(),
                  [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
@@ -419,12 +408,32 @@ diag::Outcome<DeviceCurrentMap> device_map(platform::FileSystem& files, const pl
   return parse_device_current_map(text.value(), limits);
 }
 
-HierarchyState hierarchy_state(const db::CellDef& top, const editor::EditorState& editor, platform::FileSystem& files) {
+std::optional<platform::Path> saved_file(const db::CellDef& def, const editor::EditorState& editor,
+                                         platform::FileSystem& files) {
+  diag::NullSink quiet;
+  cell::LookupContext lookup{files, editor.search_paths, editor.path_variables, quiet};
+  const auto found = cell::find_cell_file(lookup, def.name(), def.file_path().generic_string(), false);
+  return found ? std::optional{found->path} : std::nullopt;
+}
+
+std::string file_digest(const platform::Path& path, platform::FileSystem& files) {
+  if (path.empty()) {
+    return {};
+  }
+  auto text = files.read(path);
+  return text.ok() ? sha256_hex(text.value()) : std::string{};
+}
+
+std::vector<const db::CellDef*> hierarchy(const db::CellDef& top) {
   std::set<const db::CellDef*> seen;
   collect(top, seen);
+  return {seen.begin(), seen.end()};
+}
+
+HierarchyState hierarchy_state(const db::CellDef& top, const editor::EditorState& editor, platform::FileSystem& files) {
   HierarchyState out;
-  for (const db::CellDef* def : seen) {
-    out.cells.emplace_back(def->name(), saved_digest(*def, editor, files));
+  for (const db::CellDef* def : hierarchy(top)) {
+    out.cells.emplace_back(def->name(), file_digest(saved_file(*def, editor, files).value_or(platform::Path{}), files));
     out.unsaved = out.unsaved || def->flags().modified;
   }
   std::sort(out.cells.begin(), out.cells.end());

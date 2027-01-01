@@ -32,6 +32,7 @@
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/editor/editor_state.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
@@ -322,6 +323,28 @@ TEST_CASE("hefesto-cli --signoff exits 0 when ready, 1 when not ready and 3 when
   CHECK(headless({dir.path / "top.gds", "generic-sky130", dir.path / "b"}, {dir.path / "pdk"}, sink) == 1);
   write_file(dir.path / "not-a-folder", "x");
   CHECK(headless({dir.path / "top.gds", "generic-sky130", dir.path / "not-a-folder"}, {dir.path / "pdk"}, sink) == 3);
+}
+
+TEST_CASE("hefesto-cli --signoff looks for stored EM and IR runs of the top cell",
+          "[cap:reliability-em-check][req:Sign-off checklist item]") {
+  ScratchDir dir{"em-ir"};
+  write_file(dir.path / "top.gds", tiny_gds());
+  write_file(dir.path / "em.json", R"({"id": "em", "version": 1,
+      "pdk": {"family": "sky130", "variants": ["sky130A"]}, "checks": [{"id": "em-ir", "severity": "blocking"}]})");
+  const hefesto::editor::EditorState editor;
+  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, false, true}};
+  const hefesto::cli::SignoffModeOptions options{dir.path / "top.gds", (dir.path / "em.json").string(), dir.path / "out"};
+  CollectSink sink;
+  std::ostringstream out;
+  CHECK(hefesto::cli::run_signoff_mode(options, services.view(), true, so::KlayoutSettings{}, sink, out, &editor) == 1);
+  std::string results;
+  for (const auto& entry : fs::recursive_directory_iterator(dir.path / "out")) {
+    if (entry.path().filename() == "results.json") {
+      results = read_file(entry.path());
+    }
+  }
+  CHECK(results.find("not run: no EM run of top is stored") != std::string::npos);
+  CHECK(results.find("not available in this build") == std::string::npos);
 }
 
 TEST_CASE("TAPEOUT-SIGNOFF-16 replay: headless reports and exit codes",

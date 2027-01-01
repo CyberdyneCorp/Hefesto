@@ -20,6 +20,7 @@
 #include <string_view>
 #include <vector>
 
+#include "hefesto/app/settings_stack.hpp"
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/reliability/common.hpp"
@@ -42,9 +43,17 @@ struct ReviewNote {
   NoteKey key;
   std::string status;  // `reviewed`
   std::string comment;
-  std::string author;  // the display name of the user settings; may be empty
+  std::string author;  // review_author() when it was written; may be empty
   std::string time;    // UTC, ISO 8601
 };
+
+/// The author written in a note: the setting `reliability.review-author`
+/// (app::kReviewAuthor) of the user's own preferences, without surrounding
+/// white space; empty when it is not set, is longer than 256 bytes or has a
+/// control character. Only the user layer counts: a project, PDK or session
+/// value is ignored, and nothing else is ever used in its place
+/// (Q-RELIABILITY-24, -42).
+[[nodiscard]] std::string review_author(const app::SettingsStack& settings);
 
 /// A `review.json` text. REL-LIMIT-005 above the size limit, REL-VIS-003
 /// when it is malformed.
@@ -69,12 +78,12 @@ struct ShownNote {
                                                                       const Limits& limits = {});
 
 /// Marks `row` of `run` reviewed: adds the note, or replaces the one with
-/// its key. `author` is the settings' display name, empty when none is set;
-/// it is never taken from the operating system. A file that cannot be read
+/// its key. The author is review_author(settings): it is not a parameter, so
+/// that no caller fills it from elsewhere. A file that cannot be read
 /// back is left as it is (the error is returned); REL-LIMIT-005 when the
 /// file would pass the limit.
 [[nodiscard]] diag::Status mark_reviewed(platform::FileSystem& files, const StoredRun& run, const BrowserRow& row,
-                                         std::string comment, std::string author,
+                                         std::string comment, const app::SettingsStack& settings,
                                          std::chrono::system_clock::time_point now, const Limits& limits = {});
 
 }  // namespace hefesto::reliability

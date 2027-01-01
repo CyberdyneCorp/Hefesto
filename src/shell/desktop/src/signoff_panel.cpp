@@ -13,6 +13,7 @@
 
 #include "hefesto/db/cell.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/reliability/signoff/signoff.hpp"
 #include "hefesto/tapeout/sealring/place/place.hpp"
 
 namespace hefesto::shell::signoff {
@@ -130,6 +131,9 @@ SignoffPanel::SignoffPanel(ScreenContext& ctx, Run run, Print print)
       session_(ctx.core.services(), ctx.core.editor().drc.compat_settings().magic_compat),
       profiles_(so::SignoffPanelSession::profile_ids()) {
   host_.set_open_panel([this] { open(); });
+  // The em-ir item: the session's design is copied here, on the UI thread, when a run starts.
+  session_.set_session_providers(
+      [this] { return ::hefesto::reliability::snapshot_signoff_item(ctx_.editor(), ctx_.core.services().files); });
   overlay_installed_ = overlay_.install(ctx_.editor().highlights);
 }
 

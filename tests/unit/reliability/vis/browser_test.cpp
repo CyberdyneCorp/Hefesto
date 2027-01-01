@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/app/settings_layers.hpp"
 #include "hefesto/reliability/vis/browser.hpp"
 #include "hefesto/reliability/vis/cross_probe.hpp"
 #include "hefesto/reliability/vis/notes.hpp"
@@ -39,6 +40,13 @@ std::string item_row(const std::string& metric, const std::string& value, const 
 }
 
 const char* const kR17 = "VDD,R17,wire,metal1,10.0000,5.0000,12.0000,5.4000,VDD.n1,VDD.n2\n";
+
+/// The settings of a user who set `reliability.review-author`.
+hefesto::app::SettingsStack named(const std::string& author) {
+  hefesto::app::SettingsStack settings;
+  settings.set(hefesto::app::SettingLayer::user, hefesto::app::kReviewAuthor, author);
+  return settings;
+}
 
 }  // namespace
 
@@ -113,7 +121,7 @@ TEST_CASE("Note carried to a new run (REL-VIS-07)", NOTES) {
   Runs runs;
   const auto first = runs.em(item_row("avg", "1.200000e+00", "1.000000e+00", "1.200000e+00"), kR17);
   const auto row = rel::browser_rows(first).at(0);
-  REQUIRE(rel::mark_reviewed(runs.files, first.run, row, "wide enough", "A. Person", kNow).ok());
+  REQUIRE(rel::mark_reviewed(runs.files, first.run, row, "wide enough", named("A. Person"), kNow).ok());
   const auto before = runs.files.read(first.run.folder / "em-items.csv").value();
   // The value changed, the key did not.
   const auto second = runs.em(item_row("avg", "1.300000e+00", "1.000000e+00", "1.300000e+00"), kR17,
@@ -126,6 +134,7 @@ TEST_CASE("Note carried to a new run (REL-VIS-07)", NOTES) {
   CHECK(note.from_run == first.run.id);
   CHECK(note.note.comment == "wide enough");
   CHECK(note.note.status == "reviewed");
+  CHECK(note.note.author == "A. Person");
   CHECK(runs.files.read(first.run.folder / "em-items.csv").value() == before);
   const auto own = rel::shown_notes(runs.files, first.run, rel::browser_rows(first));
   REQUIRE(own.ok());
@@ -136,14 +145,33 @@ TEST_CASE("No display name", NOTES) {
   Runs runs;
   const auto data = runs.em(em_rows(), em_geometry());
   const auto rows = rel::browser_rows(data);
-  REQUIRE(rel::mark_reviewed(runs.files, data.run, rows.at(0), "x", "", kNow).ok());
-  REQUIRE(rel::mark_reviewed(runs.files, data.run, rows.at(0), "y", "", kNow).ok());  // replaces the note
+  REQUIRE(rel::mark_reviewed(runs.files, data.run, rows.at(0), "x", named(""), kNow).ok());
+  REQUIRE(rel::mark_reviewed(runs.files, data.run, rows.at(0), "y", hefesto::app::SettingsStack{}, kNow).ok());  // replaces the note
   const json doc = json::parse(runs.files.read(data.run.folder / "review.json").value());
   REQUIRE(doc.size() == 1);
   CHECK(doc[0]["author"] == "");
   CHECK(doc[0]["comment"] == "y");
   CHECK(doc[0]["key"]["box"] == json::array({20.0, 5.0, 20.2, 5.2}));
   CHECK(doc[0]["time"].get<std::string>().ends_with("Z"));
+}
+
+TEST_CASE("The author comes only from the user's own preferences", NOTES) {
+  using hefesto::app::SettingLayer;
+  hefesto::app::SettingsStack settings;
+  hefesto::app::install_builtin_defaults(settings);
+  CHECK(settings.effective("reliability.review-author")->value.empty());
+  CHECK(rel::review_author(settings).empty());
+  for (const SettingLayer layer : {SettingLayer::pdk, SettingLayer::project, SettingLayer::session}) {
+    settings.set(layer, hefesto::app::kReviewAuthor, "Somebody");
+  }
+  CHECK(rel::review_author(settings).empty());
+  Runs runs;  // the preferences file is the user layer
+  runs.write("/s/preferences.json", R"({"reliability.review-author": " A. Person "})");
+  REQUIRE(hefesto::app::load_preferences(runs.files, "/s/preferences.json", settings).ok());
+  CHECK(rel::review_author(settings) == "A. Person");
+  CHECK(rel::review_author(named(std::string(257, 'a'))).empty());
+  CHECK(rel::review_author(named("a\nb")).empty());
+  CHECK(rel::review_author(named("   ")).empty());
 }
 
 TEST_CASE("unreadable and oversized review files are refused and kept", NOTES) {
@@ -153,13 +181,13 @@ TEST_CASE("unreadable and oversized review files are refused and kept", NOTES) {
   const std::string path = data.run.folder.generic_string() + "/review.json";
   runs.write(path, "[{\"key\": 3}]");
   CHECK(rel::shown_notes(runs.files, data.run, rows).error().code == "REL-VIS-003");
-  CHECK(rel::mark_reviewed(runs.files, data.run, rows[0], "", "", kNow).error().code == "REL-VIS-003");
+  CHECK(rel::mark_reviewed(runs.files, data.run, rows[0], "", named(""), kNow).error().code == "REL-VIS-003");
   CHECK(runs.files.read(path).value() == "[{\"key\": 3}]");
   rel::Limits limits;
   limits.review_file_bytes = 100;
   CHECK(rel::parse_notes(std::string(101, ' '), limits).error().code == "REL-LIMIT-005");
   runs.write(path, "[]");
-  CHECK(rel::mark_reviewed(runs.files, data.run, rows[0], "", "", kNow, limits).error().code == "REL-LIMIT-005");
+  CHECK(rel::mark_reviewed(runs.files, data.run, rows[0], "", named(""), kNow, limits).error().code == "REL-LIMIT-005");
 }
 
 TEST_CASE("Show current waveform (REL-VIS-08)", PROBE) {
@@ -199,7 +227,7 @@ TEST_CASE("an item without a co-simulated network has no current trace", PROBE) 
   const auto trace = rel::current_trace(runs.files, "/p", data, "VDD", "R1");
   REQUIRE_FALSE(trace.ok());
   CHECK(trace.error().code == "REL-VIS-004");
-  CHECK(trace.error().text == "No current trace for VDD/R1");
+  CHECK(trace.error().text == "No current trace for VDD/R1: run 20261106-100000-core-em does not store it");
 }
 
 TEST_CASE("No schematic", PROBE) {

@@ -15,6 +15,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "hefesto/app/settings_layers.hpp"
 #include "hefesto/reliability/codes.hpp"
 
 namespace hefesto::reliability {
@@ -122,6 +123,17 @@ NoteKey note_key(const BrowserRow& row) {
                  {hundredths(row.box.x1), hundredths(row.box.y1), hundredths(row.box.x2), hundredths(row.box.y2)}};
 }
 
+std::string review_author(const app::SettingsStack& settings) {
+  constexpr std::size_t kMaxBytes = 256;
+  const std::string value = settings.value_in(app::SettingLayer::user, app::kReviewAuthor).value_or("");
+  const auto control = [](char c) { return static_cast<unsigned char>(c) < 0x20U || c == '\x7f'; };
+  if (value.size() > kMaxBytes || std::any_of(value.begin(), value.end(), control)) {
+    return {};
+  }
+  const std::size_t first = value.find_first_not_of(' ');
+  return first == std::string::npos ? std::string{} : value.substr(first, value.find_last_not_of(' ') - first + 1);
+}
+
 diag::Outcome<std::vector<ReviewNote>> parse_notes(std::string_view text, const Limits& limits) {
   if (text.size() > limits.review_file_bytes) {
     return too_large(limits);
@@ -181,13 +193,14 @@ diag::Outcome<std::map<NoteKey, ShownNote>> shown_notes(platform::FileSystem& fi
 }
 
 diag::Status mark_reviewed(platform::FileSystem& files, const StoredRun& run, const BrowserRow& row,
-                           std::string comment, std::string author, std::chrono::system_clock::time_point now,
+                           std::string comment, const app::SettingsStack& settings,
+                           std::chrono::system_clock::time_point now,
                            const Limits& limits) {
   auto notes = read_notes(files, run.folder, limits);
   if (!notes.ok()) {
     return notes.error();
   }
-  ReviewNote note{note_key(row), "reviewed", std::move(comment), std::move(author), iso8601_utc(now)};
+  ReviewNote note{note_key(row), "reviewed", std::move(comment), review_author(settings), iso8601_utc(now)};
   std::erase_if(notes.value(), [&](const ReviewNote& n) { return n.key == note.key; });
   notes.value().push_back(std::move(note));
   const std::string text = render_notes(notes.value());

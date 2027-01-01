@@ -113,6 +113,17 @@ struct SetupData {
 [[nodiscard]] diag::Outcome<DeviceCurrentMap> device_map(platform::FileSystem& files, const platform::Path& project,
                                                          std::string_view pdk, const Limits& limits);
 
+/// The file `def` is saved in: the one `load` resolves its name to through
+/// the search path; nullopt when there is none.
+[[nodiscard]] std::optional<platform::Path> saved_file(const db::CellDef& def, const editor::EditorState& editor,
+                                                       platform::FileSystem& files);
+
+/// The SHA-256 of a file's bytes; empty for an empty path or an unreadable file.
+[[nodiscard]] std::string file_digest(const platform::Path& path, platform::FileSystem& files);
+
+/// `top` and every cell below it, each once, in no particular order.
+[[nodiscard]] std::vector<const db::CellDef*> hierarchy(const db::CellDef& top);
+
 /// The cells of the analysed hierarchy with the SHA-256 of their saved
 /// files (the file each cell resolves to through the search path, as `load`
 /// finds it; cell-name order), and whether any has unsaved edits.

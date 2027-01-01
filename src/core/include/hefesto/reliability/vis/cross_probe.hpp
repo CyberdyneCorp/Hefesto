@@ -4,7 +4,8 @@
 // Cross-probe targets of the reliability views (capability
 // reliability-visualization, "Cross-probing"; openspec/changes/
 // m10-reliability design D12). Each function finds the target of an item or
-// answers REL-VIS-004 `No <target> for <item>`; none changes anything, the
+// answers REL-VIS-004 `No <target> for <item>`, with the reason after a
+// colon when there is one to give; none changes anything, the
 // caller shows the target.
 //
 // Owner: VIS.
@@ -35,7 +36,7 @@ struct TraceLine {
 
 /// "Show current": the item's branch current for the waveform viewer.
 struct CurrentTrace {
-  std::string job;
+  std::string job;    // empty: the currents came from no job (`estimate`, `table`)
   std::string name;   // `I(VDD/R17)`
   Waveform current;   // A, from the item's first to its second card node
   std::vector<TraceLine> lines;  // the value and the limit of the row's metric, of the whole item
@@ -43,12 +44,18 @@ struct CurrentTrace {
   std::optional<double> t2;
 };
 
-/// The current of item `item` of `net` in the EM run `data`: (V(a) - V(b)) /
-/// R from the co-simulation job the run used, R and the nodes from the job's
-/// stored deck. The lines are those of the item's worst row, or of
+/// The current of item `item` of `net` in the EM run `data`, from the first
+/// of these that has it:
+///  1. (V(a) - V(b)) / R from the co-simulation job the run used, R and the
+///     nodes from the job's stored deck;
+///  2. the run's own series (redistributed nets);
+///  3. the series of the IR run its supply nets came from, or the constant
+///     current of a static one; only while that run was made from the same
+///     saved layout, extract style and job as the EM run.
+/// The lines are those of the item's worst row, or of
 /// `metric`; the per-cut values of a cut are multiplied by its cuts. A run
-/// whose job holds no co-simulated network of the net stores no series
-/// (Q-RELIABILITY-41, proposed): `No current trace for VDD/R17`.
+/// made before series were stored (Q-RELIABILITY-41) gives `No current trace
+/// for VDD/R17: run <id> does not store it`.
 [[nodiscard]] diag::Outcome<CurrentTrace> current_trace(platform::FileSystem& files, const platform::Path& project,
                                                         const RunData& data, std::string_view net,
                                                         std::string_view item, std::string_view metric = {});
