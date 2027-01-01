@@ -1149,7 +1149,7 @@ reason = "the instance analog_blk_0 is marked 'no fill over' on the Hefesto side
 [TAPEOUT-FILL-DEN-07]
 deferred = "M13"
 outputs = ["chip1000.json", "chip1700.json"]
-reason = "captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) window while the native placement measures it (Q-TAPEOUT-248: follow the deck; round 3, with the deck source)"
+reason = "captured from the reference; LBE.i, Slt.i_* and the missing (0, 0) window follow the deck since 2026-12-31 (Q-TAPEOUT-248); left: the deck reports a window exactly at its bound (M1Fil.k at 0.75) as a violation, the native rules do not (Q-TAPEOUT-341, proposed)"
 
 # --- END M13 TAPEOUT fill deferrals ---
 
