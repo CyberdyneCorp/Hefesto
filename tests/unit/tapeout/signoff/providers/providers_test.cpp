@@ -231,6 +231,46 @@ TEST_CASE("the fill item follows the known fill status of the written layout",
   CHECK(DefaultRun::item(f.run(), "fill").result == so::Result::not_applicable);  // the profile needs no fill
 }
 
+TEST_CASE("the fill item uses the record of the session's own gds write",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  namespace fill = hefesto::tapeout::fill;
+  auto profile = profile_with("gf180mcu", {"top-cell", "fill"});
+  profile.requirements.fill = true;
+  for (const auto status : {fill::FillStatus::current, fill::FillStatus::stale}) {
+    for (const bool same_file : {true, false}) {
+      DefaultRun f{profile, filled_chip(true)};
+      const auto identity = so::compute_input_identity(f.context.files, f.request.input);
+      REQUIRE(identity.ok());
+      auto written = std::make_shared<fill::WrittenLayouts>();
+      // Another path on purpose: only the SHA-256 identifies the file.
+      written->entries.push_back({"/elsewhere.gds", identity.value().size,
+                                  same_file ? identity.value().sha256 : std::string(64, '0'), status, {}});
+      f.context.providers.set_fill_status(std::make_shared<so::WrittenFillProvider>(written));
+      const auto run = f.run();
+      const auto& item = DefaultRun::item(run, "fill");
+      const auto known = status == fill::FillStatus::current ? so::Result::pass : so::Result::fail;
+      CHECK(item.result == (same_file ? known : so::Result::warning));
+      CHECK((item.messages.back().code == "TAPEOUT-SIGNOFF-141") == !same_file);  // freshness unknown
+    }
+  }
+}
+
+TEST_CASE("the density item names the rules that were not measured",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  namespace fill = hefesto::tapeout::fill;
+  fill::DensityReport report;
+  fill::RuleResult slit;
+  slit.rule_id = "Slt.i_M1";
+  slit.scope = fill::RuleScope::region;
+  slit.checked = false;
+  slit.blocking = false;
+  report.rules = {slit};
+  report.notes = {hefesto::diag::make("TAPEOUT-DENSITY-008", "Not measured: Slt.i_M1; only the PDK's deck checks these rules.")};
+  const auto item = so::density_item_outcome(report, so::ItemSpec{}, "chip");
+  REQUIRE(item.messages.size() == 1);
+  CHECK(item.messages.front().text.starts_with("Not measured: Slt.i_M1;"));
+}
+
 TEST_CASE("wafer.space without seal ring", "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
   auto profile = profile_with("gf180mcu", {"seal-ring"});
   profile.requirements.seal_ring = true;

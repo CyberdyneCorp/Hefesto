@@ -18,6 +18,7 @@
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/codes.hpp"
 #include "hefesto/diag/diagnostic.hpp"
+#include "hefesto/editor/editor_state.hpp"
 #include "hefesto/reliability/signoff/signoff.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/cmd/support.hpp"
@@ -65,6 +66,7 @@ WaiverEvaluation evaluation_of(platform::FileSystem& files, const platform::Path
 CommandResult run_sub(cmd::CommandContext& ctx, const SignoffArguments& args) {
   RunControls controls;
   if (editor::EditorState* editor = ctx.editor(); editor != nullptr) {
+    controls.written = editor->written_layouts;
     controls.providers = [editor](ProviderRegistry& providers) {
       reliability::register_signoff_item(providers, *editor);  // em-ir (m10-reliability 11.1)
     };

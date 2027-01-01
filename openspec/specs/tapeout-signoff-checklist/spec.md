@@ -325,6 +325,8 @@ The density item SHALL run every density rule in the PDK profile (capability `ta
 - the profile requires fill and no fill cell exists, or
 - the fill is stale
 
+When the session wrote the input with `gds write` and the written cell had fill, the fill item SHALL use the fill status of that cell at the write. The file is identified by its SHA-256. For any other file the freshness stays unknown (see Q-TAPEOUT-344). Rules the density check does not measure SHALL be named in the density item's messages as not measured.
+
 The seal ring item SHALL fail if the profile requires a seal ring and none is found. A seal ring is found through the recipe's marker layer or the generated seal ring cell.
 
 Compatibility: native
@@ -345,6 +347,11 @@ Compatibility: native
 - **GIVEN** a sky130 layout smaller than the 700 um density grid
 - **WHEN** sign-off runs with the density provider
 - **THEN** the density item SHALL be `not-run` with the density check's TAPEOUT-DENSITY-001, in both magic-compat modes; on a layout the check measures, the item SHALL pass or fail with the check's verdict and link the density reports as evidence (see Q-TAPEOUT-323)
+
+#### Scenario: Fill status of a file this session wrote
+- **GIVEN** a profile that requires fill, and a layout with current fill written by `gds write a.gds`, then edited and written by `gds write b.gds`
+- **WHEN** `signoff run` checks each file in the same session
+- **THEN** the fill item SHALL pass for `a.gds` and fail as stale for `b.gds`; in another session, or after the file changed, it SHALL be a `warning` that freshness is unknown (see Q-TAPEOUT-344)
 
 ### Requirement: LVS item
 The LVS item SHALL run Hefesto's built-in LVS (capability `lvs-command`). It compares the netlist extracted from the submitted layout against the user's reference netlist, using the PDK's setup file. The item SHALL pass only on a unique match. The profile decides whether LVS is blocking. It is blocking for Caravel and wafer.space. It is optional for Tiny Tapeout digital tiles, because the program verifies them in its own flow. Hefesto SHALL treat KLayout LVS decks like DRC decks: an external desktop item with report import.
@@ -617,14 +624,16 @@ Compatibility: native
 
 ### Requirement: Sign-off command and headless mode
 Hefesto SHALL provide the command `signoff` with these subcommands:
-- `run [-profile <id|file>] [-out <dir>] [-lef <file>] [-verilog <file>] [-netlist <file>] <file>`
+- `run [-profile <id|file>] [-pdk <variant>] [-out <dir>] [-lef <file>] [-verilog <file>] [-netlist <file>] <file>`
 - `status [<run-id>]`, which returns `ready` or `not-ready` and the blocking item ids
 - `list`, `report <run-id>`, `delete <run-id>` and `profiles`
 - `waive <item> [-rule <rule>] [-marker <n>] -reason <text>` and `unwaive <waiver-id>`
 - `attach <item> <report.lyrdb>`
 - `panel`, which opens the desktop Sign-off panel; a host without one SHALL answer PLATFORM-UNSUPPORTED-001 (see Q-TAPEOUT-324)
 
-The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--out <dir>]`. It SHALL run headless and exit with:
+Without `-pdk`, a run SHALL use the first variant of the profile that is installed, else the first one listed; the reports SHALL name the variant used (see Q-TAPEOUT-345).
+
+The command-line tool SHALL accept `--signoff <file> [--profile <id|file>] [--pdk <variant>] [--out <dir>]`. It SHALL run headless and exit with:
 - 0 when the run is `ready`
 - 1 when the run completed but is not `ready`
 - 2 on a usage or input error
@@ -649,6 +658,11 @@ Compatibility: native
 #### Scenario: Unknown profile
 - **WHEN** `hefesto-cli --signoff top.gds --profile no-such-profile` runs
 - **THEN** it SHALL print the error and exit with status 2, and no run folder SHALL be created
+
+#### Scenario: Default PDK variant
+- **GIVEN** `generic-gf180mcu`, which lists `gf180mcuA` first, and a PDK store that has only `gf180mcuD`
+- **WHEN** `hefesto-cli --signoff top.gds --profile generic-gf180mcu` runs
+- **THEN** the run SHALL use and report `gf180mcuD`; `--pdk <variant>` SHALL name another one (see Q-TAPEOUT-345)
 
 #### Scenario: Status of a run uses the profile it ran with
 - **GIVEN** a run made with `signoff run -profile mine.json`, after which `mine.json` is changed

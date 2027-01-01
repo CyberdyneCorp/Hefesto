@@ -97,8 +97,8 @@ struct Options {
   /// project (--project or the current folder) and exit 0, or 1 on failure
   /// (digital-flow-block-import "Block commands", Q-DIGITAL-11).
   std::optional<digital::CliBlockImportOptions> block_import;
-  /// --signoff <file> [--profile <id|file>] [--out <dir>]: run the sign-off
-  /// checklist headless and exit 0 (ready), 1 (not ready), 2 (usage or input
+  /// --signoff <file> [--profile <id|file>] [--pdk <variant>] [--out <dir>]:
+  /// run the sign-off checklist headless and exit 0 (ready), 1 (not ready), 2 (usage or input
   /// error) or 3 (incomplete) (tapeout-signoff-checklist "Sign-off command
   /// and headless mode", Q-TAPEOUT-67).
   std::optional<SignoffModeOptions> signoff;

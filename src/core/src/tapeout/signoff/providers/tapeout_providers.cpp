@@ -225,6 +225,11 @@ ProviderOutcome FillStateProvider::run(const ProviderInput& input) {
   return out;
 }
 
+ProviderOutcome WrittenFillProvider::run(const ProviderInput& input) {
+  const fill::WrittenLayout* layout = written_ != nullptr ? written_->find(input.input_sha256) : nullptr;
+  return FillStateProvider{layout != nullptr ? layout->status : fill::FillStatus::none}.run(input);
+}
+
 ProviderOutcome DensityCheckProvider::run(const ProviderInput& input) {
   auto loaded = loaded_top(input);
   if (!loaded.ok()) {

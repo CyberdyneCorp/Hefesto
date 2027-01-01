@@ -36,6 +36,7 @@ void print_run(const so::RunOutcome& o, const std::filesystem::path& base, std::
   for (const auto& id : o.readiness.blocking) {
     out << "  blocking: " << id << '\n';
   }
+  out << "  pdk: " << o.run.key.pdk.variant << '\n';
   out << "  reports: " << (base / o.run.run_id).generic_string() << '\n';
 }
 
@@ -72,6 +73,7 @@ int run_signoff_mode(const SignoffModeOptions& options, platform::PlatformServic
   args.subcommand = "run";
   args.positional = {options.input.string()};
   args.profile = options.profile;
+  args.pdk = options.pdk;
   args.out = options.out ? std::optional<std::string>{options.out->string()} : std::nullopt;
   auto outcome = so::run_with_arguments(args, services, magic_compat);
   if (!outcome.ok()) {

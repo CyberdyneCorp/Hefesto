@@ -117,7 +117,8 @@ struct RunContext {
   bool magic_compat = true;
   std::atomic<bool> cancel{false};
   ProgressCallback progress;
-  std::optional<ExportRecord> export_record;
+  /// The session's exports; the one whose hash is the input's is used.
+  std::vector<ExportRecord> export_records;
   /// The Magic types the caller's loaded layout has no GDS mapping for in
   /// the active cifoutput style; set only when the caller's session has the
   /// checked top cell loaded (Q-TAPEOUT-59).
