@@ -4,6 +4,28 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M13 tapeout round 4, 2026-12-31)
+
+### Added
+
+- Native fill (`fillgen run`) for IHP SG13G2 and GF180MCU, not yet checked with the KLayout decks. The GF180MCU top metal is not filled yet, so its density rule MT.3 can still fail.
+- `shuttle export` fills the layout when the program requires it.
+- The settings `tapeout.fill.max-shapes` and `tapeout.fill.recipes`.
+- `hefesto-cli --signoff --pdk <variant>`. Without it, and in `signoff run` without `-pdk`, a run uses the profile's first installed variant.
+- `signoff run` knows whether the fill is current in a file that `gds write` wrote in the same session.
+
+### Changed
+
+- With a fill generator available, standard-cell fillers no longer pass the shuttle fill step, and stale fill stops the export (TAPEOUT-SHUTTLE-332), draft exports included. Fill made by another tool counts as stale.
+- The IHP window density rules fail at exactly their bound, as the PDK's deck does.
+- Density rules that are not measured are reported as "not measured", without a pass.
+
+### Fixed
+
+- `fillgen run <layout>` on an edited cell read from GDS writes its output beside the layout.
+- `density report` no longer shows a closed session's report.
+- `hefesto-cli --shuttle` uses the real seal-ring and fill steps.
+
 ## Unreleased (M10 reliability round 4, 2026-12-31)
 
 ### Added
