@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The Hefesto Authors
 //
-// The seal ring and density provider adapters (see
+// The seal ring, fill and density provider adapters (see
 // hefesto/tapeout/signoff/providers/tapeout_providers.hpp; design D6,
 // Q-TAPEOUT-42, -50, -322, -323). The seal ring and fill changes' code is
 // used read-only.
@@ -199,6 +199,29 @@ ProviderOutcome SealRingQueryProvider::run(const ProviderInput& input) {
   out.markers.push_back(Marker{"seal-ring-outer", input.top, std::nullopt, box_in_dbu(found->outer, scale)});
   out.markers.push_back(Marker{"seal-ring-inner", input.top, std::nullopt, box_in_dbu(found->inner, scale)});
   out.fingerprint.set("seal-ring:recipe", found->recipe);
+  return out;
+}
+
+ProviderOutcome FillStateProvider::run(const ProviderInput& input) {
+  if (input.records == nullptr) {
+    return with_message(Result::not_run, provider_codes::kNotAvailable,
+                        "not run: no structure table for the fill item");
+  }
+  ItemOutcome out = outcome_of(structure::check_fill_presence(*input.records, input.request.profile));
+  if (out.result != Result::warning || status_ == fill::FillStatus::none) {
+    return out;  // not required, no fill cell, or nothing known about it
+  }
+  std::erase_if(out.messages, [](const Message& m) { return m.code == provider_codes::kFillFreshnessUnknown; });
+  if (status_ == fill::FillStatus::current) {
+    out.result = Result::pass;
+    return out;
+  }
+  out.result = failure_result(input.spec != nullptr ? *input.spec : ItemSpec{});
+  out.messages.push_back(Message{std::string{provider_codes::kFillStale},
+                                 "The fill of " + input.top +
+                                     " is stale: the layout changed after fillgen run; generate the fill again and "
+                                     "export",
+                                 std::nullopt});
   return out;
 }
 

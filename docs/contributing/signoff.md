@@ -69,11 +69,11 @@ Density, fill freshness, seal ring, LVS and EM/IR results come through the provi
 |---|---|---|
 | `seal-ring` | `SealRingQueryProvider`: `tapeout::sealring::place::find_seal_ring` on the read-back (Q-TAPEOUT-322) | the record rule: a recipe or profile cell placed by the top, or the gf180mcu 167/5 marker anywhere below it |
 | `density` | `DensityCheckProvider`: `tapeout::fill::check` with the PDK's default rule set, reports as evidence (Q-TAPEOUT-323) | `not-run`, "not available in this build" (TAPEOUT-SIGNOFF-401) |
-| `fill` (freshness) | none yet: waits for `tapeout::fill::status` | fill presence on the records, freshness a `warning` |
+| `fill` (freshness) | `FillStateProvider`, in a shuttle export only: the `tapeout::fill::status` of the layout the export wrote (the digest is a cell property and is not in the GDS file) | fill presence on the records, freshness a `warning` (every `signoff run` over a file) |
 | `lvs` | `LvsCommandProvider`: `lvs ... -json` in the sign-off session | — |
 | `em-ir` | none | `not-run` |
 
-`signoff run` and `hefesto-cli --signoff` register the seal ring and density providers (`register_tapeout_providers`) and the LVS provider (`register_builtin_providers`). A capability that adds a provider adds its registration next to them:
+`signoff run`, `hefesto-cli --signoff` and the shuttle export register the seal ring and density providers (`register_tapeout_providers`) and the LVS provider (`register_builtin_providers`). A capability that adds a provider adds its registration next to them:
 
 ```cpp
 #include "hefesto/tapeout/signoff/providers/provider.hpp"

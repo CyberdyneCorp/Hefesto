@@ -15,3 +15,4 @@ HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-403", error, "An LVS JSON result file is l
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-404", error, "An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run.")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-405", info, "One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins).")
 HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-406", warning, "The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run.")
+HEFESTO_TAPEOUT_CODE("TAPEOUT-SIGNOFF-407", error, "The fill cell is stale: the layout changed after the fill was generated (Q-TAPEOUT-48).")

@@ -10,6 +10,7 @@
 // Owner: CMD and HOSTS (m13-tapeout-signoff).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <signal.h>
 #include <unistd.h>
@@ -560,4 +561,87 @@ TEST_CASE("a deck item runs end to end with a stub klayout that writes a .lyrdb"
   CHECK((*deck)["markers"][0]["geometry"]["points"][1][0] == 500);  // 0.5 um in nm
   CHECK((*deck)["fingerprint"].contains("klayout"));                // `klayout -v` recorded
   so::set_signoff_host(nullptr);
+}
+
+namespace {
+
+// The items of one oracle.json run: each listed item, and the result of
+// every item whose id starts with a `match` prefix ("klayout:*").
+void compare_oracle_run(const nlohmann::json& want, const nlohmann::json& got) {
+  CHECK(got["ready"] == want["ready"]);
+  for (const auto& item : want["items"]) {
+    INFO(item["id"].get<std::string>());
+    const auto* found = result_item(got, item["id"].get<std::string>());
+    REQUIRE(found != nullptr);
+    for (const char* key : {"result", "severity"}) {
+      if (item.contains(key)) {
+        CHECK((*found)[key] == item[key]);
+      }
+    }
+  }
+  for (const auto& [pattern, expected] : want["match"].items()) {
+    const std::string prefix = pattern.substr(0, pattern.find('*'));
+    for (const auto& item : got["items"]) {
+      if (item["id"].get<std::string>().starts_with(prefix)) {
+        INFO(item["id"].get<std::string>());
+        CHECK(item["result"] == expected["result"]);
+      }
+    }
+  }
+}
+
+// The run called `name` of a case file.
+nlohmann::json named_run(const fs::path& file, const std::string& name) {
+  const nlohmann::json doc = nlohmann::json::parse(read_file(file));
+  for (const auto& run : doc["runs"]) {
+    if (run["name"] == name) {
+      return run;
+    }
+  }
+  FAIL("no run " << name << " in " << file.string());
+  return {};
+}
+
+}  // namespace
+
+// Round 4 (tasks.md 18.1): the generic profiles with the registered seal
+// ring and density providers. Two differences from the case as written:
+// - its oracle expects `density` not-run because "no density provider" is
+//   its premise; with the provider the item has the density check's verdict
+//   (scenario "Density by the density check"), checked here by itself;
+// - `-pdk` names the pinned variant, because the default is the profile's
+//   first one (Q-TAPEOUT-191), gf180mcuA here, which is not in the pinned
+//   set (Q-TAPEOUT-345, proposed).
+TEST_CASE("TAPEOUT-SIGNOFF-22 replay: the generic profiles with the registered providers",
+          "[cap:tapeout-signoff-checklist][req:Checklist profiles][req:Results from other capabilities]") {
+  struct Run {
+    std::string name;
+    std::string variant;
+    fs::path root;
+    std::string density;
+  };
+  const Run run = GENERATE(
+      Run{"sky130", "sky130A", pinned_root("sky130"), "not-run"},  // under 700 um: TAPEOUT-DENSITY-001
+      Run{"gf180mcu", "gf180mcuD", pinned_root("gf180mcu"), "fail"},
+      Run{"ihp-sg13g2", "ihp-sg13g2", kPinnedRoots / "ihp-sg13/versions/5e6d592e4002946a4616f798c357f0f3c06cf3b6", "fail"});
+  const fs::path folder = kGolden / "TAPEOUT-SIGNOFF-22";
+  if (!fs::exists(run.root) || !fs::exists(folder / "oracle.json")) {
+    SKIP("the pinned PDK of " << run.name << " or TAPEOUT-SIGNOFF-22 is not available");
+  }
+  INFO(run.name);
+  const nlohmann::json command = named_run(folder / "cmd.json", run.name);
+  nlohmann::json want = named_run(folder / "oracle.json", run.name);
+  std::erase_if(want["items"].get_ref<nlohmann::json::array_t&>(),
+                [](const nlohmann::json& item) { return item["id"] == "density"; });
+  ScratchDir dir{"replay22-" + run.name};
+  LocalConsole console{{run.root}};
+  CHECK(console
+            .signoff({"run", "-profile", command["profile"].get<std::string>(), "-pdk", run.variant, "-out",
+                      (dir.path / "out").string(), (folder / command["input"].get<std::string>()).string()})
+            .ok());
+  const auto got = latest_results(dir.path / "out");
+  compare_oracle_run(want, got);
+  const auto* density = result_item(got, "density");
+  REQUIRE(density != nullptr);
+  CHECK((*density)["result"] == run.density);
 }

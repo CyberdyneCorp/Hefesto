@@ -25,6 +25,7 @@
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/tapeout/signoff/providers/evaluators.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
+#include "hefesto/tapeout/signoff/providers/tapeout_providers.hpp"
 
 using namespace signoff_test;
 
@@ -175,6 +176,59 @@ TEST_CASE("a registered provider replaces its fallback, one per interface",
   CHECK(DefaultRun::item(run, "em-ir").result == so::Result::warning);
   CHECK(has_message(DefaultRun::item(run, "seal-ring"), "from the provider"));
   CHECK(density->saw_records);  // providers see the structure table of the shared pass
+}
+
+namespace {
+
+Bytes filled_chip(bool with_fill) {
+  GdsBuilder b;
+  if (with_fill) {
+    b.begin("chip_fill").rect(34, 5, 0, 0, 1000, 1000).end();
+  }
+  b.begin("chip").rect(34, 0, 5000, 0, 6000, 1000);
+  if (with_fill) {
+    b.sref("chip_fill", 0, 0);
+  }
+  b.end();
+  return b.finish();
+}
+
+}  // namespace
+
+TEST_CASE("the fill item follows the known fill status of the written layout",
+          "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
+  namespace fill = hefesto::tapeout::fill;
+  struct Expect {
+    bool with_fill;
+    fill::FillStatus status;
+    so::Severity severity;
+    so::Result result;
+    std::string_view code;  // of the last message
+  };
+  for (const Expect& e : {
+           Expect{true, fill::FillStatus::current, so::Severity::blocking, so::Result::pass, "TAPEOUT-SIGNOFF-143"},
+           Expect{true, fill::FillStatus::stale, so::Severity::blocking, so::Result::fail, "TAPEOUT-SIGNOFF-407"},
+           Expect{true, fill::FillStatus::stale, so::Severity::warning, so::Result::warning, "TAPEOUT-SIGNOFF-407"},
+           Expect{true, fill::FillStatus::none, so::Severity::blocking, so::Result::warning, "TAPEOUT-SIGNOFF-141"},
+           // A status never hides a missing fill cell.
+           Expect{false, fill::FillStatus::current, so::Severity::blocking, so::Result::fail, "TAPEOUT-SIGNOFF-140"},
+       }) {
+    INFO(e.with_fill << " " << static_cast<int>(e.status) << " " << static_cast<int>(e.severity));
+    auto profile = profile_with("gf180mcu", {"top-cell", "fill"});
+    profile.requirements.fill = true;
+    profile.checks.back().severity = e.severity;
+    DefaultRun f{profile, filled_chip(e.with_fill)};
+    f.context.providers.set_fill_status(std::make_shared<so::FillStateProvider>(e.status));
+    const auto run = f.run();
+    const auto& item = DefaultRun::item(run, "fill");
+    CHECK(item.result == e.result);
+    REQUIRE_FALSE(item.messages.empty());
+    CHECK(item.messages.back().code == e.code);
+  }
+  auto profile = profile_with("gf180mcu", {"fill"});
+  DefaultRun f{profile, filled_chip(true)};
+  f.context.providers.set_fill_status(std::make_shared<so::FillStateProvider>(fill::FillStatus::stale));
+  CHECK(DefaultRun::item(f.run(), "fill").result == so::Result::not_applicable);  // the profile needs no fill
 }
 
 TEST_CASE("wafer.space without seal ring", "[cap:tapeout-signoff-checklist][req:Density, fill and seal ring items]") {
