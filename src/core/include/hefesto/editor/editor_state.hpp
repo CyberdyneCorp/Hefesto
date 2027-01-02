@@ -13,7 +13,8 @@
 // openspec/changes/m7-extraction/design.md D5 for the M7 members;
 // openspec/changes/m9-lvs-simulation/design.md D4 for the M9 members;
 // openspec/changes/m10-plot-route/design.md D4 for the plot/route members;
-// openspec/changes/m10-reliability/design.md D6, D18 for the reliability member).
+// openspec/changes/m10-reliability/design.md D6, D18 for the reliability member;
+// openspec/changes/m10-diff-collab/design.md D4 for the collab member).
 // Areas request new members through their open items instead of editing it.
 
 #pragma once
@@ -28,6 +29,7 @@
 #include "hefesto/cell/session.hpp"
 #include "hefesto/cmd/pointer.hpp"
 #include "hefesto/cmd/units.hpp"
+#include "hefesto/collab/session.hpp"
 #include "hefesto/db/cell.hpp"
 #include "hefesto/db/lock.hpp"
 #include "hefesto/db/transform.hpp"
@@ -73,6 +75,11 @@ class PromptHost;
 
 namespace hefesto::undo {
 class DbRecorder;
+}
+
+namespace hefesto::tapeout::fill {
+struct DensityReport;  // tapeout/fill/api.hpp
+struct WrittenLayouts;  // tapeout/fill/cell/written.hpp
 }
 
 namespace hefesto::editor {
@@ -298,11 +305,26 @@ struct EditorState {
   // desktop's run host.
   reliability::Session reliability;
 
+  // ---- M10 diff and collaboration (openspec/changes/m10-diff-collab/design.md D4) ----
+
+  // GIT: the desktop's read-only git service (collab/session.hpp).
+  collab::Session collab;
+
   // ---- M12 plowing (openspec/changes/m12-plowing/design.md D4) ----
 
   // CMD: the jog horizon, the straighten-after-plow flag and the plow
   // boundary (plow/settings.hpp), Magic's defaults at start-up.
   plow::PlowSettings plow;
+
+  // ---- M13 tapeout-fill (openspec/changes/m13-tapeout-fill/design.md) ----
+
+  // COMMANDS: the last `density check` report of this session (`density
+  // report`, the Fill & Density panel); nullptr before the first run.
+  std::shared_ptr<const tapeout::fill::DensityReport> density_report;
+  // The layouts with fill this session wrote, for the fill item of
+  // `signoff run` (Q-TAPEOUT-344). Replaced, never changed in place, so a
+  // run on another thread keeps its copy; nullptr before the first.
+  std::shared_ptr<const tapeout::fill::WrittenLayouts> written_layouts;
 
   // RULES / ENGINE / COMMANDS: the DRC session (drc/session.hpp; each
   // member's owner is named there). Declared last so that it is destroyed

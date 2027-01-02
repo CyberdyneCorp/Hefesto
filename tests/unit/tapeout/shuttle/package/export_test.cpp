@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/cell/fill_cell.hpp"
 #include "hefesto/tapeout/shuttle/package/export.hpp"
 #include "hefesto/tapeout/shuttle/package/fs/atomic_writer.hpp"
 #include "hefesto/tapeout/shuttle/package/validate/gds_scan.hpp"
@@ -274,6 +276,86 @@ TEST_CASE("assembly with unavailable ports: existing cells, refusal and draft", 
   REQUIRE(ok.ok());
   CHECK(ok.value().assembled_top == "chip_top");
   CHECK_FALSE(ok.value().scratch);
+  CHECK(ok.value().fill == shuttle::FillFreshness::unknown);  // a cell of another layout matches the pattern
+}
+
+TEST_CASE("the assembly knows whether the design's own fill is stale", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
+  namespace fill = hefesto::tapeout::fill;
+  Session session;
+  db::CellDef& top = session.cell("chip_top");
+  session.paint(top, session.m1, db::Rect{0, 0, 100, 100});
+  session.place(top, session.cell("my_sealring"), "seal");
+  session.place(top, session.cell("chip_top_fill"), "fill");
+  shuttle::AssemblyRequest request{builtin("waferspace-gf180mcu"), "chip_top", "", "0p5x1", "", false,
+                                   shuttle::stub_ports()};
+  db::set_property(top, fill::kFillDigestProperty,
+                   db::PropertyValue{fill::digest_property_value(fill::fill_digest(session.ed, top), "gf180mcu-native")});
+  auto current = shuttle::assemble_top(request, session.ed);
+  REQUIRE(current.ok());
+  CHECK(current.value().fill == shuttle::FillFreshness::current);
+  session.paint(top, session.m1, db::Rect{200, 0, 300, 100});
+  auto stale = shuttle::assemble_top(request, session.ed);
+  REQUIRE(stale.ok());
+  CHECK(stale.value().fill == shuttle::FillFreshness::stale);
+}
+
+TEST_CASE("Standard-cell fillers do not pass the fill step", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
+  Session session;
+  db::CellDef& core = session.cell("chip_core");
+  session.paint(core, session.m1, db::Rect{0, 0, 100, 100});
+  session.place(core, session.cell("my_sealring"), "seal");
+  db::CellDef& filler = session.cell("gf180mcu_fd_sc_mcu7t5v0__fill_1");
+  session.place(core, filler, "fill_0");
+  session.place(core, filler, "fill_1");
+  const std::vector<std::string> patterns{"*FILL*", "*fill*"};
+  CHECK_FALSE(shuttle::has_own_fill(core, patterns));
+  auto port = std::make_shared<shuttle::ScriptedFillPort>(true);
+  shuttle::ShuttlePorts ports{std::make_shared<shuttle::StubSignoffPort>(), shuttle::stub_ports().seal_ring, port};
+  shuttle::AssemblyRequest request{builtin("waferspace-gf180mcu"), "chip_top", "chip_core", "0p5x1", "", false, ports};
+  auto filled = shuttle::assemble_top(request, session.ed);
+  REQUIRE(filled.ok());
+  CHECK(port->calls() == 1);
+  CHECK(filled.value().fill == shuttle::FillFreshness::current);
+  shuttle::discard_assembly(filled.value(), session.ed);
+  // Without a port the patterns decide, as before.
+  request.ports.fill = shuttle::stub_ports().fill;
+  CHECK(shuttle::assemble_top(request, session.ed).ok());
+  // A fill macro placed once is the design's fill, also when Hefesto did not make it.
+  session.place(core, session.cell("foundry_FILL"), "macro");
+  CHECK(shuttle::has_own_fill(core, patterns));
+  request.ports.fill = port;
+  auto own = shuttle::assemble_top(request, session.ed);
+  REQUIRE(own.ok());
+  CHECK(port->calls() == 1);
+  CHECK(own.value().fill == shuttle::FillFreshness::unknown);
+}
+
+TEST_CASE("Stale fill stops the export", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
+  namespace fill = hefesto::tapeout::fill;
+  Session session;
+  db::CellDef& core = session.cell("chip_core");
+  session.paint(core, session.m1, db::Rect{0, 0, 100, 100});
+  session.place(core, session.cell("my_sealring"), "seal");
+  session.place(core, session.cell("chip_core_fill"), "fill");
+  auto port = std::make_shared<shuttle::ScriptedFillPort>(true);
+  shuttle::ShuttlePorts ports{std::make_shared<shuttle::StubSignoffPort>(), shuttle::stub_ports().seal_ring, port};
+  shuttle::AssemblyRequest request{builtin("waferspace-gf180mcu"), "chip_top", "chip_core", "0p5x1", "", false, ports};
+  db::set_property(core, fill::kFillDigestProperty,
+                   db::PropertyValue{fill::digest_property_value(fill::fill_digest(session.ed, core), "gf180mcu-native")});
+  auto current = shuttle::assemble_top(request, session.ed);
+  REQUIRE(current.ok());
+  CHECK(current.value().fill == shuttle::FillFreshness::current);
+  session.paint(core, session.m1, db::Rect{200, 0, 300, 100});
+  for (const bool draft : {false, true}) {
+    request.draft = draft;
+    auto stale = shuttle::assemble_top(request, session.ed);
+    REQUIRE_FALSE(stale.ok());
+    CHECK(stale.error().code == "TAPEOUT-SHUTTLE-332");
+    CHECK(stale.error().text.find("fillgen run") != std::string::npos);
+  }
+  CHECK(port->calls() == 0);
+  CHECK(session.ed.cells.find("chip_top") == nullptr);
+  CHECK(core.uses().size() == 2);  // the user's cell is not edited
 }
 
 TEST_CASE("an available port places into a scratch cell, never the user's", "[cap:tapeout-shuttle-packages][req:Final layout assembly]") {
@@ -288,6 +370,7 @@ TEST_CASE("an available port places into a scratch cell, never the user's", "[ca
   REQUIRE(r.ok());
   CHECK(r.value().scratch);
   CHECK(r.value().assembled_top == "chip_top");
+  CHECK(r.value().fill == shuttle::FillFreshness::current);  // the port made it
   CHECK(seal->placed_slots() == std::vector<std::string>{"0p5x1"});
   CHECK(fill->calls() == 1);
   db::CellDef* scratch = session.ed.cells.find("chip_top");

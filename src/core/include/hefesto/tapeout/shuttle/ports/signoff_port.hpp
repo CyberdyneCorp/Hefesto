@@ -43,6 +43,11 @@ enum class CheckResult : std::uint8_t {
 
 /// What sign-off is asked to check: the package GDS as written and read
 /// back from disk ("Final layout assembly"), never the in-memory layout.
+/// Whether the written layout's fill cell matches the layout it fills
+/// (fill staleness, Q-TAPEOUT-48), read in the exporting session: the
+/// digest is a cell property and does not travel in the stream.
+enum class FillFreshness : std::uint8_t { unknown, current, stale };
+
 struct SignoffRequest {
   std::filesystem::path gds;   // the written package layout file
   std::string gds_sha256;      // its SHA-256 (hex), as in the manifest
@@ -53,6 +58,9 @@ struct SignoffRequest {
   /// package folder; never inside the package. Required by the checklist
   /// adapter, which has no shared default folder.
   std::filesystem::path report_base;
+  /// The fill of the layout this export wrote; unknown for a kept file or a
+  /// profile without fill (round 4, additive).
+  FillFreshness fill = FillFreshness::unknown;
 };
 
 /// One checklist row, under the program's own check name.

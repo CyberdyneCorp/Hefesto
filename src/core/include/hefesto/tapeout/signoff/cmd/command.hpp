@@ -32,6 +32,7 @@
 #include <atomic>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -40,6 +41,7 @@
 #include "hefesto/diag/outcome.hpp"
 #include "hefesto/platform/clock.hpp"
 #include "hefesto/platform/services.hpp"
+#include "hefesto/tapeout/fill/cell/written.hpp"
 #include "hefesto/tapeout/signoff/klayout/evaluator.hpp"
 #include "hefesto/tapeout/signoff/profile/profile.hpp"
 #include "hefesto/tapeout/signoff/run/run.hpp"
@@ -129,6 +131,12 @@ struct RunOutcome {
 struct RunControls {
   ProgressCallback progress;
   std::function<void(std::atomic<bool>* cancel)> cancel_flag;
+  /// Added by m10-reliability (task 11.1): registers the providers that
+  /// read the caller's session, after the built-in ones; may be empty.
+  std::function<void(ProviderRegistry& providers)> providers = {};
+  /// The session's `gds write` outputs with fill (EditorState::
+  /// written_layouts, Q-TAPEOUT-344); nullptr: none known.
+  std::shared_ptr<const fill::WrittenLayouts> written = nullptr;
 };
 
 /// Fails (no run folder) on an unknown profile or an unreadable input.

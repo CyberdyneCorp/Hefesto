@@ -7,10 +7,12 @@
 
 #include "hefesto/collab/cmd/diff_command.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,9 +20,12 @@
 #include <vector>
 
 #include "hefesto/cmd/context.hpp"
+#include "hefesto/cmd/host_access.hpp"
+#include "hefesto/collab/cmd/comparison.hpp"
 #include "hefesto/collab/cmd/sides.hpp"
 #include "hefesto/collab/codes.hpp"
 #include "hefesto/collab/diff/diff.hpp"
+#include "hefesto/collab/git/git_service.hpp"
 #include "hefesto/collab/snapshot/cell_text.hpp"
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/mask/gen/progress.hpp"
@@ -41,6 +46,8 @@ struct Request {
   DiffOptions options;
   std::optional<std::string> json;
   std::vector<std::string> sides;
+  /// Git calls that failed while children were read; the diff then fails.
+  std::shared_ptr<GitProblems> git_problems = std::make_shared<GitProblems>();
 };
 
 CommandResult usage(std::string text) {
@@ -125,10 +132,26 @@ diag::Outcome<Side> saved_side(CommandContext& ctx, const std::string& word) {
   return file_side(ctx.services().files, def->file_path().string(), word);
 }
 
-diag::Outcome<Side> resolve_side(CommandContext& ctx, const std::string& word) {
-  if (word.starts_with("git:")) {
+// `git:<revision>:<path>`; a relative path starts at the working directory,
+// like the path of a file side.
+diag::Outcome<Side> revision_side(CommandContext& ctx, const Request& request, const std::string& word) {
+  editor::EditorState* editor = ctx.editor();
+  if (editor == nullptr || editor->collab.git == nullptr) {
     return diag::make(codes::kGitUnavailable,
                       "Git revisions (\"" + word + "\") need the desktop git service, which is not available here");
+  }
+  auto specifier = parse_git_specifier(word);
+  if (!specifier.ok()) {
+    return specifier.error();
+  }
+  const platform::Path path = editor->cell_session.file_host().current_directory() / specifier.value().path;
+  return git_side(*editor->collab.git, ctx.services().files, specifier.value().revision, path.string(), word,
+                  request.git_problems);
+}
+
+diag::Outcome<Side> resolve_side(CommandContext& ctx, const Request& request, const std::string& word) {
+  if (word.starts_with("git:")) {
+    return revision_side(ctx, request, word);
   }
   if (word.starts_with("saved:")) {
     return saved_side(ctx, word);
@@ -142,7 +165,7 @@ diag::Outcome<Side> resolve_side(CommandContext& ctx, const std::string& word) {
 // With one side, `b` is the loaded cell of the side's name.
 diag::Outcome<Side> second_side(CommandContext& ctx, const Request& request, const Side& a) {
   if (request.sides.size() == 2) {
-    return resolve_side(ctx, request.sides[1]);
+    return resolve_side(ctx, request, request.sides[1]);
   }
   db::CellDef* def = loaded(ctx, a.cell);
   if (def == nullptr) {
@@ -207,13 +230,54 @@ void print(CommandContext& ctx, std::string text) {
   ctx.emit(diag::make(codes::kDiffReport, std::move(text)));
 }
 
+// A `git:` side starts git, which a script, key macro, plugin or agent
+// never may (docs/contributing/security.md, S-01).
+std::optional<CommandResult> refuse_git_side(const CommandContext& ctx, const Invocation& inv,
+                                             const Request& request) {
+  const editor::EditorState* editor = ctx.editor();
+  const bool git = std::any_of(request.sides.begin(), request.sides.end(),
+                               [](const std::string& side) { return side.starts_with("git:"); });
+  if (!git || editor == nullptr || editor->collab.git == nullptr) {
+    return std::nullopt;
+  }
+  return cmd::refuse_host_access(inv, "diff: running git");
+}
+
+// For the shell's visual diff (Q-COLLAB-19).
+void keep_comparison(CommandContext& ctx, const Request& request, const Side& a, const Side& b,
+                     const Report& report) {
+  editor::EditorState* editor = ctx.editor();
+  if (editor != nullptr && editor->collab.keep_comparison) {
+    editor->collab.comparison = std::make_shared<const Comparison>(
+        Comparison{report, comparison_side(a, request.options), comparison_side(b, request.options)});
+  }
+}
+
+// The JSON file, the text form and the Tcl value.
+CommandResult publish(CommandContext& ctx, const Request& request, const Report& report) {
+  for (const diag::Diagnostic& d : report.diagnostics) {
+    ctx.emit(d);
+  }
+  if (request.json) {
+    if (auto written = ctx.services().files.write_atomic(*request.json, to_json(report)); !written.ok()) {
+      return CommandResult::failure(
+          diag::make(codes::kDiffWrite, "Cannot write the diff report " + *request.json + ": " + written.error().text));
+    }
+  }
+  print(ctx, to_text(report));
+  return CommandResult::success(to_value(to_node(report)));
+}
+
 CommandResult run_diff(CommandContext& ctx, const Invocation& inv) {
   Request request;
   if (auto error = parse(inv, request)) {
     return std::move(*error);
   }
+  if (auto refused = refuse_git_side(ctx, inv, request)) {
+    return std::move(*refused);
+  }
   request.options.magic_compat = ctx.project().compat.magic_compat;
-  auto a = resolve_side(ctx, request.sides[0]);
+  auto a = resolve_side(ctx, request, request.sides[0]);
   if (!a.ok()) {
     return CommandResult::failure(a.error());
   }
@@ -225,17 +289,11 @@ CommandResult run_diff(CommandContext& ctx, const Invocation& inv) {
   if (!report) {
     return cancelled(ctx);
   }
-  for (const diag::Diagnostic& d : report->diagnostics) {
-    ctx.emit(d);
+  if (!request.git_problems->empty()) {
+    return CommandResult::failure(request.git_problems->front());
   }
-  if (request.json) {
-    if (auto written = ctx.services().files.write_atomic(*request.json, to_json(*report)); !written.ok()) {
-      return CommandResult::failure(
-          diag::make(codes::kDiffWrite, "Cannot write the diff report " + *request.json + ": " + written.error().text));
-    }
-  }
-  print(ctx, to_text(*report));
-  return CommandResult::success(to_value(to_node(*report)));
+  keep_comparison(ctx, request, a.value(), b.value(), *report);
+  return publish(ctx, request, *report);
 }
 
 cmd::Value number_value(const std::string& text) {

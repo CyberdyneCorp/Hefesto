@@ -14,6 +14,8 @@
 
 #include "hefesto/db/hierarchy.hpp"
 #include "hefesto/editor/editor_state.hpp"
+#include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/cell/fill_cell.hpp"
 #include "hefesto/tapeout/shuttle/codes.hpp"
 #include "hefesto/tapeout/shuttle/package/codes.hpp"
 
@@ -161,20 +163,59 @@ diag::Status run_ports(const AssemblyRequest& request, const PortSteps& steps, d
   return diag::Done{};
 }
 
+// The fill of the design cell itself (a fill cell below it is not known to
+// belong to this layout).
+FillFreshness design_fill(const editor::EditorState& editor, const db::CellDef& design) {
+  switch (fill::status(editor, design)) {
+    case fill::FillStatus::current:
+      return FillFreshness::current;
+    case fill::FillStatus::stale:
+      return FillFreshness::stale;
+    case fill::FillStatus::none:
+      break;
+  }
+  return FillFreshness::unknown;
+}
+
 bool port_available(const auto& port) {
   return port != nullptr && port->available();
+}
+
+/// Whether the fill port runs: not when the design has its own current fill
+/// (or a fill cell Hefesto did not make); a stale one is the error, because
+/// export never edits the user's cell (Q-TAPEOUT-343).
+diag::Outcome<bool> plan_fill(const AssemblyRequest& request, const editor::EditorState& editor,
+                              const db::CellDef& design) {
+  if (!has_own_fill(design, request.profile.requirements.fill_cell)) {
+    return true;
+  }
+  if (fill::status(editor, design) == fill::FillStatus::stale) {
+    return diag::make(pcodes::kFillStale, "the fill of " + design.name() +
+                                              " is stale: the layout changed after its fill was made, or the fill was "
+                                              "not made by fillgen; run `fillgen run` and export again");
+  }
+  return false;
 }
 
 /// Which required steps a port runs; a step whose port is unavailable is
 /// passed by an existing cell, skipped in a draft, or the error.
 diag::Outcome<PortSteps> plan_steps(const AssemblyRequest& request, const std::map<std::string, int>& cells,
-                                    const std::string& design_name, AssemblyResult& result) {
+                                    const editor::EditorState& editor, const db::CellDef& design,
+                                    AssemblyResult& result) {
   const Requires& r = request.profile.requirements;
+  const std::string& design_name = design.name();
   PortSteps steps;
   // A cell the layout already has passes the step even when the port could
-  // generate one: no second seal ring or fill cell (Q-TAPEOUT-332).
+  // generate one: no second seal ring or fill (Q-TAPEOUT-332).
   steps.seal = r.seal_ring && port_available(request.ports.seal_ring) && !any_match(r.seal_ring_cell, cells, design_name);
-  steps.fill = r.fill && port_available(request.ports.fill) && !any_match(r.fill_cell, cells, design_name);
+  const bool fill_port = r.fill && port_available(request.ports.fill);
+  if (fill_port) {
+    auto runs = plan_fill(request, editor, design);
+    if (!runs) {
+      return runs.error();
+    }
+    steps.fill = runs.value();
+  }
   if (r.seal_ring && !steps.seal) {
     auto step = unavailable_step("seal ring", codes::kSealRingUnavailable, r.seal_ring_cell, request, cells,
                                  design_name, result.warnings);
@@ -183,7 +224,7 @@ diag::Outcome<PortSteps> plan_steps(const AssemblyRequest& request, const std::m
     }
     result.seal_ring_skipped = step.skipped;
   }
-  if (r.fill && !steps.fill) {
+  if (r.fill && !fill_port) {
     auto step =
         unavailable_step("fill", codes::kFillUnavailable, r.fill_cell, request, cells, design_name, result.warnings);
     if (step.error) {
@@ -195,6 +236,26 @@ diag::Outcome<PortSteps> plan_steps(const AssemblyRequest& request, const std::m
 }
 
 }  // namespace
+
+bool has_own_fill(const db::CellDef& design, const std::vector<std::string>& patterns) {
+  std::map<const db::CellDef*, int> children;
+  for (const auto& use : design.uses()) {
+    children[use->def] += use->array.is_array() ? 2 : 1;  // an array is more than one use
+  }
+  return std::any_of(children.begin(), children.end(), [&](const auto& child) {
+    // Not a structured binding: the lambda below uses def, which Clang before 16 rejects.
+    const db::CellDef* const def = child.first;
+    const int count = child.second;
+    if (def == nullptr) {
+      return false;
+    }
+    if (fill::is_fill_cell(design, *def)) {
+      return true;
+    }
+    return (count == 1 || !def->uses().empty()) &&
+           std::any_of(patterns.begin(), patterns.end(), [&](const auto& p) { return glob_match(p, def->name()); });
+  });
+}
 
 bool glob_match(std::string_view pattern, std::string_view name) noexcept {
   std::size_t p = 0;
@@ -230,13 +291,16 @@ diag::Outcome<AssemblyResult> assemble_top(const AssemblyRequest& request, edito
   const std::map<std::string, int> cells = uses_below(*design);
   AssemblyResult result;
   result.assembled_top = design_name;
-  auto planned = plan_steps(request, cells, design_name, result);
+  auto planned = plan_steps(request, cells, editor, *design, result);
   if (!planned) {
     return planned.error();
   }
   const PortSteps steps = planned.value();
   if (auto ids = check_identification(request, cells); !ids) {
     return ids.error();
+  }
+  if (request.profile.requirements.fill) {
+    result.fill = steps.fill ? FillFreshness::current : design_fill(editor, *design);
   }
   if (!steps.seal && !steps.fill) {
     return result;

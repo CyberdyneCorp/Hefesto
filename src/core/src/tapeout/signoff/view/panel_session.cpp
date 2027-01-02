@@ -115,7 +115,7 @@ std::vector<std::string> SignoffPanelSession::profile_ids() {
   return ids;
 }
 
-bool SignoffPanelSession::start_run() {
+bool SignoffPanelSession::start_run(std::shared_ptr<const fill::WrittenLayouts> written) {
   if (busy() || settings_.input.empty()) {
     return false;
   }
@@ -128,8 +128,11 @@ bool SignoffPanelSession::start_run() {
   args.out = settings_.out;
   Worker* worker = worker_.get();
   worker->finished.command = run_command();
-  worker->thread = std::thread([this, worker, args] {
+  RegisterProviders providers = capture_ ? capture_() : RegisterProviders{};
+  worker->thread = std::thread([this, worker, args, providers = std::move(providers), written = std::move(written)] {
     RunControls controls;
+    controls.providers = providers;
+    controls.written = written;
     controls.progress = [worker](const ItemSpec& item, std::size_t k, std::size_t n) { worker->progress(item, k, n); };
     controls.cancel_flag = [worker](std::atomic<bool>* flag) { worker->set_flag(flag); };
     auto outcome = run_with_arguments(args, services_, magic_compat_, controls);

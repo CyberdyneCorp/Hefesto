@@ -386,3 +386,30 @@ Q-RELIABILITY-38 to -40 were raised by round R3 of `openspec/changes/m10-reliabi
 - Recommendation: (a). Runs read the layout and write run folders, so one at a time keeps both simple; the desktop can cancel and retry.
 - Status: approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation)
 - Resolution: option (a), REL-CMD-005 in `reliability/cmd/background.cpp`; flagged for the spec owner.
+
+### Q-RELIABILITY-41: Branch currents and time series in the run folder
+- Kind: gap
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-visualization/spec.md ("Overlay datasets": `ir.current` is each resistor's |branch current|, and dataset values are "copied from the files and never recomputed"; "Time scrubbing": drops and branch currents at the cursor's time; "Cross-probing": "the stored redistributed or IR series"); openspec/specs/reliability-ir-drop/spec.md ("Reliability run storage"), whose files hold no branch current and only each node's worst drop.
+- Options: (a) add files to the run folder: `irdrop-branches.csv` (net, item, current: the static value or the maximum over the window) and a decimated series file for dynamic IR runs and redistributed EM items, within the existing row and size limits; old runs without them stay readable and say the data is not stored; (b) recompute from the run's request when a view needs it; (c) drop `ir.current` and the values at the cursor's time from the spec.
+- Recommendation: (a). The views stay a pure reader of stored files, as the spec asks; (b) breaks that rule and needs the original job and layout, and (c) loses what a designer looks at after a violation.
+- Status: approved 2026-12-31 (user)
+- Resolution: option (a). `irdrop-branches.csv`, `irdrop-series.csv` and `em-series.csv`, specified in `reliability-ir-drop` "Reliability run storage"; "Overlay datasets", "Time scrubbing" and "Cross-probing" of `reliability-visualization` amended. Code: `reliability/store/series.cpp`, `reliability/vis/`.
+
+### Q-RELIABILITY-42: The setting of the review-note author
+- Kind: gap
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-visualization/spec.md ("Review notes": the author is the display name from user settings); no such setting existed (docs/decisions/open-questions/RELIABILITY.md#Q-RELIABILITY-24 decided only what the value must not be).
+- Options: (a) a personal setting `reliability.review-author` in the user preferences, empty by default, read from that layer only; (b) a general display-name setting for every feature; (c) no setting, the author always empty.
+- Recommendation: (a). It does what the spec asks without deciding for other features; a project cannot put a name on somebody's notes.
+- Status: approved 2026-12-31 (user)
+- Resolution: option (a). An empty value leaves the author blank; it is never filled from the operating-system user, the git identity or anything else. `reliability-visualization` "Review notes" amended; `app::kReviewAuthor`, `reliability::review_author()`.
+
+### Q-RELIABILITY-43: What headless sign-off compares stored EM and IR runs with
+- Kind: gap
+- Magic behavior: none.
+- Evidence: openspec/specs/reliability-em-check/spec.md ("Sign-off checklist item": the newest non-stale runs); openspec/specs/reliability-ir-drop/spec.md ("Reliability run storage": stale against the current state and the session's unsaved edits). `hefesto-cli --signoff` checks a stream file and has no session.
+- Options: (a) compare the stored run folders with the saved layout of the top cell, loaded through the command line's search paths with the pinned PDK's technology and its default extract style; no technology, no saved layout, or any difference is `not-run` with the reason; (b) trust the `stale` flag written in `run.json` when the run was made; (c) always `not-run` in headless mode; (d) as (a), and also compare the saved layout with the stream file.
+- Recommendation: (a). (b) would pass a run whose layout changed later; (c) makes the item useless in CI. With (a) a run made with another extract style than the default is `not-run`, which is strict but safe. (d) needs an equivalence rule for streamed layouts that no spec defines.
+- Status: approved 2027-01-01 (user)
+- Resolution: option (a), as implemented in the round. It does not check that the stream file came from the saved layout.

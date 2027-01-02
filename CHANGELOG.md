@@ -4,6 +4,53 @@ User-visible changes to Hefesto, newest first. Milestone details live in
 `openspec/changes/` and `docs/roadmap.md`; this file lists what a user of a
 release notices.
 
+## Unreleased (M13 tapeout round 4, 2026-12-31)
+
+### Added
+
+- Native fill (`fillgen run`) for IHP SG13G2 and GF180MCU, not yet checked with the KLayout decks. The GF180MCU top metal is not filled yet, so its density rule MT.3 can still fail.
+- `shuttle export` fills the layout when the program requires it.
+- The settings `tapeout.fill.max-shapes` and `tapeout.fill.recipes`.
+- `hefesto-cli --signoff --pdk <variant>`. Without it, and in `signoff run` without `-pdk`, a run uses the profile's first installed variant.
+- `signoff run` knows whether the fill is current in a file that `gds write` wrote in the same session.
+
+### Changed
+
+- With a fill generator available, standard-cell fillers no longer pass the shuttle fill step, and stale fill stops the export (TAPEOUT-SHUTTLE-332), draft exports included. Fill made by another tool counts as stale.
+- The IHP window density rules fail at exactly their bound, as the PDK's deck does.
+- Density rules that are not measured are reported as "not measured", without a pass.
+
+### Fixed
+
+- `fillgen run <layout>` on an edited cell read from GDS writes its output beside the layout.
+- sky130 fill made from the open session, and fill made by `shuttle export`, is written on the recipe's layers (x/99, or x/28 on request) instead of always x/28. Only `fillgen run <layout>.mag` keeps the PDK's own `.mag` style.
+- Known limit: the sky130 li1 fill blockage (67/10) is not a layer of the editing technology, so reading a GDS file drops it with an error, and fill made from the session can then cover that area with li1 fill.
+- `density report` no longer shows a closed session's report.
+- `hefesto-cli --shuttle` uses the real seal-ring and fill steps.
+
+## Unreleased (M10 reliability round 4, 2026-12-31)
+
+### Added
+
+- `irdrop -source cosim -prepare` writes the supply networks into the testbench's design, runs the job and reads the node voltages.
+- Device-current maps for sky130A/B, sg13g2 and gf180mcuA-D are bundled. They are not yet checked against a reference simulation (REL-IR-15).
+- EM and IR runs store branch currents and shortened time series in the run folder. The `ir.current` data set, the time cursor and "show current" use them; runs made before this still open and say the data is not stored.
+- Reliability data sets, the heat map with PNG export, the violation list, notes and cross-probing work without the desktop; the desktop screens are not there yet.
+- New personal setting `reliability.review-author`, the name written in review notes. It is empty by default and is never filled from the system or git.
+- The sign-off item "Electromigration and IR drop" reads the newest stored runs in `signoff run`, in the Sign-off panel and in `hefesto-cli --signoff`. A missing or stale run is "not run", with the reason.
+
+## Unreleased (M10 layout diff and collaboration round 3, 2026-12-31)
+
+### Added
+
+- A side of `diff` can be a git revision of the cell, read without running anything the repository configures. Scripts, plugins and agents may not use such sides (see `docs/user/git.md`).
+- The core and view models refuse to save over a file another program changed, and resolve merge conflicts choice by choice. Not yet available in the desktop.
+- Resolving a conflict, or choosing Keep mine when another program changed the file, first copies the file it replaces to the user's state folder (`hefesto/replaced-files`) and says where. Without a copy nothing is written. Hefesto never removes these copies.
+
+### Changed
+
+- Diffs no longer report areas waiting for a design-rule check (`checkpaint`) as layout changes; `--metadata` lists them. They never cause a merge conflict.
+
 ## Unreleased (M12 plowing round 2, 2026-12-29)
 
 ### Added

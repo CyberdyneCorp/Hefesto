@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -57,10 +58,27 @@ std::int64_t twice_area(const std::vector<Box>& rects, const std::vector<Tri>& t
   return rect_area;
 }
 
+/// The differences of one type; nullopt without any.
+std::optional<PaintDiff> diff_type(const std::string& type, const PaintByType& a, const PaintByType& b) {
+  const TypePaint& pa = paint_of(a, type);
+  const TypePaint& pb = paint_of(b, type);
+  PaintDiff d;
+  d.type = type;
+  d.removed = regions::subtract(pa.rects, pb.rects);
+  d.added = regions::subtract(pb.rects, pa.rects);
+  d.removed_tris = tri_difference(pa.tris, pb.tris);
+  d.added_tris = tri_difference(pb.tris, pa.tris);
+  if (d.removed.empty() && d.added.empty() && d.removed_tris.empty() && d.added_tris.empty()) {
+    return std::nullopt;
+  }
+  d.added_area2 = twice_area(d.added, d.added_tris);
+  d.removed_area2 = twice_area(d.removed, d.removed_tris);
+  return d;
+}
+
 }  // namespace
 
-std::vector<PaintDiff> diff_paint(const std::map<std::string, TypePaint, std::less<>>& a,
-                                  const std::map<std::string, TypePaint, std::less<>>& b) {
+std::vector<PaintDiff> diff_paint(const PaintByType& a, const PaintByType& b) {
   std::set<std::string, std::less<>> types;
   for (const auto& [type, paint] : a) {
     types.insert(type);
@@ -69,23 +87,23 @@ std::vector<PaintDiff> diff_paint(const std::map<std::string, TypePaint, std::le
     types.insert(type);
   }
   std::vector<PaintDiff> out;
+  types.erase(std::string{kCheckPaint});
   for (const std::string& type : types) {
-    const TypePaint& pa = paint_of(a, type);
-    const TypePaint& pb = paint_of(b, type);
-    PaintDiff d;
-    d.type = type;
-    d.removed = regions::subtract(pa.rects, pb.rects);
-    d.added = regions::subtract(pb.rects, pa.rects);
-    d.removed_tris = tri_difference(pa.tris, pb.tris);
-    d.added_tris = tri_difference(pb.tris, pa.tris);
-    if (d.removed.empty() && d.added.empty() && d.removed_tris.empty() && d.added_tris.empty()) {
-      continue;
+    if (auto d = diff_type(type, a, b)) {
+      out.push_back(std::move(*d));
     }
-    d.added_area2 = twice_area(d.added, d.added_tris);
-    d.removed_area2 = twice_area(d.removed, d.removed_tris);
-    out.push_back(std::move(d));
   }
   return out;
+}
+
+void diff_checkpaint(const PaintByType& a, const PaintByType& b, std::vector<MetadataDiff>& out) {
+  const auto d = diff_type(std::string{kCheckPaint}, a, b);
+  if (d && d->added_area2 > 0) {
+    out.push_back(MetadataDiff{"checkpaint added", "0", half_text(d->added_area2)});
+  }
+  if (d && d->removed_area2 > 0) {
+    out.push_back(MetadataDiff{"checkpaint removed", half_text(d->removed_area2), "0"});
+  }
 }
 
 }  // namespace hefesto::collab::diff_detail

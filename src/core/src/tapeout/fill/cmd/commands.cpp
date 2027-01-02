@@ -82,7 +82,18 @@ diag::Outcome<RecipeCatalog> catalog_for(cmd::CommandContext& ctx, const editor:
   if (!tech.empty() && variant == pdk_variant(editor)) {
     sources.pdk_root = tech.parent_path().parent_path().parent_path();
   }
+  // A relative name is read from the working folder: the project's.
+  if (const auto file = editor.settings.effective(kRecipesSetting); file && !file->value.empty()) {
+    sources.project_file = std::filesystem::path{file->value};
+  }
   return load_catalog(sources, Limits{});
+}
+
+void show_rejected(cmd::CommandContext& ctx, const std::vector<diag::Diagnostic>& rejected) {
+  for (diag::Diagnostic d : rejected) {
+    d.severity = diag::Severity::warning;
+    ctx.emit(d);
+  }
 }
 
 db::CellDef* root_cell(const editor::EditorState& editor) {
@@ -109,6 +120,34 @@ CommandResult run_nested(cmd::CommandContext& ctx, const std::vector<std::string
 }
 
 }  // namespace cmd_detail
+
+diag::Outcome<SessionRecipe> session_recipe(cmd::CommandContext& ctx, const editor::EditorState& editor,
+                                            const std::optional<std::string>& id) {
+  SessionRecipe out;
+  out.variant = cmd_detail::pdk_variant(editor);
+  diag::Outcome<RecipeCatalog> catalog = cmd_detail::catalog_for(ctx, editor, out.variant);
+  if (!catalog.ok()) {
+    return catalog.error();
+  }
+  const Recipe* recipe = id ? find_recipe(catalog.value(), *id) : default_recipe(catalog.value(), out.variant);
+  if (recipe == nullptr) {
+    return diag::make(codes::kNoRecipe, id ? "Unknown fill recipe '" + *id + "'."
+                                           : "No fill recipe for the PDK '" + out.variant + "'.");
+  }
+  out.recipe = *recipe;
+  if (const auto shapes = editor.settings.effective(kMaxShapesSetting)) {
+    diag::Outcome<std::uint64_t> parsed = parse_max_shapes(shapes->value);
+    if (!parsed.ok()) {
+      return parsed.error();
+    }
+    out.limits.max_shapes = parsed.value();
+  }
+  out.rejected = catalog.value().rejected;
+  if (const RuleSet* rules = find_rule_set(catalog.value(), recipe->rule_set); rules != nullptr) {
+    out.rules = *rules;
+  }
+  return out;
+}
 
 bool register_commands(cmd::CommandRegistry& registry) {
   cmd::CommandSpec fillgen{

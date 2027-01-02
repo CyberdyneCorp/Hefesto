@@ -1583,7 +1583,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) `signoff run` takes the extra options `-pdk <variant>` (default: the profile's first variant) and `-slot <name>` (the profile slot); the PDK comes from the session's PDK store (`find_technology(<variant>)`, i.e. `<root>/<variant>/libs.tech/magic/<variant>.tech`), the version hash from a `versions/<hash>/` part of that path. `waive`, `unwaive`, `attach` and `status` act on the run `latest.json` names unless `-run <id>` (or, for `status`, the run id) is given; `-out` (default `signoff`) is accepted by every subcommand. Each run folder keeps the profile text it ran with as `profile.json`. Results: `run` gives `{<run-id> ready|not-ready|incomplete {<blocking>}}`.
   - (b) Only the spec's options; the PDK from a project setting.
 - Recommendation: (a). It works headless without a project and keeps a run self-describing for later `status`, `waive` and `attach` calls.
-- Resolution: approved 2026-12-06 with (a). `cmd/` (`run_command.cpp`, `support.cpp`, `command.cpp`); spec scenario "Status of a run uses the profile it ran with" (Requirement "Sign-off command and headless mode"); tests in `tests/unit/tapeout/signoff/cmd/command_test.cpp`. Native. Open: the generic gf180mcu profile lists `gf180mcuA` first, so `-pdk gf180mcuD` is needed for the spec's variant until the profile order is changed.
+- Resolution: approved 2026-12-06 with (a). `cmd/` (`run_command.cpp`, `support.cpp`, `command.cpp`); spec scenario "Status of a run uses the profile it ran with" (Requirement "Sign-off command and headless mode"); tests in `tests/unit/tapeout/signoff/cmd/command_test.cpp`. Native. Amended 2026-12-31 by Q-TAPEOUT-345: the default is the profile's first installed variant, else its first one. With every gf180mcu variant installed that is still `gf180mcuA`, so a gf180mcuD design then names `-pdk gf180mcuD`.
 
 ### Q-TAPEOUT-192: A technology without the DRC style `drc(full)`
 - Kind: magic-difference
@@ -1799,7 +1799,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) Follow the deck in both modes: add `LBE.i` and `Slt.i_*` to the IHP rule set and place windows as the deck does, once its source is read in CI (round 3, with the gf180/IHP deck work); until then TAPEOUT-FILL-DEN-07 stays deferred with this row named.
   - (b) Keep the spec's table and placement and record the difference as permanent.
 - Recommendation: (a). The native results are labelled "native (not sign-off)" but should still agree with the deck they mirror.
-- Implemented: not yet (round 3); `tests/golden/deviations.toml` TAPEOUT-FILL-DEN-07 names this row.
+- Implemented: (a), 2026-12-31, from the deck source at IHP-Open-PDK 5e6d592e (`density.drc`, Apache-2.0): `LBE.i` (global, 157/0 ≤ 0.20) and `Slt.i_*` (a per-plate slit density, listed as `region` rules and not measured) in `assets/tapeout/fill/ihp.json`; `deck_skips_first_window()` in `density/rules.cpp`; the rule table, the placement text and the scenario "IHP chip of one whole window" of "Density rule sets"; test of the same name in `density/check_test.cpp`. The bound at equality is Q-TAPEOUT-341. `Slt.i_*` is accepted as listed but not measured (user, 2026-12-31, relayed by the coordinator) on condition that no report reads as a pass: the JSON gives `"result": "not measured"` and no `pass`, and the table, its verdict line, a note and the sign-off density item name the rules.
 - Resolution: approved 2026-12-06 with (a); implementation in round 3 (fill design D1).
 
 ### Q-TAPEOUT-249: Limits of the sign-off pin reader
@@ -1857,6 +1857,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (a) A documented deviation of `stdout.txt` for those read lines only, with the DRC lines compared through a replay check of the case's other outputs; both modes.
   - (b) Make Hefesto's run read its own ring's GDS too (different structure names, so the lines would still differ).
 - Recommendation: (a). The case is about DRC cleanliness; the read messages belong to the reference's way of getting the ring.
+- Amended 2027-01-01 (approved by the user): one more line is absorbed, `Cell sealring read from current working directory`, which Hefesto prints because its ring cell is a file in the case's folder (`RING_READ_MASK`: that exact line, only right before the result of its `getcell`). The case had been skipped in `ci.yml`, which did not install the seal ring sets; it does now, and `--require-inputs TAPEOUT-SEAL-18` makes a missing set a failure.
 - Implemented: (a), as a mask rather than a whole-file deviation (review fix, 2026-12-21): `GDS_READ_MASK` of `tools/golden/authoring/tapeout_seal_cases.py` (in the case's `stdout.txt`/`stderr.txt` masks) matches the read's block, or nothing, right after the masked script line in both consoles, so only the read lines are absorbed and the DRC lines (`drc listall why`, `drc count total`) are compared by the replay; the former `deviations.toml` entry, which excluded all of `stdout.txt`, is removed. Hefesto's DRC output was checked against the capture locally on macOS: identical DRC lines, `Total DRC errors found: 1`.
 - Resolution: approved 2026-12-17 with (a): "Seal ring DRC cleanliness" unchanged (its rule is DRC equality); the mask names this row.
 
@@ -1960,7 +1961,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Refuse the run until the cell is saved.
 - Recommendation: (a). The fill then matches the layout the digest describes, and a regeneration after an edit (the "Edit after fill" flow) needs no save.
 - Implemented: (a) (`cmd/fillgen_command.cpp` `fill_from_file`).
-- Resolution: approved 2026-12-21 with (a): "Fill and density commands" gains the scenario "Fill a named layout with unsaved edits"; test `tests/unit/tapeout/fill/sky130/flow_test.cpp` "An unsaved layout is filled from the session, not its file" (equal to the output of the saved layout; the same in both modes, as the flow reads no magic-compat setting).
+- Resolution: approved 2026-12-21 with (a): "Fill and density commands" gains the scenario "Fill a named layout with unsaved edits"; test `tests/unit/tapeout/fill/sky130/flow_test.cpp` "An unsaved layout is filled from the session, not its file" (equal to the output of the saved layout; the same in both modes, as the flow reads no magic-compat setting). Fixed 2026-12-31: a session-filled cell that came from a stream has no file, so its output went to the working folder; it now goes beside the named layout as Q-TAPEOUT-310 says (`FillRequest::named_layout`; test "Fill of a named layout is written beside it, edited or not"). TAPEOUT-FILL-08 had compared nothing since (a) landed. The fill it now compares is not the reference's: Q-TAPEOUT-346.
 
 <!-- Q-TAPEOUT-320..329: m13-tapeout-signoff round 3 -->
 
@@ -2086,7 +2087,7 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
   - (b) Keep every stub until all three adapters can land together.
 - Recommendation: (a). Packages get real sign-off results and generated rings now; the existing-cell rule keeps a user's own ring.
 - Implemented: (a) (`ports/session_ports.cpp`, `ports/sealring_adapter.cpp`, `package/views/assemble.cpp` `plan_steps`). Review fix (2026-12-21): the port's ring files go to a folder of its own, `<project>/.hefesto/cache/shuttle-sealring/run-<random>`, made by `platform::FileSystem::create_private_directory` (one exclusive mkdir with mode 0700 on the local disk, as mkdtemp makes) and removed with its files when the export ends, instead of the fixed `/tmp/hefesto-shuttle-sealring/<top>` that another user could create first and that two exports of one top shared (tests `ports/adapters_test.cpp` "Seal ring placed by the session port", "Two seal-ring ports never share a ring folder"; `tests/unit/platform/file_system_test.cpp` "a private folder is new per call and only its owner opens it").
-- Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session's seal-ring port is available" (round-3 integration: the native gf180mcu generator landed, so the gf180mcu port is available as (a) says), `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs".
+- Resolution: approved 2026-12-17 with (a): scenarios "Seal ring placed by the session port" and "Existing seal ring with an available port" in "Final layout assembly"; tests `adapters_test.cpp` "Seal ring placed by the session port", "an existing seal ring passes the step with an available port" (regression), "a gf180mcu session's seal-ring port is available" (round-3 integration: the native gf180mcu generator landed, so the gf180mcu port is available as (a) says), `ports_test.cpp` "the stub ports are unavailable and the default ports are the stubs". Amended for the fill step by Q-TAPEOUT-343 (2026-12-31).
 
 ### Q-TAPEOUT-333: File > "Export for Shuttle…" before the wizard window is wired
 - Kind: platform
@@ -2181,3 +2182,77 @@ Rows Q-TAPEOUT-125 to -155 were raised on 2026-12-06 by the plan `openspec/chang
 - Runner floor: the `hash` workload on ubuntu-24.04 measured 510 to 903 MB/s over the six perf runs of the current hash code (50947956011, 50982283151, 51012799026, 51042639135, 51157902124, 51245679214; best of three, op minus base). The floor of 250 MB/s is about half the slowest: runner-to-runner spread passes, a hashing path twice as slow fails.
 - Implemented: (1) (`bench/shuttle/shuttle_bench.py` `HASH_TOGGLE`; `shuttle_gate.py` `MACHINE_FLOORS`; `[[gnu::noinline]]` on `sha256_hex` in `src/core/src/tapeout/shuttle/package/fs/atomic_writer.cpp`). Should the toggle stop matching, the hash is counted again and the ratio only gets stricter.
 - Resolution: approved 2026-12-23 by the user with Option 1: the requirement text and scenarios "Sign-off checklist run and manifest hash left out of the export count" and "Manifest hashing on the runner" of `hefesto-performance` "Shuttle export throughput"; design D15; tests `bench/shuttle/tests/test_shuttle_bench.py` "test_hash_toggle_names_only_the_shuttle_writer_hash", "test_callgrind_runs_with_the_toggles", "test_hash_floor_gates_the_runner", "test_hash_floor_is_the_runners_only", "test_export_ratio_unchanged". Both modes (magic-compat does not change the export path).
+
+<!-- Q-TAPEOUT-341 to 346: m13 tapeout round 4 (lane A), 2026-12-31 and 2027-01-01 -->
+
+### Q-TAPEOUT-341: A density exactly at its bound
+- Kind: compatibility
+- Status: approved 2026-12-31 (user, relayed by the coordinator: follow the recommendation). Raised by `m13-tapeout-fill` round 4 (RULES, task 6.4).
+- Finding: "Density rule sets" says a rule fails when the value is strictly outside its bounds. The captured IHP deck run of TAPEOUT-FILL-DEN-07 reports M1Fil.k for a window whose density is exactly its maximum (0.75), so the deck treats the bound itself as a violation there. This is the last known difference of that case after Q-TAPEOUT-248.
+- Options:
+  - (a) Keep the inclusive bound for every rule; TAPEOUT-FILL-DEN-07 records the equality windows as a decided deviation.
+  - (b) A per-rule field in the data file (`"exclusive": true`, optional, default false) set for the IHP rules whose deck text compares with "not less than" / "not greater than"; both modes.
+  - (c) Exclusive bounds for every rule set.
+- Recommendation: (b). The deck is the program's verdict, and only a layout exactly at the bound is affected; the other PDKs' decks have not shown this. (a) lets Hefesto pass a window that the deck fails.
+- Implemented: (b): `DensityRule::exclusive` (`recipe/recipe.hpp`, `recipe/parse.cpp`), `within_bounds` (`density/rules.cpp`). The flag is set for the 12 IHP window rules (AFil.g2, AFil.g3, M1Fil to M5Fil `.h` and `.k`) and for no other rule. Evidence: `density.drc` at 5e6d592e selects the failing windows of all of them with one function and the closed ranges `0.0..min` and `max..1.0`; the captured report of TAPEOUT-FILL-DEN-07 shows that function including both ends of a range (M1Fil.k, range 0.75..1.0, fails windows at exactly 0.75 and at exactly 1.0). The other 11 rules have no captured value at their own bound. The deck's global rules compare with `<` and `>`, so they keep the inclusive bound. Nothing is known about the decks of the other PDKs at a bound.
+- Resolution: approved 2026-12-31 with (b), both modes: "Density rule sets" amended, scenario "Value at an exclusive bound"; tests `density/rules_test.cpp` (same name), `density/check_test.cpp` "Window at an exclusive bound, end to end", `recipe_builtin_test.cpp` "only the IHP window rules have exclusive bounds", `recipe_parse_test.cpp` "a rule's exclusive flag is optional and needs a bound".
+
+### Q-TAPEOUT-342: Details of the native fill lattice
+- Kind: ambiguity
+- Status: approved 2026-12-31 (user, relayed by the coordinator: follow the recommendation). Raised by `m13-tapeout-fill` round 4 (NATIVE, tasks 8.1, 8.2).
+- Finding: "Native fill for KLayout-only PDKs" fixes the rules to satisfy, the window order and the target, but not where the lattice starts, how a layer whose rule refers to another fill layer is aligned, which geometry gf180mcu uses, or what bounds the work of a large die.
+- Options:
+  - (a) As built. The lattice starts at the lower-left corner of the fill region with half a space of margin, so each shape is centred in its pitch square. A layer may name an earlier layer of the same pitch (`on`), and is then placed only where that layer has a shape (gf180mcu Poly2 on COMP). Keep-outs of the deck are data (`keepouts`, at most 64 per layer). The gf180mcu geometry is the design manual's (13.1 to 13.3), not the `metfill` style's. At most 2^28 lattice sites per layer, then `TAPEOUT-FILLGEN-003`. At most 100 `TAPEOUT-FILLGEN-007` notes per layer, then one summary note.
+  - (b) As (a), but a lattice per window, shifted to fit more shapes in crowded windows.
+- Recommendation: (a). One lattice per layer cannot break fill-to-fill spacing at a window edge, and its result does not depend on the window order. Known limits of (a): the gf180mcu rule GFil.j (0.18 µm end cap) is not met by square Poly2 on square COMP; the gf180mcu global minimum can stay short where whole windows are blocked, and is then reported; the gf180mcu top-metal fill (53/x, MT.3) is not generated; no margin to `prBoundary` is kept beyond the deck's own rules.
+- Implemented: (a) (`src/core/src/tapeout/fill/native/`, `assets/tapeout/fill/{ihp,gf180mcu}.json`). The KLayout verdict on the output (TAPEOUT-FILL-07, -10) has not been captured, so "satisfies the deck" is unproven.
+- Resolution: approved 2026-12-31 with (a), as built. The missing gf180mcu top-metal fill (53/x, MT.3) is not accepted as final: it is the open task 8.3 of `m13-tapeout-fill`.
+
+### Q-TAPEOUT-343: Standard-cell fillers and stale fill pass the shuttle fill step
+- Kind: ambiguity
+- Status: approved 2026-12-31 (user, relayed by the coordinator: follow the recommendation). Raised by `m13-tapeout-shuttle` round 4 (INTEGRATION, task 11.1).
+- Finding: a cell matching the profile's `fill_cell` patterns passes the fill step (Q-TAPEOUT-332). The patterns `*fill*` / `*FILL*` also match standard-cell fillers (`gf180mcu_fd_sc_mcu7t5v0__fill_1`), so a digital design never gets metal fill from the export although the port can now make it. A stale fill cell of the design passes the same way, while "Final layout assembly" says "regenerated if stale".
+- Options:
+  - (a) When the fill port is available, only the design's own fill cell counts (`<design>_fill`, `<design>_fill_pattern`, or a direct child that matches the pattern and is not a leaf used more than once), and a stale one stops the export and names `fillgen run`. Without a port, the patterns decide as now.
+  - (b) Keep the patterns; warn when the only matches are standard-cell fillers or the fill is stale.
+  - (c) Keep as is.
+- Recommendation: (a). It is what the step is for, and it never edits the user's cell.
+- Implemented: (a): `has_own_fill` and `plan_fill` in `package/views/assemble.cpp`; `TAPEOUT-SHUTTLE-332` for a stale fill cell, in a draft export too. An array counts as more than one use. A fill cell without a stored digest (made outside Hefesto and named `<design>_fill` or `<design>_fill_pattern`) is stale by "Fill staleness", so it stops the export as well.
+- Resolution: approved 2026-12-31 with (a); amends Q-TAPEOUT-332 for the fill step. Scenarios "Standard-cell fillers do not pass the fill step" and "Stale fill stops the export" in "Final layout assembly"; tests of the same names in `package/export_test.cpp`.
+
+### Q-TAPEOUT-344: Fill freshness in `signoff run` of a file
+- Kind: ambiguity
+- Status: approved 2026-12-31 (user, relayed by the coordinator: follow the recommendation). Raised by `m13-tapeout-signoff` round 4 (PROVIDERS, task 18.1).
+- Finding: `tapeout::fill::status()` compares a digest kept as a cell property, which a GDS file does not carry. A shuttle export knows the status of what it wrote; `signoff run <file>` and `hefesto-cli --signoff` do not, so their fill item stays a `warning` (freshness unknown), and a profile that blocks on fill is never `ready` that way without a waiver.
+- Options:
+  - (a) `gds write` records in the session the path, size and SHA-256 of its output and the fill status of the cell at that moment; `signoff run` uses it when the input has the same SHA-256. This also supplies the `ExportRecord` that `SignoffHost` already has a place for. A file from another session stays unknown.
+  - (b) Write the digest into the GDS as a property. This changes the output bytes, so not with magic-compat ON.
+  - (c) Leave it unknown.
+- Recommendation: (a), with the hash taken only when the written cell has fill, so other writes cost nothing.
+- Implemented: (a): `EditorState::written_layouts` (`fill/cell/written.{hpp,cpp}`, the 16 newest writes), filled by `gds write` (`gds/command/command.cpp`) after a successful write of a cell with fill; `WrittenFillProvider` uses it in `signoff run` and the desktop Sign-off panel. The record also holds the write's GDS-WRITE-007 messages, which the renamed-cell finding (Q-TAPEOUT-59) lists. A write of a cell without fill is not hashed, so that finding stays not-applicable for it. `hefesto-cli --signoff` starts a new session and stays unknown.
+- Resolution: approved 2026-12-31 with (a), both modes; the stream is unchanged. Scenario "Fill status of a file this session wrote" in "Density, fill and seal ring items"; tests `signoff/providers/providers_test.cpp` "the fill item uses the record of the session's own gds write", `fill/sky130/flow_test.cpp` "gds write keeps the fill status of a layout with fill for the sign-off run".
+
+### Q-TAPEOUT-345: The default PDK variant of a sign-off run when it is not installed
+- Kind: ambiguity
+- Status: approved 2026-12-31 (user, relayed by the coordinator: follow the recommendation). Raised by `m13-tapeout-signoff` round 4 (task 18.1, TAPEOUT-SIGNOFF-22 replay).
+- Finding: Q-TAPEOUT-191 (approved) makes the default of `-pdk` the profile's first variant. `generic-gf180mcu` lists gf180mcuA first, so with only gf180mcuD installed, `signoff run` leaves Magic DRC and density `not-run` although a variant the profile allows is there. `hefesto-cli --signoff` has no `--pdk` option, so it cannot name the variant at all.
+- Options:
+  - (a) The first of the profile's variants that is installed, else the first one; the report names the variant used, as now. Add `--pdk <variant>` to `hefesto-cli --signoff`.
+  - (b) Keep Q-TAPEOUT-191 and add only the `--pdk` option.
+- Recommendation: (a). It changes nothing where the first variant is installed. A machine with every gf180mcu variant still gets gf180mcuA (three metals), so a five-metal design must name its variant in either option.
+- Implemented: (a): `default_variant` (`signoff/cmd/run_command.cpp`), `--pdk` (`src/cli/options.cpp`, `signoff_mode.cpp`, which also prints the variant).
+- Resolution: approved 2026-12-31 with (a); amends the default of Q-TAPEOUT-191. Scenario "Default PDK variant" in "Sign-off command and headless mode"; tests `signoff/cli/signoff_cli_test.cpp` (same name; the TAPEOUT-SIGNOFF-22 replay names no variant any more) and `cli_test.cpp` "hefesto-cli --signoff takes --pdk".
+
+### Q-TAPEOUT-346: The sky130 fill of a session layout uses the legacy fill style
+- Kind: magic-difference
+- Status: approved 2027-01-01 (user: export the session as GDS and run the normal GDS fill on it). Raised by `m13-tapeout-fill` round 4 (SKYFILL), from TAPEOUT-FILL-08.
+- Finding: a layout filled from the session (`fillgen run` without a layout, Q-TAPEOUT-313; with a layout that has unsaved edits, Q-TAPEOUT-317; the shuttle export) takes the `.mag` flow, whose technology is `sky130A.tech`. Its fill style writes x/28, although the recipe's `gds_layers` is `x99` (Q-TAPEOUT-9), and places other li1 fill. So one `chip.gds` gets other fill after an edit that touches no mask layer, such as `fillgen nofill add`. Measured on TAPEOUT-FILL-08 against the reference, outside the "no fill over" box: FOM, poly and met1 to met5 have the same rectangles on x/28 instead of x/99; li1 has 87 rectangles that the reference lacks and lacks 417 of the reference's. No shape touches the box, as Q-TAPEOUT-49 says.
+- Options:
+  - (a) When the named layout is a GDS file, or none is named and the top cell did not come from a `.mag` file, write the session's layout as GDS into the tile store and run the `-GDS.tech` flow on it. A `.mag` layout keeps the `.mag` flow.
+  - (b) Keep the `.mag` flow and remap x/28 to x/99 when `gds_layers` is `x99`. The li1 fill still differs.
+  - (c) Keep as is, and say in the report which layers were written.
+- Recommendation: (a). The fill then depends on the layout and the recipe, not on whether the cell was edited.
+- Implemented: (a), and wider where no layout is named: `export_stream` (`sky130/export.cpp`), chosen by `export_session` (`sky130/tiled.cpp`).
+- Resolution: approved 2027-01-01. Every layout filled from the session is written as GDS into the tile store (default output style of the session's technology, in a private session) and filled as `generate_fill.py` fills a stream. That includes a top cell that came from a `.mag` file when no layout is named and on shuttle export: no reference script runs there, and the result goes to a stream whose layers the recipe and the program choose (option (a) as written kept the `.mag` flow for it). Only `fillgen run <layout>.mag` keeps `generate_fill_mag.py`'s flow, edited or not. "In-process execution on every platform" and "Fill and density commands" amended; amends Q-TAPEOUT-313. Test `flow_test.cpp` "A session layout is filled with the recipe's technology".
+- Correction of the finding: the li1 difference of TAPEOUT-FILL-08 (87 rectangles more, 417 fewer) is not the style's and remains. `sky130A.tech` does not know the li1 fill blockage 67/10 that `chip.gds` carries, so `gds read` drops it with an error (GDS-READ-006), and the session's layout has no li1 blockage. The fill is right for that layout and for a stream exported from it; filling the file before it is read keeps the blockage. The case is now a documented deviation.
+

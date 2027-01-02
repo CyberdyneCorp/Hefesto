@@ -72,9 +72,10 @@ PdkLayers load_pdk_layers(platform::FileSystem& files, const RunRequest& request
 
 ExportContext export_context_for(const ItemContext& item) {
   ExportContext context;
-  const auto& record = item.context.export_record;
-  if (record && record->output_sha256 == item.run.key.input_sha256) {
-    context.export_record = &*record;
+  for (const ExportRecord& record : item.context.export_records) {
+    if (record.output_sha256 == item.run.key.input_sha256) {
+      context.export_record = &record;  // the newest one
+    }
   }
   if (item.context.dropped_types) {
     context.top_cell_loaded = true;

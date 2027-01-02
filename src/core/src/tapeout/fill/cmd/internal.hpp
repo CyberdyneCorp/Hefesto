@@ -58,9 +58,14 @@ struct Words {
 [[nodiscard]] std::string pdk_variant(const editor::EditorState& editor);
 
 /// The recipes and rule sets of `variant` (lookup order of Q-TAPEOUT-45:
-/// the PDK pack beside the session's technology, then the bundled file).
+/// the file of the setting tapeout.fill.recipes, the PDK pack beside the
+/// session's technology, then the bundled file).
 [[nodiscard]] diag::Outcome<RecipeCatalog> catalog_for(cmd::CommandContext& ctx, const editor::EditorState& editor,
                                                        std::string_view variant);
+
+/// Shows the data files the catalog left out, each as a warning with its
+/// code: the run goes on with the next file of the lookup order.
+void show_rejected(cmd::CommandContext& ctx, const std::vector<diag::Diagnostic>& rejected);
 
 /// The current window's root cell, else the edit cell; nullptr if none.
 [[nodiscard]] db::CellDef* root_cell(const editor::EditorState& editor);

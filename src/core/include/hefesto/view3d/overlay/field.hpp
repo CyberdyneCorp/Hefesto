@@ -50,6 +50,7 @@
 #include "hefesto/diag/sink.hpp"
 #include "hefesto/tech/technology.hpp"
 #include "hefesto/view3d/overlay/geometry.hpp"
+#include "hefesto/view3d/overlay/legend.hpp"
 #include "hefesto/view3d/overlay/scene.hpp"
 
 namespace hefesto::view3d::overlay {
@@ -142,5 +143,11 @@ class FieldSource {
 /// The em.ratio band color of `ratio` with threshold `warn_ratio`
 /// (kNoDataColor for a non-finite ratio).
 [[nodiscard]] Rgb ratio_color(double ratio, double warn_ratio) noexcept;
+
+/// em.ratio's legend: the colors of ratio_color over the legend's range, a
+/// hard step at each threshold (r_warn, 1.0) inside it, so the legend shows
+/// the colors the items are drawn with and no ramp between bands. Public
+/// since m10-reliability R4: the 2D heat map uses the same bands.
+void set_band_stops(Legend& legend, double warn_ratio);
 
 }  // namespace hefesto::view3d::overlay

@@ -125,7 +125,9 @@ jobs:
   # are cached the same way, under .cache/pdks/xschem, for the schem-inventory job (about 0.6 GB more on a cold
   # cache, 10 MB kept). The gf180mcu and ihp netgen sets (gf180mcu-netgen, ihp-netgen; m9-lvs-simulation design
   # D19) are cached the same way, under .cache/pdks/netgen, for the LVS cases NG-PDK-02 and -03 the xschem legs
-  # replay (about 0.6 GB more on a cold cache, 3 files kept).
+  # replay (about 0.6 GB more on a cold cache, 3 files kept). The two seal ring sets (gf180mcu-sealring,
+  # ihp-sealring; m13-tapeout-sealring task 2.1) are cached the same way, under .cache/pdks/sealring, for the
+  # TAPEOUT-SEAL cases that stage them (docs/contributing/sealring-references.md).
   reference-data:
     name: reference data (PDK sets)
     runs-on: ubuntu-24.04
@@ -159,6 +161,10 @@ jobs:
       gf180mcu_netgen_path: ${{ steps.keys.outputs.gf180mcu_netgen_path }}
       ihp_netgen_key: ${{ steps.keys.outputs.ihp_netgen_key }}
       ihp_netgen_path: ${{ steps.keys.outputs.ihp_netgen_path }}
+      gf180mcu_sealring_key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      gf180mcu_sealring_path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+      ihp_sealring_key: ${{ steps.keys.outputs.ihp_sealring_key }}
+      ihp_sealring_path: ${{ steps.keys.outputs.ihp_sealring_path }}
       magic_ref_key: ${{ steps.keys.outputs.magic_ref_key }}
       magic_ref_path: ${{ steps.keys.outputs.magic_ref_path }}
     steps:
@@ -273,6 +279,20 @@ jobs:
           path: ${{ steps.keys.outputs.ihp_netgen_path }}
           key: ${{ steps.keys.outputs.ihp_netgen_key }}
           lookup-only: true
+      - name: Look up gf180mcu-sealring
+        id: gf180mcu_sealring
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+          lookup-only: true
+      - name: Look up ihp-sealring
+        id: ihp_sealring
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
+          lookup-only: true
 
       - name: List the sets to fetch
         id: missing
@@ -291,6 +311,8 @@ jobs:
           IHP_XSCHEM_HIT: ${{ steps.ihp_xschem.outputs.cache-hit }}
           GF180MCU_NETGEN_HIT: ${{ steps.gf180mcu_netgen.outputs.cache-hit }}
           IHP_NETGEN_HIT: ${{ steps.ihp_netgen.outputs.cache-hit }}
+          GF180MCU_SEALRING_HIT: ${{ steps.gf180mcu_sealring.outputs.cache-hit }}
+          IHP_SEALRING_HIT: ${{ steps.ihp_sealring.outputs.cache-hit }}
         run: |
           sets=""
           [ "$SKY130_HIT" = "true" ] || sets="$sets sky130"
@@ -309,6 +331,8 @@ jobs:
           [ "$IHP_XSCHEM_HIT" = "true" ] || sets="$sets ihp-xschem"
           [ "$GF180MCU_NETGEN_HIT" = "true" ] || sets="$sets gf180mcu-netgen"
           [ "$IHP_NETGEN_HIT" = "true" ] || sets="$sets ihp-netgen"
+          [ "$GF180MCU_SEALRING_HIT" = "true" ] || sets="$sets gf180mcu-sealring"
+          [ "$IHP_SEALRING_HIT" = "true" ] || sets="$sets ihp-sealring"
           echo "sets=${sets# }" >> "$GITHUB_OUTPUT"
           echo "::notice::reference data to fetch: ${sets:- none}"
 
@@ -420,6 +444,18 @@ jobs:
         with:
           path: ${{ steps.keys.outputs.ihp_netgen_path }}
           key: ${{ steps.keys.outputs.ihp_netgen_key }}
+      - name: Save gf180mcu-sealring
+        if: steps.gf180mcu_sealring.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.gf180mcu_sealring_path }}
+          key: ${{ steps.keys.outputs.gf180mcu_sealring_key }}
+      - name: Save ihp-sealring
+        if: steps.ihp_sealring.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.keys.outputs.ihp_sealring_path }}
+          key: ${{ steps.keys.outputs.ihp_sealring_key }}
 
   # The PDK xschem inventory (openspec/changes/m8-schematic design D18, task 2.4): scripts/schem_inventory.py
   # re-runs on the cached xschem sets and fails when its result differs from tests/data/schem/inventory.json,
@@ -830,6 +866,17 @@ jobs:
         with:
           path: ${{ needs.reference-data.outputs.ihp_lef_path }}
           key: ${{ needs.reference-data.outputs.ihp_lef_key }}
+      # The seal ring reference sets (m13-tapeout-sealring task 2.1) of the TAPEOUT-SEAL cases replayed below.
+      - name: Restore gf180mcu-sealring
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.gf180mcu_sealring_path }}
+          key: ${{ needs.reference-data.outputs.gf180mcu_sealring_key }}
+      - name: Restore ihp-sealring
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ needs.reference-data.outputs.ihp_sealring_path }}
+          key: ${{ needs.reference-data.outputs.ihp_sealring_key }}
       # The xschem sets (openspec/changes/m8-schematic design D17), only on the leg with matrix.xschem: the
       # PDK testbench security tests and the devlib PDK convention tests skip without them.
       - name: Restore sky130-xschem
@@ -901,7 +948,7 @@ jobs:
           xschem_sets=()
           [ "${{ matrix.xschem || false }}" != "true" ] || xschem_sets=(sky130-xschem gf180mcu-xschem ihp-xschem gf180mcu-netgen ihp-netgen)
           python3 scripts/fetch_pdk.py sky130 gf180mcu ihp sky130-gds-sc gf180mcu-gds-sc ihp-gds-sc \
-            "${lef_sets[@]}" "${xschem_sets[@]}" --cli "build/${{ matrix.preset }}/src/cli/hefesto-cli"
+            gf180mcu-sealring ihp-sealring "${lef_sets[@]}" "${xschem_sets[@]}" --cli "build/${{ matrix.preset }}/src/cli/hefesto-cli"
 
       # m10-plot-route task 5.3: the AtomicFile full-file-system test (tests/unit/plot/io/atomic_file_test.cpp)
       # fills the small tmpfs named by HEFESTO_FULL_TMPFS; mounting needs root, so the job does it. Linux only.
@@ -918,6 +965,13 @@ jobs:
       - name: Test
         if: ${{ !matrix.desktop }}
         run: ctest --preset ${{ matrix.preset }} -LE 'golden-slow|golden-gds-rt'
+      # COLLAB-GIT-01..03 with the runner's git (m10-diff-collab task 10.4): each case runs in a temporary
+      # folder that is also HOME, so the job's own checkout and git configuration are not used.
+      - name: Real-git cases of the diff and merge drivers
+        if: ${{ !matrix.desktop }}
+        run: >-
+          python3 scripts/collab_git_cases.py --cli build/${{ matrix.preset }}/src/cli/hefesto-cli
+          --probe build/${{ matrix.preset }}/tests/unit/platform/hefesto_git_log_probe
 
       # hefesto-pdk-manager (task 7.3): the real Fetchers (in-process HTTPS: libcurl here; and the curl-process
       # fallback) install the pinned sky130A common asset and one small library (about 6.4 MB each, a few
@@ -1273,7 +1327,8 @@ jobs:
           # The summary stays outside golden-out/: it holds host paths, which differ per leg.
           # The three standard-cell MASK-RT round trips (m5-mask-gds-cif design D19) read the *-gds-sc sets
           # and the LEFDEF-RT round trips and LEFDEF-240 (m6-lef-def-oasis task 15.5) the *-lef sets restored
-          # above, so a missing input fails instead of skipping (--require-inputs; a missing case directory
+          # above, and TAPEOUT-SEAL-18 the gf180mcu seal ring set, so a missing input fails instead of
+          # skipping (--require-inputs; a missing case directory
           # is a usage error).
           # The PLUGIN cases (m13-plugins gate G1) load the built viafix and rect-csv-io plugins.
           # --if-built leaves a case whose plugin is not built yet unstaged (its replay skips): PLUGIN-OVL-01
@@ -1284,7 +1339,8 @@ jobs:
           python3 tools/golden/replay.py --hefesto-cli "build/${{ matrix.preset }}/src/cli/hefesto-cli" \
             --json golden-summary.json --output-dir golden-out \
             --require-inputs MASK-RT-sky130_fd_sc_hd,MASK-RT-gf180mcu_fd_sc_mcu7t5v0,MASK-RT-sg13g2_stdcell \
-            --require-inputs LEFDEF-RT-sky130_fd_sc_hd,LEFDEF-RT-gf180mcu_fd_sc_mcu7t5v0,LEFDEF-RT-sg13g2_stdcell,LEFDEF-240
+            --require-inputs LEFDEF-RT-sky130_fd_sc_hd,LEFDEF-RT-gf180mcu_fd_sc_mcu7t5v0,LEFDEF-RT-sg13g2_stdcell,LEFDEF-240 \
+            --require-inputs TAPEOUT-SEAL-18
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1407,6 +1463,10 @@ jobs:
     env:
       CC: clang-18
       CXX: clang++-18
+      # Split DWARF as on the build legs: a link of a test executable takes less memory; and at most
+      # three links at once (the configure step), see linux-tsan.
+      CFLAGS: -gsplit-dwarf
+      CXXFLAGS: -gsplit-dwarf
     steps:
       - uses: actions/checkout@v5
       # Since M13 tapeout round 2 and m13-plugins round 1 the ASan-instrumented fuzz
@@ -1447,7 +1507,7 @@ jobs:
       # the runner dropped off ("received a shutdown signal") while linking the
       # fuzz targets; every test still runs, under the same sanitizers.
       - run: >-
-          cmake --preset linux-asan
+          cmake --preset linux-asan -DCMAKE_JOB_POOLS=link=3 -DCMAKE_JOB_POOL_LINK=link
           -DCMAKE_C_FLAGS_DEBUG=-gline-tables-only
           -DCMAKE_CXX_FLAGS_DEBUG=-gline-tables-only
           -DHEFESTO_SHARED_CORE=ON
@@ -1468,6 +1528,11 @@ jobs:
     env:
       CC: clang-18
       CXX: clang++-18
+      # Split DWARF as on the build legs: with a warm ccache every test executable links at once, each with a
+      # full copy of libhefesto_core.a's debug info, and the runner shut down. A link
+      # still takes about 2.7 GB of the runner's 16, so the configure steps allow three at once.
+      CFLAGS: -gsplit-dwarf
+      CXXFLAGS: -gsplit-dwarf
       TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
     steps:
       - uses: actions/checkout@v5
@@ -1495,7 +1560,7 @@ jobs:
           path: .cache/deps
           key: deps-linux-tsan-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/Tcl.cmake', 'third_party/patches/**') }}
           restore-keys: deps-linux-tsan-
-      - run: cmake --preset linux-tsan
+      - run: cmake --preset linux-tsan -DCMAKE_JOB_POOLS=link=3 -DCMAKE_JOB_POOL_LINK=link
       - run: cmake --build --preset linux-tsan
       - run: ctest --preset linux-tsan -LE 'golden-slow|golden-gds-rt'
       # The linux-tsan preset builds without the desktop shell, so the desktop host of the background checker
@@ -1503,7 +1568,7 @@ jobs:
       # is built here on its own, with the desktop on, and its threaded tests run under TSan.
       - name: Desktop DRC host under TSan (shell tests)
         run: |
-          cmake --preset linux-tsan -B build/linux-tsan-desktop -DHEFESTO_BUILD_DESKTOP=ON
+          cmake --preset linux-tsan -DCMAKE_JOB_POOLS=link=3 -DCMAKE_JOB_POOL_LINK=link -B build/linux-tsan-desktop -DHEFESTO_BUILD_DESKTOP=ON
           cmake --build build/linux-tsan-desktop --target hefesto_shell_tests
           build/linux-tsan-desktop/tests/unit/shell/hefesto_shell_tests "[req:Concurrency model]"
           build/linux-tsan-desktop/tests/unit/shell/hefesto_shell_tests

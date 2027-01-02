@@ -46,6 +46,7 @@ How this plan runs:
 
 - [ ] 4.1 Hook R1 in `extresist/network`: `record_rectangles` and `source_rect`, inert when clear. Verify "Resistor rectangles recorded" and the M7 extresist golden replay unchanged (both modes).
   - Round note (2026-12-27, R1): hook R1 landed (`BuildInput::record_rectangles`, `NetResistor::source_rect`); "Resistor rectangles recorded" passes with the two tiles stacked vertically (horizontally abutting tiles of one type and height are one tile in Magic's planes, so the scenario's literal geometry gives one resistor; flagged in the PR for the spec owner), and a test shows the flag-clear network unchanged; the extresist unit tests pass. Open: the M7 extresist golden replay in both modes (CI; `hefesto-cli` does not build locally with the macOS 26 SDK's deprecation of `posix_spawn_file_actions_addchdir_np` under warnings as errors, a main-branch issue).
+  - Round note (2026-12-31, R4): the extresist goldens replay with magic-compat ON (NL-RES-01..08, NL-RESNET-01..15, NL-SIM-05: 22 pass; NL-RES-02 and NL-RES-03 are the documented Q-NETLIST-69 deviations). Open: the replay runs with magic-compat ON only, so nothing has checked the OFF mode against a golden.
 - [x] 4.2 `build_network` for supply and signal nets with the analysis configuration, Ω and µm conversion, load points from device annotation, black-box port loads (Q-RELIABILITY-7). Verify "Reduction disabled" and a black-box test.
   - Round note (2026-12-27, R1): `reliability/network/build.cpp`: geometry mode (no construction-time reductions), no `reduce()`, the start as a drive point; device S/D terminals and black-box ports as load points. Node capacitance is not filled yet (it needs the capacitance distribution of `reduce()`; IR dynamic runs, round 2).
 - [x] 4.3 The network cache keyed by cell, net, staleness digest and extract style; invalidation on edit. Verify a cache test across an edit.
@@ -66,6 +67,7 @@ How this plan runs:
   - Round note (2026-12-27, R1): one thread and `-ffp-contract=off` (core-wide); repeated solves and permuted inputs are bit-identical in the unit tests. Open: REL-IR-11 needs IR run folders (round 2) and the three CI legs.
   - Round note (2026-12-28, R2): still open: IR runs are single-threaded end to end (no executor use), and REL-IR-11 needs the MESH10 run folders compared on the three CI legs; not verified locally.
   - Round note (2026-12-29, R3): `irdrop` runs on the session's task executor; REL-IR-11 (`tests/unit/reliability/cmd/background_test.cpp`: a 10 × 10 ndiff mesh, corner source, ten loads) compares `irdrop-nodes.csv`, `irdrop-devices.csv` and `geometry.csv` with 1, 4 and 8 executor threads and passes locally (macOS arm64). Open: the three CI legs and the cross-platform 1e-9 comparison.
+  - Round note (2026-12-31, R4): unchanged code; REL-IR-11 passes here too (Linux x64, GCC). Open: the three CI legs and the cross-platform 1e-9 comparison.
 - [ ] 5.6 After G1-SPICE: REL-IR-01..05 and -10 against the reference ngspice within the "Accuracy targets" tolerances. Verify the replay.
 
 ## 6. IR (R2; after 4, 5)
@@ -83,6 +85,7 @@ How this plan runs:
 - [ ] 6.6 The `irdrop` command (background, progress, cancel, run id) and `hefesto-cli` exit codes with `--fail-on-violation`. Verify "Headless static run", REL-IR-14.
   - Round note (2026-12-28, R2): `irdrop` parses every option of the synopsis and `--fail-on-violation` (exit status 1 with violations, 2 when the run fails; left alone without it), runs, stores and prints `irdrop: run <id> stored in <folder>`, returning the id. "Headless static run" passes in a script session (`tests/unit/reliability/cmd/runs_test.cpp`). Open: running in the background with progress and cancellation (the job host), and REL-IR-14 itself (`hefesto-cli -T sg13g2`, a PDK run in CI).
   - Round note (2026-12-29, R3): background, progress and cancellation landed (`reliability/cmd/background.cpp`): the work runs on the task executor while the command thread waits on the `RunHost`; progress lines per phase; a cancelled run answers REL-CMD-004 with nothing stored; a second run gets REL-CMD-005 (Q-RELIABILITY-40); a headless session prints only the final line (Q-RELIABILITY-38). Tests in `tests/unit/reliability/cmd/background_test.cpp`. Open: REL-IR-14 (`hefesto-cli` with the captured job `j7`, G1-SPICE).
+  - Round note (2026-12-31, R4): nothing left to build; REL-IR-14 needs `hefesto-cli` with the captured job `j7` (G1-SPICE).
 - [ ] 6.7 After G1-SPICE: REL-IR-07 and REL-IR-17 (INV-CHAIN static and dynamic on sg13g2, gf180mcuD, sky130A). Verify the replay.
 
 ## 7. DEVCUR (R2; after 2)
@@ -90,6 +93,7 @@ How this plan runs:
 - [x] 7.1 Device-current map reader (with its limit) and lookup by model; "save currents" saves exactly the mapped vectors. Verify unit tests with a hand-written map.
   - Round note (2026-12-28, R2): `devcur/map.cpp` (schema 1, `element`, terminal `vector` templates with `{inst}`/`{element}`, `sign` `into`/`out`; REL-LIMIT-002, REL-DEVCUR-001), `saved_current_vectors` for "save currents"; hand-written map tests in `tests/unit/reliability/devcur/devcur_test.cpp`. A project `reliability/device-currents.json` is read first (Q-RELIABILITY-37). Hooking "save currents" into the SIM save modes belongs with the bundled maps (7.2).
 - [ ] 7.2 Bundled maps for sky130A/B, sg13g2, gf180mcuA–D; REL-IR-15 in CI (every mapped vector present in a reference ngspice run of INV-CHAIN, signs as documented). Verify "Currents of a wrapped PDK device" and REL-IR-15.
+  - Round note (2026-12-31, R4): bundled maps for sky130A/B, sg13g2 and gf180mcuA-D (`src/core/src/reliability/devcur/`), embedded; "Currents of a wrapped PDK device" passes. Source and drain both take the drain current (gate and bulk charging currents are neglected), so a rail's average current is right and its instantaneous current is approximate. The gf180mcu and sg13g2 vector names and the PMOS signs were written without a simulator run. Open: REL-IR-15 in CI, which checks exactly these.
 
 ## 8. EM (R2; after 3, 4, 6)
 
@@ -105,35 +109,53 @@ How this plan runs:
   - Round note (2026-12-28, R2): union-find per (net, type) over shared end nodes; REL-EM-010/011/020/021 ordered by ratio, net, box y, x. "Series segments grouped" (REL-EM-06) passes.
 - [ ] 8.6 `em-items.csv` (exact row format, order), `run.json` counts and `limitations`. Verify "Row format", "Limitations in the report", REL-EM-04 byte-exact, REL-EM-10.
   - Round note (2026-12-28, R2): `render_em_csv` (row format, sort order; unchecked rows carry their reason in `rule_id`, Q-RELIABILITY-35) and `run.json` per-net counts and `limitations`. "Row format", REL-EM-04 byte-exact and "Limitations in the report" pass. Open: REL-EM-10 (INV-CHAIN supplies from REL-IR-07, G1-SPICE).
+  - Round note (2026-12-31, R4): nothing left to build; open: REL-EM-10 (INV-CHAIN, G1-SPICE).
 - [ ] 8.7 Determinism across thread counts and platforms. Verify "Thread count independence", REL-EM-11.
   - Round note (2026-12-28, R2): items are checked one after another and rows written after a stable sort, so no output depends on threads; open: REL-EM-11 (INV-CHAIN, G1-SPICE) and the platform comparison in CI.
   - Round note (2026-12-29, R3): item metrics are computed by index range on the executor (`em/parallel.cpp`) and limits compared in item order; "Thread count independence" (`tests/unit/reliability/cmd/background_test.cpp`) compares `em-items.csv` and the diagnostics with 1 and 8 threads on a 24 × 24 mesh and passes locally. Open: REL-EM-11 (G1-SPICE).
+  - Round note (2026-12-31, R4): nothing left to build; open: REL-EM-11 (G1-SPICE) and the platform comparison in CI.
 - [ ] 8.8 The `emcheck` command with setup-file defaults and `--fail-on-violation`. Verify "No rules", "Setup file supplies the temperature", REL-EM-13.
   - Round note (2026-12-28, R2): `emcheck` with every option of the synopsis, setup-file temperature, `--fail-on-violation` (exit status 1 with a `fail` item). "No rules" and "Setup file supplies the temperature" pass, and a failing design sets status 1 in a script session. Open: REL-EM-13 through `hefesto-cli` (the golden run).
   - Round note (2026-12-29, R3): `emcheck` runs in the background like `irdrop` (6.6) and takes its window from the setup file when `-window` is not given. Open: REL-EM-13 through `hefesto-cli`.
+  - Round note (2026-12-31, R4): nothing left to build; open: REL-EM-13 through `hefesto-cli` (needs the captured run).
 - [ ] 8.9 After G1-SPICE: REL-EM-14 and -15 (INV-CHAIN EM on sg13g2 and gf180mcuD); REL-EM-16 (sky130A, every item `unchecked`). Verify the replay.
 
 ## 9. COSIM (R3; after 6)
 
 - [ ] 9.1 Hook R2 in `sim/deck` (`DutPostProcessor`, null by default). Verify the SIM deck goldens replay unchanged.
   - Round note (2026-12-29, R3): `sim::DeckContext::dut_post_processor` (empty by default) is called by `compose_layout` before composition; `tests/unit/sim/deck/dut_post_processor_test.cpp` checks that an identity post-processor gives the same deck bytes and a replacing one changes the DUT text and adds map entries; the SIM deck, sim, sim command, netlist and schematic simulation unit tests pass locally. Open: the deck goldens replayed in CI.
-- [ ] 9.2 The grid writer and `irdrop -source cosim -prepare` (`REL-IR-006` for an unsuitable base job), node-voltage reading without a solve. Verify "Prepared co-simulation" with a replayed result.
+  - Round note (2026-12-31, R4): hook R2 has its first user (9.2) and the deck unit tests pass. Open: the SIM deck goldens need the embedded engine, so every SIM case is skipped here; CI replays them.
+- [x] 9.2 The grid writer and `irdrop -source cosim -prepare` (`REL-IR-006` for an unsuitable base job), node-voltage reading without a solve. Verify "Prepared co-simulation" with a replayed result.
   - Round note (2026-12-29, R3): node-voltage reading without a solve landed: `irdrop -source cosim -job <id>` reads `xdut.<net>.g<k>` per node and solves nothing (`solver: none` in `run.json`); `emcheck` shares the reader (`session::cosim_node_volts`); tested in `background_test.cpp`. Open: the grid writer and `-prepare` (answers CORE-NOTIMPL-017), which need device entries in the net-name map to match load points to the DUT's device cards (Q-RELIABILITY-33 (c)); then REL-IR-006 and "Prepared co-simulation".
+  - Round note (2026-12-31, R4): the grid writer (`src/core/src/reliability/ir/cosim.cpp`): in the DUT of the base job's testbench every supply net becomes its analysis network (`Rgrid_<net>_<k>` between `<net>.g<a>` and `<net>.g<b>`, `Rsrc_`/`Vsrc_<net>_<k>` from the port to the source nodes), device source and drain words move to their load points' nodes, and the net-name map gains the grid nodes. `irdrop -source cosim -prepare -job <base>` submits it through the session's job manager (`sim::submit_testbench`, `sim::wait_for_job`), waits with progress and cancellation, and the run then reads the new job. REL-IR-006 when the base job is neither a transient nor an operating point, or has no testbench of the session, no layout DUT of the cell, or its netlist does not match the network. "Prepared co-simulation" passes with a replayed result (a stand-in engine that answers the grid node voltages) in `tests/unit/reliability/ir/cosim_test.cpp`; a real ngspice run is REL-IR-08 (9.3).
 - [ ] 9.3 After G2-COSIM: REL-IR-08 and -16 (the 10 % method target on the reference designs), REL-EM-09 (redistribute against cosim). Verify the replay and record the measured gaps in the decision table.
 
 ## 10. VIS core (R3; after 6, 8)
 
-- [ ] 10.1 `read_run` and `datasets()` (values copied, qualifiers, ranges, limits), node regions from `geometry.csv` (Q-RELIABILITY-14, -27). Verify "Values come from the run", "Wire split between its two nodes".
-- [ ] 10.2 2D heat-map scene: colour maps shared with the 3D view, hatch for unchecked, opacity, legend, 8×8-pixel worst markers. Verify "Violation visible when zoomed out", "Overlay not saved", REL-VIS-01..03.
-- [ ] 10.3 Time scrubbing model shared with the waveform cursor; "worst time". Verify "Jump to worst time", REL-VIS-05.
-- [ ] 10.4 Violation browser model (sort, filter, step, counts, stale). Verify "Select violation" at view-model level, REL-VIS-06.
-- [ ] 10.5 Review notes with the settings display name (Q-RELIABILITY-24). Verify "Note carried to a new run", "No display name", REL-VIS-07.
-- [ ] 10.6 Cross-probe targets (current trace, schematic net, layout selection, diagnostics). Verify "Show current waveform", "No schematic", REL-VIS-08.
-- [ ] 10.7 PNG export of the heat map with legend through `display/export/`; plugin overlay registration when the host exists. Verify an export test and a registration test with a fake host.
+- [x] 10.1 `read_run` and `datasets()` (values copied, qualifiers, ranges, limits), node regions from `geometry.csv` (Q-RELIABILITY-14, -27). Verify "Values come from the run", "Wire split between its two nodes".
+  - Round note (2026-12-31, R4): `vis/run_files.hpp` (readers of the four CSV files with the row limit) and `vis/datasets.cpp`; "Values come from the run" (REL-VIS-01 on a unit fixture) and "Wire split between its two nodes" pass. Open: `ir.current` has no regions and says why: no run file stores branch currents (Q-RELIABILITY-41, proposed).
+  - Round note (2026-12-31, R4 follow-up): `ir.current` reads `irdrop-branches.csv` or the series at the cursor (Q-RELIABILITY-41, approved); a run without them says so.
+- [x] 10.2 2D heat-map scene: colour maps shared with the 3D view, hatch for unchecked, opacity, legend, 8×8-pixel worst markers. Verify "Violation visible when zoomed out", "Overlay not saved", REL-VIS-01..03.
+  - Round note (2026-12-31, R4): `vis/heat_map.cpp`: a draw-list scene (colours of the 3D view's bands, hatch, opacity, legend, worst marker per 8 x 8 pixel bin). "Violation visible when zoomed out" (REL-VIS-02), "Overlay not saved" (REL-VIS-03) and REL-VIS-01 pass at model level on unit fixtures; the pixel probe of the running application is 13.x.
+- [x] 10.3 Time scrubbing model shared with the waveform cursor; "worst time". Verify "Jump to worst time", REL-VIS-05.
+  - Round note (2026-12-31, R4): `vis/time_cursor.cpp`; "Jump to worst time" (REL-VIS-05) passes at model level. Open: the overlay values at the cursor's time, which no run file stores (Q-RELIABILITY-41, proposed); `TimeCursor::values_follow()` is false until then.
+  - Round note (2026-12-31, R4 follow-up): the IR overlays follow the cursor when the run stores its series (`DatasetOptions::time_s`, `TimeCursor::value_time()`).
+- [x] 10.4 Violation browser model (sort, filter, step, counts, stale). Verify "Select violation" at view-model level, REL-VIS-06.
+  - Round note (2026-12-31, R4): `vis/browser.cpp`; "Select violation" and REL-VIS-06 pass at view-model level.
+- [x] 10.5 Review notes with the settings display name (Q-RELIABILITY-24). Verify "Note carried to a new run", "No display name", REL-VIS-07.
+  - Round note (2026-12-31, R4): `vis/notes.cpp` (`review.json`, keyed by net, layer, rule and box); "Note carried to a new run" (REL-VIS-07) and "No display name" pass. Open: the settings key of the display name does not exist yet, so callers pass the author and the default is empty.
+  - Round note (2026-12-31, R4 follow-up): the setting `reliability.review-author` (Q-RELIABILITY-42, approved), user layer only, empty by default. No command or settings screen edits it yet; it is read from `preferences.json`.
+- [x] 10.6 Cross-probe targets (current trace, schematic net, layout selection, diagnostics). Verify "Show current waveform", "No schematic", REL-VIS-08.
+  - Round note (2026-12-31, R4): `vis/cross_probe.cpp`; "Show current waveform", "No schematic" and REL-VIS-08 pass, with REL-VIS-004 for a target that cannot be resolved. Open: the current trace of runs that are not `cosim`, whose series no run file stores (Q-RELIABILITY-41, proposed).
+  - Round note (2026-12-31, R4 follow-up): "show current" also uses the series of the EM run or of its IR run, and the constant current of a static IR run.
+- [x] 10.7 PNG export of the heat map with legend through `display/export/`; plugin overlay registration when the host exists. Verify an export test and a registration test with a fake host.
+  - Round note (2026-12-31, R4): `vis/export.cpp` over `display/export/` (an optional overlay of `export_png`), and `vis/plugin_overlay.cpp`; the export test and the registration test (the plugin host's overlay store) pass.
 
 ## 11. SIGNOFF (R3; after 8)
 
-- [ ] 11.1 The optional checklist item registered into `tapeout/signoff`, results from the newest runs with `is_stale`, qualifiers, waivers. Verify "Stale after edit", REL-EM-12.
+- [x] 11.1 The optional checklist item registered into `tapeout/signoff`, results from the newest runs with `is_stale`, qualifiers, waivers. Verify "Stale after edit", REL-EM-12.
+  - Round note (2026-12-31, R4): `signoff/item.cpp` (`ReliabilityItemProvider`), registered by the `signoff run` command when it runs in a session with an editor; "Stale after edit" and REL-EM-12 pass, and `signoff run` reports the item. Not registered in the desktop's sign-off panel, whose runs are on a worker thread, nor in the headless sign-off mode of `hefesto-cli`, which has no session: there the item still says it is not available.
+  - Round note (2026-12-31, R4 follow-up): `hefesto-cli --signoff` compares the stored runs with the saved layout (Q-RELIABILITY-43); the Sign-off panel uses a copy of the session's design taken when the run starts. The panel's model is tested; its one hook in `src/shell/desktop/src/signoff_panel.cpp` was not compiled here (no Vulkan SDK). The provider now also looks in the app-storage folder that `irdrop` and `emcheck` use.
 
 ## 12. GOLDEN (R1–R3)
 
@@ -165,6 +187,7 @@ How this plan runs:
 - [ ] 15.1 `fuzz_em_rules`, `fuzz_device_currents`, `fuzz_current_table`, `fuzz_rel_setup`, `fuzz_rel_run_files` (run.json and the CSVs), `fuzz_review_notes`. Verify each builds and runs in the fuzz CI smoke.
   - Round note (2026-12-27, R1): `fuzz_em_rules` with a seed corpus; the five other targets join the list when their sources land (`tests/fuzz/CMakeLists.txt`). Open: the fuzz CI smoke run, and the other five targets (rounds 2-3).
   - Round note (2026-12-28, R2): `fuzz_device_currents`, `fuzz_current_table`, `fuzz_rel_setup` (read, write, read again must agree) and `fuzz_rel_run_files` (`run.json` read-back) with seed corpora; their seed replays pass locally. Open: `fuzz_review_notes` (VIS, R3) and the fuzz CI smoke of the new targets.
+  - Round note (2026-12-31, R4): `fuzz_review_notes`, and `fuzz_rel_run_files` now reads the four CSV files and drives the views; seed corpora for both. All six build here with the replay driver and their seeds pass (`fuzz-seeds.*`). Open: the fuzz CI smoke.
 - [ ] 15.2 Ten minutes per target in fuzz-nightly with no finding. Verify the nightly run id.
 
 ## 16. INTEGRATION (R4; exit, design D19)

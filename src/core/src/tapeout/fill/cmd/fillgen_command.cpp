@@ -108,6 +108,7 @@ CommandResult fill_recipe(cmd::CommandContext& ctx, const editor::EditorState& e
   if (!catalog.ok()) {
     return fail(catalog.error());
   }
+  show_rejected(ctx, catalog.value().rejected);
   if (!list) {
     const Recipe* recipe = find_recipe(catalog.value(), words.positional[1]);
     return recipe != nullptr ? CommandResult::success(recipe_details(*recipe))
@@ -183,23 +184,18 @@ diag::Outcome<db::CellDef*> layout_top(cmd::CommandContext& ctx, editor::EditorS
 
 // The recipe of the run: -recipe, else the PDK's default; then the
 // command line's -gds_layers and -keep (Q-TAPEOUT-79).
-diag::Outcome<Recipe> run_recipe(cmd::CommandContext& ctx, const editor::EditorState& editor, const Words& words) {
-  const std::string variant = pdk_variant(editor);
-  diag::Outcome<RecipeCatalog> catalog = catalog_for(ctx, editor, variant);
-  if (!catalog.ok()) {
-    return catalog.error();
+diag::Outcome<SessionRecipe> run_recipe(cmd::CommandContext& ctx, const editor::EditorState& editor,
+                                        const Words& words) {
+  diag::Outcome<SessionRecipe> out = session_recipe(ctx, editor, words.value("-recipe"));
+  if (!out.ok()) {
+    return out;
   }
-  const std::optional<std::string> id = words.value("-recipe");
-  const Recipe* recipe = id ? find_recipe(catalog.value(), *id) : default_recipe(catalog.value(), variant);
-  if (recipe == nullptr) {
-    return diag::make(codes::kNoRecipe, id ? "Unknown fill recipe '" + *id + "'."
-                                           : "No fill recipe for the PDK '" + variant + "'.");
-  }
-  Recipe out = *recipe;
+  show_rejected(ctx, out.value().rejected);
+  RecipeOptions& options = out.value().recipe.options;
   if (const std::optional<std::string> layers = words.value("-gds_layers")) {
-    out.options.gds_layers = *layers == "x28" ? GdsLayers::x28 : GdsLayers::x99;
+    options.gds_layers = *layers == "x28" ? GdsLayers::x28 : GdsLayers::x99;
   }
-  out.options.keep_tiles = out.options.keep_tiles || words.flag("-keep");
+  options.keep_tiles = options.keep_tiles || words.flag("-keep");
   return out;
 }
 
@@ -259,21 +255,24 @@ CommandResult fill_generate(cmd::CommandContext& ctx, editor::EditorState& edito
   if (!top.ok()) {
     return fail(top.error());
   }
-  diag::Outcome<Recipe> recipe = run_recipe(ctx, editor, words);
-  if (!recipe.ok()) {
-    return fail(recipe.error());
+  diag::Outcome<SessionRecipe> plan = run_recipe(ctx, editor, words);
+  if (!plan.ok()) {
+    return fail(plan.error());
   }
+  const Recipe& recipe = plan.value().recipe;
   FillRequest request;
   request.session = &editor;
   request.top = top.value();
-  request.recipe = &recipe.value();
-  request.controls.keep_tiles = recipe.value().options.keep_tiles;
+  request.recipe = &recipe;
+  request.rules = plan.value().rules ? &*plan.value().rules : nullptr;
+  request.controls.limits = plan.value().limits;
+  request.controls.keep_tiles = recipe.options.keep_tiles;
   if (const std::optional<std::string> out = words.value("-o")) {
     request.controls.output_dir = std::filesystem::path{*out};
   }
   request.host = FillHost{&ctx.registry(), &ctx.services(), ctx.project().compat.magic_compat};
-  if (from_file) {
-    request.layout = std::filesystem::path{words.positional.front()};
+  if (!words.positional.empty()) {
+    (from_file ? request.layout : request.named_layout) = std::filesystem::path{words.positional.front()};
   }
   diag::Outcome<FillResult> result = run_generate(editor, std::move(request));
   if (!result.ok()) {

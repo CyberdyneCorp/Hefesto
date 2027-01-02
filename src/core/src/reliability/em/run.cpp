@@ -76,6 +76,16 @@ std::optional<double> number_or_null(const json& j, const char* key) {
   return it != j.end() && it->is_number() ? std::optional<double>{it->get<double>()} : std::nullopt;
 }
 
+/// The load source of a stored IR run (to_string(LoadSource) read back).
+LoadSource load_source(std::string_view name) {
+  for (const LoadSource s : {LoadSource::cosim, LoadSource::estimate, LoadSource::table}) {
+    if (name == to_string(s)) {
+      return s;
+    }
+  }
+  return LoadSource::sim;
+}
+
 /// The IrOptions a stored IR run was made with (its `request`).
 IrOptions replay_options(const StoredRun& stored, const EmOptions& o) {
   IrOptions ir;
@@ -99,8 +109,7 @@ IrOptions replay_options(const StoredRun& stored, const EmOptions& o) {
       ir.currents[net] = a.get<double>();
     }
   }
-  const std::string source = doc.value("source", std::string{"sim"});
-  ir.source = source == "estimate" ? LoadSource::estimate : source == "table" ? LoadSource::table : LoadSource::sim;
+  ir.source = load_source(doc.value("source", std::string{"sim"}));
   ir.table = request.value("table", std::string{});
   ir.step = number_or_null(request, "step");
   const auto job = doc.find("job");
@@ -204,7 +213,7 @@ std::optional<std::vector<Waveform>> cosim_branches(const AnalysisNetwork& n, co
 }
 
 diag::Outcome<std::vector<Waveform>> redistributed(Context& c, const AnalysisNetwork& n, const session::JobData& job) {
-  auto map = session::device_map(c.files, c.options.project, c.options.limits);
+  auto map = session::device_map(c.files, c.options.project, c.editor.technology->name(), c.options.limits);
   if (!map.ok()) {
     return map.error();
   }
@@ -228,11 +237,22 @@ diag::Outcome<std::vector<Waveform>> redistributed(Context& c, const AnalysisNet
   SolverOptions so;
   so.budget_bytes = c.options.memory_budget;
   so.cancel = c.cancel;
-  return redistribute(n, {}, 0, times, samples, so, c.sink);
+  std::vector<double> node_cap;
+  node_cap.reserve(n.nodes.size());
+  for (const AnalysisNode& node : n.nodes) {
+    node_cap.push_back(node.cap_f);
+  }
+  return redistribute(n, node_cap, 0, times, samples, so, c.sink);
 }
 
+/// The job the signal nets' currents came from (R4: recorded in the run).
+struct SignalJob {
+  std::string id;
+  std::string digest;
+};
+
 diag::Status signal_currents(Context& c, const std::string& net, std::vector<AnalysisNetwork>& store,
-                             std::map<std::string, NetCurrents>& out) {
+                             std::map<std::string, NetCurrents>& out, SignalJob& used) {
   auto network = session::net_network(c.cell, c.editor, net, {}, c.options.limits, c.cancel);
   if (!network.ok()) {
     return network.error();
@@ -243,6 +263,7 @@ diag::Status signal_currents(Context& c, const std::string& net, std::vector<Ana
   if (!job.ok()) {
     return job.error();
   }
+  used = SignalJob{job.value().id, job.value().digest};
   std::optional<std::vector<Waveform>> cosim;
   if (c.options.source != CurrentSource::redistribute) {
     cosim = cosim_branches(n, job.value());
@@ -331,7 +352,8 @@ json counts_json(const std::vector<ItemResult>& items, const std::string& net, c
 }
 
 std::string run_json(const Context& c, const EmRun& run, const std::map<std::string, NetCurrents>& currents,
-                     const EffectiveRules& rules, const StalenessRecord& record, bool stale, const std::string& ir_run,
+                     const EffectiveRules& rules, const StalenessRecord& record, bool stale, const SeriesFile& series,
+                     const std::string& ir_run,
                      std::chrono::system_clock::time_point start) {
   json nets = json::array();
   bool approximate = false;
@@ -356,6 +378,7 @@ std::string run_json(const Context& c, const EmRun& run, const std::map<std::str
            {"temperatureC", run.temp_c ? json(*run.temp_c) : json(nullptr)},
            {"warnRatio", c.options.warn_ratio},
            {"limitations", em_limitations()},
+           {"series", series_json(series)},
            {"hefestoVersion", std::string{version()}},
            {"platform", std::string{sim::host_platform()}},
            {"started", iso8601_utc(start)},
@@ -388,6 +411,7 @@ struct Gathered {
   IrRun ir;
   std::map<std::string, NetCurrents> currents;
   std::vector<AnalysisNetwork> signal_networks;
+  SignalJob signal_job;
 };
 
 diag::Status gather_currents(Context& c, Gathered& g) {
@@ -414,7 +438,7 @@ diag::Status gather_currents(Context& c, Gathered& g) {
       return cancelled();
     }
     report(c, "branch currents of " + n);
-    if (diag::Status st = signal_currents(c, n, g.signal_networks, g.currents); !st.ok()) {
+    if (diag::Status st = signal_currents(c, n, g.signal_networks, g.currents, g.signal_job); !st.ok()) {
       return st;
     }
   }
@@ -462,17 +486,33 @@ diag::Status store(const Context& c, const Gathered& g, const EffectiveRules& ru
                        [&](const std::string& id) { return c.files.exists(root.value() / id); });
   run.folder = root.value() / run.id;
   const session::HierarchyState state = session::hierarchy_state(*c.cell.def, c.editor, c.files);
-  const StalenessRecord record{state.cells, session::extract_style(c.editor), g.ir.job, g.ir.job_digest,
-                               sha256_hex(rules.text), c.setup.sha256};
+  StalenessRecord record{state.cells, session::extract_style(c.editor), g.ir.job, g.ir.job_digest,
+                         sha256_hex(rules.text), c.setup.sha256};
+  if (record.job.empty()) {
+    record.job = g.signal_job.id;
+    record.job_digest = g.signal_job.digest;
+  } else if (record.job != g.signal_job.id) {
+    record.signal_job = g.signal_job.id;
+    record.signal_job_digest = g.signal_job.digest;
+  }
   std::vector<const AnalysisNetwork*> networks;
+  std::vector<ItemSeries> redistributed;  // stored: no other file holds these currents
   for (const auto& [net, nc] : g.currents) {
     networks.push_back(nc.network);
+    if (nc.source == CurrentSource::redistribute) {
+      redistributed.push_back(ItemSeries{nc.network, &nc.branch});
+    }
   }
+  SeriesFile series = redistributed.empty() ? SeriesFile{{}, 0, "no net of the run was redistributed"}
+                                            : render_item_series(redistributed, c.options.limits);
   const tech::Technology& technology = *c.editor.technology;
-  const std::map<std::string, std::string> contents{
-      {"run.json", run_json(c, run, g.currents, rules, record, state.unsaved, g.ir.id, start)},
+  std::map<std::string, std::string> contents{
+      {"run.json", run_json(c, run, g.currents, rules, record, state.unsaved, series, g.ir.id, start)},
       {"em-items.csv", render_em_csv(run.items, technology)},
       {"geometry.csv", render_geometry_csv(networks, technology)}};
+  if (!series.text.empty()) {
+    contents["em-series.csv"] = std::move(series.text);
+  }
   return write_run_folder(c.files, run.folder, contents);
 }
 

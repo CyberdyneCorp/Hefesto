@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "external_tool_runner_posix.hpp"
+#include "hefesto/reliability/signoff/signoff.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
 
 namespace hefesto::cli {
@@ -36,6 +37,7 @@ void print_run(const so::RunOutcome& o, const std::filesystem::path& base, std::
   for (const auto& id : o.readiness.blocking) {
     out << "  blocking: " << id << '\n';
   }
+  out << "  pdk: " << o.run.key.pdk.variant << '\n';
   out << "  reports: " << (base / o.run.run_id).generic_string() << '\n';
 }
 
@@ -66,14 +68,20 @@ void install_cli_signoff_host(const so::KlayoutSettings& klayout) {
 }
 
 int run_signoff_mode(const SignoffModeOptions& options, platform::PlatformServices services, bool magic_compat,
-                     const so::KlayoutSettings& klayout, diag::DiagnosticSink& sink, std::ostream& out) {
+                     const so::KlayoutSettings& klayout, diag::DiagnosticSink& sink, std::ostream& out,
+                     const editor::EditorState* session) {
   install_cli_signoff_host(klayout);
   so::SignoffArguments args;
   args.subcommand = "run";
   args.positional = {options.input.string()};
   args.profile = options.profile;
+  args.pdk = options.pdk;
   args.out = options.out ? std::optional<std::string>{options.out->string()} : std::nullopt;
-  auto outcome = so::run_with_arguments(args, services, magic_compat);
+  so::RunControls controls;
+  if (session != nullptr) {
+    controls.providers = reliability::saved_signoff_item(*session, services, magic_compat);  // em-ir
+  }
+  auto outcome = so::run_with_arguments(args, services, magic_compat, controls);
   if (!outcome.ok()) {
     sink.emit(outcome.error());
     return is_input_error(outcome.error().code) ? 2 : 3;

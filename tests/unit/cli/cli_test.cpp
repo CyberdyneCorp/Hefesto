@@ -668,6 +668,17 @@ TEST_CASE("the reference-library stripper is a CLI option",
   CHECK(text == "magic\ntech scmos\n<< end >>\n");
 }
 
+TEST_CASE("hefesto-cli --signoff takes --pdk", "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
+  const auto parsed = cli::parse_args(Args{"--signoff", "top.gds", "--pdk", "gf180mcuD", "--profile", "generic-gf180mcu"});
+  INFO(parsed.error.value_or(""));
+  REQUIRE_FALSE(parsed.error.has_value());
+  REQUIRE(parsed.options.signoff.has_value());
+  CHECK(parsed.options.signoff->pdk == "gf180mcuD");
+  CHECK_FALSE(cli::parse_args(Args{"--signoff", "top.gds"}).options.signoff->pdk.has_value());
+  CHECK(cli::parse_args(Args{"--pdk", "gf180mcuD"}).error.has_value());  // needs --netlist or --signoff
+  CHECK(cli::parse_args(Args{"--signoff", "top.gds", "--pdk"}).error.has_value());
+}
+
 // ---- schematic-command "Headless use": hefesto-cli --netlist ----------------
 
 #define HEADLESS_TAGS "[cap:schematic-command][req:Headless use]"

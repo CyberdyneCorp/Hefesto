@@ -47,4 +47,14 @@ using RunWork = std::function<diag::Outcome<RunSummary>(const ProgressFn& progre
 [[nodiscard]] diag::Outcome<RunSummary> run_in_background(Session& session, platform::TaskExecutor& tasks,
                                                           std::string_view command, const RunWork& work);
 
+/// Added in R4: a phase of a run that needs the command thread (the
+/// co-simulation job of `irdrop -prepare`, which the session's job manager
+/// runs): Session::running and the host are set as for a background run,
+/// and `work` calls `waiting` while it waits; it returns false once the run
+/// is cancelled.
+using WaitFn = std::function<bool()>;
+[[nodiscard]] diag::Outcome<std::string> run_waiting(
+    Session& session, std::string_view command,
+    const std::function<diag::Outcome<std::string>(const ProgressFn& progress, const WaitFn& waiting)>& work);
+
 }  // namespace hefesto::reliability

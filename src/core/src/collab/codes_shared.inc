@@ -16,3 +16,5 @@ HEFESTO_COLLAB_CODE("COLLAB-LIMIT-006", error, "One git call wrote more than 256
 HEFESTO_COLLAB_CODE("COLLAB-LIMIT-007", error, "One git call ran longer than 30 s; it was stopped.")
 HEFESTO_COLLAB_CODE("COLLAB-SYNC-001", error, "The cell's file changed on disk since it was loaded; it was not written (Reload, Keep mine or Compare).")
 HEFESTO_COLLAB_CODE("COLLAB-SYNC-002", error, "A conflict version of the cell's file cannot be read.")
+HEFESTO_COLLAB_CODE("COLLAB-SYNC-003", error, "The file a conflict resolution or Keep mine would replace cannot be backed up; nothing is written.")
+HEFESTO_COLLAB_CODE("COLLAB-SYNC-004", info, "Where the file that Keep mine replaced is kept.")

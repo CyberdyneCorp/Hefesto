@@ -14,6 +14,7 @@
 #include <cctype>
 #include <ctime>
 #include <limits>
+#include <mutex>
 
 namespace hefesto::gds {
 
@@ -22,6 +23,14 @@ namespace {
 constexpr std::int64_t kDay = 86400;
 // About 35 million years: beyond it the civil arithmetic could overflow.
 constexpr std::int64_t kMaxSeconds = std::int64_t{1} << 50;
+
+/// The C library's zone state is shared by every conversion in the host zone: without TZ, glibc frees and copies
+/// the zone name on each call, under a lock of its own that ThreadSanitizer cannot see. Readers and writers of
+/// streams on several threads (the sky130 tiled fill) take this one around the call.
+std::mutex& host_zone_mutex() {
+  static std::mutex mutex;
+  return mutex;
+}
 
 std::int64_t floor_div(std::int64_t a, std::int64_t b) {
   const std::int64_t q = a / b;
@@ -334,6 +343,7 @@ std::optional<LocalTime> to_local_time(std::int64_t utc, std::string_view zone) 
   }
   const std::time_t t = utc;  // in range (checked above); same type on LP64 Linux
   std::tm tm{};
+  const std::scoped_lock lock{host_zone_mutex()};
 #if defined(_WIN32)
   if (localtime_s(&tm, &t) != 0) {
     return std::nullopt;
@@ -358,6 +368,7 @@ std::int64_t from_local_time(const LocalTime& local, std::string_view zone) {
   tm.tm_min = static_cast<int>(local.minute);
   tm.tm_sec = static_cast<int>(local.second);
   tm.tm_isdst = -1;
+  const std::scoped_lock lock{host_zone_mutex()};
   return std::mktime(&tm);  // Magic keeps mktime's -1 on error too
 }
 

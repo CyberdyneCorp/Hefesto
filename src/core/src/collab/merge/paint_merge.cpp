@@ -13,6 +13,9 @@
 // plane it has an image on, so stacked contacts are merged through their
 // residues as written.
 //
+// `checkpaint`, the areas DRC still has to check, is merged the same way but
+// never conflicts (Q-COLLAB-30).
+//
 // Triangles (`tri` records) are whole records (Q-COLLAB-23): each side's
 // added or removed triangles count with their boxes in the changed area,
 // and a triangle theirs added or removed inside a conflict region is not
@@ -40,7 +43,7 @@ namespace {
 using Region = std::vector<Box>;
 
 /// The types merged together: a plane of the technology, or one type the
-/// technology does not know.
+/// technology does not know, or kCheckPaint.
 struct PlaneGroup {
   std::string name;
   std::vector<std::string> types;
@@ -108,7 +111,9 @@ std::vector<PlaneGroup> plane_groups(const Sides& sides, const tech::Technology&
   std::vector<PlaneGroup> unknown;
   for (const std::string& type : all_types(sides)) {
     const auto found = tech.find_type(type);
-    const tech::PlaneMask mask = found.ok() ? tech.type_planes(*found.id) : tech::PlaneMask{0};
+    // On its own, although every technology has it on a plane (Q-COLLAB-30).
+    const bool known = found.ok() && type != kCheckPaint;
+    const tech::PlaneMask mask = known ? tech.type_planes(*found.id) : tech::PlaneMask{0};
     if (mask == 0) {
       unknown.push_back(PlaneGroup{type, {type}, {}, {}, {}});
       continue;
@@ -133,6 +138,9 @@ void find_conflict_region(const Sides& sides, PlaneGroup& group) {
   group.ours_changed = group_change(sides.ours, sides.base, group);
   group.theirs_changed = group_change(sides.theirs, sides.base, group);
   const Region both = regions::intersect(group.ours_changed, group.theirs_changed);
+  if (group.name == kCheckPaint) {
+    return;  // never a conflict (Q-COLLAB-30)
+  }
   group.conflict = both.empty() ? Region{} : regions::intersect(both, group_change(sides.ours, sides.theirs, group));
 }
 
@@ -143,6 +151,11 @@ ConflictSide clipped(const Snapshot& s, const PlaneGroup& group, const Box& box)
     Region inside = regions::intersect(paint_of(s, type).rects, window);
     if (!inside.empty()) {
       side.paint[type] = std::move(inside);
+    }
+    for (const Tri& t : paint_of(s, type).tris) {
+      if (!regions::intersect(window, Region{t.box}).empty()) {
+        side.tris[type].push_back(t);
+      }
     }
   }
   return side;
@@ -218,6 +231,11 @@ TypePaint merge_type(const Sides& sides, const std::string& type, const TypeMask
   Region r = take(paint_of(sides.base, type).rects, paint_of(sides.ours, type).rects, m.ours_changed);
   const Region theirs_applied = regions::subtract(m.theirs_changed, m.conflict);
   r = take(r, paint_of(sides.theirs, type).rects, theirs_applied);
+  if (type == kCheckPaint) {
+    // Where both sides changed it, what either marks stays to be checked.
+    const Region both = regions::intersect(m.ours_changed, m.theirs_changed);
+    r = regions::unite(r, regions::intersect(paint_of(sides.ours, type).rects, both));
+  }
   return TypePaint{std::move(r), merge_triangles(sides, type, m.conflict)};
 }
 

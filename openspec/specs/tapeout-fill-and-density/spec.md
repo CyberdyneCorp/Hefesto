@@ -299,7 +299,7 @@ Each PDK profile SHALL define density rules as data. Each rule has:
 - id
 - layer expression (drawn ∪ fill datatypes)
 - scope: `global` over the chip boundary, `window` with a size and a step, or `region` for a deck rule that bounds no density (gf180mcu DCF.1a), which is listed with its trace but not measured natively and never blocks (Q-TAPEOUT-235)
-- min and/or max (inclusive bounds; a violation is strictly outside)
+- min and/or max (inclusive bounds; a violation is strictly outside), and optionally `exclusive` (default false): a value equal to a bound is then a violation too. It is set for the IHP window rules, whose deck selects failing windows with closed ranges (Q-TAPEOUT-341)
 - the source deck rule name
 
 The built-in rule sets SHALL include:
@@ -316,8 +316,10 @@ The built-in rule sets SHALL include:
 | ihp-sg13g2 | M1.j/k, Mn.j/k (n = 2..5) | global | 0.35 ≤ Mn ≤ 0.60 |
 | ihp-sg13g2 | MnFil.h/k (n = 1..5) | window 800 µm, step 400 µm | 0.25 ≤ Mn + filler ≤ 0.75 |
 | ihp-sg13g2 | TM1.c/d, TM2.c/d | global | 0.25 ≤ TMn ≤ 0.70 |
+| ihp-sg13g2 | LBE.i | global | LBE ≤ 0.20 |
+| ihp-sg13g2 | Slt.i_M1 … Slt.i_M5, Slt.i_TM1, Slt.i_TM2 | region | slit density ≥ 6 % per metal plate wider than 35 µm: listed, not measured natively (Q-TAPEOUT-248) |
 
-A layer expression is style-layer names or GDS terms `L/D` joined by `+` and `-`, applied left to right. A GDS term SHALL measure the geometry the layout writes to that GDS layer: every non-temporary layer of the session's current output style whose GDS layer and datatype the term matches, generated flat over the boundary; a term that no style layer matches measures zero (Q-TAPEOUT-236). Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
+A layer expression is style-layer names or GDS terms `L/D` joined by `+` and `-`, applied left to right. A GDS term SHALL measure the geometry the layout writes to that GDS layer: every non-temporary layer of the session's current output style whose GDS layer and datatype the term matches, generated flat over the boundary; a term that no style layer matches measures zero (Q-TAPEOUT-236). Global density SHALL use the merged area of the layer expression. Overlapping shapes are counted once. The sky130 KLayout precheck measures merged area as well (TAPEOUT-FILL-DEN-06; Q-TAPEOUT-76). Hefesto SHALL report the unmerged sum as an informational value when it differs, with `TAPEOUT-DENSITY-006` when it would change the verdict (see Q-TAPEOUT-10). The IHP window placement SHALL reproduce the deck's "backup" edge windows: an extra top row and an extra right column when the chip is not covered by whole steps. When only one whole window fits the chip in each direction and a backup window is added, the deck does not report the first, lower-left window, and the IHP rule sets SHALL leave it out too, with `magic-compat` ON or OFF; a chip of one window only SHALL be measured (Q-TAPEOUT-248). The gf180mcu PDK density deck has global rules only (DCF.1b COMP ≥ 0.25, DCF.1d COMP ≤ 0.70, PL.8 Poly2 ≥ 0.14, M1.4..M5.4 and MT.3 ≥ 0.30; TAPEOUT-FILL-DEN-10). They SHALL be added to the gf180mcu rule set with a trace per rule once folded in (see Q-TAPEOUT-7, Q-TAPEOUT-77).
 
 Compatibility: behavioral
 
@@ -333,6 +335,11 @@ Compatibility: behavioral
 - **WHEN** the 800/400 µm Activ window rules run
 - **THEN** windows SHALL start at x = 0 and, because 800 + 0·400 < 1000, a right-edge backup column ending at x = 1000 SHALL also be evaluated
 
+#### Scenario: IHP chip of one whole window
+- **GIVEN** an ihp-sg13g2 chip of 1000 µm × 1000 µm
+- **WHEN** the 800/400 µm window rules run
+- **THEN** the windows at (200, 0), (0, 200) and (200, 200) µm SHALL be reported and the one at (0, 0) SHALL not, as the deck reports them; on an 800 µm × 800 µm chip the window at (0, 0) SHALL be reported (Q-TAPEOUT-248)
+
 #### Scenario: Unmerged sum informational
 - **GIVEN** a sky130 chip boundary of 1 mm² with merged met2 ∪ met2fill area 0.55 mm² and unmerged sum 0.65 mm²
 - **WHEN** global density rules run
@@ -341,7 +348,12 @@ Compatibility: behavioral
 #### Scenario: Region rule listed, not measured
 - **GIVEN** the bundled gf180mcuD rule set
 - **WHEN** density rules run
-- **THEN** rule DCF.1a SHALL be listed with scope `region` and its deck trace, reported as not checked, and SHALL NOT fail the report (Q-TAPEOUT-235)
+- **THEN** rule DCF.1a SHALL be listed with scope `region` and its deck trace, reported as "not measured" in the JSON, the table and a note, never as a pass, and SHALL NOT fail the report (Q-TAPEOUT-235, Q-TAPEOUT-248)
+
+#### Scenario: Value at an exclusive bound
+- **GIVEN** a native window rule with max 0.75 and a window whose density is exactly 0.75
+- **WHEN** the rule runs
+- **THEN** the window SHALL pass, and SHALL fail when the rule is `exclusive` (Q-TAPEOUT-341)
 
 #### Scenario: GDS terms measure the written layers
 - **GIVEN** a sky130 layout whose output style writes met2 as 69/20 and met2 fill as 41/28
@@ -379,6 +391,7 @@ Compatibility: behavioral
 Every density run SHALL produce:
 - a structured report (JSON) with PDK, version, rule set, boundary source, per-rule results (window origin, size, measured value with 3 decimals, bound, pass or fail) and global values
 - a human-readable table
+- for a rule that is not measured, the words "not measured" and no pass or fail; the verdict line SHALL name these rules
 - for `exact` recipes, the reference text output, equal to it under the `density-text` comparator rules: time stamps, Magic's build date and `rlim_cur` masked; the script's first line, the run's data lines (XTILES, YTILES, XFRAC, YFRAC, the per-tile header and coverage lines) in order, the exit line and the report part compared; Magic's own console lines (banner, start-up and read messages) not compared, since Hefesto runs the check in-process (Q-TAPEOUT-78, Q-TAPEOUT-238)
 - an on-canvas heat map per layer, with failing windows outlined and selectable
 
@@ -402,7 +415,7 @@ Compatibility: native
 ### Requirement: In-process execution on every platform
 Fill generation and every density rule SHALL run in-process with no external tools. This applies on Linux, macOS and iPadOS. The reference scripts are host mechanics and are informative. Hefesto SHALL NOT invoke a Magic subprocess, Python, Tcl wrapper scripts, `/tmp` files or multiprocessing pools. Long runs SHALL report progress per tile and SHALL be cancellable; the density checks SHALL also report progress and check for cancellation once per window row of each rule. Cancelling SHALL leave the previous fill cell unchanged.
 
-The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`, the project being the layout's folder; Q-TAPEOUT-313) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. The flow runs the reference's steps in private sessions with their own technology, at most 8 of them (one per worker, never more than the tiles; Q-TAPEOUT-316); the user's session, technology and output style are not changed. Without a layout file, the window's root cell and the cells it uses (the fill cell left out) are written as `.mag` text into the tile store and filled as `generate_fill_mag.py` fills a saved layout (Q-TAPEOUT-313). With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
+The per-tile GDS streams of the sky130 flow SHALL be held in memory and spilled to the project cache (`<project>/.hefesto/cache/tapeout-fill/`, the project being the layout's folder; Q-TAPEOUT-313) when together they exceed 512 MiB; the cache files SHALL be removed after the final write. The flow runs the reference's steps in private sessions with their own technology, at most 8 of them (one per worker, never more than the tiles; Q-TAPEOUT-316); the user's session, technology and output style are not changed. Without a layout file, the window's root cell and the cells it uses (the fill cell left out) are written as GDS into the tile store, with the default output style of the session's technology, and filled as `generate_fill.py` fills a stream, so the fill is on the recipe's layers wherever the cell came from (Q-TAPEOUT-313, Q-TAPEOUT-346). The shuttle export and a named GDS layout with unsaved edits are filled the same way; a named `.mag` layout with unsaved edits is filled as `generate_fill_mag.py` fills the saved one. With `-keep`, the tile files SHALL be written next to the output, as the reference does (Q-TAPEOUT-47).
 
 Compatibility: native
 
@@ -474,7 +487,12 @@ Compatibility: native
 #### Scenario: Fill a named layout with unsaved edits
 - **GIVEN** the cell `chip` open in the session from `chip.mag`, with a metal1 wire painted and not saved
 - **WHEN** `fillgen run chip.mag` runs
-- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as `fillgen run` without a layout fills it, and `fillgen status` SHALL then be `current` (Q-TAPEOUT-317)
+- **THEN** the fill SHALL be generated from the session's `chip` (the wire obstructs it), as the saved `chip.mag` would be filled, `fillgen status` SHALL then be `current` (Q-TAPEOUT-317), and the output SHALL go where it goes for the unedited file, also when the cell was read from a stream (Q-TAPEOUT-310)
+
+#### Scenario: Fill of a stream with unsaved edits stays on the recipe's layers
+- **GIVEN** a sky130A session in which `chip.gds` was read and a use then marked "no fill over"
+- **WHEN** `fillgen run chip.gds` runs, or `fillgen run` without a layout
+- **THEN** the fill SHALL be written on the recipe's x/99 layers, not on the x/28 layers of the session technology's own fill style (Q-TAPEOUT-346)
 
 #### Scenario: x/28 from the command line
 - **GIVEN** a sky130A project whose recipe leaves `gds_layers` at `x99`

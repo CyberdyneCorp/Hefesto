@@ -4,11 +4,12 @@
 // Fixture of the fill flow tests (m13-tapeout-fill round 3): a console
 // session (every command registered) on an in-memory file system with a
 // synthetic sky130 variant `sky130T` in /pdk/sky130T/libs.tech/magic: a technology with
-// `comment`, `diff` (no style reads it), `metal1`, `obsm1` and `fillm1`, a gdsii style, a wafflefill
+// `comment`, `diff` (no style reads it), `metal1`, `obsm1`, `fillm1` and `bound`, a gdsii style (FIXED_BBOX
+// is 235/4 both ways), a wafflefill
 // style with variants () and (tiled) (topbox, slots, and-not, and,
 // shrink/grow, as the sky130 style builds its fill), and a metfill style
 // (bbox top, slots, the obstruction of metal1, fillm1 and obsm1); the same
-// text as `sky130T-GDS.tech`; and a PDK pack fill.json with a tiled and a
+// text as `sky130T-GDS.tech` but for what fillt_gds_tech() says; and a PDK pack fill.json with a tiled and a
 // paint recipe. Written by the test, never copied from a PDK.
 //
 // Owner: SKYFILL, GFFILL and FILLCELL tests.
@@ -39,13 +40,15 @@ inline const platform::Path kFilltMagic{"/pdk/sky130T/libs.tech/magic"};
 /// The synthetic technology (lambda 10 nm; CIF rules in nanometres).
 inline std::string fillt_tech() {
   return "tech\n    format 35\n    sky130T\nend\n\nversion\n    version 1.0\nend\n\n"
-         "planes\n    comment\n    active\n    metal1\n    obs\n    fill\nend\n\n"
-         "types\n    comment comment\n    active diff\n    metal1 metal1\n    obs obsm1\n    fill fillm1\nend\n\n"
+         "planes\n    comment\n    active\n    metal1\n    obs\n    fill\n    bound\nend\n\n"
+         "types\n    bound bound\n    comment comment\n    active diff\n    metal1 metal1\n    obs obsm1\n"
+         "    fill fillm1\nend\n\n"
          "contact\nend\n\nstyles\n    styletype mos\n    metal1 20\nend\n\ncompose\nend\n\nconnect\nend\n\n"
          "cifoutput\n"
          "style gdsii\n    scalefactor 10 nanometers\n"
          "    layer MET1 metal1\n        calma 68 20\n"
-         "    layer COMMENTL comment\n        calma 236 0\n\n"
+         "    layer COMMENTL comment\n        calma 236 0\n"
+         "    templayer CELLBOUND\n        boundary\n    layer BOUND CELLBOUND\n        calma 235 4\n\n"
          "style wafflefill variants (),(tiled)\n    scalefactor 10 nanometers\n    gridlimit 5\n"
          "    variants ()\n    templayer topbox\n        bbox top\n"
          "    variants (tiled)\n    templayer topbox comment\n        shrink 1500\n"
@@ -63,7 +66,22 @@ inline std::string fillt_tech() {
          "cifinput\nstyle gdsii\n    scalefactor 10 nanometers\n"
          "    layer metal1 MET1\n        calma MET1 68 20\n"
          "    layer comment COMMENTL\n        calma COMMENTL 236 0\n"
+         "    templayer boundary BOUND\n        boundary\n        calma BOUND 235 4\n"
          "end\n\ndrc\nend\n\nextract\nstyle generic\n   cscale 1\n   lambda 1\n   step 10\n   sidehalo 0\nend\n";
+}
+
+/// The `-GDS.tech` of the variant: the same, but the comment layer is named
+/// as sky130A-GDS.tech names it, and 235/4 is read as paint, not FIXED_BBOX.
+inline std::string fillt_gds_tech() {
+  std::string text = fillt_tech();
+  const auto swap = [&](std::string_view from, std::string_view to) {
+    const std::size_t at = text.find(from);
+    REQUIRE(at != std::string::npos);
+    text.replace(at, from.size(), to);
+  };
+  swap("    comment comment\n", "    comment COMMENT,comment\n");
+  swap("    templayer boundary BOUND\n        boundary\n", "    layer bound BOUND\n");
+  return text;
 }
 
 /// The PDK pack's recipes: `fillt-tiled` (default; 20 um tiles, 1.6 um
@@ -101,7 +119,7 @@ struct FillConsole {
     dispatcher->set_typed_abbreviations(false);
     REQUIRE(fs().create_directories(kFilltMagic).ok());
     REQUIRE(fs().write_atomic(kFilltMagic / "sky130T.tech", fillt_tech()).ok());
-    REQUIRE(fs().write_atomic(kFilltMagic / "sky130T-GDS.tech", fillt_tech()).ok());
+    REQUIRE(fs().write_atomic(kFilltMagic / "sky130T-GDS.tech", fillt_gds_tech()).ok());
     REQUIRE(fs().create_directories("/pdk/sky130T/libs.tech/hefesto").ok());
     REQUIRE(fs().write_atomic("/pdk/sky130T/libs.tech/hefesto/fill.json", fillt_recipes()).ok());
     REQUIRE(fs().create_directories("/work").ok());

@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -22,18 +23,13 @@
 namespace hefesto::diag::area_codes {
 
 /// The first N - 1 rows of `rows` (the last is the end marker), sorted by
-/// code. Insertion sort: tables are small and this runs at compile time.
+/// code. std::sort keeps large areas within the compilers' constant evaluation
+/// limits (Clang: 1,048,576 steps), which a quadratic sort does not.
 template <std::size_t N>
 [[nodiscard]] constexpr std::array<CodeInfo, N - 1> sorted_codes(const CodeInfo (&rows)[N]) {
   std::array<CodeInfo, N - 1> out{};
-  for (std::size_t i = 0; i + 1 < N; ++i) {
-    std::size_t j = i;
-    while (j > 0 && rows[i].code < out[j - 1].code) {
-      out[j] = out[j - 1];
-      --j;
-    }
-    out[j] = rows[i];
-  }
+  std::copy(rows, rows + (N - 1), out.begin());
+  std::sort(out.begin(), out.end(), [](const CodeInfo& a, const CodeInfo& b) { return a.code < b.code; });
   return out;
 }
 

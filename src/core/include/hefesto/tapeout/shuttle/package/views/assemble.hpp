@@ -8,6 +8,9 @@
 //   pattern matches a cell already in the hierarchy; else assembly stops
 //   (TAPEOUT-SHUTTLE-001/-002) unless `draft`, which skips the step with a
 //   TAPEOUT-SHUTTLE-314 warning, and a draft package is never ready.
+// - With an available fill port only the design's own fill passes the fill
+//   step (has_own_fill, Q-TAPEOUT-343): a standard-cell filler does not, and
+//   a stale fill cell stops assembly (TAPEOUT-SHUTTLE-332).
 // - When a port is available, the assembled top is a scratch cell named
 //   after the package top holding one instance of the design cell; the port
 //   adds its geometry there, so the user's layout is never changed. The
@@ -32,6 +35,10 @@ namespace hefesto::editor {
 struct EditorState;
 }
 
+namespace hefesto::db {
+class CellDef;
+}
+
 namespace hefesto::tapeout::shuttle {
 
 struct AssemblyRequest {
@@ -49,6 +56,9 @@ struct AssemblyResult {
   bool scratch = false;            // assembled_top is a scratch cell made by this assembly
   bool seal_ring_skipped = false;  // draft: the seal-ring step could not run
   bool fill_skipped = false;       // draft: the fill step could not run
+  /// The fill of the assembled layout when the profile requires fill:
+  /// current when this assembly generated it, else the design cell's status.
+  FillFreshness fill = FillFreshness::unknown;
   std::vector<diag::Diagnostic> warnings;
 };
 
@@ -56,6 +66,11 @@ struct AssemblyResult {
 
 /// Removes the scratch cell of `result` (nothing when there is none).
 void discard_assembly(const AssemblyResult& result, editor::EditorState& editor);
+
+/// Whether `design` holds fill of its own: a child named `<design>_fill` or
+/// `<design>_fill_pattern`, or a direct child that matches one of `patterns`
+/// and is not a leaf cell used more than once (a standard-cell filler).
+[[nodiscard]] bool has_own_fill(const db::CellDef& design, const std::vector<std::string>& patterns);
 
 /// True when `name` matches the glob `pattern` (`*` and `?`).
 [[nodiscard]] bool glob_match(std::string_view pattern, std::string_view name) noexcept;

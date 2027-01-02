@@ -10,7 +10,6 @@
 
 #include "hefesto/tapeout/fill/codes.hpp"
 #include "hefesto/tapeout/fill/native/native.hpp"
-#include "hefesto/tapeout/fill/not_implemented.hpp"
 #include "hefesto/tapeout/fill/paint/painted.hpp"
 #include "hefesto/tapeout/fill/sky130/tiled.hpp"
 
@@ -28,7 +27,7 @@ diag::Outcome<FillResult> generate(const FillRequest& request) {
     case RecipeKind::native:
       return generate_native(request);
   }
-  return not_implemented("fill recipe kind");
+  return diag::make(codes::kNoRecipe, "unknown fill recipe kind");
 }
 
 }  // namespace hefesto::tapeout::fill

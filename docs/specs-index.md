@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2067 requirements, 4582 scenarios, 1660 open questions.
+**Totals:** 163 capabilities, 2067 requirements, 4602 scenarios, 1674 open questions.
 
 ## Hefesto product (native)
 
@@ -15,7 +15,7 @@ Decisions: [product.md](decisions/product.md) · [cross-cutting.md](decisions/cr
 | [`hefesto-app-ux`](../openspec/specs/hefesto-app-ux/spec.md) | 9 | 20 | Defines the information architecture of Hefesto's modern GUI: the main window, panels, browsers and multi-window behavior on desktop and iPad. Magic's Tk wrapper GUI is specified s… |
 | [`hefesto-architecture`](../openspec/specs/hefesto-architecture/spec.md) | 7 | 9 | Defines how Hefesto is structured. A platform-independent C++20 core holds the layout database, all algorithms and the command API. Thin per-platform app shells provide windows, in… |
 | [`hefesto-build-and-distribution`](../openspec/specs/hefesto-build-and-distribution/spec.md) | 5 | 7 | Defines how Hefesto is built with CMake, how third-party dependencies are managed, what CI verifies, and how Hefesto is packaged on each platform. |
-| [`hefesto-collaboration-and-diff`](../openspec/specs/hefesto-collaboration-and-diff/spec.md) | 6 | 18 | Implements decision P-8. Hefesto provides: - structural and visual layout diff - a workflow that works with git: deterministic text formats and a merge helper - document sync throu… |
+| [`hefesto-collaboration-and-diff`](../openspec/specs/hefesto-collaboration-and-diff/spec.md) | 6 | 22 | Implements decision P-8. Hefesto provides: - structural and visual layout diff - a workflow that works with git: deterministic text formats and a merge helper - document sync throu… |
 | [`hefesto-design-system`](../openspec/specs/hefesto-design-system/spec.md) | 7 | 9 | Defines Hefesto's visual design system, "forge" (decision P-23): - design tokens: color, typography, spacing, radius, elevation and motion - the icon style - the component patterns… |
 | [`hefesto-diagnostics`](../openspec/specs/hefesto-diagnostics/spec.md) | 4 | 8 | Defines Hefesto's structured diagnostics model. Magic reports problems as free text, and the specs treat Magic's message wording as `informative`. Hefesto reports problems as struc… |
 | [`hefesto-files-and-pdks`](../openspec/specs/hefesto-files-and-pdks/spec.md) | 3 | 5 | Defines how Hefesto provides Magic's file-system behavior (cell search paths, PDK discovery, locking, crash backups) on all platforms. This includes the iPadOS app sandbox, which h… |
@@ -221,14 +221,14 @@ Open questions: [74](decisions/open-questions/SCHEM.md) · Golden cases: [CASES.
 
 ## Tapeout readiness (TAPEOUT)
 
-Open questions: [213](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
+Open questions: [219](decisions/open-questions/TAPEOUT.md) · Golden cases: [CASES.md](../tests/golden/TAPEOUT/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`tapeout-fill-and-density`](../openspec/specs/tapeout-fill-and-density/spec.md) | 18 | 46 | Defines how Hefesto generates metal, poly and diffusion fill and checks layout density before tapeout: - per-PDK fill recipes - density windows and limits - the reports |
+| [`tapeout-fill-and-density`](../openspec/specs/tapeout-fill-and-density/spec.md) | 18 | 49 | Defines how Hefesto generates metal, poly and diffusion fill and checks layout density before tapeout: - per-PDK fill recipes - density windows and limits - the reports |
 | [`tapeout-seal-ring`](../openspec/specs/tapeout-seal-ring/spec.md) | 16 | 32 | Defines how Hefesto generates the die seal ring for each supported PDK and places it around a chip. Where the PDK ships a Magic-based generator, Hefesto reproduces its geometry exa… |
-| [`tapeout-shuttle-packages`](../openspec/specs/tapeout-shuttle-packages/spec.md) | 14 | 57 | Defines how Hefesto exports a design as a submission package for an open shuttle program. A package contains: - the files the program requires, under the required names and folder … |
-| [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 67 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |
+| [`tapeout-shuttle-packages`](../openspec/specs/tapeout-shuttle-packages/spec.md) | 14 | 59 | Defines how Hefesto exports a design as a submission package for an open shuttle program. A package contains: - the files the program requires, under the required names and folder … |
+| [`tapeout-signoff-checklist`](../openspec/specs/tapeout-signoff-checklist/spec.md) | 26 | 69 | Defines Hefesto's sign-off checklist. It is an ordered, reproducible set of checks that runs on the exact GDS to be submitted. Its result tells the user whether the design is ready… |
 
 ## Digital flow (desktop-only) (DIGITAL)
 
@@ -254,14 +254,14 @@ Open questions: [69](decisions/open-questions/PLUGIN.md) · Golden cases: [CASES
 
 ## Reliability (EM / IR drop) (RELIABILITY)
 
-Open questions: [40](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
+Open questions: [43](decisions/open-questions/RELIABILITY.md) · Golden cases: [CASES.md](../tests/golden/RELIABILITY/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
-| [`reliability-em-check`](../openspec/specs/reliability-em-check/spec.md) | 10 | 15 | Defines the electromigration (EM) check (decision P-21). For every wire segment, via and contact of the selected nets, Hefesto computes current metrics (average, absolute average, … |
+| [`reliability-em-check`](../openspec/specs/reliability-em-check/spec.md) | 10 | 18 | Defines the electromigration (EM) check (decision P-21). For every wire segment, via and contact of the selected nets, Hefesto computes current metrics (average, absolute average, … |
 | [`reliability-em-rules`](../openspec/specs/reliability-em-rules/spec.md) | 10 | 17 | Defines how electromigration (EM) current limits are represented as PDK data in the PDK store, how a limit is looked up for one wire segment, via or contact, and which limits Hefes… |
-| [`reliability-ir-drop`](../openspec/specs/reliability-ir-drop/spec.md) | 13 | 22 | Defines static and dynamic IR-drop analysis of power and ground nets (decision P-21). The resistive grid is the resistance network that capability `extresist-network` builds, with … |
-| [`reliability-visualization`](../openspec/specs/reliability-visualization/spec.md) | 9 | 16 | Defines how Hefesto presents IR-drop and electromigration results (decision P-21). It covers: - 2D heat maps over the layout - 3D overlays through capability `hefesto-3d-visualizat… |
+| [`reliability-ir-drop`](../openspec/specs/reliability-ir-drop/spec.md) | 13 | 25 | Defines static and dynamic IR-drop analysis of power and ground nets (decision P-21). The resistive grid is the resistance network that capability `extresist-network` builds, with … |
+| [`reliability-visualization`](../openspec/specs/reliability-visualization/spec.md) | 9 | 19 | Defines how Hefesto presents IR-drop and electromigration results (decision P-21). It covers: - 2D heat maps over the layout - 3D overlays through capability `hefesto-3d-visualizat… |
 
 ## Editing commands (CMDEDIT)
 

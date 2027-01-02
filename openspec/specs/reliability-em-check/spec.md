@@ -224,6 +224,14 @@ Hefesto SHALL offer an optional sign-off checklist item "Electromigration and IR
 - `not-run` when a run is missing or stale
 - `not-applicable` when the PDK has no EM rules and no IR run was requested
 
+A `not-run` message SHALL say which run is missing, or which run is stale and why (for example `core has unsaved edits`).
+
+The runs are the stored run folders (capability `reliability-ir-drop`, Requirement "Reliability run storage") of the project folder and of app storage. What they are compared with depends on where the checklist runs:
+- **`signoff run` and the desktop Sign-off panel:** the session's design. The panel's check runs in the background and SHALL use the session's state at the moment the run was started. When the top cell is not open in the session, every run counts as stale.
+- **`hefesto-cli --signoff`** (Q-RELIABILITY-43): there is no session, so the runs SHALL be compared with the saved layout of the top cell, found through the search paths that the command line started with, and loaded with the technology of the checklist's pinned PDK and that technology's default extract style. When the technology or a saved layout is not found, every run counts as stale.
+
+A missing or stale run SHALL never give `pass`. The item says nothing about whether the checked stream file was written from that layout.
+
 Results based on `estimated` or `approximate` currents SHALL show that qualifier. The item SHALL follow the checklist's staleness and waiver rules.
 
 Compatibility: native
@@ -234,6 +242,21 @@ Compatibility: native
 - **GIVEN** a passing EM item in the checklist
 - **WHEN** the top cell is edited
 - **THEN** the item SHALL show as stale until the EM run is repeated
+
+#### Scenario: Headless with stored runs
+- **GIVEN** a project with stored EM and IR runs of `core` without failures, and a saved `core` that has not changed since
+- **WHEN** `hefesto-cli --signoff core.gds` runs in the project folder
+- **THEN** the item SHALL be `pass`, and its message SHALL name both runs
+
+#### Scenario: Headless without a saved layout
+- **GIVEN** the same stored runs, and no saved layout of `core` on the search paths
+- **WHEN** `hefesto-cli --signoff core.gds` runs
+- **THEN** the item SHALL be `not-run`, and its message SHALL say that no saved layout of `core` was found
+
+#### Scenario: Edit while the panel's check runs
+- **GIVEN** a check started from the Sign-off panel
+- **WHEN** the user edits the top cell before the check ends
+- **THEN** the item SHALL be judged for the session as it was when the check started
 
 ### Requirement: Determinism
 For the same cell, rule file, job and options, an EM run SHALL produce byte-identical `em-items.csv` files and identical diagnostics on repeated runs and with any thread count. Across platforms, numeric fields SHALL agree within 1e-9 relative, and statuses SHALL be identical except for items whose ratio lies within 1e-9 of a threshold.

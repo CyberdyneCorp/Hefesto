@@ -253,6 +253,24 @@ Round R2 (2026-12-28) landed MERGE (5.1–5.6, 5.8), SETTINGS (7.1), the backgro
 - **Cell writer.** Two Magic-written TECH paint dumps that paint stackable contacts over their own residues (TECH-G20, TECH-G28) are not reproduced by Hefesto's `load` and `save` either; the merge test of task 5.4 leaves them out and the round PR flags them to the CELL owner.
 - **Open after R2.** The G1-MAGIC and G2-LOAD captures and their replays (4.6, 5.7, 10.3, 10.5), the cross-platform digest on the three CI legs (4.5, test landed), the real-git CI job (10.4), the shell screens (11.2–11.4), and the fuzz smoke of `fuzz_collab_sidecar` (13.1).
 
+## As landed (R3)
+
+Core, host layer and view models; no desktop screen is wired.
+
+- **Git (D9).** Calls also pass `log.showSignature=false` and `protocol.allow=never`, and set an empty `GIT_ALLOW_PROTOCOL`, `GIT_NO_LAZY_FETCH=1` and `GIT_LITERAL_PATHSPECS=1`. The host's other `GIT_*` variables are dropped, except six that say how git runs (`GIT_EXEC_PATH`, the config file locations, the discovery limits). Without the transport settings a partial clone fetches a missing object through the repository's own remote program. `cat-file -s` and `ls-files` are not used: the runner's output cap covers the size, and `show` tells whether the file exists. A timeout or the cap stops the whole process group, as `COLLAB-LIMIT-006` or `-007`, so `COLLAB-GIT-002` and `-003` stay unused. New: `-005` (not found, or an unreadable answer) and `-006` (a revision not passed on).
+- **`git:` sides.** Split at the first colon. Path, children and origins as in Q-COLLAB-31. A git call stopped by a limit fails the whole diff.
+- **Session state.** `EditorState::collab` holds the git service and, when the shell asks for it, the last comparison: the report and the text of both sides. The overlay and the Changes panel read that, not the edit session.
+- **Hook C1 (D3, D10).** `cell/disk_changes.hpp`. The stamp is taken before a file is read and after it is written; the check runs before a save, and in the MCP save tool before it sets the old file aside. A file that is gone, or rewritten with the same bytes, is not a change.
+- **Two-way resolution (D10).** `resolve_versions` and `resolve_sidecar` give a list of choices and a cell file (Q-COLLAB-32, -33). The sidecar's paint entries can be triangles, `[l, b, r, t, "corner"]`, still in schema 1. New code `COLLAB-MERGE-009`.
+- **View models (D11).** `hefesto_shell_collab_models` builds without the desktop. Revision A is read into a session of its own, read-only, whose file system holds only the comparison's text.
+- **Open after R3.** The desktop wiring (11.2, 11.3, 11.7, 9.1), the Apple service (8.3), CI for the real-git cases (10.4) and the fuzz smoke (13.1), the Magic captures (10.3, 10.5), the bench (12.1).
+
+Follow-up (2026-12-31), after the user approved Q-COLLAB-30 to -34:
+
+- **`checkpaint` (Q-COLLAB-30).** `collab::kCheckPaint` is left out of the paint diff and listed with the metadata, in all three scopes. The merge and the two-way resolution never ask about it. A merge drops a mark only when one side cleared it and the other left it alone; a mixed resolution keeps both versions' marks. The resolver ignores DRC marks made while it is open, but still refuses after any other change, lock flags and paths included.
+- **Replaced files (Q-COLLAB-34).** `cell/replaced_files.hpp` copies the file before the resolver or "Keep mine" after a refused save replaces it. New codes `COLLAB-SYNC-003` (no copy, nothing written) and `-004` (where the copy is). "Keep mine" records the file's stamp before it copies, so a change made after the copy is refused by hook C1. If the save then fails, the prompt stays.
+- **Read-only cells.** The resolver now refuses a cell or file that is read-only, as `save` does.
+
 ## Area contracts
 
 - `collab/snapshot` never touches the database or a technology.

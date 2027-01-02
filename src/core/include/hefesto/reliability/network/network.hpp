@@ -57,6 +57,10 @@ struct AnalysisNode {
   std::string name;  // `<net>.n<k>`, k in construction order
   double x_um = 0.0;
   double y_um = 0.0;
+  /// Added in R4: the node's share of BuildOptions::net_cap_f, by its
+  /// conductor area (extresist-network, "Path resistance and capacitance
+  /// distribution": each node's area times C / sum of the areas).
+  double cap_f = 0.0;
 };
 
 struct AnalysisResistor {
@@ -123,6 +127,9 @@ struct BuildOptions {
   Limits limits;
   bool magic_compat = true;
   CancelToken cancel;
+  /// Added in R4: the net's capacitance (F), distributed over the nodes; 0:
+  /// the nodes have none.
+  double net_cap_f = 0.0;
 };
 
 /// Builds the analysis network of one net. REL-NET-001 when the net has no

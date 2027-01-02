@@ -624,6 +624,8 @@ def density_script_cases() -> list[Case]:
 # precheck case loads the sky130A technology staged by PDK_MAGIC; the others have no PDK input yet.
 IHP_MAGIC = {"source": "pdk", "set": "ihp", "path": "ihp-sg13g2/libs.tech/magic", "to": "pdk/ihp-sg13g2/libs.tech/magic"}
 IHP_TECH_LOAD = "tech load input/pdk/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.tech -noprompt"
+GF_MAGIC = {"source": "pdk", "set": "gf180mcu", "path": "gf180mcuD/libs.tech/magic", "to": "pdk/gf180mcuD/libs.tech/magic"}
+GF_TECH_LOAD = "tech load input/pdk/gf180mcuD/libs.tech/magic/gf180mcuD.tech -noprompt"
 DECK_SETUP = {"mpw-precheck": ((SKY_TECH_LOAD,), "-rules sky130-precheck", [PDK_MAGIC]),
               "ihp": ((IHP_TECH_LOAD,), "", [IHP_MAGIC])}
 
@@ -641,6 +643,23 @@ def klayout_case(case_id: str, requirements: list[str], description: str, deck: 
                                                           options)},
                 externals=[dict(e) for e in externals],
                 hefesto={"args": HEFESTO_TCL_ARGS, "requires_commands": ["density"]}, capture_blocked=blocked)
+
+
+def native_fill_case(case_id: str, requirements: list[str], description: str, deck: str, layout: bytes,
+                     tech_load: str, magic: dict) -> Case:
+    """The PDK's native fill of input/chip.gds: Hefesto writes the filled layout (chip_filled.gds, the deck's
+    input in the KLayout replay job) and its density report of it (chip.json)."""
+    case = klayout_case(case_id, requirements, description, deck, {"chip.gds": layout}, ["chip.json"],
+                        blocked=REPLAY_JOB)
+    case.externals = [dict(magic)]
+    case.hefesto = {**case.hefesto, "requires_commands": ["density", "fillgen"]}
+    case.files["hefesto.tcl"] = "\n".join([
+        f"# {case_id}, Hefesto side (m13-tapeout-fill tasks 8.1, 8.2).",
+        "# The default (native) fill, the filled layout chip_filled.gds and its density report (chip.json).",
+        *gate("fillgen", "fillgen recipe list"), tech_load,
+        "fillgen run input/chip.gds", "load chip", "gds write chip_filled", "density check -o .",
+        "quit -noprompt"]) + "\n"
+    return case
 
 
 def gf_rules_case() -> Case:
@@ -677,14 +696,12 @@ def klayout_cases() -> list[Case]:
                      {"chip1000.gds": ihp_chip("chip1000", 1000.0, 1000.0),
                       "chip1700.gds": ihp_chip("chip1700", 1700.0, 900.0)}, ["chip1000.json", "chip1700.json"]),
         gf_rules_case(),
-        klayout_case("TAPEOUT-FILL-07", ["Native fill for KLayout-only PDKs", REQ_RULES], "IHP native fill of a "
+        native_fill_case("TAPEOUT-FILL-07", ["Native fill for KLayout-only PDKs", REQ_RULES], "IHP native fill of a "
                      "1000 um chip with 5 % Metal2, then the IHP density deck on the filled layout: its verdicts "
-                     "and failing windows against Hefesto's report.", "ihp", {"chip.gds": ihp_native_input()},
-                     ["chip.json"], blocked=REPLAY_JOB),
-        klayout_case("TAPEOUT-FILL-10", ["Fill recipe registry", "Native fill for KLayout-only PDKs"],
+                     "and failing windows against Hefesto's report.", "ihp", ihp_native_input(), IHP_TECH_LOAD, IHP_MAGIC),
+        native_fill_case("TAPEOUT-FILL-10", ["Fill recipe registry", "Native fill for KLayout-only PDKs"],
                      "gf180mcu-native fill of a 2 mm chip with 10 % Metal2 and a COMP block, then the gf180mcu "
-                     "density deck on the filled layout (Q-TAPEOUT-7).", "gf180mcu", {"chip.gds": gf_native_input()},
-                     ["chip.json"], blocked=REPLAY_JOB),
+                     "density deck on the filled layout (Q-TAPEOUT-7).", "gf180mcu", gf_native_input(), GF_TECH_LOAD, GF_MAGIC),
     ]
 
 
@@ -878,24 +895,22 @@ def deferred_cases() -> list[Case]:
 
 
 # Why a captured case still does not replay; DEV_REASON for the others.
-CASE_REASONS = {
-    "TAPEOUT-FILL-DEN-07": ("captured from the reference; the IHP deck reports rules LBE.i and Slt.i_* that the "
-                            "spec's IHP rule table does not list, and on the 1000 um chip it reports no (0, 0) "
-                            "window while the native placement measures it (Q-TAPEOUT-248: follow the deck; "
-                            "round 3, with the deck source)"),
-}
+CASE_REASONS: dict[str, str] = {}
 
 
 # Captured cases that differ from the reference by a decision, not a missing feature: the decisions behind the
-# difference and why. TAPEOUT-FILL-08: Hefesto keeps fill off the "no fill over" instance (Q-TAPEOUT-49, spec
-# "Analog block protected"), where the reference fills over it; outside the instance box every layer equals the
-# reference (round 3 local replay: per layer the rectangles outside the box are the same set, none inside).
+# difference and why. TAPEOUT-FILL-DEN-07: the only difference left is that Hefesto gives Slt.i_* no verdict.
 DECIDED = {
-    "TAPEOUT-FILL-08": (["Q-TAPEOUT-49"],
-                        "the instance analog_blk_0 is marked 'no fill over' on the Hefesto side (HEFESTO_NOFILL, "
-                        "Q-TAPEOUT-49), so Hefesto places no fill shape that overlaps its box while the reference "
-                        "fills over it; the fill outside the box, the fillblock patch included, equals the "
-                        "reference's"),
+    "TAPEOUT-FILL-08": (["Q-TAPEOUT-49", "Q-TAPEOUT-346"],
+                        "the reference fills over analog_blk_0, which Hefesto keeps free of fill (Q-TAPEOUT-49), and the "
+                        "session's layout has no li1 fill blockage, because sky130A.tech does not know 67/10 and the "
+                        "read drops it with an error (Q-TAPEOUT-346), so li1 fill differs around the blocked patch; "
+                        "every other layer has the reference's rectangles outside the instance's box"),
+    "TAPEOUT-FILL-DEN-07": (["Q-TAPEOUT-248"],
+                            "the per-plate slit rules Slt.i_* are listed but not measured (Q-TAPEOUT-248), so "
+                            "Hefesto's report says 'not measured' where the deck's says pass; every other rule and "
+                            "window of the two reports matches, the windows at exactly a bound included "
+                            "(Q-TAPEOUT-341)"),
 }
 
 

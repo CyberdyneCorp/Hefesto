@@ -25,13 +25,15 @@ For each stored reliability run, Hefesto SHALL provide these overlay datasets:
 
 **Node tile region** (Q-RELIABILITY-14). Each wire resistor's rectangle (capability `reliability-ir-drop`, Requirement "Power-grid network extraction") SHALL be cut at its midpoint across the current direction, and each half SHALL belong to the nearer end node. A contact resistor's rectangle is not split; it SHALL belong to whichever of its two end nodes comes first in the network's canonical node order (node names in code-point order, capability `reliability-ir-drop`, Requirement "Grid solver"). A node's tile region is the union of its pieces, drawn with that node's stored drop. Floating nodes have no value and are not drawn.
 
+**Branch currents** (Q-RELIABILITY-41). `ir.current` SHALL show the magnitude of each resistor's current in `irdrop-branches.csv`, or of its series at the time cursor. A resistor with no stored current is not drawn. For a run that does not store its branch currents, the dataset SHALL have no regions and SHALL say that the run does not store them.
+
 Each dataset SHALL carry its run id, its unit, its value range (min and max over the shown items), and the qualifier `estimated` or `approximate` when the run has one. These datasets SHALL be offered to plugins as read-only overlay data (capability `plugin-api`, Requirement "Overlays").
 
 **One reader for 2D and 3D** (Q-RELIABILITY-27). The datasets SHALL be read from the run's stored files by one reader, whose values are copied from the files and never recomputed, and SHALL be handed to the 2D heat map and to the 3D view's field-overlay binding (capability `hefesto-3d-visualization`, Requirement "Parasitic and field overlays"). The 3D view SHALL bind the newest non-stale reliability run of the rendered cell (an IR run for "IR drop", an EM run for "Electromigration"), name the run in the legend, and, when there is none or the newest is stale, show a notice naming the reason instead of colouring.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-21, docs/decisions/product.md#P-4) (See Q-RELIABILITY-14, Q-RELIABILITY-27.)
+(Hefesto decision: docs/decisions/product.md#P-21, docs/decisions/product.md#P-4) (See Q-RELIABILITY-14, Q-RELIABILITY-27, Q-RELIABILITY-41.)
 
 #### Scenario: Values come from the run
 - **GIVEN** an IR run whose `irdrop-nodes.csv` lists node `VDD.n12` with drop 2.300000e-02
@@ -92,6 +94,7 @@ Compatibility: native
 ### Requirement: Time scrubbing
 For a dynamic IR run, and for an EM run from a transient job, the overlays SHALL support a time cursor:
 - **IR datasets.** Moving the cursor SHALL show the node drops and branch currents at that time, interpolated linearly between stored samples.
+  For a run that does not store its series (capability `reliability-ir-drop`, Requirement "Reliability run storage"), the overlays SHALL keep the maximum over the window at every cursor position, and the view SHALL be able to tell that they do not follow the cursor.
 - **EM datasets.** These are window statistics and stay fixed, except that `ir.current` follows the cursor.
 
 The cursor SHALL be shared with the waveform viewer of capability `simulation-ui-and-crossprobe` when that viewer shows the same job. A "worst time" control SHALL move the cursor to the time of the maximum drop.
@@ -99,6 +102,11 @@ The cursor SHALL be shared with the waveform viewer of capability `simulation-ui
 Compatibility: native
 
 (Hefesto decision: docs/decisions/product.md#P-21, docs/decisions/product.md#P-7)
+
+#### Scenario: Values at the cursor
+- **GIVEN** a dynamic IR run that stores a node's drop as 1 mV at 0 ns and 2 mV at 1 ns
+- **WHEN** the cursor is at 0.5 ns
+- **THEN** the `ir.drop` overlay SHALL show 1.5 mV for that node
 
 #### Scenario: Jump to worst time
 - **GIVEN** a dynamic IR run whose maximum drop occurs at 4.2 ns
@@ -140,11 +148,11 @@ Compatibility: native
 ### Requirement: Review notes
 In the violation browser, the user SHALL be able to mark a violation `reviewed`, with a free-text comment. Notes SHALL be stored in `reliability/<run-id>/review.json` as `[{key, status, comment, author, time}]`. The key is (net, layer, rule id, box rounded to 0.01 µm), so that notes carry over to a later run of the same cell when the key matches. Review notes SHALL NOT change the run's results. A note is not a sign-off waiver: waivers belong to the checklist of capability `tapeout-signoff-checklist`.
 
-The `author` SHALL be the display name from user settings, and an empty string when none is set. Hefesto SHALL NOT fill it from the operating-system account name or any e-mail address (Q-RELIABILITY-24). `time` is UTC in ISO 8601.
+The `author` SHALL be the value of the setting `reliability.review-author` in the user's own preferences, without surrounding spaces, and an empty string when it is not set. The setting is empty by default. Only the user preferences layer (capability `hefesto-settings`, Requirement "Layered settings resolution") counts: a value from a PDK, a project, the command line or the session SHALL be ignored, so that nobody else can choose the name. Hefesto SHALL NOT fill the author from the operating-system account name, the git identity, an e-mail address or any other source (Q-RELIABILITY-24, Q-RELIABILITY-42). A value of more than 256 bytes, or with a control character, SHALL count as not set. `time` is UTC in ISO 8601.
 
 Compatibility: native
 
-(Hefesto decision: docs/decisions/product.md#P-21, docs/decisions/product.md#P-15) (See Q-RELIABILITY-24.)
+(Hefesto decision: docs/decisions/product.md#P-21, docs/decisions/product.md#P-15) (See Q-RELIABILITY-24, Q-RELIABILITY-42.)
 
 #### Scenario: Note carried to a new run
 - **GIVEN** a reviewed violation on VDD metal1, rule JMAXM1, with box (10.00, 5.00)–(12.00, 5.40)
@@ -152,18 +160,23 @@ Compatibility: native
 - **THEN** the browser SHALL show the earlier note, marked as from the previous run
 
 #### Scenario: No display name
-- **GIVEN** user settings with no display name
+- **GIVEN** user preferences without `reliability.review-author`
+- **WHEN** the user marks a violation `reviewed`
+- **THEN** the stored note SHALL have `"author": ""`
+
+#### Scenario: Author set by a project
+- **GIVEN** a project file that sets `reliability.review-author` to `Somebody`, and user preferences without it
 - **WHEN** the user marks a violation `reviewed`
 - **THEN** the stored note SHALL have `"author": ""`
 
 ### Requirement: Cross-probing
 Hefesto SHALL provide these cross-probes:
-- **Violation to waveform.** From an EM item or violation, show the item's branch-current trace in the waveform viewer for the run's job: the I = (V(a) − V(b)) / R series for `cosim`, or the stored redistributed or IR series otherwise. Mark the window, the value and the limit as horizontal lines.
+- **Violation to waveform.** From an EM item or violation, show the item's branch-current trace in the waveform viewer for the run's job: the I = (V(a) − V(b)) / R series for `cosim`, or the stored redistributed or IR series otherwise (`em-series.csv` of the EM run, or `irdrop-series.csv` of the IR run that it names in `irRun`; the constant current of `irdrop-branches.csv` for a static IR run). The IR run's currents SHALL be used only when its staleness record has the same cells, extract style, setup file and job as the EM run's, because the items are otherwise not the same resistors. Mark the window, the value and the limit as horizontal lines.
 - **Violation to schematic.** When the net is mapped to a schematic net through the net-name map (capability `simulation-netlist-preparation`), highlight that schematic net. For a device-level IR violation, select the schematic instance.
 - **Layout to results.** Selecting a net or a device in the layout SHALL list its EM items and its IR drop in the browser, filtered to that selection.
 - **Diagnostics.** Every reliability diagnostic SHALL navigate like other diagnostics (capability `hefesto-diagnostics`).
 
-A cross-probe target that cannot be resolved SHALL show `No <target> for <item>` and SHALL change nothing.
+A cross-probe target that cannot be resolved SHALL show `No <target> for <item>`, followed by `: <reason>` when there is a reason to give (`No current trace for VDD/R17: run <run-id> does not store it`), and SHALL change nothing.
 
 Compatibility: native
 
@@ -173,6 +186,11 @@ Compatibility: native
 - **GIVEN** an EM violation on resistor `R17` of net VDD from a `cosim` run
 - **WHEN** the user chooses "show current"
 - **THEN** the waveform viewer SHALL add the trace (V(a) − V(b)) / R for R17, with lines at the avg value and the limit
+
+#### Scenario: Show current of a supply item
+- **GIVEN** an EM run whose VDD currents came from a dynamic IR run that stores its series
+- **WHEN** the user chooses "show current" on an item of VDD
+- **THEN** the trace SHALL be that item's series of the IR run
 
 #### Scenario: No schematic
 - **GIVEN** a cell with no associated schematic

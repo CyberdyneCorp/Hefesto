@@ -90,6 +90,17 @@ void add_branches(const AnalysisNetwork& n, const std::vector<double>& v, Supply
   }
 }
 
+/// Adds the drops at one more time point to the kept series.
+void keep_drops(const std::vector<double>& v, const AnalysisSettings& s, SupplyResult& r) {
+  if (!s.keep_series) {
+    return;
+  }
+  r.drop_series.resize(v.size());
+  for (std::size_t n = 0; n < v.size(); ++n) {
+    r.drop_series[n].push_back(drop_of(r, v[n]));
+  }
+}
+
 void record_drops(const std::vector<double>& v, double t, SupplyResult& r) {
   for (std::size_t n = 0; n < v.size(); ++n) {
     const double d = drop_of(r, v[n]);
@@ -141,6 +152,7 @@ diag::Outcome<SupplyResult> solve_dynamic_net(const NetInput& in, const std::vec
       return st.error();
     }
     record_drops(solver.value().voltages(), times[k], r);
+    keep_drops(solver.value().voltages(), s, r);
     add_branches(*in.network, solver.value().voltages(), r);
     if (s.solver.cancel.requested()) {
       return diag::make_native(codes::kCmdCancelled, "the IR-drop run was cancelled");
@@ -170,6 +182,7 @@ SupplyResult cosim_net(const NetInput& in, const std::vector<double>& times, con
       v[n] = in.node_volts[n].at(t);
     }
     record_drops(v, t, r);
+    keep_drops(v, s, r);
     add_branches(*in.network, v, r);
   }
   return r;

@@ -16,6 +16,7 @@
 #include <set>
 
 #include "hefesto/cell/diag_codes.hpp"
+#include "hefesto/cell/disk_changes.hpp"
 #include "hefesto/cell/io_safety.hpp"
 #include "hefesto/cell/mag_io.hpp"
 #include "hefesto/db/hierarchy.hpp"
@@ -45,6 +46,14 @@ std::optional<diag::Status> resolve_before_search(CellIoContext& ctx, db::CellDe
 
 void emit(const CellIoContext& ctx, std::string_view code, std::string text) {
   ctx.sink.emit(diag::make(code, std::move(text)));
+}
+
+/// Hook C1 (m10-diff-collab design D3): the state of `file` that the
+/// session's next save over it is checked against.
+void stamp_disk(CellIoContext& ctx, const platform::Path& file) {
+  if (ctx.disk != nullptr) {
+    record_disk_stamp(*ctx.disk, ctx.host, file);
+  }
 }
 
 /// "Cell file path bookkeeping": the recorded path of an opened file
@@ -226,6 +235,12 @@ diag::Status check_refusal(CellIoContext& ctx, const db::CellDef& def, const std
   return diag::Done{};
 }
 
+/// Hook C1 (m10-diff-collab design D3): COLLAB-SYNC-001 when another
+/// program changed `file` since this session read or wrote it.
+diag::Status check_disk(CellIoContext& ctx, const db::CellDef& def, const std::string& file) {
+  return ctx.disk == nullptr ? diag::Status{diag::Done{}} : refuse_changed_on_disk(*ctx.disk, ctx.host, def.name(), file);
+}
+
 diag::Status check_names(const db::CellDef& def) {
   if (auto ok = check_writable_name("cell name", def.name()); !ok) {
     return ok;
@@ -359,6 +374,7 @@ diag::Status read_cell(CellIoContext& ctx, db::CellDef& def, const ReadOptions& 
     report_missing(ctx, def, options);
     return diag::make(codes::kNotFound, "Cell " + def.name() + " couldn't be read");
   }
+  stamp_disk(ctx, found->path);  // hook C1: before the read
   auto text = read_text(ctx, found->path, options.max_inflated_bytes);
   if (!text) {
     report_missing(ctx, def, options);
@@ -487,6 +503,9 @@ diag::Status save_cell(CellIoContext& ctx, db::CellDef& def, std::string_view pa
   if (auto refused = check_refusal(ctx, def, file); !refused) {
     return refused;
   }
+  if (auto changed = check_disk(ctx, def, file); !changed) {
+    return changed;
+  }
   if (auto names = check_names(def); !names) {
     return names;
   }
@@ -505,6 +524,7 @@ diag::Status save_cell(CellIoContext& ctx, db::CellDef& def, std::string_view pa
     ctx.locks->release(old_file);
     (void)ctx.locks->acquire(file);
   }
+  stamp_disk(ctx, file);  // hook C1
   def.set_file_path(file.substr(0, file.size() - kMag.size()));
   db::CellFlags& f = def.flags();
   f.modified = false;

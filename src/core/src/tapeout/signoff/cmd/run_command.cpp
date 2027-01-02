@@ -84,14 +84,24 @@ std::optional<platform::Path> path_of(const std::optional<std::string>& text) {
   return text ? std::optional<platform::Path>{platform::Path{*text}} : std::nullopt;
 }
 
-RunRequest request_of(const SignoffArguments& args, ChecklistProfile profile) {
+// The variant of a run without -pdk (Q-TAPEOUT-345): the profile's first
+// variant that is installed, else its first one, whose missing files the
+// items then name.
+std::string default_variant(platform::PlatformServices& services, const PdkRule& pdk) {
+  for (const std::string& variant : pdk.variants) {
+    if (services.pdks.find_technology(variant).ok()) {
+      return variant;
+    }
+  }
+  return pdk.variants.empty() ? pdk.family : pdk.variants.front();
+}
+
+RunRequest request_of(platform::PlatformServices& services, const SignoffArguments& args, ChecklistProfile profile) {
   RunRequest request;
   request.input = platform::Path{args.positional.front()};
   request.profile = std::move(profile);
   request.pdk.family = request.profile.pdk.family;
-  request.pdk.variant = args.pdk ? *args.pdk
-                                 : (request.profile.pdk.variants.empty() ? request.profile.pdk.family
-                                                                         : request.profile.pdk.variants.front());
+  request.pdk.variant = args.pdk ? *args.pdk : default_variant(services, request.profile.pdk);
   request.out_base = platform::Path{args.out.value_or("signoff")};
   request.slot = args.slot;
   request.netlist = path_of(args.netlist);
@@ -103,11 +113,24 @@ RunRequest request_of(const SignoffArguments& args, ChecklistProfile profile) {
 void apply_host(RunContext& context, const SignoffHost& host) {
   context.tool_runner = host.tool_runner;
   if (host.export_record) {
-    context.export_record = host.export_record();
+    if (auto record = host.export_record()) {
+      context.export_records.push_back(std::move(*record));
+    }
   }
   if (host.dropped_types) {
     context.dropped_types = host.dropped_types();
   }
+}
+
+// What the session's own `gds write` knows of its files (Q-TAPEOUT-344).
+void apply_written(RunContext& context, const std::shared_ptr<const fill::WrittenLayouts>& written) {
+  if (written == nullptr) {
+    return;
+  }
+  for (const fill::WrittenLayout& layout : written->entries) {
+    context.export_records.push_back(ExportRecord{layout.sha256, layout.renamed});
+  }
+  context.providers.set_fill_status(std::make_shared<WrittenFillProvider>(written));
 }
 
 void note_failure(std::vector<diag::Diagnostic>& warnings, const diag::Status& written, std::string_view what) {
@@ -173,7 +196,7 @@ diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args, platf
   if (!resolved.ok()) {
     return resolved.error();
   }
-  RunRequest request = request_of(args, resolved.value().profile);
+  RunRequest request = request_of(services, args, resolved.value().profile);
   locate_pdk(services, request);
   RunContext context{services.files, services.clock};
   context.services = &services;
@@ -182,6 +205,10 @@ diag::Outcome<RunOutcome> run_with_arguments(const SignoffArguments& args, platf
   apply_host(context, signoff_host());
   add_default_evaluators(context, signoff_host().klayout);
   register_tapeout_providers(context.providers);  // seal ring and density adapters (18.1)
+  apply_written(context, controls.written);
+  if (controls.providers) {
+    controls.providers(context.providers);
+  }
   context.progress = controls.progress;
   if (controls.cancel_flag) {
     controls.cancel_flag(&context.cancel);

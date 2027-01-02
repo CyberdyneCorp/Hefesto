@@ -240,3 +240,32 @@ TEST_CASE("the network cache is keyed by cell, net, digest and style and dropped
   cache.clear();
   CHECK(cache.size() == 0);
 }
+
+TEST_CASE("the net's capacitance is distributed over the nodes by their area",
+          "[cap:reliability-ir-drop][req:Dynamic analysis]") {
+  extresist::Network n;
+  n.nodes.resize(3);
+  n.nodes[0].cap = 100.0;  // before reduce() `cap` is the node's area
+  n.nodes[1].cap = 300.0;
+  rel::BuildOptions o = options();
+  o.net_cap_f = 4e-15;
+  auto out = rel::to_analysis(n, "VDD", o);
+  REQUIRE(out.ok());
+  CHECK(out.value().nodes[0].cap_f == Approx(1e-15));
+  CHECK(out.value().nodes[1].cap_f == Approx(3e-15));
+  CHECK(out.value().nodes[2].cap_f == 0.0);
+  o.net_cap_f = 0.0;
+  CHECK(rel::to_analysis(n, "VDD", o).value().nodes[1].cap_f == 0.0);
+  // The strap's own construction gives every node an area.
+  auto c = strap();
+  rel::BuildOptions built_options = options();
+  built_options.black_boxes = {top_port()};
+  built_options.net_cap_f = 5e-15;
+  auto built = rel::build_network(*c, rel::NetStart{"VPWR", db::Point{200, 50}, env().type("metal1")}, built_options);
+  REQUIRE(built.ok());
+  double total = 0.0;
+  for (const rel::AnalysisNode& node : built.value().nodes) {
+    total += node.cap_f;
+  }
+  CHECK(total == Approx(5e-15));
+}

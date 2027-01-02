@@ -28,9 +28,13 @@ namespace hefesto::collab::diff_detail {
 [[nodiscard]] std::int64_t sat_mul(std::int64_t a, std::int64_t b) noexcept;
 
 /// Paint XOR per written type (design D6), sorted by type; types without a
-/// difference are left out.
-[[nodiscard]] std::vector<PaintDiff> diff_paint(const std::map<std::string, TypePaint, std::less<>>& a,
-                                                const std::map<std::string, TypePaint, std::less<>>& b);
+/// difference are left out, and so is kCheckPaint.
+using PaintByType = std::map<std::string, TypePaint, std::less<>>;
+[[nodiscard]] std::vector<PaintDiff> diff_paint(const PaintByType& a, const PaintByType& b);
+
+/// The metadata items of kCheckPaint (Q-COLLAB-30): `checkpaint added` and
+/// `checkpaint removed`, with the areas in square units of the sides' grid.
+void diff_checkpaint(const PaintByType& a, const PaintByType& b, std::vector<MetadataDiff>& out);
 
 /// Instances by id with the rename pass (Q-COLLAB-4), sorted by id.
 [[nodiscard]] std::vector<InstanceDiff> diff_instances(const std::vector<UseRec>& a, const std::vector<UseRec>& b);
@@ -43,7 +47,7 @@ namespace hefesto::collab::diff_detail {
 
 /// The metadata category (Q-COLLAB-6): cell timestamp, magscale, and the use
 /// blocks' timestamp, box, path and lock of instances present on both sides
-/// (renamed pairs included).
+/// (renamed pairs included), then diff_checkpaint().
 [[nodiscard]] std::vector<MetadataDiff> diff_metadata(const Snapshot& a, const Snapshot& b);
 
 /// The bounding box of `use` (its child box, every array element) in the

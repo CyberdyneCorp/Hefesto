@@ -8,6 +8,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/merge.cpp
   ${CMAKE_CURRENT_LIST_DIR}/paint_merge.cpp
   ${CMAKE_CURRENT_LIST_DIR}/records_merge.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/resolve.cpp
   ${CMAKE_CURRENT_LIST_DIR}/result_writer.cpp
   ${CMAKE_CURRENT_LIST_DIR}/sidecar.cpp
   ${CMAKE_CURRENT_LIST_DIR}/technology.cpp)

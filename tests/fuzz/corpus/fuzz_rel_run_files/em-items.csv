@@ -1,0 +1,3 @@
+net,item,kind,layer,x1_um,y1_um,x2_um,y2_um,width_um,cuts,direction,metric,value_mA,limit_mA,ratio,status,rule_id,temperature_C,source
+VDD,R1,cut,via1,20.0000,5.0000,20.2000,5.2000,,1,down,avg,3.750000e-01,3.000000e-01,1.250000e+00,fail,JMAXVIA1,105.0,cosim
+VDD,R6,wire,poly,50.0000,5.0000,60.0000,6.0000,1.0000,,x,-,,,,unchecked,no-rule,,cosim

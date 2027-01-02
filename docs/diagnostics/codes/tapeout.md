@@ -324,6 +324,7 @@ Provider fallbacks and the LVS adapter (`providers/`).
 | `TAPEOUT-SIGNOFF-404` | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
 | `TAPEOUT-SIGNOFF-405` | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
 | `TAPEOUT-SIGNOFF-406` | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-407` | The fill cell is stale: the layout changed after the fill was generated (Q-TAPEOUT-48). |
 
 ### PINS
 
@@ -660,6 +661,8 @@ file.
 - `TAPEOUT-SHUTTLE-331`: `the package GDS <file> is larger than <n> MiB` or
   `the package GDS structure table needs more than 256 MiB at byte <offset>`
   (Q-TAPEOUT-246).
+- `TAPEOUT-SHUTTLE-332`: `the fill of <cell> is stale: ...; run fillgen run
+  and export again` (Q-TAPEOUT-343).
 
 ### Command
 
@@ -800,6 +803,7 @@ fails when the two disagree.
 | `TAPEOUT-SHUTTLE-329` | error | The layout format option names a format other than gds, gds.gz or oas, or the profile has no layout entry it can apply to. |
 | `TAPEOUT-SHUTTLE-330` | warning | A forbidden layer of the profile has no GDS layer number, so the written GDS cannot be checked for it (Q-TAPEOUT-245). |
 | `TAPEOUT-SHUTTLE-331` | error | The package GDS is over a scan limit: a plain file over 4 GiB, a gzip file over 1 GiB, or a structure table over 256 MiB (Q-TAPEOUT-246). |
+| `TAPEOUT-SHUTTLE-332` | error | The design's own fill cell is stale (the layout changed after its fill was made, or the fill was not made by `fillgen`) while the fill generator is available; run `fillgen run` and export again. Nothing is written (Q-TAPEOUT-343). |
 | `TAPEOUT-SHUTTLE-400` | error | Wrong arguments to `shuttle`; the text gives the usage of the subcommand. |
 | `TAPEOUT-SHUTTLE-401` | error | Unknown `shuttle` subcommand; the subcommands are profiles, export, validate and metadata. |
 | `TAPEOUT-SHUTTLE-402` | error | `shuttle metadata`: the profile has no metadata file, the package folder has none, or the key is not there. |
@@ -892,6 +896,7 @@ fails when the two disagree.
 | `TAPEOUT-SIGNOFF-404` | error | An LVS JSON result file is not a JSON array of compared pairs in the lvs-reports format, or nests deeper than 64 levels; the LVS item is not-run. |
 | `TAPEOUT-SIGNOFF-405` | info | One compared pair of the LVS result: unique match, or what differs (devices, nets, bad nets, bad elements, properties, pins). |
 | `TAPEOUT-SIGNOFF-406` | warning | The lvs command wrote no JSON result file in the item's evidence folder; the LVS item is not-run. |
+| `TAPEOUT-SIGNOFF-407` | error | The fill cell is stale: the layout changed after the fill was generated (Q-TAPEOUT-48). |
 | `TAPEOUT-SIGNOFF-450` | info | The pin item is not-applicable because the profile has no pin template, or the power-pin item because the profile names no power pins. |
 | `TAPEOUT-SIGNOFF-451` | error | required file not provided: the profile needs a LEF or Verilog file that the run request does not give. |
 | `TAPEOUT-SIGNOFF-452` | error | A pin template DEF, LEF or Verilog file cannot be read or parsed. |

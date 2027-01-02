@@ -5,4 +5,4 @@
 # Owner: SIGNOFF. Add new files here.
 
 target_sources(hefesto_core PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/stubs.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/item.cpp)

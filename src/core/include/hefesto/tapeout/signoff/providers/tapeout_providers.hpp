@@ -20,17 +20,24 @@
 //   (no rule set, a layout under the window size, a cancel) makes the item
 //   `not-run` with the reason.
 //
-// The fill-freshness provider waits for tapeout::fill::status (declared
-// by m13-tapeout-fill, landing in parallel): the record-based fallback
-// (fill presence, freshness `warning`) stays until then.
+// - FillStateProvider adds a known fill status to the record-based fill
+//   presence. The digest of tapeout::fill::status() is a property of the
+//   layout's top cell and is not in the stream, so only a host that wrote
+//   the input from its session knows the status: the shuttle export
+//   registers the provider; a run over a file keeps the record fallback
+//   (freshness `warning`), unless `gds write` made that very file (same
+//   SHA-256) in this session: WrittenFillProvider (Q-TAPEOUT-344).
 //
 // Owner: PROVIDERS (m13-tapeout-signoff round 3, INTEGRATION 18.1).
 
 #pragma once
 
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "hefesto/tapeout/fill/api.hpp"
+#include "hefesto/tapeout/fill/cell/written.hpp"
 #include "hefesto/tapeout/signoff/providers/provider.hpp"
 
 namespace hefesto::tapeout::signoff {
@@ -38,6 +45,27 @@ namespace hefesto::tapeout::signoff {
 class SealRingQueryProvider final : public SealRingProvider {
  public:
   [[nodiscard]] ProviderOutcome run(const ProviderInput& input) override;
+};
+
+class FillStateProvider final : public FillStatusProvider {
+ public:
+  /// `status` is that of the layout the input was written from; `none`
+  /// leaves the record-based result as it is.
+  explicit FillStateProvider(fill::FillStatus status) noexcept : status_(status) {}
+  [[nodiscard]] ProviderOutcome run(const ProviderInput& input) override;
+
+ private:
+  fill::FillStatus status_;
+};
+
+class WrittenFillProvider final : public FillStatusProvider {
+ public:
+  explicit WrittenFillProvider(std::shared_ptr<const fill::WrittenLayouts> written) noexcept
+      : written_(std::move(written)) {}
+  [[nodiscard]] ProviderOutcome run(const ProviderInput& input) override;
+
+ private:
+  std::shared_ptr<const fill::WrittenLayouts> written_;
 };
 
 class DensityCheckProvider final : public DensityProvider {

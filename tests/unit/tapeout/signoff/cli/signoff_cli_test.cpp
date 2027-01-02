@@ -10,6 +10,7 @@
 // Owner: CMD and HOSTS (m13-tapeout-signoff).
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <signal.h>
 #include <unistd.h>
@@ -31,6 +32,7 @@
 #include "hefesto/cmd/dispatcher.hpp"
 #include "hefesto/cmd/registry.hpp"
 #include "hefesto/diag/sink.hpp"
+#include "hefesto/editor/editor_state.hpp"
 #include "hefesto/settings/project_settings.hpp"
 #include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/signoff/cmd/command.hpp"
@@ -323,6 +325,49 @@ TEST_CASE("hefesto-cli --signoff exits 0 when ready, 1 when not ready and 3 when
   CHECK(headless({dir.path / "top.gds", "generic-sky130", dir.path / "not-a-folder"}, {dir.path / "pdk"}, sink) == 3);
 }
 
+TEST_CASE("hefesto-cli --signoff looks for stored EM and IR runs of the top cell",
+          "[cap:reliability-em-check][req:Sign-off checklist item]") {
+  ScratchDir dir{"em-ir"};
+  write_file(dir.path / "top.gds", tiny_gds());
+  write_file(dir.path / "em.json", R"({"id": "em", "version": 1,
+      "pdk": {"family": "sky130", "variants": ["sky130A"]}, "checks": [{"id": "em-ir", "severity": "blocking"}]})");
+  const hefesto::editor::EditorState editor;
+  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, false, true}};
+  const hefesto::cli::SignoffModeOptions options{dir.path / "top.gds", (dir.path / "em.json").string(), dir.path / "out", {}};
+  CollectSink sink;
+  std::ostringstream out;
+  CHECK(hefesto::cli::run_signoff_mode(options, services.view(), true, so::KlayoutSettings{}, sink, out, &editor) == 1);
+  std::string results;
+  for (const auto& entry : fs::recursive_directory_iterator(dir.path / "out")) {
+    if (entry.path().filename() == "results.json") {
+      results = read_file(entry.path());
+    }
+  }
+  CHECK(results.find("not run: no EM run of top is stored") != std::string::npos);
+  CHECK(results.find("not available in this build") == std::string::npos);
+}
+
+TEST_CASE("Default PDK variant", "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
+  // Q-TAPEOUT-345: the first installed variant of the profile, else its
+  // first one; --pdk names one.
+  ScratchDir dir{"variant"};
+  write_file(dir.path / "top.gds", tiny_gds());
+  write_file(dir.path / "pdk/sky130B/libs.tech/magic/sky130B.tech", "tech\nend\n");
+  write_file(dir.path / "two.json",
+             R"({"id": "two", "version": 1, "pdk": {"family": "sky130", "variants": ["sky130A", "sky130B"]},
+                 "checks": [{"id": "top-cell"}]})");
+  hefesto::cli::SignoffModeOptions options{dir.path / "top.gds", (dir.path / "two.json").string(), dir.path / "out", {}};
+  CollectSink sink;
+  std::string printed;
+  (void)headless(options, {dir.path / "pdk"}, sink, &printed);
+  CHECK(printed.find("  pdk: sky130B\n") != std::string::npos);
+  (void)headless(options, {}, sink, &printed);  // none installed
+  CHECK(printed.find("  pdk: sky130A\n") != std::string::npos);
+  options.pdk = "sky130A";
+  (void)headless(options, {dir.path / "pdk"}, sink, &printed);
+  CHECK(printed.find("  pdk: sky130A\n") != std::string::npos);
+}
+
 TEST_CASE("TAPEOUT-SIGNOFF-16 replay: headless reports and exit codes",
           "[cap:tapeout-signoff-checklist][req:Sign-off command and headless mode]") {
   const fs::path root = fs::path{HEFESTO_SOURCE_DIR} / ".cache/pdks/ciel/sky130/versions/5740c4a81c42f9fe4af5ef2ee258a99151053d28";
@@ -560,4 +605,87 @@ TEST_CASE("a deck item runs end to end with a stub klayout that writes a .lyrdb"
   CHECK((*deck)["markers"][0]["geometry"]["points"][1][0] == 500);  // 0.5 um in nm
   CHECK((*deck)["fingerprint"].contains("klayout"));                // `klayout -v` recorded
   so::set_signoff_host(nullptr);
+}
+
+namespace {
+
+// The items of one oracle.json run: each listed item, and the result of
+// every item whose id starts with a `match` prefix ("klayout:*").
+void compare_oracle_run(const nlohmann::json& want, const nlohmann::json& got) {
+  CHECK(got["ready"] == want["ready"]);
+  for (const auto& item : want["items"]) {
+    INFO(item["id"].get<std::string>());
+    const auto* found = result_item(got, item["id"].get<std::string>());
+    REQUIRE(found != nullptr);
+    for (const char* key : {"result", "severity"}) {
+      if (item.contains(key)) {
+        CHECK((*found)[key] == item[key]);
+      }
+    }
+  }
+  for (const auto& [pattern, expected] : want["match"].items()) {
+    const std::string prefix = pattern.substr(0, pattern.find('*'));
+    for (const auto& item : got["items"]) {
+      if (item["id"].get<std::string>().starts_with(prefix)) {
+        INFO(item["id"].get<std::string>());
+        CHECK(item["result"] == expected["result"]);
+      }
+    }
+  }
+}
+
+// The run called `name` of a case file.
+nlohmann::json named_run(const fs::path& file, const std::string& name) {
+  const nlohmann::json doc = nlohmann::json::parse(read_file(file));
+  for (const auto& run : doc["runs"]) {
+    if (run["name"] == name) {
+      return run;
+    }
+  }
+  FAIL("no run " << name << " in " << file.string());
+  return {};
+}
+
+}  // namespace
+
+// Round 4 (tasks.md 18.1): the generic profiles with the registered seal
+// ring and density providers. One difference from the case as written: its
+// oracle expects `density` not-run because "no density provider" is its
+// premise; with the provider the item has the density check's verdict
+// (scenario "Density by the density check"), checked here by itself. The run
+// names no variant: gf180mcuD, the only one installed, is found
+// (Q-TAPEOUT-345).
+TEST_CASE("TAPEOUT-SIGNOFF-22 replay: the generic profiles with the registered providers",
+          "[cap:tapeout-signoff-checklist][req:Checklist profiles][req:Results from other capabilities]") {
+  struct Run {
+    std::string name;
+    std::string variant;
+    fs::path root;
+    std::string density;
+  };
+  const Run run = GENERATE(
+      Run{"sky130", "sky130A", pinned_root("sky130"), "not-run"},  // under 700 um: TAPEOUT-DENSITY-001
+      Run{"gf180mcu", "gf180mcuD", pinned_root("gf180mcu"), "fail"},
+      Run{"ihp-sg13g2", "ihp-sg13g2", kPinnedRoots / "ihp-sg13/versions/5e6d592e4002946a4616f798c357f0f3c06cf3b6", "fail"});
+  const fs::path folder = kGolden / "TAPEOUT-SIGNOFF-22";
+  if (!fs::exists(run.root) || !fs::exists(folder / "oracle.json")) {
+    SKIP("the pinned PDK of " << run.name << " or TAPEOUT-SIGNOFF-22 is not available");
+  }
+  INFO(run.name);
+  const nlohmann::json command = named_run(folder / "cmd.json", run.name);
+  nlohmann::json want = named_run(folder / "oracle.json", run.name);
+  std::erase_if(want["items"].get_ref<nlohmann::json::array_t&>(),
+                [](const nlohmann::json& item) { return item["id"] == "density"; });
+  ScratchDir dir{"replay22-" + run.name};
+  LocalConsole console{{run.root}};
+  CHECK(console
+            .signoff({"run", "-profile", command["profile"].get<std::string>(), "-out",
+                      (dir.path / "out").string(), (folder / command["input"].get<std::string>()).string()})
+            .ok());
+  const auto got = latest_results(dir.path / "out");
+  compare_oracle_run(want, got);
+  CHECK(got["pdk"]["variant"] == run.variant);
+  const auto* density = result_item(got, "density");
+  REQUIRE(density != nullptr);
+  CHECK((*density)["result"] == run.density);
 }

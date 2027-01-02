@@ -6,11 +6,11 @@
 // assembly", step 3; openspec/changes/m13-tapeout-shuttle/design.md D4, D7;
 // Q-TAPEOUT-26).
 //
-// Fill generation is built in parallel by m13-tapeout-fill. Until its API is
-// on main, StubFillPort is unavailable: the export accepts a fill cell
-// already in the layout (the profile's `fill_cell` patterns), or stops with
-// TAPEOUT-SHUTTLE-002 unless `-draft` is given, and a draft package is never
-// ready.
+// FillSessionPort (fill_adapter.hpp) generates it with m13-tapeout-fill in
+// the running command's session. StubFillPort, used without a session, is
+// unavailable: the export then accepts a fill cell already in the layout
+// (the profile's `fill_cell` patterns), or stops with TAPEOUT-SHUTTLE-002
+// unless `-draft` is given, and a draft package is never ready.
 //
 // Owner: SCAFFOLD (port and stub); INTEGRATION (adapter).
 

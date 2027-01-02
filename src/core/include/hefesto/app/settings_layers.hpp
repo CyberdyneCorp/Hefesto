@@ -53,11 +53,19 @@ inline constexpr std::string_view kMcpOptins = "mcp-optins";
 inline constexpr std::string_view kMcpAuditRetentionDays = "mcp-audit-retention-days";
 inline constexpr std::string_view kMcpAuditRetentionDefault = "90";
 
+/// User-layer name (the preferences file only): the author written in the
+/// review notes of EM and IR violations (capability
+/// reliability-visualization "Review notes"; Q-RELIABILITY-42). Built-in
+/// empty: a note then has no author. Read it with
+/// reliability::review_author().
+inline constexpr std::string_view kReviewAuthor = "reliability.review-author";
+
 /// Built-in layer: the typed project settings at their defaults
 /// (settings::setting_names(): the three compat settings on,
 /// portable-netlist-paths off, script-strict off),
 /// vdd `vdd!`, gnd `gnd!` (Magic's system startup file values), no globals,
-/// pdk-update-check on, mcp-audit-retention-days 90.
+/// pdk-update-check on, mcp-audit-retention-days 90, reliability.review-author
+/// empty.
 void install_builtin_defaults(SettingsStack& stack);
 
 /// Project layer from a project file (typed settings as on/off, other

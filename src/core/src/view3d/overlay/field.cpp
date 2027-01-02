@@ -78,11 +78,6 @@ Rgb ratio_color(double ratio, double warn_ratio) noexcept {
   return Rgb{0x8A, 0x91, 0x9D};  // text_tertiary: neutral
 }
 
-namespace {
-
-/// em.ratio's legend: the colors of ratio_color over the legend's range,
-/// a hard step at each threshold (r_warn, 1.0) inside it, so the legend
-/// shows the colors the prisms are drawn with and no ramp between bands.
 void set_band_stops(Legend& legend, double warn_ratio) {
   const double lo = std::min(legend.min, legend.max);
   const double hi = std::max(legend.min, legend.max);
@@ -107,8 +102,6 @@ void set_band_stops(Legend& legend, double warn_ratio) {
   }
   push(1.0, ratio_color(hi, warn_ratio));
 }
-
-}  // namespace
 
 Dataset field_dataset(const FieldSet& set, std::size_t max_values) {
   Dataset ds;

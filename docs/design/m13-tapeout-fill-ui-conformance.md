@@ -16,6 +16,8 @@ Drawn on 2026-12-02 (M13 fill round 1, branch `m13-fill-round1-design`) in the M
 
 Renders in `docs/images/ui/` (`m13-fill-density.png`, `-light`) are not made yet: they are made with the board review (see "Sign-off"). The board was checked by rendering it in headless Chromium at 1440 × 3460 in both themes.
 
+**Task 10.2, 2026-12-31.** The headless part of the panel is built and unit tested without a toolkit: `src/shell/desktop/src/fill_density_model.{hpp,cpp}` (recipe, options, commands, status chip, rule rows, windows, selection to zoom) and `fill_density_job.{hpp,cpp}` (runs on the command queue, progress, Cancel); tests in `tests/unit/shell/fill_density_model_test.cpp` (`hefesto_shell_fill_tests`, built with the desktop off too). Nothing is drawn yet, so the "Shell" and "Status" columns stay empty until the panel of task 10.3.
+
 ## Fill & Density panel (D14; tasks 10.2 and 10.3)
 
 | Component | Requirement (`tapeout-fill-and-density`) | Spec pattern (`hefesto-design-system`) | Board element (`FillDensity.dc.html`) | SHELL task | Shell | Status |

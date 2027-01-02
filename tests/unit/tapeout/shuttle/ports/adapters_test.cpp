@@ -187,6 +187,32 @@ TEST_CASE("the checklist adapter reports a failing structural check", PRECHECK_T
   }
 }
 
+TEST_CASE("the checklist adapter passes the exported layout's fill status to the checklist", READINESS_TAGS) {
+  const Scratch s;
+  signoff_test::GdsBuilder b;
+  b.begin("top_fill").rect(68, 28, 0, 0, 1000, 1000).end();
+  b.begin("top").rect(68, 20, 5000, 0, 6000, 1000).sref("top_fill", 0, 0).end();
+  write_bytes(s.root / "pkg/top.gds", b.finish());
+  shuttle::ProgramProfile profile = small_profile();
+  profile.requirements.fill = true;
+  shuttle::CheckItem fill = profile.checks.front();
+  fill.id = "fill";
+  fill.program_name = "fill";
+  profile.checks.push_back(fill);
+  shuttle::SignoffRequest request{s.root / "pkg/top.gds", "", "sky130A", profile, s.root / "signoff"};
+  shuttle::ChecklistSignoffPort port;
+  const auto result = [&](shuttle::FillFreshness state) {
+    request.fill = state;
+    const auto ran = port.run(request, shuttle::CancelToken{});
+    REQUIRE(ran.ok());
+    return item(ran.value(), "fill").result;
+  };
+  CHECK(result(shuttle::FillFreshness::current) == shuttle::CheckResult::pass);
+  CHECK(result(shuttle::FillFreshness::stale) == shuttle::CheckResult::fail);
+  // Unknown freshness is a warning item, which a package summary counts as passed.
+  CHECK(result(shuttle::FillFreshness::unknown) == shuttle::CheckResult::pass);
+}
+
 // Regression: with no report folder the adapter wrote its run under the
 // fixed, shared /tmp/hefesto-shuttle-signoff; it now refuses the run.
 TEST_CASE("the checklist adapter needs a report folder", PRECHECK_TAGS) {

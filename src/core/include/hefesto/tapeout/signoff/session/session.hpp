@@ -58,6 +58,16 @@ class SignoffSession {
                                                                            platform::PlatformServices services,
                                                                            const SessionOptions& options = {});
 
+  /// The session before the read-back: the request's technology loaded and a
+  /// window open, no layout read (m10-reliability: the em-ir item compares
+  /// stored runs with the saved layout, not with the stream file).
+  [[nodiscard]] static diag::Outcome<std::unique_ptr<SignoffSession>> open_technology(
+      const RunRequest& request, platform::PlatformServices services, const SessionOptions& options = {});
+
+  /// Loads the cell `top` and everything below it from the files the
+  /// session's search paths find; a subcell without a file is left unread.
+  [[nodiscard]] diag::Outcome<db::CellDef*> load_saved(std::string_view top);
+
   /// Runs `line` (`;`-separated); the first failure, else the last result.
   [[nodiscard]] cmd::CommandResult run(std::string_view line);
 

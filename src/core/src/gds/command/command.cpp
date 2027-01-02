@@ -26,6 +26,7 @@
 #include "hefesto/editor/editor_state.hpp"
 #include "hefesto/gds/write/subtree.hpp"
 #include "hefesto/gds/write/write.hpp"
+#include "hefesto/tapeout/fill/cell/written.hpp"
 #include "options.hpp"
 
 namespace hefesto::gds {
@@ -197,6 +198,23 @@ db::CellDef* window_root(const cu::Session& s) {
   return w != nullptr ? w->root() : nullptr;
 }
 
+// Keeps what the sign-off checklist can know only from this session: the
+// fill status of the written cell and the cells renamed in the file
+// (Q-TAPEOUT-344). The file itself is not changed.
+void record_output(cmd::CommandContext& ctx, editor::EditorState& editor, const db::CellDef& root,
+                   const platform::Path& path, const CommandResult& result) {
+  if (!result.ok()) {
+    return;
+  }
+  std::vector<std::string> renamed;
+  for (const diag::Diagnostic& d : result.diagnostics) {
+    if (d.code == "GDS-WRITE-007") {
+      renamed.push_back(d.text);
+    }
+  }
+  tapeout::fill::record_written_layout(editor, root, ctx.services().files, path, std::move(renamed));
+}
+
 // outputCalma.
 CommandResult write_gds(cmd::CommandContext& ctx, const cu::Session& s, db::CellDef& root, const std::string& name) {
   editor::EditorState& editor = *s.editor;
@@ -206,18 +224,18 @@ CommandResult write_gds(cmd::CommandContext& ctx, const cu::Session& s, db::Cell
   options.loader = command_subtree_loader(ctx, editor);
   options.files = &ctx.services().files;
   options.time_zone = editor.mask.time_zone;
-  const std::string file = output_file_name(name, options.settings.compress, editor.drc.compat_settings());
+  const platform::Path path{output_file_name(name, options.settings.compress, editor.drc.compat_settings())};
   // The desktop's write host (MaskSession::write_host, design D16) pumps
   // frames while the prepare phase loads the subtree, and its Interrupt
   // stops that loading too; without one the write runs inline.
   const mask::ProgressHost& host = editor.mask.write_host;
-  if (!host) {
-    return write(editor, root, file, options);
-  }
-  const platform::Path path{file};
-  return host(path.filename().string(), [&editor, &root, &path, &options](const mask::Progress* progress) {
-    return write(editor, root, path, options, progress);
-  });
+  CommandResult result =
+      !host ? write(editor, root, path, options)
+            : host(path.filename().string(), [&editor, &root, &path, &options](const mask::Progress* progress) {
+                return write(editor, root, path, options, progress);
+              });
+  record_output(ctx, editor, root, path, result);
+  return result;
 }
 
 CommandResult write_option(cmd::CommandContext& ctx, const cu::Session& s, const cmd::Invocation& invocation) {

@@ -253,8 +253,10 @@ Compatibility: native
 Before writing the package GDS, Hefesto SHALL assemble the final top cell in this order:
 1. the user top cell
 2. the seal ring, when the recipe and profile require one
-3. the fill cell, when required, regenerated if stale
+3. the fill cell, when required and the design has none of its own; a stale one stops the export
 4. program identification cells, when the profile requires them
+
+When the fill port is available, only the design's own fill passes step 3: a cell named `<design>_fill` or `<design>_fill_pattern`, or a direct child that matches the profile's `fill_cell` patterns and is not a leaf cell used more than once (see Q-TAPEOUT-343). Without a port, any cell below the design that matches the patterns passes.
 
 For wafer.space Chip-on-Board, step 4 means the cells `gf180mcu_ws_ip__qrcode_id`, `gf180mcu_ws_ip__shuttle_id`, `gf180mcu_ws_ip__project_id` and `gf180mcu_ws_ip__marker`. There SHALL be exactly one instance of each, at the template's positions. Their content is filled in by the program.
 
@@ -282,7 +284,17 @@ Compatibility: native
 #### Scenario: Existing seal ring with an available port
 - **GIVEN** a design cell that already holds a cell matching the profile's `seal_ring_cell` patterns, and a seal-ring port that is available
 - **WHEN** the package is assembled
-- **THEN** the existing ring SHALL pass the seal-ring step, no second ring SHALL be generated and no scratch cell SHALL be made for it; the same holds for `fill_cell` and the fill step (Q-TAPEOUT-332)
+- **THEN** the existing ring SHALL pass the seal-ring step, no second ring SHALL be generated and no scratch cell SHALL be made for it; the design's own current fill passes the fill step the same way (Q-TAPEOUT-332, Q-TAPEOUT-343)
+
+#### Scenario: Standard-cell fillers do not pass the fill step
+- **GIVEN** a wafer.space export with an available fill port, of a design whose only match of `*fill*` is the filler `gf180mcu_fd_sc_mcu7t5v0__fill_1`, used many times
+- **WHEN** the package is assembled
+- **THEN** the fill port SHALL generate the fill around the design (Q-TAPEOUT-343)
+
+#### Scenario: Stale fill stops the export
+- **GIVEN** a design whose own fill cell is stale, and a fill port that is available
+- **WHEN** the package is exported, as a draft or not
+- **THEN** export SHALL stop with TAPEOUT-SHUTTLE-332 naming `fillgen run`, and the design cell SHALL be unchanged (Q-TAPEOUT-343)
 
 #### Scenario: Seal ring generated in the session
 - **GIVEN** a sky130A session whose PDK provides the seal-ring templates, and a design cell of 1000 × 1000 µm (FIXED_BBOX)

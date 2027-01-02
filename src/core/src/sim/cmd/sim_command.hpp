@@ -91,8 +91,9 @@ class Call {
   JobManager& jobs();
   /// The result store, rooted at `sim/` on first use.
   ResultStore& results();
-  /// Prepares the deck of `tb` (model lines from the PDK descriptor).
-  [[nodiscard]] diag::Outcome<PreparedDeck> prepare_deck(const Testbench& tb) const;
+  /// Prepares the deck of `tb` (model lines from the PDK descriptor); `dut`
+  /// is the layout DUT's post-processor (hook R2).
+  [[nodiscard]] diag::Outcome<PreparedDeck> prepare_deck(const Testbench& tb, const DutPostProcessor& dut = {}) const;
   /// Appends `id` to the stored jobs.
   void remember_job(const JobId& id);
   /// Polls the jobs until every one of `ids` is final.
@@ -126,6 +127,9 @@ Result measure_cmd(Call& call);
 Result export_cmd(Call& call);
 Result import_cmd(Call& call);
 Result engine_cmd(Call& call);
+/// Submits a prepared deck of `tb`; the job is remembered, and stored when
+/// it ends.
+[[nodiscard]] diag::Outcome<JobId> submit_deck(Call& call, const Testbench& tb, PreparedDeck deck);
 /// `sim: job <id> <state>: <diagnostic>` for the first job of `ids`
 /// (submission order) that did not complete; nullopt when all did.
 [[nodiscard]] std::optional<Result> first_unfinished(Call& call, const std::vector<JobId>& ids);

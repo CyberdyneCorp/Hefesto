@@ -44,6 +44,7 @@ void install_builtin_defaults(SettingsStack& stack) {
   stack.set(SettingLayer::builtin, kGlobalNets, "");
   stack.set(SettingLayer::builtin, kPdkUpdateCheck, "on");
   stack.set(SettingLayer::builtin, kMcpAuditRetentionDays, std::string{kMcpAuditRetentionDefault});
+  stack.set(SettingLayer::builtin, kReviewAuthor, "");
 }
 
 void apply_project(SettingsStack& stack, const ProjectFile& project) {

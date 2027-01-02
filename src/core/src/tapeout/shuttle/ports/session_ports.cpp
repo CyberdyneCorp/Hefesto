@@ -2,14 +2,15 @@
 // Copyright 2026 The Hefesto Authors
 //
 // The ports of this build (openspec/changes/m13-tapeout-shuttle design.md
-// D1 R3, D4, task 11.1): the sign-off checklist and seal-ring adapters
-// where their APIs are on main, the fill stub otherwise.
+// D1 R3, D4, task 11.1): the sign-off checklist, seal-ring and fill
+// adapters; without a session, the seal-ring and fill stubs.
 //
 // Owner: INTEGRATION.
 
 #include <memory>
 
 #include "hefesto/cmd/context.hpp"
+#include "hefesto/tapeout/shuttle/ports/fill_adapter.hpp"
 #include "hefesto/tapeout/shuttle/ports/sealring_adapter.hpp"
 #include "hefesto/tapeout/shuttle/ports/shuttle_ports.hpp"
 #include "hefesto/tapeout/shuttle/ports/signoff_adapter.hpp"
@@ -27,7 +28,8 @@ ShuttlePorts session_ports(cmd::CommandContext& ctx, editor::EditorState& editor
   options.services = &ctx.services();
   options.magic_compat = ctx.project().compat.magic_compat;
   return ShuttlePorts{std::make_shared<ChecklistSignoffPort>(options),
-                      std::make_shared<SealRingSessionPort>(ctx, editor, ring_dir), std::make_shared<StubFillPort>()};
+                      std::make_shared<SealRingSessionPort>(ctx, editor, ring_dir),
+                      std::make_shared<FillSessionPort>(ctx, editor, ring_dir.parent_path() / "shuttle-fill")};
 }
 
 }  // namespace hefesto::tapeout::shuttle

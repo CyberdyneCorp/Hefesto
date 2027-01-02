@@ -384,6 +384,16 @@ TEST_CASE("Headless export in CI", COMMAND_TAGS) {
       summary = summary || d.text == "ready: no, the package is not ready";
     }
     CHECK(summary);
+    // With the CLI's session the steps run through the session's ports, as
+    // for the command; the package is the same.
+    hefesto::diag::CollectingSink in_session;
+    cmd::CommandContext ctx(session.services.view(), session.project, session.script, in_session, session.registry,
+                            &session.editor);
+    options.folder = s.root / "out-session";
+    CHECK(shuttle::run_cli_shuttle(options, session.editor, in_session, {}, {}, &ctx) == 1);
+    CHECK(read_file(s.root / "out-session/gds/tt_um_x.gds") == read_file(s.root / "out/gds/tt_um_x.gds"));
+    CHECK(fs::is_directory(s.root / "proj/signoff"));
+    options.folder = s.root / "out";
     // Nothing written: exit status 2.
     hefesto::diag::CollectingSink refused;
     options.top = "tt_um_absent";

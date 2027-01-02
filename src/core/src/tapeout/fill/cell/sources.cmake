@@ -8,4 +8,5 @@
 target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/apply.cpp
   ${CMAKE_CURRENT_LIST_DIR}/drawn.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/fill_cell.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/fill_cell.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/written.cpp)

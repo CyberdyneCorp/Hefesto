@@ -19,6 +19,8 @@
 // Owner: FILLCELL.
 
 #include <algorithm>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -176,16 +178,63 @@ diag::Outcome<tech::TileType> type_named(const tech::Technology& tech, const std
   return *found.id;
 }
 
-// The painted shapes of the paint and native flows.
-diag::Status paint_shapes(editor::EditorState& editor, db::CellDef& fill, const FillCellPlan& plan) {
-  for (const FillShape& shape : plan.shapes) {
-    diag::Outcome<tech::TileType> type = type_named(*editor.technology, shape.type.empty() ? shape.layer : shape.type);
-    if (!type.ok()) {
-      return type.error();
+// One fill type with the paint rows of its planes. A native fill has
+// millions of shapes of a few types, and db::paint_type looks the rows and
+// the contact images up again for each of them.
+struct FillPaint {
+  tech::TileType type = 0;
+  std::vector<std::pair<tech::PlaneId, db::PaintRow>> rows;  // empty: a contact, painted by db::paint_type
+};
+
+FillPaint fill_paint(const tech::Technology& tech, const db::CellDef& fill, tech::TileType type) {
+  FillPaint out{type, {}};
+  if (tech.is_contact(type)) {
+    return out;
+  }
+  for (std::size_t p = 1; p < fill.plane_count(); ++p) {
+    if ((tech.paint_planes(type) & (tech::PlaneMask{1} << p)) != 0) {
+      const auto id = static_cast<tech::PlaneId>(p);
+      out.rows.emplace_back(id, db::paint_row(tech, id, type));
     }
-    if (diag::Status ok = db::paint_type(fill, *editor.technology, shape.rect, type.value()); !ok.ok()) {
+  }
+  return out;
+}
+
+diag::Status paint_shape(db::CellDef& fill, const tech::Technology& tech, const db::Rect& rect,
+                         const FillPaint& paint) {
+  if (paint.rows.empty()) {
+    return db::paint_type(fill, tech, rect, paint.type);
+  }
+  for (const auto& [plane, row] : paint.rows) {
+    if (diag::Status ok = fill.plane(plane).paint(rect, row, db::PaintMerge::none); !ok.ok()) {
       return ok;
     }
+  }
+  return diag::Done{};
+}
+
+// The painted shapes of the paint and native flows, in a new cell: it holds
+// no contact whose image a fill type could change, and its creation is the
+// undo event, so nothing is recorded per shape.
+diag::Status paint_shapes(editor::EditorState& editor, db::CellDef& fill, const FillCellPlan& plan) {
+  const tech::Technology& tech = *editor.technology;
+  std::map<std::string, FillPaint, std::less<>> paints;
+  for (const FillShape& shape : plan.shapes) {
+    const std::string& name = shape.type.empty() ? shape.layer : shape.type;
+    auto found = paints.find(name);
+    if (found == paints.end()) {
+      diag::Outcome<tech::TileType> type = type_named(tech, name);
+      if (!type.ok()) {
+        return type.error();
+      }
+      found = paints.emplace(name, fill_paint(tech, fill, type.value())).first;
+    }
+    if (diag::Status ok = paint_shape(fill, tech, shape.rect, found->second); !ok.ok()) {
+      return ok;
+    }
+  }
+  if (!plan.shapes.empty()) {
+    db::mark_modified(fill);
   }
   db::recompute_bbox(fill, editor.drc.compat_settings().magic_compat);
   return diag::Done{};

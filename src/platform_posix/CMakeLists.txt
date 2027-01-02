@@ -26,6 +26,9 @@ target_link_libraries(hefesto_platform_posix PUBLIC hefesto::core)
 hefesto_set_warnings(hefesto_platform_posix)
 target_sources(hefesto_platform_posix PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/flow_process_host.cpp)  # RUN (m10-digital-flow D9)
 
+# SYNC (m10-diff-collab task 8.1): change detection of loaded files.
+target_sources(hefesto_platform_posix PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/file_versions_posix.cpp)
+
 # ENDPOINT (m11-agent-mcp-server task 11.1, design D14): the per-user Unix
 # socket of the desktop MCP endpoint and its descriptor files.
 target_sources(hefesto_platform_posix PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/local_socket.cpp)

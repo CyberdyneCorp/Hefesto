@@ -10,11 +10,12 @@ The M10 reliability change (`openspec/changes/m10-reliability`: `reliability-em-
 | New entries raised by round R1 (Q-RELIABILITY-30 to -32, 2026-12-27) | 3 |
 | New entries raised by round R2 (Q-RELIABILITY-33 to -37, 2026-12-28) | 5 |
 | New entries raised by round R3 (Q-RELIABILITY-38 to -40, 2026-12-29) | 3 |
-| Total rows below | 41 |
-| of which approved | 39 |
+| New entries raised by round R4 (Q-RELIABILITY-41 to -43, 2026-12-31) | 3 |
+| Total rows below | 44 |
+| of which approved | 42 |
 | of which left open (legal: Q-RELIABILITY-21; outside persons: Q-RELIABILITY-28) | 2 |
 
-**Status: approved 2026-12-25, two rows open.** Every row except Q-RELIABILITY-21 and -28 was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-RELIABILITY-22 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each approved entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/RELIABILITY.md`; D-39 is resolved in `docs/decisions/audit/DECISIONS.md` and P-21's solver sentence is amended in `docs/decisions/product.md`. `check_milestone_readiness.py --milestone M10` reports no `reliability-*` entry.
+**Status: approved 2026-12-25, two rows open; Q-RELIABILITY-41 and -42 approved by the user 2026-12-31; Q-RELIABILITY-43 approved by the user 2027-01-01.** Every row except Q-RELIABILITY-21 and -28 was approved with its recommended option on 2026-12-25 under the user's standing rule of 2026-12-02 (follow the recommendation). Q-RELIABILITY-22 is also an input-limit row, which the user's standing rule for crafted-input limits pre-approves with the recommended values in both `magic-compat` modes. Each approved entry carries `Status: approved 2026-12-25 (user's standing rule of 2026-12-02: follow the recommendation; ...)` and a `- Resolution:` line in `docs/decisions/open-questions/RELIABILITY.md`; D-39 is resolved in `docs/decisions/audit/DECISIONS.md` and P-21's solver sentence is amended in `docs/decisions/product.md`. `check_milestone_readiness.py --milestone M10` reports no `reliability-*` entry.
 
 **Left open, not signed under the standing rule:**
 - **Q-RELIABILITY-21 (legal):** whether distributing unmodified MPL-2.0 Eigen headers in the iPadOS App Store build meets MPL-2.0 and what notice is needed. Recommended: legal review before the iPadOS beta (M14), with the ngspice review of Q-SIM-26. Desktop work proceeds; no requirement cites the row.
@@ -77,6 +78,9 @@ Evidence tags: **[E]** the entry in `open-questions/RELIABILITY.md`; **[S]** a H
 | Q-RELIABILITY-38 | headless progress | (a) progress goes to the run host only; a headless run prints the final line; approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation) | R3 | IR, EM | [S] "The irdrop command", "The emcheck command" (flagged) |
 | Q-RELIABILITY-39 | network cache stamp | (a) the staleness digests (saved files, `.ext` files) plus source points; unsaved edits drop and bypass; approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation) | R3 | NETWORK | [S] "Power-grid network extraction" (flagged) |
 | Q-RELIABILITY-40 | second run | (a) refused with REL-CMD-005; approved 2026-12-29 (user's standing rule of 2026-12-02: follow the recommendation) | R3 | IR, EM | [S] "The irdrop command", "The emcheck command" (flagged) |
+| Q-RELIABILITY-41 | branch currents and time series in the run folder | (a) `irdrop-branches.csv` and a decimated series file, added to the run folder; approved 2026-12-31 (user) | after R4 | IR, EM, VIS | [S] "Overlay datasets", "Time scrubbing", "Cross-probing", "Reliability run storage" |
+| Q-RELIABILITY-42 | the setting of the review-note author | (a) `reliability.review-author`, user preferences only, empty by default; approved 2026-12-31 (user) | after R4 | VIS | [S] "Review notes" |
+| Q-RELIABILITY-43 | what headless sign-off compares stored runs with | (a) the saved layout of the top cell, with the pinned PDK's technology; anything missing or different is `not-run`; approved 2027-01-01 | after R4 | SIGNOFF | [S] "Sign-off checklist item" |
 
 ## Spec changes
 

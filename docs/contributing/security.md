@@ -117,6 +117,7 @@ These are accepted by design D5 ("As landed in round 1") and were re-checked in 
   - The command limit does not count loops that compile to bytecode only (`while 1 {}`); the time limit and the interrupt do stop them.
   - Memory is not limited: a huge allocation makes Tcl panic, and the process aborts.
   - `pdk install` and `pdk updates` typed by the user start the downloader and decompressor processes (`pdk/commands.cpp` through `ProcessRunner`). Accepted by the user on 2026-11-11 as the only exception to "no process execution": built-in commands only, only from a typed line; the same commands from a script, macro or plugin are refused (S-01, S-03).
+  - Since M10, a second case (Q-COLLAB-15): a `git:<revision>:<path>` side of `diff` starts the user's git, read-only, in a session where the desktop installed the git service. It is refused for scripts, key macros, plugins and agents. The repository's configuration is untrusted and cannot run code: `collab/git/git_service.hpp` lists the overrides, and `tests/unit/platform/git_service_test.cpp` attacks them with real git.
 
 ## Review results (M4, 2026-11-11)
 

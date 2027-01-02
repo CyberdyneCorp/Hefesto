@@ -13,6 +13,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/crash.cpp
   ${CMAKE_CURRENT_LIST_DIR}/crash_commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/declined.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/disk_changes.cpp
   ${CMAKE_CURRENT_LIST_DIR}/edit_commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/element_command.cpp
   ${CMAKE_CURRENT_LIST_DIR}/find_commands.cpp
@@ -33,6 +34,7 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/paths.cpp
   ${CMAKE_CURRENT_LIST_DIR}/place_commands.cpp
   ${CMAKE_CURRENT_LIST_DIR}/placement.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/replaced_files.cpp
   ${CMAKE_CURRENT_LIST_DIR}/search_path.cpp
   ${CMAKE_CURRENT_LIST_DIR}/session.cpp
   ${CMAKE_CURRENT_LIST_DIR}/timestamps.cpp)

@@ -29,6 +29,7 @@
 #include "hefesto/platform/file_system.hpp"
 #include "hefesto/reliability/common.hpp"
 #include "hefesto/reliability/ir/analysis.hpp"
+#include "hefesto/reliability/ir/loads.hpp"
 #include "hefesto/reliability/network/network.hpp"
 
 namespace hefesto::tech {
@@ -66,6 +67,11 @@ struct StalenessRecord {
   std::string job_digest;
   std::string rules_sha256;  // EM runs
   std::string setup_sha256;  // empty: no setup file
+  /// Added in R4: the job of an EM run's signal nets, when it is not the
+  /// job of the IR run its supply nets came from; empty otherwise (and then
+  /// not written to run.json).
+  std::string signal_job = {};
+  std::string signal_job_digest = {};
 
   friend bool operator==(const StalenessRecord&, const StalenessRecord&) = default;
 };
@@ -129,6 +135,11 @@ using RunNetworks = std::vector<const AnalysisNetwork*>;
 /// is 1 or 0.
 [[nodiscard]] std::string render_devices_csv(const IrResult& result, const RunNetworks& networks);
 
+/// The canonical index of each node of a network: its rank in code-point
+/// order of the node names ("Grid solver" step 4); `<net>.g<k>` of a
+/// co-simulation is the node with index k.
+[[nodiscard]] std::vector<std::size_t> canonical_nodes(const AnalysisNetwork& network);
+
 /// The resistors of a network in canonical order: by (smaller, larger
 /// canonical node index, resistance), node indices in code-point order of
 /// node names ("Grid solver" step 4). Item `R<k>` is the k-th of them.
@@ -138,6 +149,51 @@ using RunNetworks = std::vector<const AnalysisNetwork*>;
 /// one row per resistor with a source rectangle, sorted by net then item.
 [[nodiscard]] std::string render_geometry_csv(const std::vector<const AnalysisNetwork*>& networks,
                                               const tech::Technology& technology);
+
+/// `irdrop-branches.csv` (Q-RELIABILITY-41): `net,item,current_A`, one row
+/// per resistor with a current, sorted by net then item. The current is the
+/// static value, or the sample of the largest magnitude over the window; it
+/// is positive from `node_a` to `node_b` of `geometry.csv`. Floating and
+/// zero-resistance resistors have no row.
+[[nodiscard]] std::string render_branches_csv(const IrResult& result, const RunNetworks& networks);
+
+/// The most samples a series keeps ("Dynamic analysis").
+inline constexpr std::size_t kSeriesSamples = 2000;
+
+/// `irdrop-series.csv` or `em-series.csv`: `net,kind,name,time_s,value`, the
+/// samples of each series in time order: kind `node` (the drop in V) or
+/// `item` (the branch current in A, signed as above); sorted by net, nodes
+/// before items, node name (code points) or item index. Each series is
+/// decimated by interval minimum and maximum to `samples`, at most
+/// kSeriesSamples and few enough for the file to keep within
+/// Limits::run_file_rows; when two samples a series do not fit, nothing is
+/// stored and `omitted` says why.
+struct SeriesFile {
+  std::string text;  // empty: nothing to store
+  std::size_t samples = 0;
+  std::string omitted;
+};
+
+/// Why the nodes and resistors of `networks` cannot be stored as series (two
+/// samples of each do not fit in the row limit); empty when they can. An IR
+/// run then keeps no node series in memory either.
+[[nodiscard]] std::string series_do_not_fit(const RunNetworks& networks, const Limits& limits = {});
+
+/// The series of a dynamic IR run (SupplyResult::drop_series and branch).
+[[nodiscard]] SeriesFile render_ir_series(const IrResult& result, const RunNetworks& networks,
+                                          const Limits& limits = {});
+
+/// run.json's `series`: {"stored": true, "maxSamples": n} or {"stored":
+/// false, "reason": ...}.
+[[nodiscard]] nlohmann::json series_json(const SeriesFile& series);
+
+/// A net of an EM run and the currents of its resistors (network order).
+struct ItemSeries {
+  const AnalysisNetwork* network = nullptr;
+  const std::vector<Waveform>* branch = nullptr;
+};
+/// The series of an EM run's redistributed nets.
+[[nodiscard]] SeriesFile render_item_series(const std::vector<ItemSeries>& nets, const Limits& limits = {});
 
 /// Where runs are stored: `<project>/reliability` when it can be created
 /// and written, else `<app storage>/reliability` with warning REL-STORE-002

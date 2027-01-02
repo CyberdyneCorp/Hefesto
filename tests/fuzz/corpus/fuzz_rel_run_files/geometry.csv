@@ -1,0 +1,3 @@
+net,item,kind,layer,x1_um,y1_um,x2_um,y2_um,node_a,node_b
+VDD,R0,wire,metal1,0.0000,0.0000,10.0000,2.0000,VDD.n1,VDD.n2
+VDD,R1,cut,via1,10.0000,0.0000,10.2000,0.2000,VDD.n2,VDD.n3

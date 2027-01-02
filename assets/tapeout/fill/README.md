@@ -62,7 +62,8 @@ layer:      name, paint_type? (magic-paint-style), gds [layer, datatype], drawn?
             lattice? {cell_um, pitch_um, drawn_spacing_um?, source} (native), on_request?, source?
 rule set:   id, pdks[], default?, kind (check-density | native), boundary[{name, gds}]?, rules[<rule>]
 rule:       id, layer, scope (global | window | region), window_um, step_um (window), min?, max?,
-            blocking? (default: true when a bound is given), source
+            blocking? (default: true when a bound is given), exclusive? (default false: a value
+            equal to a bound passes; true: it fails, Q-TAPEOUT-341), source, note?
 source:     {file, ref, rule?, lines?}
 ```
 

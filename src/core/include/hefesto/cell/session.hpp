@@ -19,6 +19,7 @@
 #include <string>
 
 #include "hefesto/cell/declined.hpp"
+#include "hefesto/cell/disk_changes.hpp"
 #include "hefesto/cell/resolver.hpp"
 #include "hefesto/cell/host.hpp"
 #include "hefesto/cell/timestamps.hpp"
@@ -84,6 +85,12 @@ struct CellSession {
   /// Hook H1 (m10-digital-flow design D3): resolvers consulted before the
   /// cell search path (hefesto/cell/resolver.hpp); empty = none.
   CellResolvers resolvers;
+  /// Hook C1 (m10-diff-collab design D3, D10): the file-versions service and
+  /// the stamps of the loaded files; no service = nothing is checked.
+  DiskChanges disk;
+  /// Where the files a conflict resolution replaces are kept; empty: the
+  /// platform folder (hefesto/cell/replaced_files.hpp, Q-COLLAB-34).
+  platform::Path replaced_directory;
   /// The host to use: `host` or the local disk.
   [[nodiscard]] FileHost& file_host();
 

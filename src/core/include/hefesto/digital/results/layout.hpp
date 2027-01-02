@@ -38,6 +38,22 @@ struct FinalLayoutChoice {
 /// The choice rule over `run`'s final/ folder (reads directory listings only).
 [[nodiscard]] FinalLayoutChoice choose_final_layout(platform::FileSystem& files, const RunResults& run);
 
+/// The layout comparison of two runs ("Comparing runs"; Q-DIGITAL-29,
+/// m10-diff-collab task 9.1): the `diff` of their final layouts, the
+/// baseline first.
+struct LayoutComparison {
+  /// "diff -scope hier <baseline>.mag <other>.mag" for the Tcl console, so a
+  /// path with blanks is in braces; empty when unavailable.
+  std::string command;
+  std::string notice;  // why it is unavailable
+};
+
+/// Both runs need their design's cell in final/mag/, which is what `diff`
+/// reads; a run without one (LibreLane writes it with Magic's stream-out
+/// step) makes the comparison unavailable. Reads directory listings only.
+[[nodiscard]] LayoutComparison plan_layout_comparison(platform::FileSystem& files, const RunResults& baseline,
+                                                      const RunResults& other);
+
 /// Reads the chosen GDS read-only and returns the top cell name (the design
 /// name when the file defines it). DIGITAL-RESULT-001 when there is no GDS
 /// or the read fails.

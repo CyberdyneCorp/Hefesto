@@ -52,6 +52,7 @@ diag::Outcome<std::vector<PackageFile>> build_files(const ExportRequest& request
     return assembled.error();
   }
   result.warnings.insert(result.warnings.end(), assembled.value().warnings.begin(), assembled.value().warnings.end());
+  result.fill = assembled.value().fill;
   report_stage(request, kStageViews);
   auto files = detail::produce_files(request, plan, planned, assembled.value().assembled_top, editor, result.warnings);
   discard_assembly(assembled.value(), editor);
@@ -117,7 +118,7 @@ std::string recorded_sha256(const AtomicPackageWriter& writer, const std::string
 }
 
 SignoffSummary run_signoff(const ExportRequest& request, const std::vector<PackageFile>& files,
-                           const AtomicPackageWriter& writer, const std::string& pdk) {
+                           const AtomicPackageWriter& writer, const std::string& pdk, FillFreshness fill) {
   const auto layout = std::find_if(files.begin(), files.end(),
                                    [](const PackageFile& f) { return is_layout_generator(f.generator); });
   if (request.ports.signoff == nullptr || layout == files.end()) {
@@ -127,6 +128,7 @@ SignoffSummary run_signoff(const ExportRequest& request, const std::vector<Packa
                          signoff_base(request)};
   if (!layout->keep) {
     signoff.gds_sha256 = recorded_sha256(writer, layout->path);
+    signoff.fill = fill;
   }
   auto ran = request.ports.signoff->run(signoff, request.cancel);
   if (!ran) {
@@ -161,7 +163,7 @@ diag::Status write_package(const ExportRequest& request, const ExportPlan& plan,
   }
   result.validation = validate_package(request.profile, request.folder, validate_options(request, plan)).messages;
   report_stage(request, kStageSignoff);
-  result.signoff = run_signoff(request, files, writer, plan.placeholders.pdk);
+  result.signoff = run_signoff(request, files, writer, plan.placeholders.pdk, result.fill);
   if (request.cancel.requested()) {
     return cancelled("before the manifest");
   }

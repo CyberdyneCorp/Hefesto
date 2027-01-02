@@ -12,8 +12,12 @@
 
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <thread>
 #include <unistd.h>
+
+#include <nlohmann/json.hpp>
 
 #include "hefesto/platform/services.hpp"
 #include "hefesto/tapeout/signoff/view/panel_session.hpp"
@@ -67,6 +71,12 @@ std::string tiny_gds() {
   rec(0x07, 0x00, "");
   rec(0x04, 0x00, "");
   return g;
+}
+
+/// The results.json of the run the panel shows.
+nlohmann::json load_results(const so::SignoffPanelSession& s) {
+  std::ifstream in(fs::path{s.report_folder()} / "results.json");
+  return nlohmann::json::parse(in);
 }
 
 void write_file(const fs::path& path, const std::string& text) {
@@ -140,6 +150,49 @@ TEST_CASE("the panel runs sign-off on a worker, then loads the run and its histo
   CHECK(s.run_id() == runs.back());
   CHECK_FALSE(s.load(std::string{"no-such-run"}).ok());
   CHECK(s.run_id().empty());
+}
+
+TEST_CASE("the panel takes the session's providers on the caller's thread and registers them for the run", kTag) {
+  struct Provider final : so::ReliabilityProvider {
+    so::ProviderOutcome run(const so::ProviderInput& input) override {
+      so::ProviderOutcome out;
+      out.result = input.top == "top" ? so::Result::pass : so::Result::not_run;
+      return out;
+    }
+  };
+  ScratchDir dir{"providers"};
+  write_file(dir.path / "top.gds", tiny_gds());
+  write_file(dir.path / "em.json", R"({"id": "em", "version": 1,
+      "pdk": {"family": "sky130", "variants": ["sky130A"]}, "checks": [{"id": "em-ir", "severity": "blocking"}]})");
+  hefesto::platform::PortableServices services{hefesto::platform::PortableOptions{{}, {}, false, true}};
+  so::SignoffPanelSession s{services.view(), true};
+  s.settings().out = (dir.path / "signoff").string();
+  s.settings().input = (dir.path / "top.gds").string();
+  s.settings().profile = (dir.path / "em.json").string();
+  REQUIRE(s.start_run());
+  CHECK(finish(s).ok);
+  const auto em_ir = [&] {
+    const nlohmann::json results = load_results(s);
+    for (const auto& item : results.at("items")) {
+      if (item.at("id") == "em-ir") {
+        return item.at("result").get<std::string>();
+      }
+    }
+    return std::string{"no item"};
+  };
+  CHECK(em_ir() == "not-run");  // the item is not available without them
+  int captures = 0;
+  std::thread::id captured_on;
+  s.set_session_providers([&] {
+    ++captures;
+    captured_on = std::this_thread::get_id();
+    return [](so::ProviderRegistry& registry) { registry.set_reliability(std::make_shared<Provider>()); };
+  });
+  REQUIRE(s.start_run());
+  CHECK(captures == 1);
+  CHECK(captured_on == std::this_thread::get_id());
+  CHECK(finish(s).ok);
+  CHECK(em_ir() == "pass");
 }
 
 TEST_CASE("Cancel stops the panel's run and leaves it incomplete", kTag) {

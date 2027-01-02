@@ -12,7 +12,7 @@
 // status() are FILLCELL's (fill/cell/), check() is RULES' (fill/density/
 // check.cpp), and write_reports() is REPORT's (fill/report/).
 // Round 2 added fields to RuleResult and DensityReport, round 3 to
-// FillRequest (host, layout), FillCellPlan (painted shapes' types, the tile
+// FillRequest (host, layout; round 4: rules), FillCellPlan (painted shapes' types, the tile
 // abstracts of sky130) and FillResult (notes, output); all additive, the
 // four function signatures are unchanged.
 //
@@ -67,7 +67,7 @@ struct RunControls {
 struct FillShape {
   std::string layer;   // the recipe's fill layer name
   db::Rect rect;
-  std::string type;    // the layout type apply() paints (magic-paint-style: the recipe's paint_type)
+  std::string type;    // the layout type apply() paints (the recipe's paint_type)
   friend bool operator==(const FillShape&, const FillShape&) = default;
 };
 
@@ -126,9 +126,18 @@ struct FillRequest {
   FillHost host;                                 // sky130 flow (round 3)
   /// The layout file the sky130 flow reads, as generate_fill.py and
   /// generate_fill_mag.py do (`fillgen run <layout>`, Q-TAPEOUT-310); empty:
-  /// the session's `top`, written to the flow's cache as `.mag` files and
-  /// read as generate_fill_mag.py reads them.
+  /// the session's `top`, written to the flow's cache as GDS and read as
+  /// generate_fill.py reads it (Q-TAPEOUT-346).
   std::optional<std::filesystem::path> layout;
+  /// The layout file the user named when the fill is generated from the
+  /// session instead (unsaved edits, Q-TAPEOUT-317): the output still goes
+  /// where the reference writes it for that file (Q-TAPEOUT-310), and a
+  /// `.mag` file's cell is still filled as generate_fill_mag.py fills it.
+  std::optional<std::filesystem::path> named_layout;
+  /// The recipe's rule set (native flow): its boundary layers give the
+  /// region filled and its window minimums decide what is a shortfall;
+  /// nullptr: FIXED_BBOX or the bounding box, and the layers' targets.
+  const RuleSet* rules = nullptr;
 };
 
 struct FillResult {
@@ -180,9 +189,10 @@ struct RuleResult {
   std::optional<double> global_true_window;  // sky130: the whole chip's true value (Q-TAPEOUT-5)
   std::optional<double> unmerged_value;  // reported when it differs from the merged value (Q-TAPEOUT-10)
   bool native_not_signoff = false;       // KLayout-defined rule (Q-TAPEOUT-51)
-  bool checked = true;                   // false: a region rule, not measured natively (Q-TAPEOUT-135)
+  bool checked = true;                   // false: a region rule, not measured natively (Q-TAPEOUT-235)
+  bool exclusive = false;                // a value equal to a bound fails (Q-TAPEOUT-341)
   bool blocking = true;                  // a failing non-blocking rule does not fail the report
-  bool pass = true;
+  bool pass = true;                      // no verdict when !checked: every report says "not measured"
   std::optional<diag::Diagnostic> stopped;  // e.g. TAPEOUT-DENSITY-007; the other rules still run
 };
 

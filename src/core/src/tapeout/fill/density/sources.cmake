@@ -10,4 +10,5 @@ target_sources(hefesto_core PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/coverage.cpp
   ${CMAKE_CURRENT_LIST_DIR}/rules.cpp
   ${CMAKE_CURRENT_LIST_DIR}/stepped.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/stepped_run.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/stepped_run.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/style_layers.cpp)

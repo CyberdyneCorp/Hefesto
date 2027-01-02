@@ -15,6 +15,7 @@
 //     "conflicts": [
 //       { "kind": "paint", "plane": "<plane>", "box": [l, b, r, t],
 //         "ours": {"<type>": [[l, b, r, t], ...]}, "theirs": {...}, "base": {...} },
+//         // a triangle is [l, b, r, t, "nw|sw|se|ne"], after the type's rectangles
 //       { "kind": "instance|label|port|property|element", "key": "<key>",
 //         "box": [l, b, r, t],         // instances and labels only
 //         "ours": "<record text>" | null, "theirs": ..., "base": ... },

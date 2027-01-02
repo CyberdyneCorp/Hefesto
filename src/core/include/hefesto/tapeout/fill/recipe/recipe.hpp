@@ -64,14 +64,30 @@ struct Lattice {
   friend bool operator==(const Lattice&, const Lattice&) = default;
 };
 
+/// Another layer a native fill layer keeps clear of (the PDK's `*.filler`
+/// spacing rules to gates, wells, markers): `area` keeps the fill `spacing`
+/// away from the shapes, `edge` only from their boundary (a well: fill may
+/// sit inside or outside it, never across or near its edge).
+enum class KeepoutMode : std::uint8_t { area, edge };
+
+struct Keepout {
+  GdsPair gds;
+  Nm spacing = 0;
+  KeepoutMode mode = KeepoutMode::area;
+  std::string rule;                  // the deck rule the spacing comes from
+  friend bool operator==(const Keepout&, const Keepout&) = default;
+};
+
 /// One fill layer of a recipe.
 struct FillLayer {
   std::string name;                  // fill layer or type name (met1fill, Metal1, ...)
-  std::string paint_type;            // magic-paint-style: the Magic type painted (fillm1)
+  std::string paint_type;            // the layout type painted (fillm1); not for magic-tiled-style
   GdsPair gds;                       // output layer/datatype
   std::optional<GdsPair> drawn;      // the drawn layer it fills around (native)
   std::optional<double> target;      // native: stop placing at this window density
   std::optional<Lattice> lattice;    // native only
+  std::vector<Keepout> keepouts;     // native only
+  std::string on;                    // native: only on sites where this earlier layer placed fill
   bool on_request = false;           // generated only when options.layers names it (Q-TAPEOUT-6)
   SourceTrace source;
   friend bool operator==(const FillLayer&, const FillLayer&) = default;
@@ -137,6 +153,9 @@ struct DensityRule {
   std::optional<double> min;
   std::optional<double> max;
   bool blocking = true;
+  /// A value equal to a bound fails too, as the rule's deck reports it
+  /// (Q-TAPEOUT-341); false: only a value strictly outside fails.
+  bool exclusive = false;
   SourceTrace source;
   friend bool operator==(const DensityRule&, const DensityRule&) = default;
 };

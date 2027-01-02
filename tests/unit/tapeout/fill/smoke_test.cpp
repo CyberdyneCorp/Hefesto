@@ -28,7 +28,6 @@
 #include "hefesto/tapeout/fill/api.hpp"
 #include "hefesto/tapeout/fill/cmd/commands.hpp"
 #include "hefesto/tapeout/fill/codes.hpp"
-#include "hefesto/tapeout/fill/not_implemented.hpp"
 
 namespace cmd = hefesto::cmd;
 namespace diag = hefesto::diag;
@@ -150,9 +149,9 @@ TEST_CASE("fillgen run and clear no longer answer CORE-NOTIMPL-011",
 TEST_CASE("the fill API answers CORE-NOTIMPL-011 where unimplemented, else its documented errors",
           "[cap:tapeout-fill-and-density][req:Fill and density commands][m13-tapeout-fill-scaffold]") {
   fill::Recipe recipe;
-  // Round 3: the tiled and paint flows are implemented (a request without a
-  // session is TAPEOUT-FILLGEN-001); the native flow waits for NATIVE.
-  for (const auto kind : {fill::RecipeKind::magic_tiled_style, fill::RecipeKind::magic_paint_style}) {
+  // Every flow is implemented (rounds 3 and 4): a request without a session is TAPEOUT-FILLGEN-001.
+  for (const auto kind :
+       {fill::RecipeKind::magic_tiled_style, fill::RecipeKind::magic_paint_style, fill::RecipeKind::native}) {
     recipe.kind = kind;
     fill::FillRequest request;
     request.recipe = &recipe;
@@ -160,12 +159,6 @@ TEST_CASE("the fill API answers CORE-NOTIMPL-011 where unimplemented, else its d
     REQUIRE_FALSE(result.ok());
     CHECK(result.error().code == fill::codes::kNoRecipe);
   }
-  recipe.kind = fill::RecipeKind::native;
-  fill::FillRequest native;
-  native.recipe = &recipe;
-  const auto result = fill::generate(native);
-  REQUIRE_FALSE(result.ok());
-  CHECK(result.error().code == kNotImplemented);
   const auto no_recipe = fill::generate(fill::FillRequest{});
   REQUIRE_FALSE(no_recipe.ok());
   CHECK(no_recipe.error().code == fill::codes::kNoRecipe);
@@ -176,5 +169,5 @@ TEST_CASE("the fill API answers CORE-NOTIMPL-011 where unimplemented, else its d
   const auto reports = fill::write_reports(fill::DensityReport{}, fill::ReportPaths{});
   REQUIRE_FALSE(reports.ok());
   CHECK(reports.error().code == fill::codes::kDensityWrite);
-  CHECK(fill::cli_status(cmd::CommandResult::failure(fill::not_implemented("x"))) == fill::kCliError);
+  CHECK(fill::cli_status(cmd::CommandResult::failure(hefesto::diag::make(fill::codes::kNoRecipe, "x"))) == fill::kCliError);
 }

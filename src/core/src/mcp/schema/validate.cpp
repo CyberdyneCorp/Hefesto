@@ -162,6 +162,9 @@ bool equal_values(const Json& a, const Json& b) {
 diag::Status check_value(const Json& schema, const Json& value, const std::string& path);
 
 diag::Status check_number(const Json& schema, const Json& value, const std::string& path) {
+  if (!schema.contains("minimum") && !schema.contains("maximum")) {
+    return diag::Done{};  // the 40,000 coordinates of a 10,000-rectangle paint: no bound, no parse
+  }
   const std::optional<double> v = number_as_double(value);
   if (schema.contains("minimum") && v < number_as_double(schema["minimum"])) {
     return mismatch(path, "below the minimum " + write_json(schema["minimum"]));
