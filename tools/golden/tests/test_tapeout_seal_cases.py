@@ -60,6 +60,15 @@ class TapeoutSealCasesTest(unittest.TestCase):
                         self.assertEqual((committed / name).read_bytes(), (fresh / name).read_bytes(), name)
         self.assertEqual(seal.write(CASES, check=True), [])
 
+    def test_gds_outputs_mask_their_dates(self):
+        # CI compares the legs' saved outputs byte for byte ("cross-platform determinism"): a stream holds the
+        # minute it was written.
+        for case in CASES:
+            for output in load_case(seal.CASES / case.id).outputs:
+                if output.name.endswith(".gds"):
+                    with self.subTest(case=case.id, output=output.name):
+                        self.assertIn("gds-dates", output.masks)
+
     def test_inventory_rows_are_the_driver_rows(self):
         text = seal.INVENTORY.read_text(encoding="utf-8")
         self.assertEqual(seal.inventory_text(text, CASES), text, "run tools/golden/authoring/tapeout_seal_cases.py")

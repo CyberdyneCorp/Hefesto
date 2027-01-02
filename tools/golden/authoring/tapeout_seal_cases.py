@@ -773,7 +773,7 @@ def seal_08() -> SealCase:
         hef += [f"set cell [sealring generate gf180mcuD {width} {height} -outer -dir d_{die}]",
                 f"load d_{die}/$cell", f"gds write ring_{die}", "load (UNNAMED)", "cellname delete $cell"]
     hef.append("quit -noprompt")
-    outputs = [Output(f"ring_{die}.gds", f"ring_{die}.gds", DIGEST) for die in GF_DIES]
+    outputs = [Output(f"ring_{die}.gds", f"ring_{die}.gds", DIGEST, GDS_MASKS) for die in GF_DIES]
     return SealCase(8, [R_GF], description, SH, GF_HEFESTO, outputs,
                     files={"reference.sh": shell(case_id, description, body), "gf180_sealring.py": GF_SEALRING_PY,
                            "chip_top.gds": empty_top_gds("chip_top"),
@@ -803,7 +803,7 @@ def seal_16() -> SealCase:
             "box 100um 100um 200um 200um", "paint metal1"]
     hef = ["set ::recipes [sealring recipes]", *proj, "set ::sealed [sealring wrap gf180mcuD]",
            "load $::sealed", "gds write sealed", "quit -noprompt"]
-    outputs = [Output("sealed.gds", "sealed.gds", DIGEST)]
+    outputs = [Output("sealed.gds", "sealed.gds", DIGEST, GDS_MASKS)]
     return SealCase(16, [R_GF, R_WRAP], description, SH, GF_HEFESTO, outputs,
                     files={"reference.sh": shell(case_id, description, body), "gf180_sealring.py": GF_SEALRING_PY,
                            "extent.py": EXTENT_PY, "proj_sealed.gds": proj_gds(),

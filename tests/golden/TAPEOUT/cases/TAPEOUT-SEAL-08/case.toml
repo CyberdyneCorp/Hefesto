@@ -48,28 +48,28 @@ to = "pdk/gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
 name = "ring_3932x5122.gds"
 source = "ring_3932x5122.gds"
 comparator = "stream-geometry-digest"
-masks = []
+masks = ["gds-dates"]
 
 [[outputs]]
 name = "ring_1936x5122.gds"
 source = "ring_1936x5122.gds"
 comparator = "stream-geometry-digest"
-masks = []
+masks = ["gds-dates"]
 
 [[outputs]]
 name = "ring_3932x2531.gds"
 source = "ring_3932x2531.gds"
 comparator = "stream-geometry-digest"
-masks = []
+masks = ["gds-dates"]
 
 [[outputs]]
 name = "ring_1936x2531.gds"
 source = "ring_1936x2531.gds"
 comparator = "stream-geometry-digest"
-masks = []
+masks = ["gds-dates"]
 
 [[outputs]]
 name = "ring_500x500.gds"
 source = "ring_500x500.gds"
 comparator = "stream-geometry-digest"
-masks = []
+masks = ["gds-dates"]
