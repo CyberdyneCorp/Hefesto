@@ -6,7 +6,7 @@
 set -eu
 cli="${HEFESTO_CLI:-hefesto-cli}"
 case_dir="$(pwd)"
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/hefesto-git.XXXXXX")"
 git_q() { git -c user.name=golden -c user.email=golden@example.invalid -c init.defaultBranch=main "$@"; }
 git_q init -q "$work/repo"
 cd "$work/repo"

@@ -38,11 +38,15 @@ Rect = tuple[int, int, int, int]
 def _strips(rects: list[Rect]) -> list[tuple[int, int, list[tuple[int, int]]]]:
     """``(y1, y2, merged x intervals)`` for each slab between consecutive distinct y values."""
     ys = sorted({y for r in rects for y in (r[1], r[3])})
+    starting: dict[int, list[tuple[int, int, int]]] = defaultdict(list)  # y1 -> (x1, x2, y2)
+    for x1, y1, x2, y2 in rects:
+        starting[y1].append((x1, x2, y2))
     strips = []
+    crossing: list[tuple[int, int, int]] = []  # only the rectangles over the current slab: a layer can hold 10^5
     for y1, y2 in zip(ys, ys[1:]):
-        spans = sorted((r[0], r[2]) for r in rects if r[1] <= y1 and r[3] >= y2)
+        crossing = sorted([r for r in crossing if r[2] > y1] + starting.get(y1, []))
         merged: list[tuple[int, int]] = []
-        for x1, x2 in spans:
+        for x1, x2, _ in crossing:
             if merged and x1 <= merged[-1][1]:
                 merged[-1] = (merged[-1][0], max(merged[-1][1], x2))
             else:

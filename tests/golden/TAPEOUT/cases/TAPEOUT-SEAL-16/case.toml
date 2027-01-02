@@ -49,4 +49,4 @@ to = "pdk/gf180mcuD/libs.tech/klayout/tech/pymacros/sealring_cells"
 name = "sealed.gds"
 source = "sealed.gds"
 comparator = "stream-geometry-digest"
-masks = []
+masks = ["gds-dates"]
