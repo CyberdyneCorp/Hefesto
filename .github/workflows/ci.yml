@@ -661,6 +661,65 @@ jobs:
           name: beta-e2e-${{ matrix.name }}
           path: build/${{ matrix.preset }}/tests/e2e/beta/
           if-no-files-found: ignore
+      # The inputs of the job lvs-cross-check, so that it does not build Hefesto again.
+      - name: Collect the CLI and the extracted cells for the LVS cross-check
+        if: matrix.name == 'linux-x64'
+        run: |
+          python3 scripts/lvs_cross_check.py collect --build build/${{ matrix.preset }} --out build/lvs-inputs/cells
+          cp build/${{ matrix.preset }}/src/cli/hefesto-cli build/lvs-inputs/
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'linux-x64'
+        with:
+          name: lvs-cross-check-inputs
+          path: build/lvs-inputs/
+          if-no-files-found: error
+          retention-days: 3
+
+  # Hefesto's LVS verdicts against those of ohmic, an independent program (capability lvs-cross-check;
+  # docs/contributing/lvs-cross-check.md). Q-LVS-38: until 2027-01-15 a difference is a warning only; then remove
+  # `continue-on-error` and the step after it (openspec/changes/ohmic-engines task 2.6).
+  lvs-cross-check:
+    name: LVS cross-check (ohmic)
+    needs: beta-e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/cache@v4
+        id: ohmic
+        with:
+          path: build/ohmic
+          key: ohmic-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/lvs_cross_check/ohmic-pin.json', 'scripts/build_ohmic.py') }}
+      - name: Build the pinned ohmic
+        if: steps.ohmic.outputs.cache-hit != 'true'
+        run: python3 scripts/build_ohmic.py --out build/ohmic
+      - uses: actions/download-artifact@v4
+        with:
+          name: lvs-cross-check-inputs
+          path: build/lvs-inputs
+      - name: Compare the verdicts
+        id: compare
+        continue-on-error: true
+        shell: bash
+        run: |
+          chmod +x build/lvs-inputs/hefesto-cli
+          status=0
+          python3 scripts/lvs_cross_check.py run --cli build/lvs-inputs/hefesto-cli --ohmic build/ohmic/ohmic \
+            --cells build/lvs-inputs/cells --out build/lvs-cross-check || status=$?
+          if [ -f build/lvs-cross-check/summary.md ]; then cat build/lvs-cross-check/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
+      - name: Warn about differences (report only until 2027-01-15)
+        if: steps.compare.outcome == 'failure'
+        run: echo "::warning title=LVS cross-check::The verdicts differ from the reviewed list; see the summary of this job."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lvs-cross-check
+          path: build/lvs-cross-check/
+          if-no-files-found: ignore
 
   build:
     name: ${{ matrix.name }}

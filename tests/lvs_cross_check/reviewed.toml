@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The Hefesto Authors
+#
+# Reviewed differences between Hefesto's LVS and ohmic (capability lvs-cross-check;
+# scripts/lvs_cross_check.py, docs/contributing/lvs-cross-check.md).
+#
+# An entry holds the answer of each program, which one is right in the physical sense
+# (hefesto, ohmic, both or open) and the reason. Hefesto follows netgen on purpose, so
+# "ohmic" under `right` is not a defect of Hefesto by itself. Never add an entry for a
+# planted fault; the check refuses it.
+
+# The number of comparisons that must run. Raise it when comparisons are added.
+comparisons = 67
+
+[difference.NG-HIER-16]
+hefesto = "match"
+ohmic = "mismatch"
+right = "ohmic"
+reason = "the subcell has two resistors in the layout and is empty in the schematic; netgen takes the empty one for a placeholder (P7-11), ohmic finds the resistors without a partner"
+
+[difference.NG-PROP-19]
+hefesto = "mismatch"
+ohmic = "match"
+right = "ohmic"
+reason = "1k + 1k in series equals 3k || 6k; netgen compares the values of the single devices and reports a property error (R8-3, P8-4)"
+
+[difference.NG-PROP-20]
+hefesto = "mismatch"
+ohmic = "match"
+right = "ohmic"
+reason = "NG-PROP-19 with the circuits exchanged"
+
+[difference.NG-RED-05]
+hefesto = "match"
+ohmic = "mismatch"
+right = "ohmic"
+reason = "two fingers with separate open drains against one device with M=2; netgen merges fingers whose drains are open (Q-LVS-26), ohmic reports the drain net as split"
+
+[difference.NG-REP-04]
+hefesto = "mismatch"
+ohmic = "no verdict"
+right = "hefesto"
+reason = "ohmic's reader refuses net names with % and a double quote"
+
+[difference.NG-REP-07]
+hefesto = "mismatch"
+ohmic = "no verdict"
+right = "hefesto"
+reason = "ohmic's reader refuses net names with a double quote"

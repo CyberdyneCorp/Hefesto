@@ -1,6 +1,6 @@
 # Proposal: ohmic as simulation engine and LVS cross-check
 
-> **Status: draft of 2027-01-01, not approved.** The user set the direction on 2027-01-01: ohmic becomes Hefesto's simulation and LVS engine "at some point". Nothing here is implemented before the decisions in design.md ("Decisions for approval") are approved.
+> **Status: approved 2027-01-01.** The user set the direction (ohmic becomes Hefesto's simulation and LVS engine "at some point") and approved decisions D1 to D4 and D6 of design.md as recommended. D5, the provenance of ohmic's LVS, is open; it blocks only a later use of that LVS in the product.
 
 ## Why
 

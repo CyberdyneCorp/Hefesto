@@ -49,7 +49,7 @@ Compatibility: native
 - **THEN** it SHALL fail because fewer comparisons ran than recorded
 
 ### Requirement: Inputs left unchanged
-The cross-check SHALL give both programs the same circuits. It MAY adapt a copy of an input to the syntax of ohmic, such as the title line that ohmic expects, and SHALL NOT change devices, connections, sizes or names. Where a case has a netgen setup file, the cross-check SHALL either translate it completely into ohmic's rules or mark the case as not comparable with a reason. It SHALL NOT ignore a statement that it cannot translate.
+The cross-check SHALL give both programs the same circuits. It MAY adapt a copy of an input to the syntax of ohmic, such as the title line that ohmic expects, and SHALL NOT change devices, connections, sizes or names. Where a case has a netgen setup file, the cross-check SHALL either translate it completely into ohmic's rules or mark the case as not comparable with a reason. It SHALL NOT ignore a statement that it cannot translate. For the PDK cells Hefesto SHALL read the PDK's own netgen setup file, and ohmic's built-in knowledge of the devices of that process SHALL stand in its place.
 
 Golden references SHALL NOT be changed by the cross-check.
 

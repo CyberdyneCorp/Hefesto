@@ -1,0 +1,10 @@
+{
+  "comment": "ohmic pin of openspec/changes/ohmic-engines (decision D2, approved 2027-01-01). Used by the LVS cross-check in CI (capability lvs-cross-check); no Hefesto binary contains it. The commit is the one that tag v0.4.0 names. scripts/build_ohmic.py checks the commit, the lock file and the toolchain.",
+  "name": "ohmic",
+  "release": "0.4.0",
+  "commit": "c76443362d9b77d22b5e0e05cc035f74ffead971",
+  "repo": "https://github.com/CyberdyneCorp/ohmic",
+  "cargo_lock_sha256": "7021e93fe8a62abaeef16941963d4d0393db5ff231dd0280ab320933ff54d8cc",
+  "rust": "1.101.0",
+  "package": "ohmic"
+}

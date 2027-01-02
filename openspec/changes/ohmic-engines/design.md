@@ -60,7 +60,7 @@ The engine is an optional field of `testbench.json`; an absent field means the d
 *Alternative.* Only a global setting. A project could not then pin the engine of its sign-off runs.
 
 ### E4. Cross-check by the program, not by the library
-A Python script runs `ohmic lvs --json` and `hefesto-cli --netgen` on the same inputs, compares verdicts and applies the reviewed list (a TOML file, like `tests/golden/deviations.toml`). This works with 0.4.0. The job builds ohmic from the pinned commit and caches the program by that commit.
+A Python script runs `ohmic lvs --json` and `hefesto-cli --netgen` on the same inputs, compares verdicts and applies the reviewed list (a TOML file, like `tests/golden/deviations.toml`). This works with 0.4.0. `scripts/build_ohmic.py` builds ohmic from the pin, and CI caches the program by it. The job takes `hefesto-cli` and the extracted cells from the Desktop Beta job, so Hefesto is not built twice.
 
 The LVS golden cases alone are weak evidence, as they test netgen's special cases. Cells with planted faults matter more: here both programs have one right answer.
 
@@ -68,9 +68,11 @@ The LVS golden cases alone are weak evidence, as they test netgen's special case
 Cases that agree need no entry, and stale entries fail. So the list shows at any time what stands between ohmic and the default. References are captured with the pinned ngspice 47, not with the 45.2 of the first measurement.
 
 ### E6. Build
-`HEFESTO_BUILD_OHMIC` is off by default. `third_party/ohmic/pin.json` holds commit, archive hash, lock-file hash and toolchain version, like `third_party/ngspice/pin.json`. Cargo runs with `--locked --offline` after a fetch step. The release packages contain the plugin only after decision D4.
+`HEFESTO_BUILD_OHMIC` is off by default. `tests/lvs_cross_check/ohmic-pin.json` holds the commit, the hash of the lock file and the toolchain version. The source is fetched by commit, whose hash covers every file; GitHub does not promise stable bytes for its archives. The pin moves to `third_party/` with the adapter plugin (task 3.1), where the check of the third-party notices covers it. Cargo runs with `--locked --offline` after a fetch step. The release packages contain the plugin only after decision D4.
 
-### Decisions for approval
+### Decisions
+
+The user approved D1 to D4 and D6 as recommended on 2027-01-01. D5 is open.
 
 | | Question | Recommendation |
 |---|---|---|
@@ -78,7 +80,7 @@ Cases that agree need no entry, and stale entries fail. So the list shows at any
 | D2 | May an optional part of the build need Rust? | Yes, off by default |
 | D3 | If ohmic fails on a deck, may Hefesto use ngspice by itself? | No. Two engines in one result set hide differences |
 | D4 | When do release packages contain ohmic? | After the Desktop Beta, marked as experimental until the default changes |
-| D5 | Was ohmic's LVS written from netgen's source (GPL)? | To be answered by ohmic's authors. It blocks only a later product use, not the cross-check |
+| D5 (open) | Was ohmic's LVS written from netgen's source (GPL)? | To be answered by ohmic's authors. It blocks only a later product use, not the cross-check |
 | D6 | Does a cross-check failure block a merge? | Report only for the first two weeks, then required |
 
 ## Path after this change
@@ -94,7 +96,7 @@ Cases that agree need no entry, and stale entries fail. So the list shows at any
 - [Both programs share an error, as they have the same owner] → netgen's captured references stay the measure for Hefesto's LVS. The cross-check adds to them and replaces nothing.
 - [The reviewed list becomes a place to hide errors] → Each entry needs a reason and expected answers, and planted faults cannot be excused.
 - [Waiting in the progress function to pause is not a documented use] → Task 3.4 tests it with a long run, and asks ohmic for a statement.
-- [Longer CI] → ohmic is cached by commit. The cross-check job has a limit of 15 minutes.
+- [Longer CI] → ohmic is cached by commit. The cross-check job has a limit of 30 minutes, nearly all of it for a first build of ohmic; the comparison itself takes seconds.
 
 ## Migration Plan
 
