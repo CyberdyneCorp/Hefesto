@@ -15,6 +15,8 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "hefesto/gds/stream/dates.hpp"
 #include "hefesto/gds/stream/encode.hpp"
@@ -114,3 +116,23 @@ TEST_CASE("the POSIX zone conversion agrees with the C library", "[cap:gds-read]
   tzset();
 }
 #endif
+
+TEST_CASE("threads convert in the host zone at once", "[cap:gds-read][req:Host mechanisms used by the reader]") {
+  // The workers of the sky130 tiled fill read and write streams side by side. The ThreadSanitizer leg fails here
+  // when a conversion reaches the C library's zone state outside the lock of dates.cpp.
+  std::array<int, 4> wrong{};
+  std::vector<std::thread> workers;
+  for (int& count : wrong) {
+    workers.emplace_back([&count] {
+      for (std::int64_t day = 0; day < 200; ++day) {
+        const std::int64_t t = 1700000000 + day * 86400;
+        const auto local = gds::to_local_time(t, "");
+        count += local && gds::from_local_time(*local, "") == t ? 0 : 1;
+      }
+    });
+  }
+  for (std::thread& worker : workers) {
+    worker.join();
+  }
+  CHECK(wrong == std::array<int, 4>{});
+}
