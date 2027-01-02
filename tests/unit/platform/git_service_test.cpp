@@ -60,6 +60,9 @@ class Repo {
     git({"init", "-q"});
     git({"config", "user.name", "Ada"});
     git({"config", "user.email", "ada@example.invalid"});
+    // `git commit` starts maintenance in the background, whose lock file
+    // comes and goes after the commit has returned.
+    git({"config", "maintenance.auto", "false"});
   }
   Repo(const Repo&) = delete;
   Repo& operator=(const Repo&) = delete;
@@ -170,6 +173,18 @@ bool have_git() {
   }
 
 }  // namespace
+
+TEST_CASE("a commit in a test repository leaves no git process behind", GIT_TAGS) {
+  NEED_GIT();
+  Repo r;
+  r.write("cells/inv.mag", "magic\n");
+  r.git({"add", "-A"});
+  r.environment["GIT_TRACE"] = "1";
+  const auto out = r.plain({"commit", "-q", "-m", "Traced"});
+  CHECK(out.exit_code == 0);
+  CHECK(out.stderr_data.find("commit") != std::string::npos);  // the trace is on
+  CHECK(out.stderr_data.find("maintenance run") == std::string::npos);
+}
 
 TEST_CASE("these tests never reach the repository the host's environment names", GIT_TAGS) {
   NEED_GIT();
