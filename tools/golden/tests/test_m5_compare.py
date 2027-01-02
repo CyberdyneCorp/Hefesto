@@ -14,6 +14,7 @@ import json
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -312,6 +313,19 @@ class UncapturedDeferredTest(unittest.TestCase):
             self.assertIn("not captured yet", report.detail)
             plain = replay.run_one(Path("/nonexistent"), case_dir, replay.Options())
             self.assertEqual(plain.status, "error")
+
+
+class LargeLayerTest(unittest.TestCase):
+    """A seal ring layer has over 100,000 contacts at distinct heights (TAPEOUT-SEAL-08, -16): merging them takes
+    time in proportion to the rectangles over each strip, not to the whole layer."""
+
+    def test_many_heights_merge_in_seconds(self):
+        count = 30000
+        rects = [(10 * (i % 7), 3 * i, 10 * (i % 7) + 5, 3 * i + 2) for i in range(count)]
+        halves = [half for x1, y1, x2, y2 in rects for half in ((x1, y1, x1 + 2, y2), (x1 + 2, y1, x2, y2))]
+        start = time.process_time()
+        self.assertEqual(canonical_rects(halves), rects)
+        self.assertLess(time.process_time() - start, 20)  # under 1 s as a sweep, minutes when rescanned per strip
 
 
 if __name__ == "__main__":
