@@ -499,7 +499,8 @@ Crafted-input limits found by the CI fuzz job, approved with the recommended val
 
 ### Q-LVS-39: provenance of ohmic's LVS
 - Kind: other
-- Status: open (raised 2027-01-01 as D5 of the change `ohmic-engines`); it blocks no present milestone, only a later use of ohmic's LVS in a Hefesto product binary
+- Status: answered 2027-01-01 by the user, the author of ohmic (raised the same day as D5 of the change `ohmic-engines`)
 - netgen behavior: n/a. netgen is under the GPL, and Hefesto's own LVS is clean-room (Q-LVS-30).
 - Options: (a) ohmic's authors state that its LVS was written without netgen's source; (b) they state that the source was used, and counsel reviews it before any product use.
 - Recommendation: ask ohmic's authors. The cross-check in CI runs ohmic as a separate program and does not depend on the answer.
+- Resolution: other — option (a). ohmic's LVS was written without netgen's source; netgen was used only to validate its results. This is the recorded answer that `hefesto-licensing` "Process boundary for external engines" asks for before a product binary contains ohmic's LVS.

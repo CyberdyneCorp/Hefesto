@@ -72,7 +72,7 @@ Cases that agree need no entry, and stale entries fail. So the list shows at any
 
 ### Decisions
 
-The user approved D1 to D4 and D6 as recommended on 2027-01-01. D5 is open.
+The user approved D1 to D4 and D6 as recommended on 2027-01-01, and answered D5 on the same day.
 
 | | Question | Recommendation |
 |---|---|---|
@@ -80,7 +80,7 @@ The user approved D1 to D4 and D6 as recommended on 2027-01-01. D5 is open.
 | D2 | May an optional part of the build need Rust? | Yes, off by default |
 | D3 | If ohmic fails on a deck, may Hefesto use ngspice by itself? | No. Two engines in one result set hide differences |
 | D4 | When do release packages contain ohmic? | After the Desktop Beta, marked as experimental until the default changes |
-| D5 (open) | Was ohmic's LVS written from netgen's source (GPL)? | To be answered by ohmic's authors. It blocks only a later product use, not the cross-check |
+| D5 | Was ohmic's LVS written from netgen's source (GPL)? | Answered: no. netgen was used only to validate the results (Q-LVS-39) |
 | D6 | Does a cross-check failure block a merge? | Report only for the first two weeks, then required |
 
 ## Path after this change

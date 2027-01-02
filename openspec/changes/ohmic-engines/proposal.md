@@ -1,6 +1,6 @@
 # Proposal: ohmic as simulation engine and LVS cross-check
 
-> **Status: approved 2027-01-01.** The user set the direction (ohmic becomes Hefesto's simulation and LVS engine "at some point") and approved decisions D1 to D4 and D6 of design.md as recommended. D5, the provenance of ohmic's LVS, is open; it blocks only a later use of that LVS in the product.
+> **Status: approved 2027-01-01.** The user set the direction (ohmic becomes Hefesto's simulation and LVS engine "at some point") and approved decisions D1 to D4 and D6 of design.md as recommended. D5 is answered: ohmic's LVS was written without netgen's source, and netgen was used only to validate it (Q-LVS-39).
 
 ## Why
 
