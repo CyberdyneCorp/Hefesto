@@ -479,3 +479,11 @@ These capabilities are `native` and have no Magic counterpart. "Evidence" theref
 ### R11-SEC-1: indirect ways to a shell in a control section (R10-SEC-5 hardening)
 - Status: approved 2026-12-22 (user's standing rule of 2026-12-02: follow the recommendation; recorded at the round-11 fix pass). Details and tests in `docs/decisions/m9-decision-table.md` "Rows of the round-11 fix pass".
 - Resolution: (A): `SIM-DECK-004` also refuses `set`/`setcs` lines that assign `unixcom` in any position (or a `$`-made name), control lines with a backquote, `alias`, and `$` command words. Both modes.
+
+### Q-SIM-41: ohmic as a simulation engine
+- Kind: platform
+- Status: approved 2027-01-01 (proposed 2027-01-01 by the change `ohmic-engines`; approved by the user as recommended, its decisions D1 to D4)
+- Evidence: the measurements in `openspec/changes/ohmic-engines/proposal.md`
+- Options: for each of D1 to D4 in that change's design.md, the recommendation or its opposite.
+- Recommendation: as in the design.
+- Resolution: platform. P-7 is amended (D1). An optional part of the build may need Rust, off by default (D2). Hefesto never changes the engine by itself when the chosen one cannot run a deck (D3). Release packages contain ohmic only after the Desktop Beta, marked as experimental until the default changes (D4).

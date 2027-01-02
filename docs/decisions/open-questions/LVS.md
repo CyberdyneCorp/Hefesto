@@ -488,3 +488,19 @@ Crafted-input limits found by the CI fuzz job, approved with the recommended val
 - Options: (A) ON copies netgen (no summary, no cap, the `line number` lines); OFF keeps the spec's summary and cap; (B) keep the spec text in both modes and record the three cases as decided deviations.
 - Recommendation: (A).
 - Resolution: (A). Until the spec team amends the scenario and the implementation team lands it, NG-READ-03, -04 and -08 stay recorded deviations.
+
+### Q-LVS-38: LVS cross-check with ohmic
+- Kind: other
+- Status: approved 2027-01-01 (proposed 2027-01-01 by the change `ohmic-engines`; approved by the user as recommended, its decisions D1 and D6)
+- netgen behavior: n/a. Hefesto's verdicts are compared with those of ohmic, a program independent of Hefesto.
+- Options: (a) the job only reports for two weeks, then a failure blocks a merge; (b) it blocks from the start; (c) it never blocks.
+- Recommendation: (a).
+- Resolution: other — option (a). P-5 names ohmic as the intended LVS engine.
+
+### Q-LVS-39: provenance of ohmic's LVS
+- Kind: other
+- Status: answered 2027-01-01 by the user, the author of ohmic (raised the same day as D5 of the change `ohmic-engines`)
+- netgen behavior: n/a. netgen is under the GPL, and Hefesto's own LVS is clean-room (Q-LVS-30).
+- Options: (a) ohmic's authors state that its LVS was written without netgen's source; (b) they state that the source was used, and counsel reviews it before any product use.
+- Recommendation: ask ohmic's authors. The cross-check in CI runs ohmic as a separate program and does not depend on the answer.
+- Resolution: other — option (a). ohmic's LVS was written without netgen's source; netgen was used only to validate its results. This is the recorded answer that `hefesto-licensing` "Process boundary for external engines" asks for before a product binary contains ohmic's LVS.

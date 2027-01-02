@@ -340,6 +340,11 @@ Round 10 (integration, 2026-11-29, PR #150): Q-SCHEM-73..78 approved; 79 records
 
 **Early de-risking:** legal review of how ngspice's LGPL (KLU, numparam) and MPL (OSDI) parts are linked. This must be decided before M14 (Q-SIM). The desktop linking question (Q-SIM-20: a replaceable shared `libngspice-hefesto` loaded only by the sandboxed worker `hefesto-simd`) was decided in M9 round R0 on 2026-11-22 and goes through the same legal review before the Desktop Beta; the iPadOS deadline (before M14) is unchanged (Q-SIM-26, D-28).
 
+**ohmic (decided 2027-01-01, change [`openspec/changes/ohmic-engines`](../openspec/changes/ohmic-engines/proposal.md)):** [ohmic](https://github.com/CyberdyneCorp/ohmic) is the intended successor of ngspice and of Hefesto's own LVS. The Desktop Beta does not change and does not wait for it.
+1. LVS cross-check in CI (group 2 of the change; beside M9): report only until 2027-01-15, then required.
+2. ohmic as a simulation engine that the user can choose (groups 3 to 5; after the Desktop Beta). ngspice stays the default.
+3. Later changes, each with its own decision: ohmic as the default simulation engine, as the engine on iPadOS (M14), and as the LVS engine.
+
 ## M10 — 3D, plotting, diff, routing, EM/IR, digital flow
 
 **Status (2026-11-30): 3D view phase 1 complete and the phase 2 features landed (exit check 14.2 met 2026-11-30); phase 3 started 2026-11-28 (round 7: overlay framework, capacitance and resistance overlays from `.ext`/`.res.ext`, M9 field-data interface; round 8: current density bound to a finished M9 run, which shows a notice until M9's overlay feed lands) (change `openspec/changes/m10-3d-view`; rounds 3 to 7 merged, round 8 in review in PR #152, the archive held for the "Detach view" review); plotting and routing are planned (below); collaboration and diff (`openspec/changes/m10-diff-collab`) and reliability (`openspec/changes/m10-reliability`) are planned (2026-12-25, below).**

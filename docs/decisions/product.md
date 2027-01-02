@@ -56,6 +56,7 @@ Open decisions found by the spec audit are listed in `docs/decisions/audit/DECIS
 - Status: decided (2026-11-05)
 - Decision: Hefesto SHALL include a layout-versus-schematic comparison whose results are compatible with netgen.
 - Reason: LVS must work on iPadOS without external tools.
+- Direction (2027-01-01, the user): [ohmic](https://github.com/CyberdyneCorp/ohmic) is the intended LVS engine. Until a later change decides the switch, Hefesto's own LVS stays the engine, and CI compares its verdicts with ohmic's (change `openspec/changes/ohmic-engines`, Q-LVS-38).
 
 ## P-6: OASIS support
 
@@ -67,6 +68,7 @@ Open decisions found by the spec audit are listed in `docs/decisions/audit/DECIS
 - Status: decided (2026-11-05)
 - Decision: Hefesto SHALL embed ngspice as a library, so that simulation works on every platform, including iPadOS.
 - IRSIM support remains the legacy desktop path. (Superseded 2026-12-03: the IRSIM interface was removed from scope, Q-LEGACY-149; ngspice is the only simulator.)
+- Amendment (2027-01-01, the user): Hefesto embeds a simulation engine. It is ngspice now; ohmic is the intended successor. ohmic first becomes a second engine that the user can choose; the default changes only by a recorded decision (change `openspec/changes/ohmic-engines`, Q-SIM-41).
 
 ## P-8: Collaboration and diff
 
