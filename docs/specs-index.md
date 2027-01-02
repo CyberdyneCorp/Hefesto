@@ -3,7 +3,7 @@
 Normative specs live in `openspec/specs/`; conventions in `docs/spec-conventions.md`; delivery plan in `docs/roadmap.md`.
 Each area has an open-questions log (`docs/decisions/open-questions/<AREA>.md`) and a golden-case inventory (`tests/golden/<AREA>/CASES.md`).
 
-**Totals:** 163 capabilities, 2067 requirements, 4602 scenarios, 1674 open questions.
+**Totals:** 163 capabilities, 2067 requirements, 4602 scenarios, 1677 open questions.
 
 ## Hefesto product (native)
 
@@ -160,7 +160,7 @@ Open questions: [78](decisions/open-questions/NETLIST.md) · Golden cases: [CASE
 
 ## LVS (netgen-compatible) (LVS)
 
-Open questions: [37](decisions/open-questions/LVS.md) · Golden cases: [CASES.md](../tests/golden/LVS/CASES.md)
+Open questions: [39](decisions/open-questions/LVS.md) · Golden cases: [CASES.md](../tests/golden/LVS/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
@@ -175,7 +175,7 @@ Open questions: [37](decisions/open-questions/LVS.md) · Golden cases: [CASES.md
 
 ## Embedded simulation (ngspice) (SIM)
 
-Open questions: [37](decisions/open-questions/SIM.md) · Golden cases: [CASES.md](../tests/golden/SIM/CASES.md)
+Open questions: [38](decisions/open-questions/SIM.md) · Golden cases: [CASES.md](../tests/golden/SIM/CASES.md)
 
 | Capability | Req | Scen | Purpose |
 |---|---|---|---|
